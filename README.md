@@ -26,6 +26,9 @@ A collection of Stat Tracking and Quality of Life features for **World of Warcra
 1. Install via the **CurseForge App** (Project ID `1856720`), or extract all 27 addon folders from the release archive directly into your WoW Forever `Interface/AddOns/` directory.
 2. Launch World of Warcraft Forever (`1.60.1`) and open `/amx` in-game.
 
+## Patch Notes
+- See [CHANGELOG.md](CHANGELOG.md) for full release notes across GitHub Releases and CurseForge.
+
 ## License & Third-Party Notices
 - ArchmageX is licensed under the **MIT License** — see [LICENSE](LICENSE) (also bundled in `ArchmageX/LICENSE.txt`).
 - Third-party MIT notices retained in shipped modules:

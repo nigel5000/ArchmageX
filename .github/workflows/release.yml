@@ -16,6 +16,11 @@ on:
         required: false
         type: boolean
         default: false
+      update_github_notes_only:
+        description: 'Backfill existing GitHub Release notes from CHANGELOG.md without uploading to CurseForge'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -37,6 +42,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           INPUT_TAG: ${{ inputs.tag }}
           DRY_RUN: ${{ inputs.dry_run }}
+          UPDATE_GITHUB_NOTES_ONLY: ${{ inputs.update_github_notes_only }}
         run: |
           python3 - <<'PY'
           import json
@@ -70,9 +76,71 @@ jobs:
           if event_name == 'push':
               tag = os.environ.get('REF_NAME', '').strip() or f'v{version}'
               dry_run = False
+              update_notes_only = False
           else:
               tag = os.environ.get('INPUT_TAG', '').strip() or f'v{version}'
               dry_run = os.environ.get('DRY_RUN', 'false').lower() == 'true'
+              update_notes_only = os.environ.get('UPDATE_GITHUB_NOTES_ONLY', 'false').lower() == 'true'
+
+          changelog_path = root / 'CHANGELOG.md'
+          if not changelog_path.is_file():
+              raise SystemExit('Missing CHANGELOG.md at repository root')
+
+          def parse_changelog_sections(text):
+              sections = {}
+              current_ver = None
+              lines = []
+              heading_re = re.compile(r'^##\s+\[?v?(\d+\.\d+\.\d+)\]?(?:\s*[-—].*)?\s*$')
+              for line in text.splitlines():
+                  m = heading_re.match(line.strip())
+                  if m:
+                      if current_ver is not None:
+                          sections[current_ver] = '\n'.join(lines).strip()
+                      current_ver = m.group(1)
+                      lines = []
+                  elif current_ver is not None:
+                      lines.append(line)
+              if current_ver is not None:
+                  sections[current_ver] = '\n'.join(lines).strip()
+              return sections
+
+          def build_notes(ver, tag_name, body):
+              header = f'ArchmageX {ver} ({tag_name}) for World of Warcraft Forever ({dotted_version}).'
+              return f'{header}\n\n{body}'
+
+          changelog_sections = parse_changelog_sections(changelog_path.read_text(encoding='utf-8'))
+
+          if update_notes_only:
+              dist_dir = root / 'dist'
+              dist_dir.mkdir(exist_ok=True)
+              input_tag = os.environ.get('INPUT_TAG', '').strip()
+              targets = [(input_tag, input_tag.lstrip('v'))] if input_tag else [(f'v{v}', v) for v in changelog_sections]
+              updated = 0
+              for target_tag, target_ver in targets:
+                  body = changelog_sections.get(target_ver, '').strip()
+                  if not body:
+                      if input_tag:
+                          raise SystemExit(f'Missing changelog entry for ArchmageX {target_ver} in CHANGELOG.md')
+                      continue
+                  view = subprocess.run(['gh', 'release', 'view', target_tag], capture_output=True, text=True)
+                  if view.returncode != 0:
+                      print(f'Skipping {target_tag}: GitHub Release does not exist')
+                      continue
+                  notes_path = dist_dir / f'notes-{target_ver}.md'
+                  notes_path.write_text(build_notes(target_ver, target_tag, body), encoding='utf-8')
+                  subprocess.check_call([
+                      'gh', 'release', 'edit', target_tag,
+                      '--title', f'ArchmageX {target_ver}',
+                      '--notes-file', str(notes_path),
+                  ])
+                  print(f'Updated GitHub Release notes for {target_tag}')
+                  updated += 1
+              print(f'Backfill complete: {updated} GitHub Release(s) updated.')
+              sys.exit(0)
+
+          release_body = changelog_sections.get(version, '').strip()
+          if not release_body:
+              raise SystemExit(f'Missing changelog entry for ArchmageX {version} in CHANGELOG.md')
 
           # Package all top-level addon folders (excluding root docs and .git/.github).
           addon_dirs = sorted(
@@ -150,8 +218,9 @@ jobs:
 
           tag_lower = tag.lower()
           release_type = 'alpha' if 'alpha' in tag_lower else ('beta' if 'beta' in tag_lower else 'release')
-          commit_msg = subprocess.check_output(['git', 'log', '-1', '--pretty=%s'], text=True).strip()
-          changelog = f'ArchmageX {version} ({tag}) for World of Warcraft Forever ({dotted_version}).\n\n- {commit_msg}'
+          changelog = build_notes(version, tag, release_body)
+          notes_path = dist_dir / f'notes-{version}.md'
+          notes_path.write_text(changelog, encoding='utf-8')
 
           metadata = {
               'changelog': changelog,
@@ -185,16 +254,21 @@ jobs:
           if not (200 <= status < 300):
               raise SystemExit(f'CurseForge upload failed with HTTP {status}')
 
-          # Publish or update GitHub Release with the exact same ZIP attached.
+          # Publish or update GitHub Release with the exact same ZIP and Markdown notes.
           view = subprocess.run(['gh', 'release', 'view', tag], capture_output=True, text=True)
           if view.returncode == 0:
+              subprocess.check_call([
+                  'gh', 'release', 'edit', tag,
+                  '--title', f'ArchmageX {version}',
+                  '--notes-file', str(notes_path),
+              ])
               subprocess.check_call(['gh', 'release', 'upload', tag, str(zip_path), '--clobber'])
-              print(f'Updated GitHub Release {tag} with {zip_path.name}')
+              print(f'Updated GitHub Release {tag} with {zip_path.name} and patch notes')
           else:
               subprocess.check_call([
                   'gh', 'release', 'create', tag, str(zip_path),
                   '--title', f'ArchmageX {version}',
-                  '--notes', changelog,
+                  '--notes-file', str(notes_path),
               ])
-              print(f'Created GitHub Release {tag} with {zip_path.name}')
+              print(f'Created GitHub Release {tag} with {zip_path.name} and patch notes')
           PY
