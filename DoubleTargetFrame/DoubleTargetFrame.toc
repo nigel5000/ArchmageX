@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Paired player/target frames with bar feedback, healing/cost previews, shield overlays, regen text, casting and aura panels.
 ## Author: nigel5000
-## Version: 0.3.10
+## Version: 0.3.11
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\Icons\Ability_Warrior_DefensiveStance
 ## Dependencies: Blizzard_UnitFrame

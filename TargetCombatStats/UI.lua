@@ -1,5 +1,5 @@
 local _, TCS = ...
-TCS.version = "0.4.11"
+TCS.version = "0.4.12"
 local ICON = "Interface\\Icons\\"
 local unpack = unpack or table.unpack
 local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
@@ -586,6 +586,7 @@ function TCS.CreateUI()
     local db = TCS.db
     local frame = CreateFrame("Frame", "TargetCombatStatsWindow", UIParent)
     TCS.window = frame
+    frame:Hide()
     frame:SetFrameStrata("LOW")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)

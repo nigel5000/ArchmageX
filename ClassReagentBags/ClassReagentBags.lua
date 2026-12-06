@@ -237,8 +237,8 @@ events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addon then
         ClassReagentBagsDB = type(ClassReagentBagsDB) == "table" and ClassReagentBagsDB or {}
         db = ClassReagentBagsDB
-        if type(db.enabled) ~= "boolean" then db.enabled = true end
-        local function IsEnabled() return db and db.enabled ~= false or false end
+        if type(db.enabled) ~= "boolean" then db.enabled = false end
+        local function IsEnabled() return db and db.enabled == true or false end
         local function SetEnabled(value)
             if not db then return end
             db.enabled = value == true
@@ -247,7 +247,7 @@ events:SetScript("OnEvent", function(_, event, name)
         local hub = ArchmageX
         if hub and hub.Register then
             hub:Register(addon, {
-                title = "Class Reagents", version = "0.1.4",
+                title = "Class Reagents", version = "0.1.5", experimental = true,
                 icon = "Interface\\Icons\\INV_Misc_Rune_06",
                 description = "Adds Class Reagents to Blizzard’s Assign to Bag menu.",
                 toggleLabel = "Reagent bag sorting",

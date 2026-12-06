@@ -1,6 +1,6 @@
 local ADDON,N=...
 _G.ArchmageX=N
-N.version="1.0.9"
+N.version="1.0.10"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={
@@ -9,6 +9,12 @@ N.CORE_MODULES={
     LevelTracker=true,
     PersonalCombatStats=true,
     SettingsSync=true,
+}
+N.EXPERIMENTAL_MODULES={
+    ClassReagentBags=true,
+    DoubleTargetFrame=true,
+    ShieldBar=true,
+    TargetCombatStats=true,
 }
 N.CATEGORY_ORDER={"core","casting","frames","nameplates","intel","bags","reagents","questing","tools"}
 N.CATEGORY_META={
@@ -71,6 +77,7 @@ function N:Register(id,spec)
     if not self.modules[id] then self.ordered[#self.ordered+1]=id end
     spec.id=id
     spec.core=(spec.core==true) or (self.CORE_MODULES[id]==true)
+    spec.experimental=(spec.experimental==true) or (self.EXPERIMENTAL_MODULES[id]==true)
     spec.category=spec.core and "core" or ((type(spec.category)=="string" and self.CATEGORY_META[spec.category] and spec.category) or self.DEFAULT_CATEGORIES[id] or "tools")
     self.modules[id]=spec
     table.sort(self.ordered,function(a,b)

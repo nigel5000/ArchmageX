@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Movable per-target combat observations, hit counts and an estimated winner.
 ## Author: nigel5000
-## Version: 0.4.11
+## Version: 0.4.12
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\Icons\Ability_Hunter_SniperShot
 ## SavedVariables: TargetCombatStatsDB

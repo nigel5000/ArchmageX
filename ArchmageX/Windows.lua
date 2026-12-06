@@ -111,6 +111,9 @@ local C = {
     thumbScroll  = { 0.820, 0.165, 0.192, 0.68 },
     thumbScrollH = { 1.000, 0.294, 0.318, 0.95 },
     pipOff       = { 0.255, 0.118, 0.133, 0.92 },
+    expText      = { 1.000, 0.780, 0.280, 1.00 },
+    expPill      = { 0.165, 0.118, 0.035, 1.00 },
+    expEdge      = { 0.820, 0.580, 0.150, 0.92 },
     tooltipRGB   = { 1.000, 0.360, 0.390 },
     onHex        = "|cffff454cON|r",
 }
@@ -1098,6 +1101,22 @@ local function CreateRow(frame)
     end)
     row.coreBadge:Hide()
 
+    -- Bottom-right amber EXPERIMENTAL pill badge (shown for experimental optional modules).
+    row.expBadge = Badge(row, "expText", "expPill", "expEdge", 7.5, 4, 14)
+    row.expBadge:EnableMouse(true)
+    row.expBadge:SetLabel("EXPERIMENTAL")
+    row.expBadge:SetScript("OnEnter", function(self)
+        row._hover.badge = true
+        PaintCardHover()
+        Tooltip(self, "Experimental Module", "Work-in-progress module — disabled by default for new installs. Enable anytime with the switch.")
+    end)
+    row.expBadge:SetScript("OnLeave", function(self)
+        row._hover.badge = false
+        PaintCardHover()
+        HideTooltip(self)
+    end)
+    row.expBadge:Hide()
+
     -- Bottom-right compact 14x14 procedural square icon buttons aligned beneath the switch/badge.
     row.settings = IconButton(row, "settings", 14, function() N:Open(row.module.id, "settings") end, nil,
         function() return (row.module and row.module.title or "Addon") .. " Settings" end,
@@ -1125,7 +1144,11 @@ local function CreateRow(frame)
     row:SetScript("OnEnter", function(self)
         self._hover.card = true
         PaintCardHover()
-        Tooltip(self, self.module.title .. "  v" .. (self.module.version or "?"), self.module.description)
+        local desc = self.module.description or ""
+        if self.module.experimental == true then
+            desc = (desc ~= "" and (desc .. "\n\n") or "") .. "Experimental module — disabled by default for new installs."
+        end
+        Tooltip(self, self.module.title .. "  v" .. (self.module.version or "?"), desc)
     end)
     row:SetScript("OnLeave", function(self)
         self._hover.card = false
@@ -1228,11 +1251,22 @@ function N:RefreshList()
         end
 
         row.open:SetShown(hasOpen)
+        local isExperimental = (not isCore) and module.experimental == true
+        local expW = 0
+        if isExperimental then
+            row.expBadge:SetLabel(cardW >= 230 and "EXPERIMENTAL" or "EXP")
+            row.expBadge:ClearAllPoints()
+            row.expBadge:SetPoint("RIGHT", hasOpen and row.open or row.settings, "LEFT", -5, 0)
+            row.expBadge:Show()
+            expW = (N.Read(row.expBadge.GetWidth, row.expBadge) or 68) + 5
+        else
+            row.expBadge:Hide()
+        end
         local badgeW = isCore and (N.Read(row.coreBadge.GetWidth, row.coreBadge) or 36) or 0
         local nameRight = isCore and (6 + badgeW + 4) or (hasToggle and (7 + 40 + 6) or 8)
-        local detailRight = 7 + 14 + (hasOpen and (4 + 14) or 0) + 6
+        local detailRight = 7 + 14 + (hasOpen and (4 + 14) or 0) + expW + 6
         row.name:SetWidth(math.max(92, cardW - 42 - nameRight))
-        row.detail:SetWidth(math.max(96, cardW - 42 - detailRight))
+        row.detail:SetWidth(math.max(58, cardW - 42 - detailRight))
         row.detail:SetText(detail)
         row.statusBar:SetColorTexture(unpack(statusColor))
         row:Show()

@@ -645,7 +645,7 @@ end
 
 local function Settings()
     local db = type(TargetCombatStatsDB) == "table" and TargetCombatStatsDB or {}
-    if type(db.enabled) ~= "boolean" then db.enabled = true end
+    if type(db.enabled) ~= "boolean" then db.enabled = false end
     if type(db.locked) ~= "boolean" then db.locked = false end
     if type(db.predictionFallback) ~= "boolean" then db.predictionFallback = true end
     if type(db.showHistory) ~= "boolean" then db.showHistory = true end

@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Adds Class Reagents to Blizzard's Assign to Bag menu.
 ## Author: nigel5000
-## Version: 0.1.4
+## Version: 0.1.5
 ## X-Curse-Project-ID: 1856720
 ## SavedVariablesPerCharacter: ClassReagentBagsDB
 ## IconTexture: Interface\Icons\INV_Misc_Rune_06

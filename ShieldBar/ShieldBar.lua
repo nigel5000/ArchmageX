@@ -1,5 +1,5 @@
 local ADDON, S = ...
-S.version = "0.1.8"
+S.version = "0.1.9"
 local ICON = "Interface\\Icons\\Spell_Ice_Lament"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local DEFAULT_X, DEFAULT_Y = 0, -113
@@ -418,7 +418,7 @@ local function Register()
     SyncTheme()
     if not (ArchmageX and type(ArchmageX.Register) == "function") then return end
     ArchmageX:Register(ADDON, {
-        title = "Shield Bar", version = S.version, alias = "shieldbar", icon = ICON,
+        title = "Shield Bar", version = S.version, alias = "shieldbar", experimental = true, icon = ICON,
         description = "One bar for your total remaining damage absorbs.",
         open = S.TogglePreview, isEnabled = function() return db.enabled end, setEnabled = Enable,
         options = {
@@ -479,7 +479,7 @@ driver:SetScript("OnEvent", function(self, event, unit, arg2, spellID)
         if unit == ADDON then
             if type(ShieldBarDB) ~= "table" then ShieldBarDB = {} end
             db = ShieldBarDB
-            if type(db.enabled) ~= "boolean" then db.enabled = true end
+            if type(db.enabled) ~= "boolean" then db.enabled = false end
             db.x, db.y = Offset(db.x, DEFAULT_X), Offset(db.y, DEFAULT_Y)
             Register()
             local loggedIn = Raw(IsLoggedIn)

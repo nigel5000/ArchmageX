@@ -1,8 +1,8 @@
 local _, D = ...
 _G.DoubleTargetFrame = D
-D.version = "0.3.10"
+D.version = "0.3.11"
 D.defaults = {
-    enabled = true, locked = false, topCenter = false, hideOriginal = false,
+    enabled = false, locked = false, topCenter = false, hideOriginal = false,
     width = 640, scale = 1, barHeight = 20, opacity = 0.65, auraSize = 20,
     power = true, targettarget = true, cast = true, swing = true, buffs = true, debuffs = true,
     playerBuffs = true, playerDebuffs = true, auraRows = 1,

@@ -1,5 +1,5 @@
 local _, PCS = ...
-PCS.version = "0.6.81"
+PCS.version = "0.6.82"
 PCS.widthMin, PCS.widthMax, PCS.widthStep, PCS.widthDefault = 320, 800, 10, 360
 PCS.liveScaleRange = {0.5, 2, 0.05}
 PCS.defaultOrder = {"hit", "spellhit", "crit", "spellcrit", "spellsCast", "largest", "smallest", "kills", "deaths",
@@ -183,7 +183,7 @@ end
 function PCS.LoadSettings()
     if not PCS.Public(PersonalCombatStatsDB) or type(PersonalCombatStatsDB) ~= "table" then PersonalCombatStatsDB = {} end
     local db = PersonalCombatStatsDB
-    local defaults = {visible=true, locked=false, paused=false, liveFavoritesOnly=false, liveCumulative=false, liveCurrentLevel=false, scrollingMode=false, feedStandardOrder=false, feedConsolidate=true, feedAlwaysConsolidate=true, feedMergeWindow=1, includeNaturalRegen=false, verifyAfterCombat=true, showSchoolLabels=true, showDesyncColor=true, autoResetOnDesync=false,
+    local defaults = {visible=false, locked=false, paused=false, liveFavoritesOnly=false, liveCumulative=false, liveCurrentLevel=false, scrollingMode=false, feedStandardOrder=false, feedConsolidate=true, feedAlwaysConsolidate=true, feedMergeWindow=1, includeNaturalRegen=false, verifyAfterCombat=true, showSchoolLabels=true, showDesyncColor=true, autoResetOnDesync=false,
         expandedTimeToLevel=true, expandedDistance=true, distanceDecimals=false, tracking24Hour=true, showMinimapButton=true, minimapAngle=220,
         excludeUncategorizedIncome=false,
         distanceUnits="imperial", alpha=0.95, scale=1, width=PCS.widthDefault, liveMaxHeight=680,
