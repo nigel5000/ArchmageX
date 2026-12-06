@@ -1,6 +1,6 @@
 local ADDON,N=...
 _G.ArchmageX=N
-N.version="1.0.10"
+N.version="1.0.11"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={

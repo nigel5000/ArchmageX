@@ -95,7 +95,9 @@ function PCS.RefreshHistory()
             PCS.RenderZoneTime(f)
             PCS.PutUI(f.footer,f.zoneView.showImported and
                 "Imported snapshot. Its time is kept separate to avoid counting the same visits twice." or
-                "Time by location is recorded per character. Recovered and estimated time are listed separately.")
+                f.zoneView.hasEstimates and
+                "Time by location is recorded per character. Recovered and estimated time are listed separately." or
+                "Time by location is recorded per character. Recovered time is listed separately.")
         else
             PCS.PutUI(f.footer,"Level progress and played time are recorded per character.")
             PCS.RefreshLevelTracker(f)
@@ -269,6 +271,43 @@ local function Command(text)
         PCS.db.levelPopoutOpen=not PCS.db.levelPopoutOpen
         if PCS.db.levelPopoutOpen then PCS.RefreshLevelTrackerPopout()
         elseif PCS.levelTrackerPopout then PCS.levelTrackerPopout:Hide() end
+    elseif cmd=="preview" or cmd=="previewendgame" then
+        local target
+        if arg=="on" then target=true
+        elseif arg=="off" then target=false
+        elseif arg=="status" then
+            Say("Endgame preview is "..(PCS.levelEndgamePreview and "on." or "off."))
+            return
+        elseif arg~="" then
+            Say("Use /amxlt preview [on|off|status].")
+            return
+        end
+        local ok,result=PCS.SetEndgamePreview(target)
+        if not ok then
+            Say("Endgame preview is unavailable ("..tostring(result)..").")
+            return
+        end
+        Say("Endgame preview is "..(result and "on." or "off."))
+    elseif cmd=="estimate" or cmd=="earlier" then
+        local data=PCS.ZoneTimeList()
+        if arg=="status" then
+            Say("Earlier zone time estimate is "..(data.applied and "on" or "off")..
+                (data.earlier and data.earlier>0 and (" ("..PCS.FormatPlayedTime(data.earlier).." available).") or "."))
+            return
+        end
+        local target
+        if arg=="on" then target=true
+        elseif arg=="off" then target=false
+        elseif arg=="" or arg=="toggle" then target=not data.applied
+        else
+            Say("Use /amxlt estimate [on|off|status].")
+            return
+        end
+        PCS.SetZoneTimeEstimate(target)
+        if win and win.zoneView then win.zoneView.paintedAt=nil end
+        if win and win:IsShown() then PCS.RefreshHistory() end
+        local updated=PCS.ZoneTimeList()
+        Say("Earlier zone time estimate "..(updated.applied and "applied." or "removed."))
     else
         if win and win:IsShown() then win:Hide() else PCS.OpenHistory("trip") end
     end

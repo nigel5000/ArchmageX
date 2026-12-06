@@ -587,6 +587,27 @@ PCS.Command = function(message)
     elseif cmd == "favorites" then PCS.OpenHistory("favorites")
     elseif cmd == "money" then PCS.ShowMoneyAudit()
     elseif cmd == "zones" then PCS.OpenHistory("zones")
+    elseif cmd == "estimate" or cmd == "earlier" then
+        local data=PCS.ZoneTimeList()
+        local option=arg:lower()
+        if option=="status" then
+            Say("Earlier zone time estimate is "..(data.applied and "on" or "off")..
+                (data.earlier and data.earlier>0 and (" ("..PCS.FormatPlayedTime(data.earlier).." available).") or "."))
+            return
+        end
+        local target
+        if option=="on" then target=true
+        elseif option=="off" then target=false
+        elseif option=="" or option=="toggle" then target=not data.applied
+        else
+            Say("Use /pcs estimate [on|off|status].")
+            return
+        end
+        PCS.SetZoneTimeEstimate(target)
+        if PCS.historyWindow and PCS.historyWindow.zoneView then PCS.historyWindow.zoneView.paintedAt=nil end
+        if PCS.historyWindow and PCS.historyWindow:IsShown() then PCS.RefreshHistory() end
+        local updated=PCS.ZoneTimeList()
+        Say("Earlier zone time estimate "..(updated.applied and "applied." or "removed."))
     elseif cmd == "deadmines" then
         local undo=arg:lower()=="undo"
         if arg~="" and not undo then Say("Use /pcs deadmines or /pcs deadmines undo.");return end

@@ -63,7 +63,7 @@ local function BuildChart(view,width)
     chart.rows,chart.ticks,chart.gradients={},{},{}
     chart.title=Label(chart,"PLAYED TIME",10.5,12,-8,250)
     chart.title:SetTextColor(unpack(muted))
-    chart.legend=Label(chart,"Bright: Recorded     Muted: Recovered     Gold: Estimated",10,width-470,-8,455,"RIGHT")
+    chart.legend=Label(chart,"Bright: Recorded     Muted: Recovered",10,width-470,-8,455,"RIGHT")
     chart.legend:SetTextColor(unpack(muted))
     for i=0,4 do
         local x=chart.x+i*chart.plotWidth/4
@@ -140,11 +140,56 @@ local function PaintChart(chart,rows,offset,names,largest)
     end
 end
 
+local function ApplyColumnLayout(view,showEstimated)
+    showEstimated=showEstimated==true
+    if view.colLayout==showEstimated then return end
+    view.colLayout=showEstimated
+    local w=view.bodyWidth
+    local widths,xs
+    if showEstimated then
+        widths={math.floor(w*.35),math.floor(w*.15),math.floor(w*.17),math.floor(w*.16)}
+        widths[5]=w-20-widths[1]-widths[2]-widths[3]-widths[4]
+        xs={8}
+        for i=2,5 do xs[i]=xs[i-1]+widths[i-1] end
+    else
+        local w1,w2,w3=math.floor(w*.44),math.floor(w*.18),math.floor(w*.19)
+        local w5=w-20-w1-w2-w3
+        widths={w1,w2,w3,0,w5}
+        xs={8,8+w1,8+w1+w2,0,8+w1+w2+w3}
+    end
+    for i,def in ipairs(columns) do
+        local header=view.headers[def[1]]
+        local visible=i~=4 or showEstimated
+        header:SetShown(visible)
+        if visible then
+            header:ClearAllPoints()
+            header:SetPoint("TOPLEFT",view,"TOPLEFT",xs[i],-335)
+            header:SetWidth(widths[i]-6)
+        end
+    end
+    for _,row in ipairs(view.rows) do
+        for j=1,5 do
+            local cell=row.cells[j]
+            local visible=j~=4 or showEstimated
+            cell:SetShown(visible)
+            if visible then
+                cell:ClearAllPoints()
+                cell:SetPoint("TOPLEFT",row,"TOPLEFT",xs[j],-1)
+                cell:SetWidth(widths[j]-8)
+            end
+        end
+    end
+    PCS.PutUI(view.chart.legend,showEstimated and
+        "Bright: Recorded     Muted: Recovered     Gold: Estimated" or
+        "Bright: Recorded     Muted: Recovered")
+end
+
 local function Build(frame)
     local C=PCS.UI.C
     local view=CreateFrame("Frame",nil,frame)
     view:SetPoint("TOPLEFT",frame,"TOPLEFT",16,-88)
     view:SetSize(frame.bodyWidth,552)
+    view.bodyWidth=frame.bodyWidth
     view.page,view.rows,view.filterKey,view.filters,view.headers=0,{},"all",{},{}
     Label(view,"TIME BY LOCATION",16,0,0,frame.bodyWidth-340)
     for i,def in ipairs(filters) do
@@ -207,12 +252,14 @@ local function Build(frame)
     end)
     view.estimate:SetPoint("TOPRIGHT",view,"TOPRIGHT",0,0)
     view.estimate:SetHeight(23)
+    view.estimate:Hide()
     view.imported=PCS.UIButton(view,"Imported Zones",132,function()
         view.showImported=not view.showImported
         RefreshOrder(view)
     end)
-    view.imported:SetPoint("TOPRIGHT",view,"TOPRIGHT",-177,0)
+    view.imported:SetPoint("TOPRIGHT",view,"TOPRIGHT",0,0)
     view.imported:SetHeight(23)
+    ApplyColumnLayout(view,false)
     view:EnableMouseWheel(true)
     view:SetScript("OnMouseWheel",function(_,delta) ChangePage(view,delta<0 and 1 or -1) end)
     frame.zoneView=view
@@ -239,19 +286,24 @@ function PCS.RenderZoneTime(frame)
     local filter=view.filterKey
     local rows,names,counts={}, {}, {}
     local largest,recorded,recovered=0,0,0
+    local hasEstimates=data.applied==true and (data.estimated or 0)>0
     for _,row in ipairs(data.rows) do
         if filter=="all" or row.kind==filter then
             rows[#rows+1]=row
             counts[row.name]=(counts[row.name] or 0)+1
             largest=math.max(largest,row.total)
             recorded=recorded+row.recorded;recovered=recovered+row.recovered
+            if (row.estimated or 0)>0 then hasEstimates=true end
         end
     end
+    view.hasEstimates=hasEstimates
+    ApplyColumnLayout(view,hasEstimates)
     for _,row in ipairs(rows) do
         names[row]=row.name..(counts[row.name]>1 and (" ("..kindLabels[row.kind]..")") or "")..
             (row.inferred>0 and " ~" or "")
     end
     local sortKey,descending=PCS.GetLocationSort(filter)
+    if sortKey=="estimated" and not hasEstimates then sortKey,descending="total",true end
     table.sort(rows,function(a,b)
         local av,bv=a[sortKey],b[sortKey]
         if sortKey=="name" then av,bv=av:lower(),bv:lower() end
@@ -274,18 +326,14 @@ function PCS.RenderZoneTime(frame)
     if recovered>0 then summary=summary.."   |   Recovered: "..PCS.FormatPlayedTime(recovered) end
     if data.pending then summary=summary.."   |   Waiting for /played to recover earlier instance time" end
     local worldView=filter=="all" or filter=="world"
-    if worldView then
-        if data.applied then summary=summary.."   |   Estimated: "..PCS.FormatPlayedTime(data.estimated)
-        elseif data.earlier and data.earlier>0 then
-            summary=summary.."   |   Earlier time not assigned: "..PCS.FormatPlayedTime(data.earlier)
-        elseif data.earlier==nil and not data.pending then summary=summary.."   |   Waiting for /played to check earlier time" end
+    if worldView and hasEstimates and (data.estimated or 0)>0 then
+        summary=summary.."   |   Estimated: "..PCS.FormatPlayedTime(data.estimated)
     end
     put(view.summary,summary)
     put(view.current,view.showImported and "Imported snapshot" or (data.current and ("Current location: "..data.current) or "Current location unavailable")..
         (data.unresolved and data.unresolved>=1 and ("   |   Unidentified time since tracking: "..PCS.FormatPlayedTime(data.unresolved)) or "")..
         (data.unanchored and "   |   Some older instance spans could not be dated" or ""))
-    put(view.estimate.label,data.applied and "Remove Earlier Estimate" or "Apply Earlier Estimate")
-    view.estimate:SetShown(not view.showImported and worldView and not data.pending and data.earlier~=nil and data.earlier>0)
+    view.estimate:Hide()
     local count=#rows
     local lastPage=math.max(0,math.floor((count-1)/PAGE))
     view.page=math.min(view.page,lastPage)

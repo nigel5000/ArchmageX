@@ -1,5 +1,5 @@
 local _, PCS = ...
-PCS.version = "0.6.82"
+PCS.version = "0.6.83"
 PCS.widthMin, PCS.widthMax, PCS.widthStep, PCS.widthDefault = 320, 800, 10, 360
 PCS.liveScaleRange = {0.5, 2, 0.05}
 PCS.defaultOrder = {"hit", "spellhit", "crit", "spellcrit", "spellsCast", "largest", "smallest", "kills", "deaths",

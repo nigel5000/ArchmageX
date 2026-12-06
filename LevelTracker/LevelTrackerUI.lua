@@ -81,15 +81,6 @@ local function HighlightMode(frame,mode)
             ShowSlider(frame.endgameSlider,timeline)
         end
     end
-    if frame.previewButton then
-        frame.previewButton:SetShown(CanPreview())
-        local preview=PreviewEnabled()
-        if frame.previewActive~=preview then
-            frame.previewActive=preview
-            PCS.PutUI(frame.previewButton.label,preview and "Exit Preview" or "Preview Endgame")
-            Highlight(frame.previewButton,preview)
-        end
-    end
     local zoom=PCS.db.levelTrackerZoom
     if frame.zoomActive~=zoom then
         frame.zoomActive=zoom;Highlight(frame.zoomButton,zoom)
@@ -155,13 +146,20 @@ local function RefreshBoth(frame)
     PCS.RefreshHistory();PCS.RefreshLevelTrackerPopout()
 end
 
-local function ToggleEndgamePreview(frame)
-    if not CanPreview() then return end
-    local enabled=not PreviewEnabled()
-    PCS.levelEndgamePreview=enabled or nil
-    frame.previewTimeline=enabled or nil
-    if not enabled and PCS.levelTrackerPopout then PCS.levelTrackerPopout.previewTimeline=nil end
-    RefreshBoth(frame)
+function PCS.SetEndgamePreview(enabled)
+    if not CanPreview() then return false,"already at level cap" end
+    local target=enabled
+    if target==nil then target=not PreviewEnabled() else target=target==true end
+    PCS.levelEndgamePreview=target or nil
+    if target and (not PCS.historyWindow or not PCS.historyWindow:IsShown() or PCS.historyWindow.tab~="trip") then
+        PCS.OpenHistory("trip")
+    end
+    local dashboard=PCS.historyWindow
+    local tracker=dashboard and dashboard.levelTracker
+    if tracker then tracker.previewTimeline=target or nil end
+    if not target and PCS.levelTrackerPopout then PCS.levelTrackerPopout.previewTimeline=nil end
+    RefreshBoth(tracker)
+    return true,target
 end
 
 local function ToggleZoom()
@@ -420,9 +418,8 @@ local function CreateDashboardTracker(parent)
     frame.milestoneToggle=MilestonesButton(frame,164,-43,80)
     CreateChartOptions(frame)
     frame.latestGraph=Button(frame,"Latest XP Graph",354,-43,98,20,function() PCS.OpenLatestLevelGraph() end)
-    frame.previewButton=Button(frame,"Preview Endgame",454,-43,109,20,function() ToggleEndgamePreview(frame) end)
-    frame.zoomButton=Button(frame,"Zoom",575,-43,52,20,ToggleZoom)
-    frame.liveTimeline=Button(frame,"Go Live",575,-43,52,20,function() PCS.FollowEndgameTimeline(frame.plot) end)
+    frame.zoomButton=Button(frame,"Zoom",460,-43,52,20,ToggleZoom)
+    frame.liveTimeline=Button(frame,"Go Live",460,-43,52,20,function() PCS.FollowEndgameTimeline(frame.plot) end)
     frame.goalTitle=Label(frame,"LEVEL 60",10,goalX,-29,258,muted,"RIGHT")
     frame.goal=Label(frame,"--",18,goalX,-43,258,forecast,"RIGHT")
     frame.goalNote=Label(frame,"",10,goalX+31,-69,227,muted,"RIGHT")
