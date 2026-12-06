@@ -1,5 +1,5 @@
 local addon, M = ...
-M.version = "0.1.8"
+M.version = "0.1.9"
 
 local MAX_ENTRIES, MAX_MESSAGE, MAX_STACK = 20, 768, 2200
 local db, activeHandler

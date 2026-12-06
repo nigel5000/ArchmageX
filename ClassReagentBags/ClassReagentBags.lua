@@ -247,8 +247,8 @@ events:SetScript("OnEvent", function(_, event, name)
         local hub = ArchmageX
         if hub and hub.Register then
             hub:Register(addon, {
-                title = "Class Reagents", version = "0.1.5", experimental = true,
-                icon = "Interface\\Icons\\INV_Misc_Rune_06",
+                title = "Class Reagents", version = "0.1.6", experimental = true,
+                icon = "Interface\\AddOns\\ClassReagentBags\\Icon",
                 description = "Adds Class Reagents to Blizzard’s Assign to Bag menu.",
                 toggleLabel = "Reagent bag sorting",
                 isEnabled = IsEnabled,

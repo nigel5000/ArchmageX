@@ -44,7 +44,7 @@ local function PickColor(key)
         hasOpacity=false,swatchFunc=ApplyColor,cancelFunc=function() Command(key.." "..original) end})
 end
 local finisherOptions={
-    id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.1.10",
+    id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.1.11",
     description="Mark estimated damage on your target's health bar. Select up to two finishers. Clear all selections to switch the markers off.",
     options={
         Check("Eviscerate  ·  direct hit","eviscerate","eviscerate"),
@@ -61,7 +61,7 @@ local finisherOptions={
 }
 function M.OpenFinishers() ArchmageX:ShowModuleOptions(finisherOptions) end
 local spec={
-    title="Rogue Plate Points",version="0.1.10",alias="rpp",icon="Interface\\Icons\\Ability_Rogue_Eviscerate",
+    title="Rogue Plate Points",version="0.1.11",alias="rpp",icon="Interface\\AddOns\\RoguePlatePoints\\Icon",
     description="Combo points above your target's nameplate. Appearance changes apply immediately.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={

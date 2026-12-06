@@ -1,6 +1,6 @@
 local _,S=...
-S.version="0.1.15"
-S.icon="Interface\\Icons\\INV_Misc_Gear_01"
+S.version="0.1.16"
+S.icon="Interface\\AddOns\\SettingsSync\\Icon"
 function S.Public(v)return not (issecretvalue and issecretvalue(v))end
 function S.Table(v)return S.Public(v) and type(v)=="table"end
 function S.Number(v)return S.Public(v) and type(v)=="number" and v==v and v>-math.huge and v<math.huge end

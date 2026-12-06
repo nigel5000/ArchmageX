@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="DoubleTargetFrame",version="0.3.11",alias="dtf",experimental=true,icon="Interface\\Icons\\Ability_Warrior_DefensiveStance",
+    title="DoubleTargetFrame",version="0.3.12",alias="dtf",experimental=true,icon="Interface\\AddOns\\DoubleTargetFrame\\Icon",
     description="Combined player and target frames, resources, auras, casting and bar feedback.",
     toggleLabel="Display",isEnabled=function() return Read("enabled") end,
     setEnabled=function(v) M.Command(v and "show" or "hide") end,

@@ -2,11 +2,11 @@
 ## Title: ArchmageX |cffff454c[Core: Error Collector]|r
 ## Notes: Captures Lua errors and blocked addon actions for copyable diagnostic reports.
 ## Author: nigel5000
-## Version: 0.1.8
+## Version: 0.1.9
 ## X-Curse-Project-ID: 1856720
 ## Category: ArchmageX Suite
 ## Group: ArchmageX
-## IconTexture: Interface\Icons\INV_Misc_Note_01
+## IconTexture: Interface\AddOns\ErrorCollector\Icon
 ## SavedVariables: ErrorCollectorDB
 ## X-ArchmageX-Module: true
 ## X-ArchmageX-Core: true

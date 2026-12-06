@@ -2,11 +2,11 @@
 ## Title: ArchmageX |cff4da6ff[Reagent Caddy]|r
 ## Notes: Restock class reagents to your bag targets at merchants.
 ## Author: nigel5000
-## Version: 0.1.8
+## Version: 0.1.9
 ## X-Curse-Project-ID: 1856720
 ## Category: ArchmageX Suite
 ## Group: ArchmageX
-## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## IconTexture: Interface\AddOns\ReagentCaddy\Icon
 ## SavedVariables: ReagentCaddyDB
 ## OptionalDeps: ArchmageX
 ## X-ArchmageX-Module: true

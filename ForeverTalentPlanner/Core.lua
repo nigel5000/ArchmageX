@@ -1,6 +1,6 @@
 local _, P = ...
 _G.ForeverTalentPlanner=P
-P.version="0.2.11"
+P.version="0.2.12"
 P.POINT_CAP=51
 P.SIDEBAR_WIDTH=224
 

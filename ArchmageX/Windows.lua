@@ -1223,7 +1223,13 @@ function N:RefreshList()
         row:SetPoint("TOPLEFT", bay, "TOPLEFT", x, y)
 
         row.name:SetText(module.title)
-        row.icon:SetTexture(module.icon or "Interface\\Icons\\INV_Misc_Gear_01")
+        local iconTex = module.icon or "Interface\\Icons\\INV_Misc_Gear_01"
+        row.icon:SetTexture(iconTex)
+        if type(iconTex) == "string" and iconTex:sub(1, 17) == "Interface\\AddOns\\" then
+            row.icon:SetTexCoord(0.03, 0.97, 0.03, 0.97)
+        else
+            row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
 
         local isCore = module.core == true
         local hasOpen = type(module.open) == "function"

@@ -4,11 +4,11 @@
 ## Group: ArchmageX
 ## Notes: A compact bar showing your total remaining damage absorbs.
 ## Author: nigel5000
-## Version: 0.1.9
+## Version: 0.1.10
 ## X-Curse-Project-ID: 1856720
 ## OptionalDeps: ArchmageX
 ## SavedVariables: ShieldBarDB
-## IconTexture: Interface\Icons\Spell_Ice_Lament
+## IconTexture: Interface\AddOns\ShieldBar\Icon
 ## X-ArchmageX-Module: true
 
 ManaMeter.lua

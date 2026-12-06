@@ -566,7 +566,7 @@ local function Debug()
     local plater = Accessible(plate) and plate.unitFrame or nil
     local onScreen = Accessible(plater) and Public(plater.PlaterOnScreen) and plater.PlaterOnScreen or nil
     local hbShown = Accessible(plater) and Accessible(plater.healthBar) and Read(plater.healthBar.IsShown, plater.healthBar) or nil
-    Say("v0.1.10; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.1.11; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Rogue=" .. tostring(isRogue) .. "; enabled=" .. tostring(db.enabled) ..
         "; enemy nameplates=" .. tostring(Read(C_CVar and C_CVar.GetCVar, "nameplateShowEnemies")) ..
         "; target plate=" .. tostring(plate ~= nil) .. "; Plater=" .. tostring(Plater ~= nil) .. ".")

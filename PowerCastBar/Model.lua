@@ -1,6 +1,6 @@
 local _, M = ...
-M.version = "0.1.62"
-M.icon = "Interface\\Icons\\INV_Staff_13"
+M.version = "0.1.63"
+M.icon = "Interface\\AddOns\\PowerCastBar\\Icon"
 M.defaults = {
     enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, spellColor = false, latency = true,
     width = 360, height = 28, budgetWidth = 283, budgetHeight = 5, edgePadding = 4, buffSize = 28,

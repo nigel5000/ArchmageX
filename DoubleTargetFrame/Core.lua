@@ -1,6 +1,6 @@
 local _, D = ...
 _G.DoubleTargetFrame = D
-D.version = "0.3.11"
+D.version = "0.3.12"
 D.defaults = {
     enabled = false, locked = false, topCenter = false, hideOriginal = false,
     width = 640, scale = 1, barHeight = 20, opacity = 0.65, auraSize = 20,

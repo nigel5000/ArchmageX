@@ -1,5 +1,5 @@
 local addon = ...
-local VERSION = "0.1.7"
+local VERSION = "0.1.8"
 local ICON_SIZE = 56
 local HEIGHT_ABOVE_NAMEPLATE = 8
 local unpack = unpack or table.unpack
@@ -272,7 +272,7 @@ local function RegisterWithArchmageX()
         title = "Sheep Timer",
         version = VERSION,
         alias = "sheep",
-        icon = 136071,
+        icon = "Interface\\AddOns\\SheepTimer\\Icon",
         description = "Show the Polymorph icon and countdown above enemy nameplates.",
         isEnabled = IsEnabled,
         setEnabled = SetEnabled,

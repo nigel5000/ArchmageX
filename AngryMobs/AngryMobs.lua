@@ -1,5 +1,5 @@
 local ADDON, A = ...
-A.version = "0.1.18"
+A.version = "0.1.19"
 local function PlayerInCombat()
     if A.Read(InCombatLockdown) == true then return true end
     return A.Read(UnitAffectingCombat, "player") == true
@@ -8,7 +8,7 @@ local function Register()
     if ArchmageX and type(ArchmageX.Register) == "function" then
         ArchmageX:Register(ADDON, {
             title = "AngryMobs", version = A.version, alias = "angrymobs",
-            icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
+            icon = "Interface\\AddOns\\AngryMobs\\Icon",
             description = "List accessible enemies engaged with you, your party or your raid.",
             open = function() A:SetShown(true) end,
             settings = function() A:ToggleOptions(true) end,

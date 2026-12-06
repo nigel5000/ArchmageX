@@ -1,6 +1,6 @@
 local _,A=...
-A.version="0.1.8"
-A.icon="Interface\\Icons\\INV_Chest_Plate02"
+A.version="0.1.9"
+A.icon="Interface\\AddOns\\BagUpgradeHighlight\\Icon"
 function A.Public(value) return not (issecretvalue and issecretvalue(value)) end
 function A.Number(value)
     return A.Public(value) and type(value)=="number" and value==value and value>-math.huge and value<math.huge

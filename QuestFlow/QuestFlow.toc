@@ -4,10 +4,10 @@
 ## Group: ArchmageX
 ## Notes: Automatically accepts and turns in quests with an adjustable interaction delay. Leaves multiple reward choices to you.
 ## Author: nigel5000
-## Version: 0.1.9
+## Version: 0.1.10
 ## X-Curse-Project-ID: 1856720
 ## SavedVariables: QuestFlowDB
-## IconTexture: Interface\GossipFrame\AvailableQuestIcon
+## IconTexture: Interface\AddOns\QuestFlow\Icon
 ## OptionalDeps: ArchmageX
 ## X-ArchmageX-Module: true
 

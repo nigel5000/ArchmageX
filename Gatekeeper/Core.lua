@@ -1,6 +1,6 @@
 local ADDON, G = ...
 G.title = "Gatekeeper"
-G.version = "0.1.4"
+G.version = "0.1.5"
 
 function G.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function G.Table(v) return G.Public(v) and type(v) == "table" end
@@ -473,7 +473,7 @@ local function RegisterHub()
         version = G.version,
         alias = "gk",
         core = true,
-        icon = "Interface\\Icons\\INV_Misc_Key_14",
+        icon = "Interface\\AddOns\\Gatekeeper\\Icon",
         description = "Track WoW Forever dungeon keys and raid attunements per character.",
         open = function() if G.ShowWindow then G.ShowWindow() end end,
         settings = function() if G.ToggleWindow then G.ToggleWindow() end end,

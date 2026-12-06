@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Mouse Tooltip",version="0.2.10",alias="mtt",icon="Interface\\Icons\\INV_Misc_Note_01",
+    title="Mouse Tooltip",version="0.2.11",alias="mtt",icon="Interface\\AddOns\\MouseTooltip\\Icon",
     description="Cursor tooltips, a shared fixed location for combat and hover leave, and adjustable dismissal timing.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={

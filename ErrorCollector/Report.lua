@@ -425,7 +425,7 @@ local function Register()
         version = M.version,
         alias = "errors",
         core = true,
-        icon = "Interface\\Icons\\INV_Misc_Note_01",
+        icon = "Interface\\AddOns\\ErrorCollector\\Icon",
         description = "Capture Lua errors and blocked addon actions with quiet chat notices. Open to copy a report or toggle chat notices. Use /amxerrors on or off to change capture.",
         open = Open,
         settings = Open,

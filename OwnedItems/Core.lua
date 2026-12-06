@@ -1,5 +1,5 @@
 local NAME, O = ...
-O.name, O.version = NAME, "0.9.14"
+O.name, O.version = NAME, "0.9.15"
 O.MAX_MONEY=1000000000000
 O.MAX_MONEY_TOTAL=1000000000000000
 O.generation, O.cache = 0, {}

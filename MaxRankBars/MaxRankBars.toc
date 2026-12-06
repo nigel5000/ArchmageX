@@ -4,9 +4,9 @@
 ## Group: ArchmageX
 ## Notes: Upgrades spell ranks and optionally places newly learned spells in empty action-bar slots.
 ## Author: nigel5000
-## Version: 0.1.7
+## Version: 0.1.8
 ## X-Curse-Project-ID: 1856720
-## IconTexture: Interface\Icons\INV_Misc_Book_09
+## IconTexture: Interface\AddOns\MaxRankBars\Icon
 ## SavedVariables: MaxRankBarsDB
 ## OptionalDeps: ArchmageX
 ## X-ArchmageX-Module: true

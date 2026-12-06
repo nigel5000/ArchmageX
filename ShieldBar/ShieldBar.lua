@@ -1,6 +1,6 @@
 local ADDON, S = ...
-S.version = "0.1.9"
-local ICON = "Interface\\Icons\\Spell_Ice_Lament"
+S.version = "0.1.10"
+local ICON = "Interface\\AddOns\\ShieldBar\\Icon"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local DEFAULT_X, DEFAULT_Y = 0, -113
 local unpack = unpack or table.unpack

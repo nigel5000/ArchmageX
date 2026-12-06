@@ -326,7 +326,7 @@ LevelTracker={
 }
 local function Register()
     if ArchmageX and type(ArchmageX.Register)=="function" then
-        ArchmageX:Register(ADDON,{title="Level Tracker",alias="lt",core=true,version=PCS.version,icon="Interface\\Icons\\INV_Misc_Map_01",
+        ArchmageX:Register(ADDON,{title="Level Tracker",alias="lt",core=true,version=PCS.version,icon="Interface\\AddOns\\LevelTracker\\Icon",
             description="Leveling progress, Endgame, time by zone, popout, and Journey Replay.",
             open=function() PCS.OpenHistory("trip") end,settings=function() PCS.OpenHistory("trip") end,
             toggleLabel="Live popout",

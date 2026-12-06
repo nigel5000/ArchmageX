@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Owned Items",version="0.9.14",alias="oi",icon="Interface\\Icons\\INV_Misc_Bag_08",
+    title="Owned Items",version="0.9.15",alias="oi",icon="Interface\\AddOns\\OwnedItems\\Icon",
     description="Cross-character inventories, tooltip totals, quest requirements and searchable item lists.",
     toggleLabel="Tooltip Totals",isEnabled=function() return Read("enabled") end,
     setEnabled=function(v) Command(v and "on" or "off") end,

@@ -1,5 +1,5 @@
 local _,PCS=...
-PCS.version="1.0.45"
+PCS.version="1.0.46"
 function PCS.Public(value)
     return not (issecretvalue and issecretvalue(value))
 end

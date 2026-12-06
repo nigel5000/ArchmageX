@@ -1,5 +1,5 @@
 local NAME,Q=...
-Q.name,Q.version,Q.title=NAME,"0.1.9","InstantQuestFlow"
+Q.name,Q.version,Q.title=NAME,"0.1.10","InstantQuestFlow"
 local frame=CreateFrame("Frame")
 local ready,session,pending=false,nil,nil
 local leftShiftHeld=false

@@ -1,6 +1,6 @@
 local ADDON,S=...
-S.version="0.1.5"
-S.icon="Interface\\Icons\\Achievement_Level_10"
+S.version="0.1.6"
+S.icon="Interface\\AddOns\\LevelUpScreenshot\\Icon"
 local events=CreateFrame("Frame")
 local ready,lastLevel,pending
 

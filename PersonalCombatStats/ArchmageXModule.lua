@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Personal Stats",version=M.version,alias="pcs",core=true,icon="Interface\\Icons\\Ability_Warrior_VictoryRush",
+    title="Personal Stats",version=M.version,alias="pcs",core=true,icon="Interface\\AddOns\\PersonalCombatStats\\Icon",
     description="Open the dashboard for cumulative and by-level combat stats, reset history, and the optional live tracker.",
     open=function() M.OpenHistory() end,settings=function() M.OpenHistory("settings") end,
     toggleLabel="Live tracker window",

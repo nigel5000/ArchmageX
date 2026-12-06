@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Max Rank Bars",version="0.1.7",alias="mrb",icon="Interface\\Icons\\INV_Misc_Book_09",
+    title="Max Rank Bars",version="0.1.8",alias="mrb",icon="Interface\\AddOns\\MaxRankBars\\Icon",
     description="Upgrade spell ranks and optionally place newly learned spells in empty action-bar slots.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     toggleLabel="Rank Upgrades",

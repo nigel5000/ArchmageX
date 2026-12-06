@@ -3,8 +3,8 @@ local function Enabled() return not M.db or M.db.enabled end
 local function Register()
     if not ArchmageX or type(ArchmageX.Register) ~= "function" then return end
     ArchmageX:Register(ADDON, {
-        title = "Macro Icon Search", version = "0.1.4", alias = "mis",
-        icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
+        title = "Macro Icon Search", version = "0.1.5", alias = "mis",
+        icon = "Interface\\AddOns\\MacroIconSearch\\Icon",
         description = "Search macro and equipment-set icons by spell or item name.",
         open = M.Open, isEnabled = Enabled, setEnabled = M.SetEnabled,
         options = {

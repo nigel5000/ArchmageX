@@ -4,9 +4,9 @@
 ## Group: ArchmageX
 ## Notes: Track WoW Forever dungeon keys and raid attunements with live per-character quest and inventory detection.
 ## Author: nigel5000
-## Version: 0.1.4
+## Version: 0.1.5
 ## X-Curse-Project-ID: 1856720
-## IconTexture: Interface\Icons\INV_Misc_Key_14
+## IconTexture: Interface\AddOns\Gatekeeper\Icon
 ## SavedVariablesPerCharacter: GatekeeperDB
 ## X-ArchmageX-Module: true
 ## X-ArchmageX-Core: true

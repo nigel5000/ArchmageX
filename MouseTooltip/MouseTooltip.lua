@@ -778,7 +778,7 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.10; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.11; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("enabled=" .. tostring(db.enabled) .. "; x=" .. db.x .. "; y=" .. db.y ..
         "; edge=" .. db.edge .. "; margin=" .. db.margin .. "; status=" .. status .. ".")
     Say("fixed in combat=" .. tostring(db.combat) .. "; park on leave=" .. tostring(db.park) .. "; fixedx=" .. db.combatx ..

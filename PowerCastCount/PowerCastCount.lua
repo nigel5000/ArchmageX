@@ -523,7 +523,7 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.7; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.8; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Buttons=" .. discovered .. "; enabled=" .. tostring(db.enabled) ..
         "; size=" .. db.size .. "; x=" .. db.x .. "; y=" .. db.y .. "; color=" .. db.color ..
         "; fractional=" .. tostring(db.fractional) .. "; format=" .. db.format ..

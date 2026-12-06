@@ -86,8 +86,8 @@ end
 local function RegisterHub()
     if not db or not ArchmageX or type(ArchmageX.Register) ~= "function" or hub == ArchmageX then return end
     if ArchmageX:Register(addon, {
-        title = "Bag Auto Sort", version = "0.1.3", alias = "bas",
-        icon = "Interface\\Icons\\INV_Misc_Bag_08",
+        title = "Bag Auto Sort", version = "0.1.4", alias = "bas",
+        icon = "Interface\\AddOns\\BagAutoSort\\Icon",
         description = "Use Blizzard's bag sort when you open your bags.",
         options = {{kind = "check", label = "Sort Bags on Open", get = IsEnabled, set = SetEnabled}},
         toggleLabel = "Sort Bags on Open", isEnabled = IsEnabled, setEnabled = SetEnabled,

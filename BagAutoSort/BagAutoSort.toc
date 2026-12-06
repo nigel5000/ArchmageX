@@ -4,10 +4,10 @@
 ## Group: ArchmageX
 ## Notes: Automatically uses Blizzard's bag sorting when your bags open.
 ## Author: nigel5000
-## Version: 0.1.3
+## Version: 0.1.4
 ## X-Curse-Project-ID: 1856720
 ## SavedVariables: BagAutoSortDB
-## IconTexture: Interface\Icons\INV_Misc_Bag_08
+## IconTexture: Interface\AddOns\BagAutoSort\Icon
 ## OptionalDeps: ArchmageX
 ## X-ArchmageX-Module: true
 

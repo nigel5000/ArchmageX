@@ -1,7 +1,7 @@
 -- Max Rank Bars 0.1.2 for WoW: Forever 1.60.1.
 -- Rank upgrades and optional learned-spell placement share cursor safety.
 local ADDON_NAME = ...
-local VERSION = "0.1.7"
+local VERSION = "0.1.8"
 local SLOT_LIMIT = 180 -- Player pages 1-15, including stance and extra bars.
 local placementBars = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight",
     "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }

@@ -1,5 +1,5 @@
 local _, TCS = ...
-TCS.version = "0.4.12"
+TCS.version = "0.4.13"
 local ICON = "Interface\\Icons\\"
 local unpack = unpack or table.unpack
 local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"

@@ -4,9 +4,9 @@
 ## Group: ArchmageX
 ## Notes: Personal Stats dashboard, 323 categorized stats, optional live tracker and permanent cumulative/session/level records.
 ## Author: nigel5000
-## Version: 0.6.83
+## Version: 0.6.84
 ## X-Curse-Project-ID: 1856720
-## IconTexture: Interface\Icons\Ability_Warrior_VictoryRush
+## IconTexture: Interface\AddOns\PersonalCombatStats\Icon
 ## SavedVariablesPerCharacter: PersonalCombatStatsDB
 ## X-ArchmageX-Module: true
 ## X-ArchmageX-Core: true

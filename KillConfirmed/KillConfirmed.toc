@@ -4,9 +4,9 @@
 ## Group: ArchmageX
 ## Notes: Show damage thresholds for up to two learned class spells on the target frame and enemy nameplate.
 ## Author: nigel5000
-## Version: 0.2.18
+## Version: 0.2.19
 ## X-Curse-Project-ID: 1856720
-## IconTexture: Interface\Icons\Ability_Warrior_BloodFrenzy
+## IconTexture: Interface\AddOns\KillConfirmed\Icon
 ## SavedVariables: KillConfirmedDB
 ## OptionalDeps: ArchmageX
 ## X-ArchmageX-Module: true

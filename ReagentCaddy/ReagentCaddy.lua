@@ -1,5 +1,5 @@
 local addon,C=...
-C.version="0.1.8"
+C.version="0.1.9"
 local popup="ARCHMAGEX_REAGENT_CADDY"
 local session, offered, order, button, progress
 local function Say(text)
@@ -323,7 +323,7 @@ end
 local function Register()
     if C.UI and C.UI.SyncTheme then C.UI.SyncTheme() end
     if not C.db or not ArchmageX or type(ArchmageX.Register)~="function" then return end
-    ArchmageX:Register(addon,{title="Reagent Caddy",version=C.version,alias="caddy",icon="Interface\\Icons\\INV_Misc_Bag_10",
+    ArchmageX:Register(addon,{title="Reagent Caddy",version=C.version,alias="caddy",icon="Interface\\AddOns\\ReagentCaddy\\Icon",
         description="Top up your class reagents to the bag targets you choose.",settings=C.OpenSettings,
         toggleLabel="Vendor restock offers",
         isEnabled=function() return C.db and C.db.prompt==true or false end,

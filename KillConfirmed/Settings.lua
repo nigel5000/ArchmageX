@@ -517,7 +517,7 @@ end
 local function Register()
     if not ArchmageX or type(ArchmageX.Register)~="function" then return end
     ArchmageX:Register(ADDON,{
-        title=K.title, version=K.version, alias="kc", icon="Interface\\Icons\\Ability_Warrior_BloodFrenzy",
+        title=K.title, version=K.version, alias="kc", icon="Interface\\AddOns\\KillConfirmed\\Icon",
         description="Mark estimated spell damage on your target's health bar.",
         settings=K.OpenSettings,open=K.OpenSettings,
         isEnabled=function() return K.db and K.db.enabled end,

@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [1.0.12] - 2026-12-06
+
+### Custom ArchmageX Module Icon Pack (All 27 Addons)
+- Added bespoke `256×256` custom icons (`Icon.tga`) for all **26** ArchmageX modules matching the main **ArchmageX** emblem's forged carbon-steel, Roadster crimson, and arcane violet visual identity.
+- Wired every module's custom icon across WoW's AddOns list (`## IconTexture:`), `/amx` hub cards, and standalone minimap buttons (**Owned Items**, **Personal Stats**, and **InstantQuestFlow**).
+- Updated `/amx` hub card icon framing (`Windows.lua`) to preserve the beveled metallic border on custom suite icons while keeping standard cropping for stock Blizzard icons.
+
 ## [1.0.11] - 2026-12-06
 
 ### Level Tracker (`1.0.45`) & Personal Stats (`0.6.83`)

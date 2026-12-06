@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Power Cast Count",version="0.2.7",alias="pcc",icon="Interface\\Icons\\Ability_Mage_ArcaneBarrage",
+    title="Power Cast Count",version="0.2.8",alias="pcc",icon="Interface\\AddOns\\PowerCastCount\\Icon",
     description="Available casts on action buttons, including resource progress and reagent limits.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={

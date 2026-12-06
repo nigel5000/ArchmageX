@@ -1,5 +1,5 @@
 local addon, M = ...
-local version = "0.1.15"
+local version = "0.1.16"
 local db, hooked, itemHooked, registered
 local itemShiftState=setmetatable({}, {__mode="k"})
 local lastPower = {}
@@ -209,7 +209,7 @@ local function Setup()
     if not registered and ArchmageX and type(ArchmageX.Register) == "function" then
         registered = ArchmageX:Register(addon, {
             title = "Spell Power Tooltip", version = version, alias = "spt",
-            icon = "Interface\\Icons\\Spell_Arcane_Arcane01",
+            icon = "Interface\\AddOns\\SpellPowerTooltip\\Icon",
             description = "Show spell coefficients and class-relevant gear changes to spell, melee and ranged stats.",
             toggleLabel = "Tooltip additions",
             isEnabled = function() return db and (db.enabled == true or db.itemsEnabled == true) or false end,

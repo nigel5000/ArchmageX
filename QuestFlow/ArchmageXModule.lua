@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title=M.title,version=M.version,alias="qf",icon="Interface\\GossipFrame\\AvailableQuestIcon",
+    title=M.title,version=M.version,alias="qf",icon="Interface\\AddOns\\QuestFlow\\Icon",
     description="Automatically accept and turn in quests. Multiple reward choices always stay manual.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) M.SetEnabled(v) end,
     suppressMinimap=function() if M.minimapButton then M.minimapButton:Hide() end end,
