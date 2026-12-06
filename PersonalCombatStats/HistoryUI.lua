@@ -350,7 +350,7 @@ local function CreateHistory()
             PCS.history.window={point=point,relativePoint=relativePoint,x=x,y=y}
         end
     end)
-    frame.title=Text(frame,"PERSONAL STATS",14.5,inset+8,-13,180,20)
+    frame.title=Text(frame,"PERSONAL STATS",14.5,inset+30,-13,180,20)
     local pill=CreateFrame("Frame",nil,frame);pill:SetSize(56,18);pill:SetPoint("LEFT",frame.title,"RIGHT",-20,0)
     pill.bg=UI.Fill(pill,"BACKGROUND",C.accentPill);pill.bg:SetAllPoints(pill)
     pill.border=UI.Border(pill,C.accentDim,1,"BORDER",0)

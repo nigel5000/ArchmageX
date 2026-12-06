@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [1.0.13] - 2026-12-06
+
+### Larger Hub Icons & Window Header Branding
+- Enlarged the `/amx` hub header bar (`62px`) and main **ArchmageX** emblem (`46×46`), shifting the title and subtitle cleanly to the right.
+- Enlarged all module card icons in `/amx` to `38×38` (`52px` card height) with adjusted left-aligned text spacing so every custom icon stands out clearly.
+- Added each module's matching custom icon to the header bar of `/amx`'s shared module options dialog as well as every standalone addon window and settings panel across the suite (**Level Tracker**, **Journey Replay**, **Personal Stats**, **Power Cast Bar**, **Gatekeeper**, **Error Collector**, **Owned Items**, **AngryMobs**, **Bag Upgrade Highlight**, **DoubleTargetFrame**, **Forever Talent Planner**, **KillConfirmed**, **Reagent Caddy**, and **Target Combat Stats**).
+
 ## [1.0.12] - 2026-12-06
 
 ### Custom ArchmageX Module Icon Pack (All 27 Addons)

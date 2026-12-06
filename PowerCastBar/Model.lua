@@ -1,5 +1,5 @@
 local _, M = ...
-M.version = "0.1.63"
+M.version = "0.1.64"
 M.icon = "Interface\\AddOns\\PowerCastBar\\Icon"
 M.defaults = {
     enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, spellColor = false, latency = true,

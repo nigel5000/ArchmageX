@@ -1,6 +1,6 @@
 local ADDON, G = ...
 G.title = "Gatekeeper"
-G.version = "0.1.5"
+G.version = "0.1.6"
 
 function G.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function G.Table(v) return G.Public(v) and type(v) == "table" end

@@ -784,14 +784,14 @@ end
 
 local function CreateLauncher()
     local width, height = ViewportSize(PREF_W, PREF_H, 480, 340)
-    local frame = Panel("ArchmageXLauncher", "ARCHMAGEX", width, height, 48, 38)
+    local frame = Panel("ArchmageXLauncher", "ARCHMAGEX", width, height, 62, 38)
     N.window = frame
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", UIParent, "CENTER", N.db.x, N.db.y)
 
     local logoSocket = CreateFrame("Frame", nil, frame.header)
-    logoSocket:SetSize(30, 30)
-    logoSocket:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 12, -9)
+    logoSocket:SetSize(46, 46)
+    logoSocket:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 12, -8)
     logoSocket.bg = Fill(logoSocket, "BACKGROUND", C.black)
     logoSocket.bg:SetAllPoints()
     logoSocket.border = Border(logoSocket, C.accentDim, 1, "BORDER", 0)
@@ -799,13 +799,13 @@ local function CreateLauncher()
     logo:SetPoint("TOPLEFT", logoSocket, "TOPLEFT", 1, -1)
     logo:SetPoint("BOTTOMRIGHT", logoSocket, "BOTTOMRIGHT", -1, 1)
     logo:SetTexture("Interface\\AddOns\\ArchmageX\\Logo")
-    logo:SetTexCoord(0.04, 0.96, 0.04, 0.96)
+    logo:SetTexCoord(0.03, 0.97, 0.03, 0.97)
     OnTheme(function() logoSocket.border:SetColor(C.accentDim) end)
     frame.logoSocket = logoSocket
     frame.logo = logo
 
     frame.title:ClearAllPoints()
-    frame.title:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 48, -8)
+    frame.title:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 68, -12)
 
     frame.versionBadge = Badge(frame.header, "accentBright", "accentPill", "accentEdge", 9.5, 6, 17)
     frame.versionBadge:SetLabel("v" .. N.version)
@@ -816,8 +816,8 @@ local function CreateLauncher()
     frame.countBadge:SetLabel("0 MODULES")
 
     frame.subtitle = Font(frame.header, 9.5, C.muted)
-    frame.subtitle:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 48, -30)
-    frame.subtitle:SetPoint("TOPRIGHT", frame.header, "TOPRIGHT", -14, -30)
+    frame.subtitle:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 68, -36)
+    frame.subtitle:SetPoint("TOPRIGHT", frame.header, "TOPRIGHT", -14, -36)
     frame.subtitle:SetHeight(14)
     frame.subtitle:SetWordWrap(false)
 
@@ -1039,10 +1039,10 @@ local function CreateRow(frame)
     row.statusBar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 1, 1)
     row.statusBar:SetWidth(3)
 
-    -- Framed native WoW icon socket (26x26 for crisp 4-column bay proportions).
+    -- Framed module icon socket (38x38 for bold, legible suite icons).
     local socket = CreateFrame("Frame", nil, row)
-    socket:SetSize(26, 26)
-    socket:SetPoint("LEFT", row, "LEFT", 9, 0)
+    socket:SetSize(38, 38)
+    socket:SetPoint("LEFT", row, "LEFT", 7, 0)
     socket.bg = Fill(socket, "BACKGROUND", C.black)
     socket.bg:SetAllPoints()
     socket.border = Border(socket, C.border, 1, "BORDER", 0)
@@ -1132,12 +1132,12 @@ local function CreateRow(frame)
 
     -- Top tier: addon title; bottom tier: version + concise live status.
     row.name = Font(row, 10.5, C.text)
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -6)
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 52, -7)
     row.name:SetSize(140, 16)
     row.name:SetWordWrap(false)
 
     row.detail = Font(row, 9, C.muted)
-    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -28)
+    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 52, -30)
     row.detail:SetSize(148, 14)
     row.detail:SetWordWrap(false)
 
@@ -1199,9 +1199,9 @@ function N:RefreshList()
     local coreCols = contentW >= 920 and 5 or (contentW >= 540 and 3 or 1)
     local bayPadX, bayPadTop, bayPadBot = 6, 6, 6
     local bayHdrH, hdrGap = 20, 5
-    local coreGapX, cardGapX, cardGapY, coreCardH, cardH = 6, 8, 5, 49, 50
+    local coreGapX, cardGapX, cardGapY, coreCardH, cardH = 6, 8, 5, 52, 52
     local bayGapY, splitGap = 8, 10
-    local topY = 60
+    local topY = 74
 
     frame.coreCols = coreCols
     frame.visibleBays = {}
@@ -1260,7 +1260,7 @@ function N:RefreshList()
         local isExperimental = (not isCore) and module.experimental == true
         local expW = 0
         if isExperimental then
-            row.expBadge:SetLabel(cardW >= 230 and "EXPERIMENTAL" or "EXP")
+            row.expBadge:SetLabel(cardW >= 242 and "EXPERIMENTAL" or "EXP")
             row.expBadge:ClearAllPoints()
             row.expBadge:SetPoint("RIGHT", hasOpen and row.open or row.settings, "LEFT", -5, 0)
             row.expBadge:Show()
@@ -1271,8 +1271,8 @@ function N:RefreshList()
         local badgeW = isCore and (N.Read(row.coreBadge.GetWidth, row.coreBadge) or 36) or 0
         local nameRight = isCore and (6 + badgeW + 4) or (hasToggle and (7 + 40 + 6) or 8)
         local detailRight = 7 + 14 + (hasOpen and (4 + 14) or 0) + expW + 6
-        row.name:SetWidth(math.max(92, cardW - 42 - nameRight))
-        row.detail:SetWidth(math.max(58, cardW - 42 - detailRight))
+        row.name:SetWidth(math.max(92, cardW - 52 - nameRight))
+        row.detail:SetWidth(math.max(58, cardW - 52 - detailRight))
         row.detail:SetText(detail)
         row.statusBar:SetColorTexture(unpack(statusColor))
         row:Show()
@@ -1726,9 +1726,23 @@ function N:ShowModuleOptions(module)
         local frame = Panel("ArchmageXModuleOptions", "ArchmageX", width, height, 42, 36)
         self.settingsWindow = frame
 
+        local modSocket = CreateFrame("Frame", nil, frame.header)
+        modSocket:SetSize(28, 28)
+        modSocket:SetPoint("LEFT", frame.header, "LEFT", 12, 0)
+        modSocket.bg = Fill(modSocket, "BACKGROUND", C.black)
+        modSocket.bg:SetAllPoints()
+        modSocket.border = Border(modSocket, C.accentDim, 1, "BORDER", 0)
+        local modIcon = modSocket:CreateTexture(nil, "ARTWORK")
+        modIcon:SetPoint("TOPLEFT", modSocket, "TOPLEFT", 1, -1)
+        modIcon:SetPoint("BOTTOMRIGHT", modSocket, "BOTTOMRIGHT", -1, 1)
+        modIcon:SetTexCoord(0.03, 0.97, 0.03, 0.97)
+        OnTheme(function() modSocket.border:SetColor(C.accentDim) end)
+        frame.moduleIconSocket = modSocket
+        frame.moduleIcon = modIcon
+
         frame.title:ClearAllPoints()
-        frame.title:SetPoint("LEFT", frame.header, "LEFT", 14, 0)
-        frame.title:SetSize(math.max(240, width - 160), 24)
+        frame.title:SetPoint("LEFT", frame.header, "LEFT", 48, 0)
+        frame.title:SetSize(math.max(220, width - 194), 24)
 
         frame.versionBadge = Badge(frame.header, "accentBright", "accentPill", "accentEdge", 9.5, 7, 19)
         frame.versionBadge:SetPoint("RIGHT", frame.close, "LEFT", -8, 0)
@@ -1776,7 +1790,7 @@ function N:ShowModuleOptions(module)
     local width, height = ViewportSize(PREF_W, PREF_H, 480, 340)
     if width ~= N.Read(frame.GetWidth, frame) or height ~= N.Read(frame.GetHeight, frame) then
         frame:SetSize(width, height)
-        frame.title:SetWidth(math.max(240, width - 160))
+        frame.title:SetWidth(math.max(220, width - 194))
     end
     local contentW = math.max(300, width - PAD_X * 2)
     local cols = contentW >= 720 and 2 or 1
@@ -1789,6 +1803,13 @@ function N:ShowModuleOptions(module)
     for _, control in ipairs(frame.controls) do control.row:Hide() end
     frame.controls = {}
     frame.module = module
+    local modIconTex = module.icon or "Interface\\Icons\\INV_Misc_Gear_01"
+    frame.moduleIcon:SetTexture(modIconTex)
+    if type(modIconTex) == "string" and modIconTex:sub(1, 17) == "Interface\\AddOns\\" then
+        frame.moduleIcon:SetTexCoord(0.03, 0.97, 0.03, 0.97)
+    else
+        frame.moduleIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
     frame.title:SetText(module.title)
     frame.versionBadge:SetLabel("v" .. (module.version or "?"))
     frame.subtitle:SetText(module.description or "")

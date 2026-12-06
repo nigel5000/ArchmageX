@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Item totals in bag tooltips and a searchable inventory table across compatible characters.
 ## Author: nigel5000
-## Version: 0.9.15
+## Version: 0.9.16
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\OwnedItems\Icon
 ## SavedVariables: OwnedItemsDB

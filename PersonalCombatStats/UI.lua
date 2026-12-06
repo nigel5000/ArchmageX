@@ -397,11 +397,27 @@ local function Panel(frame, alpha, liveOrOpts)
         line:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -(4 + opts.headerH)); line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -(4 + opts.headerH)); line:SetHeight(1)
         frame.headerBg = hdr
         if opts.emblem ~= false then
-            local emblemH = math_min(16, math_max(10, opts.headerH - 16))
-            local emblem = UI.Fill(frame, "BORDER", C.accent, 3)
-            emblem:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -(4 + math_floor((opts.headerH - emblemH) / 2)))
-            emblem:SetSize(3, emblemH)
-            frame.emblem = emblem
+            if opts.headerH >= 34 then
+                local size = math_min(26, opts.headerH - 8)
+                local sock = CreateFrame("Frame", nil, frame)
+                sock:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(4 + math_floor((opts.headerH - size) / 2)))
+                sock:SetSize(size, size)
+                UI.Level(sock, frame, 4)
+                UI.Fill(sock, "BACKGROUND", C.black):SetAllPoints(sock)
+                sock.border = UI.Border(sock, C.accentDim, 1, "BORDER", 0)
+                local tex = sock:CreateTexture(nil, "ARTWORK")
+                tex:SetPoint("TOPLEFT", sock, "TOPLEFT", 1, -1)
+                tex:SetPoint("BOTTOMRIGHT", sock, "BOTTOMRIGHT", -1, 1)
+                tex:SetTexture("Interface\\AddOns\\PersonalCombatStats\\Icon")
+                if tex.SetTexCoord then tex:SetTexCoord(0.03, 0.97, 0.03, 0.97) end
+                frame.headerIcon = sock
+            else
+                local emblemH = math_min(16, math_max(10, opts.headerH - 16))
+                local emblem = UI.Fill(frame, "BORDER", C.accent, 3)
+                emblem:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -(4 + math_floor((opts.headerH - emblemH) / 2)))
+                emblem:SetSize(3, emblemH)
+                frame.emblem = emblem
+            end
         end
     end
     if opts.bandY and opts.bandH then
@@ -422,6 +438,7 @@ local function Panel(frame, alpha, liveOrOpts)
         if frame.topStripe then frame.topStripe:SetColorTexture(unpack(C.accent)) end
         if frame.cornerTicks then frame.cornerTicks:SetColor(C.accentDim) end
         if frame.emblem then frame.emblem:SetColorTexture(unpack(C.accent)) end
+        if frame.headerIcon then frame.headerIcon.border:SetColor(C.accentDim) end
     end)
 end
 

@@ -1,5 +1,5 @@
 local ADDON, A = ...
-A.version = "0.1.19"
+A.version = "0.1.20"
 local function PlayerInCombat()
     if A.Read(InCombatLockdown) == true then return true end
     return A.Read(UnitAffectingCombat, "player") == true

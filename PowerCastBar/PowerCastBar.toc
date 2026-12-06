@@ -2,7 +2,7 @@
 ## Title: ArchmageX |cff4da6ff[Power Cast Bar]|r
 ## Notes: Player cast bar with latency and remaining affordable casts.
 ## Author: nigel5000
-## Version: 0.1.63
+## Version: 0.1.64
 ## X-Curse-Project-ID: 1856720
 ## Category: ArchmageX Suite
 ## Group: ArchmageX

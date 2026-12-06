@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Talent Planner",version="0.2.12",alias="ftc",icon="Interface\\AddOns\\ForeverTalentPlanner\\Icon",
+    title="Talent Planner",version="0.2.13",alias="ftc",icon="Interface\\AddOns\\ForeverTalentPlanner\\Icon",
     description="Talent calculator and named saved builds inside the talent UI. Opening follows its existing combat and level restrictions.",
     open=function() M.Open() end,
     settings=function() M.Open() end,

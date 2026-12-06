@@ -248,15 +248,22 @@ local function CreatePanel()
     if hdr.SetHeight then hdr:SetPoint("TOPLEFT", 2, -4); hdr:SetPoint("TOPRIGHT", -2, -4); hdr:SetHeight(36) end
     local hdrLine = Fill(panel, "BORDER", COLORS.hairline, 2)
     if hdrLine.SetHeight then hdrLine:SetPoint("TOPLEFT", 2, -40); hdrLine:SetPoint("TOPRIGHT", -2, -40); hdrLine:SetHeight(1) end
-    local emblem = Fill(panel, "BORDER", COLORS.accent, 3)
-    if emblem.SetSize then emblem:SetPoint("TOPLEFT", 14, -14); emblem:SetSize(3, 16) end
-    Label(panel, "REAGENT CADDY", 24, -14, 13.5, COLORS.text)
+    local emblem = CreateFrame("Frame", nil, panel)
+    emblem:SetPoint("TOPLEFT", 12, -9); emblem:SetSize(26, 26)
+    Fill(emblem, "BACKGROUND", COLORS.black):SetAllPoints(emblem)
+    emblem.border = Border(emblem, COLORS.accentDim, "BORDER", 0)
+    local emblemTex = emblem:CreateTexture(nil, "ARTWORK")
+    emblemTex:SetPoint("TOPLEFT", emblem, "TOPLEFT", 1, -1); emblemTex:SetPoint("BOTTOMRIGHT", emblem, "BOTTOMRIGHT", -1, 1)
+    emblemTex:SetTexture("Interface\\AddOns\\ReagentCaddy\\Icon")
+    if emblemTex.SetTexCoord then emblemTex:SetTexCoord(0.03, 0.97, 0.03, 0.97) end
+    panel.headerIcon = emblem
+    Label(panel, "REAGENT CADDY", 46, -14, 13.5, COLORS.text)
     local close = Button(panel, "X", 316, -11, 24, function() panel:Hide() end, "close")
     close:SetPoint("TOPRIGHT", -12, -11)
     OnTheme(function()
         panel.topStripe:SetColorTexture(unpack(COLORS.accent))
         panel.cornerTicks:Paint()
-        emblem:SetColorTexture(unpack(COLORS.accent))
+        emblem.border:SetColor(COLORS.accentDim)
     end)
     panel.prompt = CheckBox(panel, "Offer to restock at vendors", 16, -54, function(self)
         C.db.prompt = not not self:GetChecked()

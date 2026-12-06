@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Target Combat Stats",version="0.4.13",alias="tcs",experimental=true,icon="Interface\\AddOns\\TargetCombatStats\\Icon",
+    title="Target Combat Stats",version="0.4.14",alias="tcs",experimental=true,icon="Interface\\AddOns\\TargetCombatStats\\Icon",
     description="Current-target combat observations, estimates and saved enemy histories.",
     toggleLabel="Stats window",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off");M.RefreshUI() end,

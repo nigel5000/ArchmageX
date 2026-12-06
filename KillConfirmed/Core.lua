@@ -1,6 +1,6 @@
 local addon,K=...
 K.title="KillConfirmed"
-K.version="0.2.19"
+K.version="0.2.20"
 
 local function Public(value)
     return not (issecretvalue and issecretvalue(value))

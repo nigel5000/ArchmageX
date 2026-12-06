@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Customizable upgrade colors for any stat gain or gains without stat losses.
 ## Author: nigel5000
-## Version: 0.1.9
+## Version: 0.1.10
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\BagUpgradeHighlight\Icon
 ## SavedVariables: BagUpgradeHighlightDB

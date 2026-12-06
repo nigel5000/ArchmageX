@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: A talent calculator with named builds, game-build history, pastel tree palettes and current/max-level point budgets.
 ## Author: nigel5000
-## Version: 0.2.12
+## Version: 0.2.13
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\ForeverTalentPlanner\Icon
 ## SavedVariablesPerCharacter: ForeverTalentPlannerDB

@@ -188,7 +188,7 @@ local function Create()
         button:SetPoint("TOPLEFT",frame,"TOPLEFT",x,-y)
         return button
     end
-    frame.title=Label(frame,"",14.5,24,-13,490)
+    frame.title=Label(frame,"",14.5,46,-13,470)
     frame.caption=Label(frame,"",10.5,18,-48,width-36)
     frame.caption:SetTextColor(unpack(C.muted))
     frame.favorite=Button("Add Favorite",124,542,12,function() PCS.ToggleStatFavorite(frame.def.id) end)

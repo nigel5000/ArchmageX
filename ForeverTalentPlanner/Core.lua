@@ -1,6 +1,6 @@
 local _, P = ...
 _G.ForeverTalentPlanner=P
-P.version="0.2.12"
+P.version="0.2.13"
 P.POINT_CAP=51
 P.SIDEBAR_WIDTH=224
 
@@ -159,9 +159,15 @@ function P.Panel(frame,r,g,b,a,opts)
         hdr:SetPoint("TOPLEFT",2,-4);hdr:SetPoint("TOPRIGHT",-2,-4);hdr:SetHeight(opts.headerH)
         local line=UI.Fill(frame,"BORDER",C.hairline,2)
         line:SetPoint("TOPLEFT",2,-(4+opts.headerH));line:SetPoint("TOPRIGHT",-2,-(4+opts.headerH));line:SetHeight(1)
-        local emblem=UI.Fill(frame,"BORDER",C.accent,3)
-        emblem:SetPoint("TOPLEFT",14,-14);emblem:SetSize(3,math.max(12,opts.headerH-20))
-        frame.emblem=emblem
+        local emblem=CreateFrame("Frame",nil,frame)
+        emblem:SetPoint("TOPLEFT",12,-11);emblem:SetSize(28,28)
+        UI.Fill(emblem,"BACKGROUND",C.black):SetAllPoints(emblem)
+        emblem.border=UI.Border(emblem,C.accentDim,"BORDER",0)
+        local emblemTex=emblem:CreateTexture(nil,"ARTWORK")
+        emblemTex:SetPoint("TOPLEFT",emblem,"TOPLEFT",1,-1);emblemTex:SetPoint("BOTTOMRIGHT",emblem,"BOTTOMRIGHT",-1,1)
+        emblemTex:SetTexture("Interface\\AddOns\\ForeverTalentPlanner\\Icon")
+        if emblemTex.SetTexCoord then emblemTex:SetTexCoord(0.03,0.97,0.03,0.97) end
+        frame.headerIcon=emblem
     end
     if opts.footerH then
         local ftr=UI.Fill(frame,"BACKGROUND",C.chrome,1)
@@ -173,7 +179,7 @@ function P.Panel(frame,r,g,b,a,opts)
         UI.OnTheme(function()
             if frame.topStripe then frame.topStripe:SetColorTexture(unpack(C.accent)) end
             if frame.cornerTicks then frame.cornerTicks:Paint() end
-            if frame.emblem then frame.emblem:SetColorTexture(unpack(C.accent)) end
+            if frame.headerIcon then frame.headerIcon.border:SetColor(C.accentDim) end
         end)
     end
 end

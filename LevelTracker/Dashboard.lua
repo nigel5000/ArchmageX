@@ -167,9 +167,9 @@ local function Create()
     end)
     f.bodyWidth,f.detailLeft,f.detailWidth=width-32,290,width-306
     f.tab,f.offset,f.rows="trip",0,{}
-    Text(f,"LEVEL TRACKER",14.5,26,-15,190)
+    Text(f,"LEVEL TRACKER",14.5,46,-15,190)
     local pillBg=PCS.UI.Fill(f,"BORDER",C.accentPill,2)
-    pillBg:SetPoint("TOPLEFT",f,"TOPLEFT",164,-14);pillBg:SetSize(56,18)
+    pillBg:SetPoint("TOPLEFT",f,"TOPLEFT",184,-14);pillBg:SetSize(56,18)
     local pillTop=PCS.UI.Fill(f,"BORDER",C.accentDim,3);pillTop:SetPoint("TOPLEFT",pillBg,"TOPLEFT",0,0);pillTop:SetPoint("TOPRIGHT",pillBg,"TOPRIGHT",0,0);pillTop:SetHeight(1)
     local pillBot=PCS.UI.Fill(f,"BORDER",C.accentDim,3);pillBot:SetPoint("BOTTOMLEFT",pillBg,"BOTTOMLEFT",0,0);pillBot:SetPoint("BOTTOMRIGHT",pillBg,"BOTTOMRIGHT",0,0);pillBot:SetHeight(1)
     local pillText=PCS.UIFont(f,"v"..PCS.version,9.5)

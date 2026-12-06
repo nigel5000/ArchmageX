@@ -1,5 +1,5 @@
 local _,A=...
-A.version="0.1.9"
+A.version="0.1.10"
 A.icon="Interface\\AddOns\\BagUpgradeHighlight\\Icon"
 function A.Public(value) return not (issecretvalue and issecretvalue(value)) end
 function A.Number(value)

@@ -410,7 +410,12 @@ local function CreatePanel()
     panel:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
     panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
     panel:SetBackdropColor(.075,.08,.09,.98);panel:SetBackdropBorderColor(.35,.36,.4)
-    Label(panel,K.title,16,-14,"GameFontNormalLarge")
+    local kcIcon=panel:CreateTexture(nil,"ARTWORK")
+    kcIcon:SetPoint("TOPLEFT",14,-10);kcIcon:SetSize(24,24)
+    kcIcon:SetTexture("Interface\\AddOns\\KillConfirmed\\Icon")
+    if kcIcon.SetTexCoord then kcIcon:SetTexCoord(0.03,0.97,0.03,0.97) end
+    panel.headerIcon=kcIcon
+    Label(panel,K.title,44,-14,"GameFontNormalLarge")
     local close=CreateFrame("Button",nil,panel,"UIPanelCloseButton")
     close:SetPoint("TOPRIGHT",-2,-2);close:SetScript("OnClick",function() panel:Hide() end)
 

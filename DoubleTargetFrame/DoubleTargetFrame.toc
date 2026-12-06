@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Paired player/target frames with bar feedback, healing/cost previews, shield overlays, regen text, casting and aura panels.
 ## Author: nigel5000
-## Version: 0.3.12
+## Version: 0.3.13
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\DoubleTargetFrame\Icon
 ## Dependencies: Blizzard_UnitFrame

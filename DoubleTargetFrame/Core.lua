@@ -1,6 +1,6 @@
 local _, D = ...
 _G.DoubleTargetFrame = D
-D.version = "0.3.12"
+D.version = "0.3.13"
 D.defaults = {
     enabled = false, locked = false, topCenter = false, hideOriginal = false,
     width = 640, scale = 1, barHeight = 20, opacity = 0.65, auraSize = 20,
@@ -219,9 +219,15 @@ function D.Panel(frame, opacity, isWindow, opts)
         hdr:SetPoint("TOPLEFT",2,-4);hdr:SetPoint("TOPRIGHT",-2,-4);hdr:SetHeight(opts.headerH)
         local line=UI.Fill(frame,"BORDER",C.hairline,2)
         line:SetPoint("TOPLEFT",2,-(4+opts.headerH));line:SetPoint("TOPRIGHT",-2,-(4+opts.headerH));line:SetHeight(1)
-        local emblem=UI.Fill(frame,"BORDER",C.accent,3)
-        emblem:SetPoint("TOPLEFT",14,-14);emblem:SetSize(3,math.max(12,opts.headerH-20))
-        frame.headerBg=hdr;frame.emblem=emblem
+        local emblem=CreateFrame("Frame",nil,frame)
+        emblem:SetPoint("TOPLEFT",12,-10);emblem:SetSize(26,26)
+        UI.Fill(emblem,"BACKGROUND",C.black):SetAllPoints(emblem)
+        emblem.border=UI.Border(emblem,C.accentDim,"BORDER",0)
+        local emblemTex=emblem:CreateTexture(nil,"ARTWORK")
+        emblemTex:SetPoint("TOPLEFT",emblem,"TOPLEFT",1,-1);emblemTex:SetPoint("BOTTOMRIGHT",emblem,"BOTTOMRIGHT",-1,1)
+        emblemTex:SetTexture("Interface\\AddOns\\DoubleTargetFrame\\Icon")
+        if emblemTex.SetTexCoord then emblemTex:SetTexCoord(0.03,0.97,0.03,0.97) end
+        frame.headerBg=hdr;frame.headerIcon=emblem
     end
     if opts.footerH then
         local ftr=UI.Fill(frame,"BACKGROUND",C.chrome,1)
@@ -234,7 +240,7 @@ function D.Panel(frame, opacity, isWindow, opts)
         UI.OnTheme(function()
             if frame.topStripe then frame.topStripe:SetColorTexture(unpack(C.accent)) end
             if frame.cornerTicks then frame.cornerTicks:Paint() end
-            if frame.emblem then frame.emblem:SetColorTexture(unpack(C.accent)) end
+            if frame.headerIcon then frame.headerIcon.border:SetColor(C.accentDim) end
         end)
     end
 end

@@ -1,5 +1,5 @@
 local _, TCS = ...
-TCS.version = "0.4.13"
+TCS.version = "0.4.14"
 local ICON = "Interface\\Icons\\"
 local unpack = unpack or table.unpack
 local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
@@ -159,9 +159,15 @@ local function BlackBox(frame, alpha, border, opts)
         hdr:SetPoint("TOPLEFT", 2, -4); hdr:SetPoint("TOPRIGHT", -2, -4); hdr:SetHeight(opts.headerH)
         local line = Fill(frame, "BORDER", C.hairline, 2)
         line:SetPoint("TOPLEFT", 2, -(4 + opts.headerH)); line:SetPoint("TOPRIGHT", -2, -(4 + opts.headerH)); line:SetHeight(1)
-        local emblem = Fill(frame, "BORDER", C.accent, 3)
-        emblem:SetPoint("TOPLEFT", 14, -14); emblem:SetSize(3, math.max(12, opts.headerH - 20))
-        frame.emblem = emblem
+        local emblem = CreateFrame("Frame", nil, frame)
+        emblem:SetPoint("TOPLEFT", 12, -10); emblem:SetSize(26, 26)
+        Fill(emblem, "BACKGROUND", C.black):SetAllPoints(emblem)
+        emblem.border = Border(emblem, C.accentDim, "BORDER", 0)
+        local emblemTex = emblem:CreateTexture(nil, "ARTWORK")
+        emblemTex:SetPoint("TOPLEFT", emblem, "TOPLEFT", 1, -1); emblemTex:SetPoint("BOTTOMRIGHT", emblem, "BOTTOMRIGHT", -1, 1)
+        emblemTex:SetTexture("Interface\\AddOns\\TargetCombatStats\\Icon")
+        if emblemTex.SetTexCoord then emblemTex:SetTexCoord(0.03, 0.97, 0.03, 0.97) end
+        frame.headerIcon = emblem
     end
     if opts.footerH then
         local ftr = Fill(frame, "BACKGROUND", C.chrome, 1)
@@ -173,7 +179,7 @@ local function BlackBox(frame, alpha, border, opts)
         UI.OnTheme(function()
             if frame.topStripe then frame.topStripe:SetColorTexture(unpack(C.accent)) end
             if frame.cornerTicks then frame.cornerTicks:Paint() end
-            if frame.emblem then frame.emblem:SetColorTexture(unpack(C.accent)) end
+            if frame.headerIcon then frame.headerIcon.border:SetColor(C.accentDim) end
         end)
     end
 end
@@ -678,7 +684,7 @@ function TCS.CreateUI()
     panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     BlackBox(panel, 0.98, 2, {crown = true, corners = true, headerH = 38, footerH = 92})
     local title = Font(panel, 14, C.text)
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 24, -15)
+    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 46, -15)
     title:SetText("TARGET COMBAT STATS")
     local pill = CreateFrame("Frame", nil, panel); pill:SetSize(48, 18); pill:SetPoint("LEFT", title, "RIGHT", 10, 0)
     pill.bg = Fill(pill, "BACKGROUND", C.accentPill); pill.bg:SetAllPoints(pill)
@@ -813,7 +819,7 @@ function TCS.CreateUI()
     orderPanel:EnableMouse(true)
     BlackBox(orderPanel, 0.98, 2, {crown = true, corners = true, headerH = 38, footerH = 44})
     local orderTitle = Font(orderPanel, 14, C.text)
-    orderTitle:SetPoint("TOPLEFT", orderPanel, "TOPLEFT", 24, -15)
+    orderTitle:SetPoint("TOPLEFT", orderPanel, "TOPLEFT", 46, -15)
     orderTitle:SetText("ROW ORDER")
     local orderNote = Font(orderPanel, 10, C.muted)
     orderNote:SetPoint("TOPLEFT", orderPanel, "TOPLEFT", 16, -48)

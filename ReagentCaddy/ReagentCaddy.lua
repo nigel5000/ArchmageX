@@ -1,5 +1,5 @@
 local addon,C=...
-C.version="0.1.9"
+C.version="0.1.10"
 local popup="ARCHMAGEX_REAGENT_CADDY"
 local session, offered, order, button, progress
 local function Say(text)

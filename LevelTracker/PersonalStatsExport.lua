@@ -175,7 +175,7 @@ local function Create()
         if style then b:SetUIStyle(style) end
         return b
     end
-    Label("PERSONAL STATS EXPORT",14.5,26,-13)
+    Label("PERSONAL STATS EXPORT",14.5,46,-13)
     Button("Close",66,617,-12,function() f:Hide() end,"close")
     Label("Character snapshot includes data from the installed tracker and combat addons.",10.5,16,-48,C.muted)
     Label("Press Ctrl+C to copy. For a large export, save each numbered JSON page.",10.5,16,-65,C.muted)
