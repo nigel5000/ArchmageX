@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Forever Talent Planner]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: A talent calculator with named builds, game-build history, pastel tree palettes and current/max-level point budgets.
+## Author: nigel5000
+## Version: 0.2.11
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## SavedVariablesPerCharacter: ForeverTalentPlannerDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+Core.lua
+Data.lua
+Build.lua
+Palettes.lua
+SavedBuilds.lua
+SavedBuildWindow.lua
+Window.lua
+ForeverTalentPlanner.lua
+ArchmageXModule.lua

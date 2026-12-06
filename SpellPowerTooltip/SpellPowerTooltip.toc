@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Spell Power Tooltip]|r
+## Notes: Spell coefficients and class-relevant spell, melee and ranged equipment comparisons.
+## Author: nigel5000
+## Version: 0.1.15
+## X-Curse-Project-ID: 1856720
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## IconTexture: Interface\Icons\Spell_Arcane_Arcane01
+## SavedVariables: SpellPowerTooltipDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+Coefficients.lua
+ItemComparisons.lua
+SpellPowerTooltip.lua

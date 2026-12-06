@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Power Cast Bar]|r
+## Notes: Player cast bar with latency and remaining affordable casts.
+## Author: nigel5000
+## Version: 0.1.62
+## X-Curse-Project-ID: 1856720
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## IconTexture: Interface\Icons\INV_Staff_13
+## SavedVariables: PowerCastBarDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+Model.lua
+SpellColors.lua
+UtilityActions.lua
+CastHistory.lua
+PowerCastBar.lua
+Settings.lua
+SchoolOptions.lua
+CastHistoryOptions.lua

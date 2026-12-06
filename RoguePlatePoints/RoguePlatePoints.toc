@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Rogue Plate Points]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Five combo-point pips above your selected enemy's nameplate, with shape, color, border and inactive-fill choices.
+## Author: nigel5000
+## Version: 0.1.10
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\Ability_Rogue_Eviscerate
+## SavedVariables: RoguePlatePointsDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+RoguePlatePoints.lua
+ArchmageXModule.lua

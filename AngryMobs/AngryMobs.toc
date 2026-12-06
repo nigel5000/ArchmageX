@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[AngryMobs]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Watch enemies engaged with you or your group, with health, targets, casts and spell range estimates.
+## Author: nigel5000
+## Version: 0.1.18
+## X-Curse-Project-ID: 1856720
+## OptionalDeps: ArchmageX
+## SavedVariables: AngryMobsDB
+## IconTexture: Interface\Icons\Ability_Warrior_BattleShout
+## X-ArchmageX-Module: true
+
+Tracking.lua
+Click.lua
+ProgressiveChunks.lua
+HealthFeedback.lua
+Window.lua
+AngryMobs.lua

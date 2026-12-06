@@ -1,0 +1,59 @@
+## Interface: 16001
+## Title: ArchmageX |cffff454c[Core: Level Tracker]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Standalone leveling charts, Endgame, level history, popout, Zones, and Journey Replay.
+## Author: nigel5000
+## Version: 1.0.44
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## SavedVariablesPerCharacter: LevelTrackerDB
+## OptionalDeps: PersonalCombatStats, QuestieDB
+## X-ArchmageX-Module: true
+## X-ArchmageX-Core: true
+
+Core.lua
+InstanceContext.lua
+DungeonZoneHistory.lua
+WorldZoneAreas.lua
+ZoneTime.lua
+KillPortraits.lua
+LevelXPAwards.lua
+LevelMilestones.lua
+LevelTravelEvents.lua
+LevelSpecEvents.lua
+LevelMilestoneEvents.lua
+LevelSetMilestones.lua
+LevelActivity.lua
+LevelTrackerModel.lua
+LevelTrackerPlot.lua
+LevelXPOverlay.lua
+JourneyRoute.lua
+JourneyInstanceRoute.lua
+JourneyDungeonFloors.lua
+JourneyAtlasCoverage.lua
+JourneyRoomPoints.lua
+JourneyLandmarks.lua
+JourneyDotState.lua
+JourneyRecovery.lua
+JourneyMinimapTiles.lua
+JourneyNativeTerrain.lua
+JourneyPaintedReveal.lua
+JourneyPaintedMap.lua
+JourneyMapDetail.lua
+JourneyReplayPins.lua
+JourneyKillRecovery.lua
+JourneyReplayTrail.lua
+JourneyReplayHeatmap.lua
+JourneyReplayControls.lua
+PersonalStatsExport.lua
+JourneyReplaySettings.lua
+JourneyReplay.lua
+EventHistory.lua
+LevelTrackerUI.lua
+Settings.lua
+Migration.lua
+ZoneTimeUI.lua
+Dashboard.lua
+XPSource.lua
+Engine.lua

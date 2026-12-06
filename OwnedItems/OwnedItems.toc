@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Owned Items]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Item totals in bag tooltips and a searchable inventory table across compatible characters.
+## Author: nigel5000
+## Version: 0.9.14
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\INV_Misc_Bag_08
+## SavedVariables: OwnedItemsDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+Core.lua
+Profile.lua
+Inventory.lua
+QuestNeeds.lua
+Tooltip.lua
+Transfer.lua
+BrowseModel.lua
+Browser.lua
+Minimap.lua
+OwnedItems.lua
+ArchmageXModule.lua

@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: ArchmageX |cffff454c[Core: Settings Sync]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Carry a shared setup between characters, with separate addon, game and keybinding options.
+## Author: nigel5000
+## Version: 0.1.15
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+## SavedVariables: SettingsSyncDB
+## X-ArchmageX-Module: true
+## X-ArchmageX-Core: true
+
+Util.lua
+SuitePreferences.lua
+GameSettings.lua
+Bindings.lua
+Core.lua
+ArchmageXModule.lua

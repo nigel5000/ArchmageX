@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Bag Upgrade Highlight]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Customizable upgrade colors for any stat gain or gains without stat losses.
+## Author: nigel5000
+## Version: 0.1.8
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\INV_Chest_Plate02
+## SavedVariables: BagUpgradeHighlightDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+Comparison.lua
+Colors.lua
+BagUpgradeHighlight.lua
+ArchmageXModule.lua

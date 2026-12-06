@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Max Rank Bars]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Upgrades spell ranks and optionally places newly learned spells in empty action-bar slots.
+## Author: nigel5000
+## Version: 0.1.7
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## SavedVariables: MaxRankBarsDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+MaxRankBars.lua
+ArchmageXModule.lua

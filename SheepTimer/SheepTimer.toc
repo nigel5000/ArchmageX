@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Sheep Timer]|r
+## Notes: Polymorph icon and countdown above enemy nameplates.
+## Author: nigel5000
+## Version: 0.1.7
+## X-Curse-Project-ID: 1856720
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## OptionalDeps: ArchmageX, Blizzard_AuraContainer
+## SavedVariables: SheepTimerDB
+## IconTexture: Interface\Icons\Spell_Nature_Polymorph
+## X-ArchmageX-Module: true
+
+SheepTimer.lua

@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Level Up Screenshot]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Automatically screenshots level-ups after an adjustable delay, default 2.5 seconds.
+## Author: nigel5000
+## Version: 0.1.5
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\Achievement_Level_10
+## SavedVariables: LevelUpScreenshotDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+LevelUpScreenshot.lua
+ArchmageXModule.lua

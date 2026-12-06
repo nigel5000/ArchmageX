@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Power Cast Count]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Resource-funded cast counts with an optional reagent cap in the lower-left corner of action buttons.
+## Author: nigel5000
+## Version: 0.2.7
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\Ability_Mage_ArcaneBarrage
+## SavedVariables: PowerCastCountDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+PowerCastCount.lua
+ArchmageXModule.lua

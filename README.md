@@ -1,0 +1,33 @@
+# ArchmageX (v1.0.9)
+
+A collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
+
+## Flight-Deck Hub (`/amx`)
+- **Tesla Dash split view** with a pinned 5-module Core strip, 8 organized module categories, and a shared minimap launcher button.
+- **Spec Theme** dynamically re-accenting the flight deck across 27 class and specialization palettes (or classic Roadster Red).
+
+## Core Suite (Always Active)
+- **LevelTracker** — 1–60 leveling telemetry, Endgame multi-track charts, live popout, zone time breakdowns, and interactive **Journey Replay** map playback.
+- **PersonalCombatStats** — Per-character combat totals, favorites, activity feeds, and historical tracking.
+- **Gatekeeper** — WoW Forever dungeon key and raid attunement tracker with live quest, keyring, bag, and bank detection.
+- **SettingsSync** — Share addon preferences, game settings, and keybindings across characters.
+- **ErrorCollector** — Silent Lua error and blocked-action capture with copyable diagnostic reports.
+
+## Combat & Casting Modules
+- **Casting & Bars:** `PowerCastBar` (flight-deck cast bar, mana blocks, proc icons, Clearcasting scanner), `PowerCastCount`, `MaxRankBars`.
+- **Nameplates:** `KillConfirmed` (execute & incoming damage overlays), `RoguePlatePoints`, `SheepTimer`.
+- **Unit Frames & Intel:** `DoubleTargetFrame`, `ShieldBar`, `AngryMobs`, `SpellPowerTooltip`, `TargetCombatStats`.
+
+## Inventory, Questing & QoL Modules
+- **Bags & Vendors:** `OwnedItems`, `BagAutoSort`, `BagUpgradeHighlight`, `ClassReagentBags`, `ReagentCaddy`.
+- **Questing & Tools:** `QuestFlow` (InstantQuestFlow), `ForeverTalentPlanner`, `MacroIconSearch`, `MouseTooltip`, `LevelUpScreenshot`.
+
+## Installation
+1. Install via the **CurseForge App** (Project ID `1856720`), or extract all 27 addon folders from the release archive directly into your WoW Forever `Interface/AddOns/` directory.
+2. Launch World of Warcraft Forever (`1.60.1`) and open `/amx` in-game.
+
+## License & Third-Party Notices
+- ArchmageX is licensed under the **MIT License** — see [LICENSE](LICENSE) (also bundled in `ArchmageX/LICENSE.txt`).
+- Third-party MIT notices retained in shipped modules:
+  - `MacroIconSearch/LICENSE-WoWSims.txt` (WoWSims icon catalog)
+  - `LevelTracker/THIRD-PARTY-MAP-DATA-LICENSE.txt` (OpenMap map file-ID tables)

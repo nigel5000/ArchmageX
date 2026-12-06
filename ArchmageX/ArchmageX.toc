@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ArchmageX |cff33dd55[Core]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Shared minimap launcher and settings hub for the ArchmageX addon suite.
+## Author: nigel5000
+## Version: 1.0.9
+## X-Curse-Project-ID: 1856720
+## Dependencies: ErrorCollector, Gatekeeper, LevelTracker, PersonalCombatStats, SettingsSync
+## SavedVariables: ArchmageXDB
+## IconTexture: Interface\AddOns\ArchmageX\Logo
+
+ArchmageX.lua
+Windows.lua
+Minimap.lua

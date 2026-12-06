@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: ArchmageX |cff4da6ff[Macro Icon Search]|r
+## Category: ArchmageX Suite
+## Group: ArchmageX
+## Notes: Search the native macro icon picker by spell or item name.
+## Author: nigel5000
+## Version: 0.1.4
+## X-Curse-Project-ID: 1856720
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
+## SavedVariables: MacroIconSearchDB
+## OptionalDeps: ArchmageX
+## X-ArchmageX-Module: true
+
+Catalog.lua
+Search.lua
+MacroIconSearch.lua
+ArchmageXModule.lua
