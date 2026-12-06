@@ -1,0 +1,200 @@
+name: Release to CurseForge & GitHub
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (defaults to v<TOC version>)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Build ZIP and verify CurseForge API lookup without uploading'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Package and publish ArchmageX
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+          import urllib.request
+          from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+          root = Path.cwd()
+          toc_path = root / 'ArchmageX' / 'ArchmageX.toc'
+          if not toc_path.is_file():
+              raise SystemExit('Missing ArchmageX/ArchmageX.toc')
+          toc_text = toc_path.read_text(encoding='utf-8-sig')
+
+          def require_toc(field):
+              m = re.search(rf'^## {re.escape(field)}:\s*(\S+)\s*$', toc_text, re.M)
+              if not m:
+                  raise SystemExit(f'ArchmageX.toc missing {field}')
+              return m.group(1)
+
+          version = require_toc('Version')
+          interface_raw = int(require_toc('Interface'))
+          project_id = require_toc('X-Curse-Project-ID')
+          dotted_version = f'{interface_raw // 10000}.{(interface_raw // 100) % 100}.{interface_raw % 100}'
+          slug_version = dotted_version.replace('.', '-')
+
+          event_name = os.environ.get('EVENT_NAME', '')
+          if event_name == 'push':
+              tag = os.environ.get('REF_NAME', '').strip() or f'v{version}'
+              dry_run = False
+          else:
+              tag = os.environ.get('INPUT_TAG', '').strip() or f'v{version}'
+              dry_run = os.environ.get('DRY_RUN', 'false').lower() == 'true'
+
+          # Package all top-level addon folders (excluding root docs and .git/.github).
+          addon_dirs = sorted(
+              d for d in root.iterdir()
+              if d.is_dir() and not d.name.startswith('.') and (d / f'{d.name}.toc').is_file()
+          )
+          if 'ArchmageX' not in {d.name for d in addon_dirs}:
+              raise SystemExit('ArchmageX addon folder not found at repository root')
+
+          dist_dir = root / 'dist'
+          dist_dir.mkdir(exist_ok=True)
+          zip_path = dist_dir / f'ArchmageX-{version}.zip'
+          bundled = {}
+          for addon in addon_dirs:
+              for item in sorted(addon.rglob('*')):
+                  if item.is_file() and not any(part.startswith('.') for part in item.relative_to(addon).parts):
+                      rel = item.relative_to(root).as_posix()
+                      bundled[rel] = item.read_bytes()
+
+          with ZipFile(zip_path, 'w') as zf:
+              for rel, blob in sorted(bundled.items()):
+                  info = ZipInfo(rel)
+                  info.create_system = 3
+                  zf.writestr(info, blob, compress_type=ZIP_DEFLATED, compresslevel=9)
+
+          with ZipFile(zip_path, 'r') as zf:
+              if zf.testzip() is not None:
+                  raise SystemExit(f'ZIP integrity check failed: {zip_path}')
+              names = zf.namelist()
+              if any('/' not in n for n in names) or len(names) != len(bundled):
+                  raise SystemExit(f'Unexpected ZIP layout in {zip_path}')
+
+          print(f'Built {zip_path.name}: {len(addon_dirs)} addons, {len(bundled)} files (Interface {interface_raw} -> {dotted_version})')
+
+          token = os.environ.get('CF_API_KEY', '').strip()
+          if not token:
+              raise SystemExit('CF_API_KEY secret is empty or not configured')
+
+          def cf_get(path):
+              req = urllib.request.Request(
+                  f'https://wow.curseforge.com{path}',
+                  headers={'X-Api-Token': token, 'User-Agent': 'ArchmageX-Release-Workflow'},
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  payload = json.loads(resp.read().decode('utf-8'))
+              return payload['data'] if isinstance(payload, dict) and 'data' in payload else payload
+
+          version_types = cf_get('/api/game/version-types')
+          versions = cf_get('/api/game/versions')
+
+          forever_type_ids = {
+              t['id'] for t in version_types
+              if 'forever' in str(t.get('name', '')).lower() or 'forever' in str(t.get('slug', '')).lower()
+          }
+          type_names = {t['id']: t.get('name') or t.get('slug') for t in version_types}
+
+          def matches_ver(v):
+              return str(v.get('name', '')).strip() == dotted_version or str(v.get('slug', '')).strip() == slug_version
+
+          matched = [v for v in versions if matches_ver(v) and v.get('gameVersionTypeID') in forever_type_ids]
+          if not matched:
+              matched = [v for v in versions if matches_ver(v)]
+          if not matched:
+              candidates = [
+                  {'id': v.get('id'), 'name': v.get('name'), 'type': type_names.get(v.get('gameVersionTypeID'))}
+                  for v in versions
+                  if v.get('gameVersionTypeID') in forever_type_ids or '1.60' in str(v.get('name', ''))
+              ]
+              print('Available Forever/1.60 candidates:', json.dumps(candidates, indent=2), file=sys.stderr)
+              raise SystemExit(f'Could not resolve CurseForge gameVersion ID for {dotted_version}')
+
+          game_version_ids = [int(v['id']) for v in matched]
+          for v in matched:
+              print(f"Matched CurseForge gameVersion: id={v['id']}, name={v.get('name')}, type={type_names.get(v.get('gameVersionTypeID'))}")
+
+          tag_lower = tag.lower()
+          release_type = 'alpha' if 'alpha' in tag_lower else ('beta' if 'beta' in tag_lower else 'release')
+          commit_msg = subprocess.check_output(['git', 'log', '-1', '--pretty=%s'], text=True).strip()
+          changelog = f'ArchmageX {version} ({tag}) for World of Warcraft Forever ({dotted_version}).\n\n- {commit_msg}'
+
+          metadata = {
+              'changelog': changelog,
+              'changelogType': 'markdown',
+              'displayName': f'ArchmageX {version}',
+              'gameVersions': game_version_ids,
+              'releaseType': release_type,
+          }
+          print('CurseForge upload metadata:', json.dumps(metadata, indent=2))
+
+          if dry_run:
+              print('Dry run enabled: skipping CurseForge upload and GitHub Release creation.')
+              sys.exit(0)
+
+          upload_url = f'https://wow.curseforge.com/api/projects/{project_id}/upload-file'
+          res = subprocess.run(
+              [
+                  'curl', '-sS', '-w', '\n%{http_code}',
+                  '-H', f'X-Api-Token: {token}',
+                  '-F', f'metadata={json.dumps(metadata)}',
+                  '-F', f'file=@{zip_path}',
+                  upload_url,
+              ],
+              capture_output=True, text=True,
+          )
+          if res.returncode != 0:
+              raise SystemExit(f'curl failed ({res.returncode}): {res.stderr}')
+          lines = res.stdout.rstrip('\n').rsplit('\n', 1)
+          body, status = (lines[0], int(lines[1])) if len(lines) == 2 else ('', int(lines[0]))
+          print(f'CurseForge upload HTTP {status}: {body}')
+          if not (200 <= status < 300):
+              raise SystemExit(f'CurseForge upload failed with HTTP {status}')
+
+          # Publish or update GitHub Release with the exact same ZIP attached.
+          view = subprocess.run(['gh', 'release', 'view', tag], capture_output=True, text=True)
+          if view.returncode == 0:
+              subprocess.check_call(['gh', 'release', 'upload', tag, str(zip_path), '--clobber'])
+              print(f'Updated GitHub Release {tag} with {zip_path.name}')
+          else:
+              subprocess.check_call([
+                  'gh', 'release', 'create', tag, str(zip_path),
+                  '--title', f'ArchmageX {version}',
+                  '--notes', changelog,
+              ])
+              print(f'Created GitHub Release {tag} with {zip_path.name}')
+          PY
