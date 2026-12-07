@@ -240,7 +240,7 @@ jobs:
               [
                   'curl', '-sS', '-w', '\n%{http_code}',
                   '-H', f'X-Api-Token: {token}',
-                  '-F', f'metadata={json.dumps(metadata)}',
+                  '--form-string', f'metadata={json.dumps(metadata)}',
                   '-F', f'file=@{zip_path}',
                   upload_url,
               ],
