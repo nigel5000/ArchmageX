@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [1.0.16] - 2026-12-06
+
+### KillConfirmed (`0.2.23`)
+- Fixed a Z-order layering bug in the redesigned `/kc` Settings window where card backgrounds masked selected spell names, live damage estimate readouts, **Wait** / **Ready** labels, opacity `%` values, and left-column spell list headers (`<Class> spells`, `Filter`, and page counters).
+
 ## [1.0.15] - 2026-12-06
 
 ### KillConfirmed (`0.2.22`)

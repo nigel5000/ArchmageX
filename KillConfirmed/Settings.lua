@@ -452,10 +452,10 @@ local function ChooseColor(slot, key, box)
     OpenColorPicker(ReadColor(spell, key), function(hex) K.SetSpellColor(class, spell, key, hex) end, box)
 end
 
-local function ColorControl(slot, key, title, y)
-    local label = Label(panel, title, 346, y - 4, 11, C.muted)
-    local box = Edit(panel, 586, y, 68, 20, "CENTER")
-    local b, chip = SwatchButton(panel, 554, y, 26, 20, function() ChooseColor(slot, key, box) end)
+local function ColorControl(parent, slot, key, title, y)
+    local label = Label(parent, title, 12, y - 4, 11, C.muted)
+    local box = Edit(parent, 252, y, 68, 20, "CENTER")
+    local b, chip = SwatchButton(parent, 220, y, 26, 20, function() ChooseColor(slot, key, box) end)
     box:SetMaxLetters(6)
     box:SetScript("OnEditFocusGained", function(self)
         self._focused = true
@@ -478,10 +478,10 @@ local function ColorControl(slot, key, title, y)
     slot[key] = { label = label, button = b, chip = chip, edit = box }
 end
 
-local function V2SlotControl(slot, colorKey, alphaKey, title, y)
-    local label = Label(panel, title, 346, y - 4, 11, C.muted)
-    local box = Edit(panel, 446, y, 64, 20, "CENTER")
-    local b, chip = SwatchButton(panel, 414, y, 26, 20, function()
+local function V2SlotControl(parent, slot, colorKey, alphaKey, title, y)
+    local label = Label(parent, title, 12, y - 4, 11, C.muted)
+    local box = Edit(parent, 112, y, 64, 20, "CENTER")
+    local b, chip = SwatchButton(parent, 80, y, 26, 20, function()
         local spell, class = slot.key, K.class
         if not spell then return end
         OpenColorPicker(ReadV2Color(spell, colorKey), function(hex) K.SetV2SpellColor(class, spell, colorKey, hex) end, box)
@@ -506,10 +506,10 @@ local function V2SlotControl(slot, colorKey, alphaKey, title, y)
         local cur = ReadV2Alpha(slot.key, alphaKey)
         K.SetV2SpellAlpha(K.class, slot.key, alphaKey, math.floor((cur + delta) * 100 + .5) / 100)
     end
-    local less = Button(panel, "-", 522, y, 22, function() StepAlpha(-.05) end, 20)
-    local value = Label(panel, "", 546, y - 4, 11, C.text, "CENTER")
+    local less = Button(parent, "-", 188, y, 22, function() StepAlpha(-.05) end, 20)
+    local value = Label(parent, "", 212, y - 4, 11, C.text, "CENTER")
     value:SetWidth(42)
-    local more = Button(panel, "+", 590, y, 22, function() StepAlpha(.05) end, 20)
+    local more = Button(parent, "+", 256, y, 22, function() StepAlpha(.05) end, 20)
     slot[colorKey] = {
         label = label, button = b, chip = chip, edit = box,
         less = less, value = value, more = more,
@@ -910,17 +910,17 @@ local function CreatePanel()
     Method(leftBg, "SetAllPoints", leftCard)
     Border(leftCard, C.hairline, 1, "BORDER", 0)
 
-    panel.class = SectionHeader(panel, "", 26, -70, 282)
-    Label(panel, "Filter", 26, -99, 11, C.muted)
-    panel.search = Edit(panel, 68, -94, 240, 22, "LEFT")
+    panel.class = SectionHeader(leftCard, "", 12, -12, 282)
+    Label(leftCard, "Filter", 12, -41, 11, C.muted)
+    panel.search = Edit(leftCard, 54, -36, 240, 22, "LEFT")
     panel.search:SetScript("OnTextChanged", function(self)
         query = self:GetText():lower(); page = 1; K.RefreshSettings()
     end)
 
     panel.rows = {}
     for i = 1, PAGE_SIZE do
-        local row = CreateFrame("Button", nil, panel)
-        row:SetPoint("TOPLEFT", 24, -126 - (i - 1) * 44)
+        local row = CreateFrame("Button", nil, leftCard)
+        row:SetPoint("TOPLEFT", 10, -68 - (i - 1) * 44)
         row:SetSize(286, 40)
         local rBg = Fill(row, "BACKGROUND", C.card)
         Method(rBg, "SetAllPoints", row)
@@ -994,15 +994,15 @@ local function CreatePanel()
         panel.rows[i] = row
     end
 
-    panel.empty = Label(panel, "", 28, -144, 11, C.muted)
-    panel.prev = Button(panel, "<", 24, -442, 36, function() page = page - 1; K.RefreshSettings() end, 24)
-    panel.counter = Label(panel, "", 64, -448, 11, C.muted, "CENTER")
+    panel.empty = Label(leftCard, "", 14, -86, 11, C.muted)
+    panel.prev = Button(leftCard, "<", 10, -384, 36, function() page = page - 1; K.RefreshSettings() end, 24)
+    panel.counter = Label(leftCard, "", 50, -390, 11, C.muted, "CENTER")
     panel.counter:SetWidth(206)
-    panel.next = Button(panel, ">", 274, -442, 36, function() page = page + 1; K.RefreshSettings() end, 24)
+    panel.next = Button(leftCard, ">", 260, -384, 36, function() page = page + 1; K.RefreshSettings() end, 24)
 
     -- Left column bottom telemetry note card
-    local tipCard = CreateFrame("Frame", nil, panel)
-    tipCard:SetPoint("TOPLEFT", panel, "TOPLEFT", 24, -482)
+    local tipCard = CreateFrame("Frame", nil, leftCard)
+    tipCard:SetPoint("TOPLEFT", leftCard, "TOPLEFT", 10, -424)
     tipCard:SetSize(286, 174)
     local tipBg = Fill(tipCard, "BACKGROUND", C.well)
     Method(tipBg, "SetAllPoints", tipCard)
@@ -1066,16 +1066,16 @@ local function CreatePanel()
 
         local slot = {
             accentBar = cAccent,
-            name = Label(panel, "", 368, y - 6, 12, C.text),
-            hint = Label(panel, "", 368, y - 21, 9.5, C.muted),
+            name = Label(card, "", 34, -6, 12, C.text),
+            hint = Label(card, "", 34, -21, 9.5, C.muted),
         }
         slot.name:SetWidth(272)
         slot.hint:SetWidth(272)
-        slot.clear = Button(panel, "Clear", 648, y - 7, 50, function() if slot.key then Toggle(slot.key) end end, 20)
-        ColorControl(slot, "waitingcolor", "Not ready color", y - 40)
-        ColorControl(slot, "readycolor", "Ready color", y - 65)
-        V2SlotControl(slot, "waitingColor", "waitingAlpha", "Wait", y - 40)
-        V2SlotControl(slot, "readyColor", "readyAlpha", "Ready", y - 65)
+        slot.clear = Button(card, "Clear", 314, -7, 50, function() if slot.key then Toggle(slot.key) end end, 20)
+        ColorControl(card, slot, "waitingcolor", "Not ready color", -40)
+        ColorControl(card, slot, "readycolor", "Ready color", -65)
+        V2SlotControl(card, slot, "waitingColor", "waitingAlpha", "Wait", -40)
+        V2SlotControl(card, slot, "readyColor", "readyAlpha", "Ready", -65)
         slot.v2Pairs = { { "waitingColor", "waitingAlpha" }, { "readyColor", "readyAlpha" } }
         panel.slots[i] = slot
     end
