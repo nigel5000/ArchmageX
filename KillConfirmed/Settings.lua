@@ -514,8 +514,10 @@ end
 SLASH_KILLCONFIRMED1="/kc"
 SLASH_KILLCONFIRMED2="/killconfirmed"
 SlashCmdList.KILLCONFIRMED=function(msg)
-    local cmd=type(msg)=="string" and msg:lower():match("^%s*(%S+)") or ""
+    local cmd,arg=type(msg)=="string" and msg:match("^%s*(%S*)%s*(.-)%s*$") or "",""
+    cmd=(cmd or ""):lower()
     if cmd=="mirror" and K.DebugMirror then K.DebugMirror(); return end
+    if (cmd=="debug" or cmd=="inspect") and K.DebugSpells then K.DebugSpells(arg); return end
     K.OpenSettings()
 end
 

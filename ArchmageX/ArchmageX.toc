@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Shared minimap launcher and settings hub for the ArchmageX addon suite.
 ## Author: nigel5000
-## Version: 1.0.13
+## Version: 1.0.14
 ## X-Curse-Project-ID: 1856720
 ## Dependencies: ErrorCollector, Gatekeeper, LevelTracker, PersonalCombatStats, SettingsSync
 ## SavedVariables: ArchmageXDB

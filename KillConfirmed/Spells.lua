@@ -194,7 +194,7 @@ local function DealsDamage(text)
             end
             local school = phrase:match("^[%d%%%.%-]*%s*([%a ]-)damage%f[%A]")
             if school then
-                school = school:match("^%s*(.-)%s*$"):gsub("^points? of ", "")
+                school = school:match("^%s*(.-)%s*$"):gsub("^as%s+", ""):gsub("^points? of ", "")
                 local weapon = school:match("^of (.+)") or school
                 if schools[school] or weapon=="weapon" or weapon=="normal weapon"
                     or weapon=="ranged weapon" or weapon=="melee weapon" then return true end
@@ -228,42 +228,86 @@ local function Range(lo,hi,schoolMask)
     return {minimum=lo, midpoint=math.floor((lo+hi)/2+.5), maximum=hi, school=schoolMask}
 end
 
+local function Amount(token)
+    local lo, hi = token:match("^(%d+)%-(%d+)$")
+    if not lo then lo = token:match("^(%d+)$") end
+    lo, hi = tonumber(lo), tonumber(hi or lo)
+    if lo and lo > 0 and hi >= lo and hi < 1000000000 then return lo, hi end
+end
+
 local function WeaponAmount(text)
     if text:find("off%-hand") or text:find("offhand") or text:find("off hand") or text:find("both weapons")
         or text:find("per second") or text:find("every ") or text:find("per stack") then return end
     local ranged = text:find("ranged weapon damage") or text:find("ranged damage")
     local formula = text:gsub("ranged weapon damage", "weapon damage"):gsub("melee weapon damage","weapon damage")
-    formula = formula:gsub("of normal weapon damage","of weapon damage")
+    formula = formula:gsub("of your normal weapon damage","of weapon damage")
+        :gsub("of normal weapon damage","of weapon damage")
+        :gsub("of your weapon damage","of weapon damage")
+        :gsub("your normal weapon damage","normal weapon damage")
+        :gsub("your weapon damage","weapon damage")
     local percent, ending = formula:match("([%d%.]+)%%%s+of%s+weapon damage()")
     if not percent then percent, ending = formula:match("([%d%.]+)%%%s+weapon damage()") end
-    local bonus = 0
+    local bonusLo, bonusHi, school = 0, 0, 1
     if not ending then
-        local extra, finish = formula:match("(%d+) damage in addition to your normal weapon damage()")
-        if extra then
-            ending, bonus = finish, tonumber(extra)
+        local extraToken, extraSchool, finish = formula:match("(%d[%d%-]*)%s+([%a ]-)damage in addition to normal weapon damage()")
+        if not extraToken then
+            extraToken, extraSchool, finish = formula:match("(%d[%d%-]*)%s+([%a ]-)damage in addition to weapon damage()")
+        end
+        if extraToken then
+            local bLo, bHi = Amount(extraToken)
+            local sName = extraSchool:match("^%s*(.-)%s*$"):gsub("^as%s+", "")
+            if not bLo or not schools[sName] then return end
+            ending, bonusLo, bonusHi = finish, bLo, bHi
+            if schoolMasks[sName] then school = CombineMask(school, schoolMasks[sName]) end
         else
-            ending = formula:match("causes%s+weapon damage()") or formula:match("deals%s+weapon damage()")
-                or formula:match("deals normal weapon damage()") or formula:match("causing%s+weapon damage()")
+            ending = formula:match("causes%s+weapon damage()") or formula:match("causes%s+normal weapon damage()")
+                or formula:match("deals%s+weapon damage()") or formula:match("deals%s+normal weapon damage()")
+                or formula:match("causing%s+weapon damage()") or formula:match("causing%s+normal weapon damage()")
+                or formula:match("dealing%s+weapon damage()") or formula:match("dealing%s+normal weapon damage()")
+                or formula:match("inflicts%s+weapon damage()") or formula:match("inflicts%s+normal weapon damage()")
+                or formula:match("inflicting%s+weapon damage()") or formula:match("inflicting%s+normal weapon damage()")
+                or formula:match("for%s+weapon damage()") or formula:match("for%s+normal weapon damage()")
         end
         percent = 100
     end
-    local digits, rest
+    local token, rest
     if ending then
         local tail = formula:sub(ending)
-        if tail:match("^%s*plus") or tail:match("^%s*%+") then
-            digits, rest = tail:match("^%s*plus%s+(%d+)(.*)$")
-            if not digits then digits, rest = tail:match("^%s*%+%s*(%d+)(.*)$") end
-            if not digits then return end
+        local asSchool, afterAs = tail:match("^%s*as%s+(%a+)%s+damage%f[%A]()")
+        if asSchool and schoolMasks[asSchool] then
+            school = schoolMasks[asSchool]
+            tail = tail:sub(afterAs)
+        end
+        local sep = tail:match("^%s*plus%s+()") or tail:match("^%s*%+%s*()")
+            or tail:match("^%s*and%s+an%s+additional%s+()") or tail:match("^%s*and%s+additional%s+()")
+            or tail:match("^%s*and%s+an%s+extra%s+()") or tail:match("^%s*and%s+extra%s+()")
+        if sep then
+            local afterSep = tail:sub(sep)
+                :gsub("^an%s+additional%s+", ""):gsub("^additional%s+", "")
+                :gsub("^an%s+extra%s+", ""):gsub("^extra%s+", "")
+            token, rest = afterSep:match("^(%d[%d%-]*)(.*)$")
+            if not token then return end
         elseif tail:match("^%s*%-") then return end
     else
-        digits, rest = formula:match("attack that increases melee damage by (%d+)(.*)$")
-        if not digits then digits, rest = formula:match("shot that increases ranged damage by (%d+)(.*)$") end
-        if not digits then return end
+        token, rest = formula:match("attack that increases melee damage by (%d[%d%-]*)(.*)$")
+        if not token then token, rest = formula:match("shot that increases ranged damage by (%d[%d%-]*)(.*)$") end
+        if not token then return end
         percent = 100
     end
-    if digits then
+    if token then
         if rest:match("^%%") or rest:match("^%.%d") or rest:match("^%-") then return end
-        bonus = tonumber(digits)
+        local bLo, bHi = Amount(token)
+        if not bLo then return end
+        bonusLo, bonusHi = bLo, bHi
+        local asBonus = rest:match("^%s*as%s+(%a+)%s+damage%f[%A]")
+        if asBonus and schoolMasks[asBonus] then
+            school = schoolMasks[asBonus]
+        else
+            local flatSchool = rest:match("^%s*(%a+)%s+damage%f[%A]")
+            if flatSchool and schoolMasks[flatSchool] then
+                school = CombineMask(school, schoolMasks[flatSchool])
+            end
+        end
     end
     local ok, lo, hi
     if ranged then
@@ -279,14 +323,7 @@ local function WeaponAmount(text)
     percent=tonumber(percent)
     if not percent or percent<=0 or percent>10000 then return end
     local factor=percent/100
-    return {[0]=Range(math.floor(lo*factor+bonus+.5),math.floor(hi*factor+bonus+.5),1)}
-end
-
-local function Amount(token)
-    local lo, hi = token:match("^(%d+)%-(%d+)$")
-    if not lo then lo = token:match("^(%d+)$") end
-    lo, hi = tonumber(lo), tonumber(hi or lo)
-    if lo and lo > 0 and hi >= lo and hi < 1000000000 then return lo, hi end
+    return {[0]=Range(math.floor(lo*factor+bonusLo+.5),math.floor(hi*factor+bonusHi+.5),school)}
 end
 
 local function Estimate(text)
@@ -316,7 +353,7 @@ local function Estimate(text)
         local first, last, token, school = text:find("(%d[%d%-]*)%s+([%a ]-)damage%f[%A]", at)
         if not first then break end
         local lo, hi = Amount(token)
-        local sName = school:match("^%s*(.-)%s*$")
+        local sName = school:match("^%s*(.-)%s*$"):gsub("^as%s+", ""):gsub("^points?%s+of%s+", "")
         if not lo or not schools[sName] then return end
         local prefix, tail = text:sub(at,first-1), text:sub(last+1)
         local verb = prefix:match("(%a+)%s*$")
@@ -398,4 +435,37 @@ end
 function K.IsProjectileSpell(spellID, fallbackName)
     local name = K.GetSpellName(spellID, fallbackName)
     return Text(name) and projectileSpells[name:lower()] == true or false
+end
+
+function K.DebugSpells(filter)
+    local out = function(msg) print("|cffffcc44KillConfirmed:|r " .. msg) end
+    local okM, mLo, mHi = pcall(UnitDamage, "player")
+    local okR, _, rLo, rHi = pcall(UnitRangedDamage, "player")
+    local mStr = (okM and Public(mLo) and Public(mHi)) and (string.format("%.1f-%.1f", mLo or 0, mHi or 0)) or "secret/unavail"
+    local rStr = (okR and Public(rLo) and Public(rHi)) and (string.format("%.1f-%.1f", rLo or 0, rHi or 0)) or "secret/unavail"
+    out(string.format("v%s class=%s melee=%s ranged=%s", tostring(K.version), tostring(K.class), mStr, rStr))
+    local query = Text(filter) and filter:lower() or nil
+    local keys = {}
+    if query then
+        for _, spell in ipairs(K.spells or {}) do
+            if spell.name:lower():find(query, 1, true) then keys[#keys + 1] = spell.key end
+        end
+    else
+        for _, key in ipairs(K.GetSelectedSpells and K.GetSelectedSpells() or {}) do keys[#keys + 1] = key end
+    end
+    if #keys == 0 then out("No matching or selected spells."); return end
+    for _, key in ipairs(keys) do
+        local spell = K.byKey and K.byKey[key]
+        if not spell then
+            out(tostring(key) .. ": not in spellbook")
+        else
+            local desc = Read(C_Spell and C_Spell.GetSpellDescription, spell.id)
+            local rows = K.GetDamageRows(key)
+            local r = rows and (rows[0] or rows[1])
+            local est = r and string.format("%d/%d/%d (school=%s)", r.minimum, r.midpoint, r.maximum, tostring(r.school)) or "unavailable"
+            out(string.format("%s (id=%d): est=%s", spell.name, spell.id, est))
+            local raw = Text(desc) and desc or ReadTooltip(spell.id)
+            if Text(raw) then out("  text: " .. raw:gsub("\n", " | "):sub(1, 220)) else out("  text: <unreadable>") end
+        end
+    end
 end

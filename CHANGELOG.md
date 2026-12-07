@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [1.0.14] - 2026-12-06
+
+### KillConfirmed (`0.2.21`)
+- Fixed weapon-damage tooltip parsing for Paladin **Holy Strike** and other hybrid strikes worded with `"plus an additional X to Y as <School> damage"` (or `"plus X to Y <School> damage"`), resolving `"Estimate unavailable"` on Paladin.
+- Added `"as <School> damage"` support for direct spell tooltips and added a read-only `/kc debug [spell]` diagnostic command.
+
 ## [1.0.13] - 2026-12-06
 
 ### Larger Hub Icons & Window Header Branding
