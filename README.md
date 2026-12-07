@@ -1,9 +1,10 @@
-# ArchmageX (v1.0.16)
+# ArchmageX (v2.0.0)
 
-A collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
+A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 
 ## Flight-Deck Hub (`/amx`)
-- **Tesla Dash split view** with a pinned 5-module Core strip, 8 organized module categories, and a shared minimap launcher button.
+- **Single AddOn List Entry:** Installs as one clean **`ArchmageX`** addon with a single checkbox in WoW's AddOn List—toggle any optional module ON or OFF inside `/amx`.
+- **Tesla Dash split view** with a pinned 5-module Core strip, 8 organized module categories, custom icons for every module, and a shared minimap launcher button.
 - **Spec Theme** dynamically re-accenting the flight deck across 27 class and specialization palettes (or classic Roadster Red).
 
 ## Core Suite (Always Active)
@@ -15,7 +16,7 @@ A collection of Stat Tracking and Quality of Life features for **World of Warcra
 
 ## Combat & Casting Modules
 - **Casting & Bars:** `PowerCastBar` (flight-deck cast bar, mana blocks, proc icons, Clearcasting scanner), `PowerCastCount`, `MaxRankBars`.
-- **Nameplates:** `KillConfirmed` (execute & incoming damage overlays), `RoguePlatePoints`, `SheepTimer`.
+- **Nameplates:** `KillConfirmed` (execute & incoming cast/projectile/melee overlays), `RoguePlatePoints`, `SheepTimer`.
 - **Unit Frames & Intel:** `DoubleTargetFrame`, `ShieldBar`, `AngryMobs`, `SpellPowerTooltip`, `TargetCombatStats`.
 
 ## Inventory, Questing & QoL Modules
@@ -23,7 +24,7 @@ A collection of Stat Tracking and Quality of Life features for **World of Warcra
 - **Questing & Tools:** `QuestFlow` (InstantQuestFlow), `ForeverTalentPlanner`, `MacroIconSearch`, `MouseTooltip`, `LevelUpScreenshot`.
 
 ## Installation
-1. Install via the **CurseForge App** (Project ID `1856720`), or extract all 27 addon folders from the release archive directly into your WoW Forever `Interface/AddOns/` directory.
+1. Install via the **CurseForge App** (Project ID `1856720`), or extract the single `ArchmageX` folder from the release archive directly into your WoW Forever `Interface/AddOns/` directory.
 2. Launch World of Warcraft Forever (`1.60.1`) and open `/amx` in-game.
 
 ## Patch Notes
@@ -32,5 +33,5 @@ A collection of Stat Tracking and Quality of Life features for **World of Warcra
 ## License & Third-Party Notices
 - ArchmageX is licensed under the **MIT License** — see [LICENSE](LICENSE) (also bundled in `ArchmageX/LICENSE.txt`).
 - Third-party MIT notices retained in shipped modules:
-  - `MacroIconSearch/LICENSE-WoWSims.txt` (WoWSims icon catalog)
-  - `LevelTracker/THIRD-PARTY-MAP-DATA-LICENSE.txt` (OpenMap map file-ID tables)
+  - `ArchmageX/Modules/MacroIconSearch/LICENSE-WoWSims.txt` (WoWSims icon catalog)
+  - `ArchmageX/Modules/LevelTracker/THIRD-PARTY-MAP-DATA-LICENSE.txt` (OpenMap map file-ID tables)

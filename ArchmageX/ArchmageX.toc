@@ -1,15 +1,253 @@
 ## Interface: 16001
-## Title: ArchmageX |cff33dd55[Core]|r
-## Category: ArchmageX Suite
-## Group: ArchmageX
-## Notes: Shared minimap launcher and settings hub for the ArchmageX addon suite.
+## Title: ArchmageX
+## Notes: Modular stat tracking, combat HUDs, leveling telemetry, and quality-of-life suite for WoW Forever. Open /amx to configure.
 ## Author: nigel5000
-## Version: 1.0.16
+## Version: 2.0.0
 ## X-Curse-Project-ID: 1856720
-## Dependencies: ErrorCollector, Gatekeeper, LevelTracker, PersonalCombatStats, SettingsSync
-## SavedVariables: ArchmageXDB
 ## IconTexture: Interface\AddOns\ArchmageX\Logo
+## OptionalDeps: Blizzard_UnitFrame, Blizzard_AuraContainer
+## SavedVariables: ArchmageXDB, ErrorCollectorDB, SettingsSyncDB, AngryMobsDB, BagAutoSortDB, BagUpgradeHighlightDB, KillConfirmedDB, LevelUpScreenshotDB, MacroIconSearchDB, MaxRankBarsDB, MouseTooltipDB, OwnedItemsDB, PowerCastBarDB, PowerCastCountDB, QuestFlowDB, ReagentCaddyDB, RoguePlatePointsDB, SheepTimerDB, ShieldBarDB, SpellPowerTooltipDB, TargetCombatStatsDB
+## SavedVariablesPerCharacter: GatekeeperDB, LevelTrackerDB, PersonalCombatStatsDB, ClassReagentBagsDB, DoubleTargetFrameDB, ForeverTalentPlannerDB, TargetCombatStatsHistoryDB
 
 ArchmageX.lua
 Windows.lua
 Minimap.lua
+
+# ErrorCollector
+Modules\ErrorCollector\Notifications.lua
+Modules\ErrorCollector\Errors.lua
+Modules\ErrorCollector\Report.lua
+
+# Gatekeeper
+Modules\Gatekeeper\Data.lua
+Modules\Gatekeeper\Core.lua
+Modules\Gatekeeper\UI.lua
+
+# LevelTracker
+Modules\LevelTracker\Core.lua
+Modules\LevelTracker\InstanceContext.lua
+Modules\LevelTracker\DungeonZoneHistory.lua
+Modules\LevelTracker\WorldZoneAreas.lua
+Modules\LevelTracker\ZoneTime.lua
+Modules\LevelTracker\KillPortraits.lua
+Modules\LevelTracker\LevelXPAwards.lua
+Modules\LevelTracker\LevelMilestones.lua
+Modules\LevelTracker\LevelTravelEvents.lua
+Modules\LevelTracker\LevelSpecEvents.lua
+Modules\LevelTracker\LevelMilestoneEvents.lua
+Modules\LevelTracker\LevelSetMilestones.lua
+Modules\LevelTracker\LevelActivity.lua
+Modules\LevelTracker\LevelTrackerModel.lua
+Modules\LevelTracker\LevelTrackerPlot.lua
+Modules\LevelTracker\LevelXPOverlay.lua
+Modules\LevelTracker\JourneyRoute.lua
+Modules\LevelTracker\JourneyInstanceRoute.lua
+Modules\LevelTracker\JourneyDungeonFloors.lua
+Modules\LevelTracker\JourneyAtlasCoverage.lua
+Modules\LevelTracker\JourneyRoomPoints.lua
+Modules\LevelTracker\JourneyLandmarks.lua
+Modules\LevelTracker\JourneyDotState.lua
+Modules\LevelTracker\JourneyRecovery.lua
+Modules\LevelTracker\JourneyMinimapTiles.lua
+Modules\LevelTracker\JourneyNativeTerrain.lua
+Modules\LevelTracker\JourneyPaintedReveal.lua
+Modules\LevelTracker\JourneyPaintedMap.lua
+Modules\LevelTracker\JourneyMapDetail.lua
+Modules\LevelTracker\JourneyReplayPins.lua
+Modules\LevelTracker\JourneyKillRecovery.lua
+Modules\LevelTracker\JourneyReplayTrail.lua
+Modules\LevelTracker\JourneyReplayHeatmap.lua
+Modules\LevelTracker\JourneyReplayControls.lua
+Modules\LevelTracker\PersonalStatsExport.lua
+Modules\LevelTracker\JourneyReplaySettings.lua
+Modules\LevelTracker\JourneyReplay.lua
+Modules\LevelTracker\EventHistory.lua
+Modules\LevelTracker\LevelTrackerUI.lua
+Modules\LevelTracker\Settings.lua
+Modules\LevelTracker\Migration.lua
+Modules\LevelTracker\ZoneTimeUI.lua
+Modules\LevelTracker\Dashboard.lua
+Modules\LevelTracker\XPSource.lua
+Modules\LevelTracker\Engine.lua
+
+# PersonalCombatStats
+Modules\PersonalCombatStats\Model.lua
+Modules\PersonalCombatStats\SpellSchools.lua
+Modules\PersonalCombatStats\Party.lua
+Modules\PersonalCombatStats\Catalog.lua
+Modules\PersonalCombatStats\CatalogData.lua
+Modules\PersonalCombatStats\Sync.lua
+Modules\PersonalCombatStats\UI.lua
+Modules\PersonalCombatStats\Feed.lua
+Modules\PersonalCombatStats\Minimap.lua
+Modules\PersonalCombatStats\Diagnostics.lua
+Modules\PersonalCombatStats\Experience.lua
+Modules\PersonalCombatStats\Money.lua
+Modules\PersonalCombatStats\Distance.lua
+Modules\PersonalCombatStats\Altitude.lua
+Modules\PersonalCombatStats\AltitudeProbe.lua
+Modules\PersonalCombatStats\Resources.lua
+Modules\PersonalCombatStats\Regeneration.lua
+Modules\PersonalCombatStats\Totals.lua
+Modules\PersonalCombatStats\Verification.lua
+Modules\PersonalCombatStats\CombatLevelSupport.lua
+Modules\PersonalCombatStats\InstanceContext.lua
+Modules\PersonalCombatStats\DungeonZoneHistory.lua
+Modules\PersonalCombatStats\WorldZoneAreas.lua
+Modules\PersonalCombatStats\ZoneTime.lua
+Modules\PersonalCombatStats\History.lua
+Modules\PersonalCombatStats\LevelXPAwards.lua
+Modules\PersonalCombatStats\PersonalStatsExport.lua
+Modules\PersonalCombatStats\ZoneTimeUI.lua
+Modules\PersonalCombatStats\HistoryUI.lua
+Modules\PersonalCombatStats\StatBreakdown.lua
+Modules\PersonalCombatStats\CatalogViews.lua
+Modules\PersonalCombatStats\CatalogNative.lua
+Modules\PersonalCombatStats\CatalogCollectors.lua
+Modules\PersonalCombatStats\CatalogWorld.lua
+Modules\PersonalCombatStats\CatalogExtras.lua
+Modules\PersonalCombatStats\CatalogFinance.lua
+Modules\PersonalCombatStats\CatalogCraft.lua
+Modules\PersonalCombatStats\CatalogScreens.lua
+Modules\PersonalCombatStats\AutoReset.lua
+Modules\PersonalCombatStats\PersonalCombatStats.lua
+Modules\PersonalCombatStats\ArchmageXModule.lua
+
+# SettingsSync
+Modules\SettingsSync\Util.lua
+Modules\SettingsSync\SuitePreferences.lua
+Modules\SettingsSync\GameSettings.lua
+Modules\SettingsSync\Bindings.lua
+Modules\SettingsSync\Core.lua
+Modules\SettingsSync\ArchmageXModule.lua
+
+# AngryMobs
+Modules\AngryMobs\Tracking.lua
+Modules\AngryMobs\Click.lua
+Modules\AngryMobs\ProgressiveChunks.lua
+Modules\AngryMobs\HealthFeedback.lua
+Modules\AngryMobs\Window.lua
+Modules\AngryMobs\AngryMobs.lua
+
+# BagAutoSort
+Modules\BagAutoSort\BagAutoSort.lua
+
+# BagUpgradeHighlight
+Modules\BagUpgradeHighlight\Comparison.lua
+Modules\BagUpgradeHighlight\Colors.lua
+Modules\BagUpgradeHighlight\BagUpgradeHighlight.lua
+Modules\BagUpgradeHighlight\ArchmageXModule.lua
+
+# ClassReagentBags
+Modules\ClassReagentBags\ClassReagentBags.lua
+
+# DoubleTargetFrame
+Modules\DoubleTargetFrame\Core.lua
+Modules\DoubleTargetFrame\Percentages.lua
+Modules\DoubleTargetFrame\ManaRegen.lua
+Modules\DoubleTargetFrame\ProgressiveChunks.lua
+Modules\DoubleTargetFrame\BarFeedback.lua
+Modules\DoubleTargetFrame\Units.lua
+Modules\DoubleTargetFrame\Auras.lua
+Modules\DoubleTargetFrame\Cast.lua
+Modules\DoubleTargetFrame\Swing.lua
+Modules\DoubleTargetFrame\Options.lua
+Modules\DoubleTargetFrame\DoubleTargetFrame.lua
+Modules\DoubleTargetFrame\ArchmageXModule.lua
+
+# ForeverTalentPlanner
+Modules\ForeverTalentPlanner\Core.lua
+Modules\ForeverTalentPlanner\Data.lua
+Modules\ForeverTalentPlanner\Build.lua
+Modules\ForeverTalentPlanner\Palettes.lua
+Modules\ForeverTalentPlanner\SavedBuilds.lua
+Modules\ForeverTalentPlanner\SavedBuildWindow.lua
+Modules\ForeverTalentPlanner\Window.lua
+Modules\ForeverTalentPlanner\ForeverTalentPlanner.lua
+Modules\ForeverTalentPlanner\ArchmageXModule.lua
+
+# KillConfirmed
+Modules\KillConfirmed\Core.lua
+Modules\KillConfirmed\Spells.lua
+Modules\KillConfirmed\Plates.lua
+Modules\KillConfirmed\Settings.lua
+
+# LevelUpScreenshot
+Modules\LevelUpScreenshot\LevelUpScreenshot.lua
+Modules\LevelUpScreenshot\ArchmageXModule.lua
+
+# MacroIconSearch
+Modules\MacroIconSearch\Catalog.lua
+Modules\MacroIconSearch\Search.lua
+Modules\MacroIconSearch\MacroIconSearch.lua
+Modules\MacroIconSearch\ArchmageXModule.lua
+
+# MaxRankBars
+Modules\MaxRankBars\MaxRankBars.lua
+Modules\MaxRankBars\ArchmageXModule.lua
+
+# MouseTooltip
+Modules\MouseTooltip\MouseTooltip.lua
+Modules\MouseTooltip\ArchmageXModule.lua
+
+# OwnedItems
+Modules\OwnedItems\Core.lua
+Modules\OwnedItems\Profile.lua
+Modules\OwnedItems\Inventory.lua
+Modules\OwnedItems\QuestNeeds.lua
+Modules\OwnedItems\Tooltip.lua
+Modules\OwnedItems\Transfer.lua
+Modules\OwnedItems\BrowseModel.lua
+Modules\OwnedItems\Browser.lua
+Modules\OwnedItems\Minimap.lua
+Modules\OwnedItems\OwnedItems.lua
+Modules\OwnedItems\ArchmageXModule.lua
+
+# PowerCastBar
+Modules\PowerCastBar\Model.lua
+Modules\PowerCastBar\SpellColors.lua
+Modules\PowerCastBar\UtilityActions.lua
+Modules\PowerCastBar\CastHistory.lua
+Modules\PowerCastBar\PowerCastBar.lua
+Modules\PowerCastBar\Settings.lua
+Modules\PowerCastBar\SchoolOptions.lua
+Modules\PowerCastBar\CastHistoryOptions.lua
+
+# PowerCastCount
+Modules\PowerCastCount\PowerCastCount.lua
+Modules\PowerCastCount\ArchmageXModule.lua
+
+# QuestFlow
+Modules\QuestFlow\QuestFlow.lua
+Modules\QuestFlow\Minimap.lua
+Modules\QuestFlow\ArchmageXModule.lua
+
+# ReagentCaddy
+Modules\ReagentCaddy\Model.lua
+Modules\ReagentCaddy\Settings.lua
+Modules\ReagentCaddy\ReagentCaddy.lua
+
+# RoguePlatePoints
+Modules\RoguePlatePoints\RoguePlatePoints.lua
+Modules\RoguePlatePoints\ArchmageXModule.lua
+
+# SheepTimer
+Modules\SheepTimer\SheepTimer.lua
+
+# ShieldBar
+Modules\ShieldBar\ManaMeter.lua
+Modules\ShieldBar\ManaShield.lua
+Modules\ShieldBar\ShieldBar.lua
+
+# SpellPowerTooltip
+Modules\SpellPowerTooltip\Coefficients.lua
+Modules\SpellPowerTooltip\ItemComparisons.lua
+Modules\SpellPowerTooltip\SpellPowerTooltip.lua
+
+# TargetCombatStats
+Modules\TargetCombatStats\Model.lua
+Modules\TargetCombatStats\Isolation.lua
+Modules\TargetCombatStats\History.lua
+Modules\TargetCombatStats\UI.lua
+Modules\TargetCombatStats\TargetCombatStats.lua
+Modules\TargetCombatStats\ArchmageXModule.lua

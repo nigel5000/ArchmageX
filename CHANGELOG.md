@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.0.0] - 2026-12-07
+
+### Unified Single-Addon Packaging (`ArchmageX 2.0.0`)
+- **Single AddOn List Checkbox:** Consolidated all 27 ArchmageX suite folders into one unified `Interface/AddOns/ArchmageX/` addon so the entire suite is enabled or disabled with a single **`ArchmageX`** checkbox in WoW's AddOn List.
+- **Cleaner AddOn List Presentation:** Removed the `"ArchmageX Suite"` category dropdown, sub-addon breakout rows, and the `[Core]` title suffix—ArchmageX now appears cleanly as **`ArchmageX`** with its custom hooded archmage emblem.
+- **Full Modular Control in `/amx`:** All 26 modules retain their isolated namespaces, custom icons, and individual ON/OFF switches inside the `/amx` hub.
+- **Upgrade Note (`1.0.x` → `2.0.0`):** Because WoW stores SavedVariables by addon folder name, all suite settings and character histories now save in `WTF/.../SavedVariables/ArchmageX.lua`. If upgrading manually from `1.0.x`, remove the 26 legacy sub-addon folders from `Interface/AddOns/` before launching WoW.
+
 ## [1.0.16] - 2026-12-06
 
 ### KillConfirmed (`0.2.23`)
