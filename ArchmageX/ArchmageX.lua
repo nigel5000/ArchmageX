@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.0.0"
+N.version="2.1.0"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={
@@ -17,6 +17,7 @@ N.CORE_MODULES={
     SettingsSync=true,
 }
 N.EXPERIMENTAL_MODULES={
+    BagUpgradeHighlight=true,
     ClassReagentBags=true,
     DoubleTargetFrame=true,
     ShieldBar=true,
@@ -30,7 +31,7 @@ N.CATEGORY_META={
     nameplates={title="NAMEPLATES",label="Nameplates"},
     intel={title="COMBAT INTEL",label="Combat Intel"},
     bags={title="BAGS & INVENTORY",label="Bags & Inventory"},
-    reagents={title="REAGENTS & VENDORS",label="Reagents & Vendors"},
+    reagents={title="VENDORS",label="Vendors"},
     questing={title="QUESTS & LEVELING",label="Quests & Leveling"},
     tools={title="TOOLS & UI",label="Tools & UI"},
 }
@@ -48,8 +49,9 @@ N.DEFAULT_CATEGORIES={
     TargetCombatStats="intel",
     BagAutoSort="bags",
     BagUpgradeHighlight="bags",
+    ClassReagentBags="bags",
     OwnedItems="bags",
-    ClassReagentBags="reagents",
+    RollManager="bags",
     ReagentCaddy="reagents",
     LevelUpScreenshot="questing",
     QuestFlow="questing",
@@ -117,6 +119,11 @@ function N:SetSpecTheme(enabled)
     self.db.specTheme=enabled==true
     if self.RefreshTheme then self:RefreshTheme() end
 end
+function N:SetShowExperimental(enabled)
+    if not self.db then return end
+    self.db.showExperimental=enabled==true
+    if self.RefreshList then self:RefreshList() end
+end
 function N:Command(message)
     if not self.db then return end
     local cmd,arg=(message or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
@@ -160,6 +167,7 @@ events:SetScript("OnEvent",function(_,event,name)
         N.db=ArchmageXDB
         if not N.Public(N.db.showMinimapButton) or type(N.db.showMinimapButton)~="boolean" then N.db.showMinimapButton=true end
         if not N.Public(N.db.specTheme) or type(N.db.specTheme)~="boolean" then N.db.specTheme=false end
+        if not N.Public(N.db.showExperimental) or type(N.db.showExperimental)~="boolean" then N.db.showExperimental=false end
         if not N.Number(N.db.minimapAngle) then N.db.minimapAngle=220 end
         N.db.minimapAngle=N.db.minimapAngle%360
         for _,key in ipairs({"x","y"}) do if not N.Number(N.db[key]) then N.db[key]=0 end end

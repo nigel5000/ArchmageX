@@ -3,7 +3,7 @@ local function Check(label,key)
     return {kind="check",label=label,get=function()return A.db and A.db[key]end,
         set=function(value)A.SetOption(key,value)end}
 end
-local spec={title="Bag Upgrade Highlight",version=A.version,alias="buh",icon=A.icon,
+local spec={title="Bag Upgrade Highlight",version=A.version,alias="buh",icon=A.icon,experimental=true,
     description="Highlight usable bag gear with numerical stat gains against equipped items.",
     isEnabled=function()return A.db and A.db.enabled end,setEnabled=A.SetEnabled,
     options={Check("Highlight Gear Upgrades","enabled"),Check("Any Stat Increase","red"),Check("No Stat Decreases","gold"),

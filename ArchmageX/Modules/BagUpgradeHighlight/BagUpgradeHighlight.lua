@@ -212,7 +212,8 @@ events:SetScript("OnEvent",function(self,event,value)
     if event=="ADDON_LOADED" and value==ADDON and not ready then
         if not A.Table(BagUpgradeHighlightDB) then BagUpgradeHighlightDB={} end
         A.db=BagUpgradeHighlightDB
-        for _,key in ipairs({"enabled","red","gold"}) do
+        if not A.Public(A.db.enabled) or type(A.db.enabled)~="boolean" then A.db.enabled=false end
+        for _,key in ipairs({"red","gold"}) do
             if not A.Public(A.db[key]) or type(A.db[key])~="boolean" then A.db[key]=true end
         end
         if not A.Public(A.db.style) or (A.db.style~="border" and A.db.style~="glow") then A.db.style="border" end

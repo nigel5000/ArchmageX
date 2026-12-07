@@ -1,5 +1,5 @@
 local _, _AMX = ...; local A = _AMX and _AMX.Module and _AMX.Module("BagUpgradeHighlight") or _AMX
-A.version="0.1.10"
+A.version="0.1.11"
 A.icon="Interface\\AddOns\\ArchmageX\\Modules\\BagUpgradeHighlight\\Icon"
 function A.Public(value) return not (issecretvalue and issecretvalue(value)) end
 function A.Number(value)

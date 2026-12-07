@@ -2,11 +2,11 @@
 ## Title: ArchmageX
 ## Notes: Modular stat tracking, combat HUDs, leveling telemetry, and quality-of-life suite for WoW Forever. Open /amx to configure.
 ## Author: nigel5000
-## Version: 2.0.0
+## Version: 2.1.0
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\ArchmageX\Logo
 ## OptionalDeps: Blizzard_UnitFrame, Blizzard_AuraContainer
-## SavedVariables: ArchmageXDB, ErrorCollectorDB, SettingsSyncDB, AngryMobsDB, BagAutoSortDB, BagUpgradeHighlightDB, KillConfirmedDB, LevelUpScreenshotDB, MacroIconSearchDB, MaxRankBarsDB, MouseTooltipDB, OwnedItemsDB, PowerCastBarDB, PowerCastCountDB, QuestFlowDB, ReagentCaddyDB, RoguePlatePointsDB, SheepTimerDB, ShieldBarDB, SpellPowerTooltipDB, TargetCombatStatsDB
+## SavedVariables: ArchmageXDB, ErrorCollectorDB, SettingsSyncDB, AngryMobsDB, BagAutoSortDB, BagUpgradeHighlightDB, KillConfirmedDB, LevelUpScreenshotDB, MacroIconSearchDB, MaxRankBarsDB, MouseTooltipDB, OwnedItemsDB, PowerCastBarDB, PowerCastCountDB, QuestFlowDB, ReagentCaddyDB, RoguePlatePointsDB, RollManagerDB, SheepTimerDB, ShieldBarDB, SpellPowerTooltipDB, TargetCombatStatsDB
 ## SavedVariablesPerCharacter: GatekeeperDB, LevelTrackerDB, PersonalCombatStatsDB, ClassReagentBagsDB, DoubleTargetFrameDB, ForeverTalentPlannerDB, TargetCombatStatsHistoryDB
 
 ArchmageX.lua
@@ -230,6 +230,10 @@ Modules\ReagentCaddy\ReagentCaddy.lua
 # RoguePlatePoints
 Modules\RoguePlatePoints\RoguePlatePoints.lua
 Modules\RoguePlatePoints\ArchmageXModule.lua
+
+# RollManager
+Modules\RollManager\Core.lua
+Modules\RollManager\UI.lua
 
 # SheepTimer
 Modules\SheepTimer\SheepTimer.lua

@@ -1,10 +1,10 @@
-# ArchmageX (v2.0.0)
+# ArchmageX (v2.1.0)
 
 A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 
 ## Flight-Deck Hub (`/amx`)
 - **Single AddOn List Entry:** Installs as one clean **`ArchmageX`** addon with a single checkbox in WoW's AddOn List—toggle any optional module ON or OFF inside `/amx`.
-- **Tesla Dash split view** with a pinned 5-module Core strip, 8 organized module categories, custom icons for every module, and a shared minimap launcher button.
+- **Tesla Dash split view** with a pinned 5-module Core strip, organized module categories, custom icons for every module, a **Show Experimental Modules** filter (default OFF), and a shared minimap launcher button.
 - **Spec Theme** dynamically re-accenting the flight deck across 27 class and specialization palettes (or classic Roadster Red).
 
 ## Core Suite (Always Active)
@@ -20,7 +20,8 @@ A unified collection of Stat Tracking and Quality of Life features for **World o
 - **Unit Frames & Intel:** `DoubleTargetFrame`, `ShieldBar`, `AngryMobs`, `SpellPowerTooltip`, `TargetCombatStats`.
 
 ## Inventory, Questing & QoL Modules
-- **Bags & Vendors:** `OwnedItems`, `BagAutoSort`, `BagUpgradeHighlight`, `ClassReagentBags`, `ReagentCaddy`.
+- **Bags & Inventory:** `RollManager` (portrait 9:16 party/raid loot roll HUD, combat-safe Mini Roller, Autopass rules, unlimited Roll History), `OwnedItems`, `BagAutoSort`, `BagUpgradeHighlight`, `ClassReagentBags`.
+- **Vendors:** `ReagentCaddy`.
 - **Questing & Tools:** `QuestFlow` (InstantQuestFlow), `ForeverTalentPlanner`, `MacroIconSearch`, `MouseTooltip`, `LevelUpScreenshot`.
 
 ## Installation

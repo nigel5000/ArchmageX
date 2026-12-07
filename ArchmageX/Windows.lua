@@ -905,6 +905,30 @@ local function CreateLauncher()
     specLabel:SetPoint("LEFT", specSw, "RIGHT", 9, 0)
     specLabel:SetText("Spec Theme")
 
+    local sep2 = Fill(frame.footer, "BORDER", C.hairline)
+    sep2:SetSize(1, 16)
+    sep2:SetPoint("LEFT", specLabel, "RIGHT", 16, 0)
+    frame.expSep = sep2
+
+    local expSw = ToggleSwitch(frame.footer, function(self)
+        N:SetShowExperimental(self:GetChecked() == true)
+    end, 42, 18)
+    expSw:SetPoint("LEFT", sep2, "RIGHT", 16, 0)
+    expSw:SetScript("OnEnter", function(self)
+        self.hovered = true
+        self:SetChecked(self:GetChecked())
+        Tooltip(self, "Show Experimental Modules", "Display work-in-progress experimental modules in the hub. Off by default.")
+    end)
+    expSw:SetScript("OnLeave", function(self)
+        self.hovered = false
+        self:SetChecked(self:GetChecked())
+        HideTooltip(self)
+    end)
+    frame.showExperimental = expSw
+    local expLabel = Font(frame.footer, 10, C.text)
+    expLabel:SetPoint("LEFT", expSw, "RIGHT", 9, 0)
+    expLabel:SetText("Show Experimental Modules")
+
     local help = Badge(frame.footer, "accentBright", "well", "hairline", 9.5, 8, 19)
     help:SetPoint("RIGHT", frame.footer, "RIGHT", -14, 0)
     help:SetLabel("/amx")
@@ -1173,12 +1197,17 @@ function N:RefreshList()
     local contentW = math.max(300, frameW - PAD_X * 2)
     local count = #self.ordered
 
+    local showExp = self.db and self.db.showExperimental == true
+    local visibleCount = 0
     local buckets = {}
     for _, key in ipairs(N.CATEGORY_ORDER) do buckets[key] = {} end
     for _, id in ipairs(self.ordered) do
         local m = self.modules[id]
-        local cat = (m and m.category and buckets[m.category]) and m.category or "tools"
-        buckets[cat][#buckets[cat] + 1] = id
+        if m and (showExp or m.core == true or m.experimental ~= true) then
+            local cat = (m.category and buckets[m.category]) and m.category or "tools"
+            buckets[cat][#buckets[cat] + 1] = id
+            visibleCount = visibleCount + 1
+        end
     end
 
     local optCats, optTotal = {}, 0
@@ -1428,10 +1457,11 @@ function N:RefreshList()
     local contentHeight = math.max(1, cursorY > 0 and (cursorY - bayGapY) or 1)
     frame.content:SetHeight(contentHeight)
     frame.scroll:UpdateBar(contentHeight)
-    frame.countBadge:SetLabel(count .. (count == 1 and " MODULE" or " MODULES"))
+    frame.countBadge:SetLabel(visibleCount .. (visibleCount == 1 and " MODULE" or " MODULES"))
     frame.subtitle:SetText("Core modules are always active  ·  Select a category on the left or scroll all  ·  Click any card for settings")
     frame.minimap:SetChecked(self.db.showMinimapButton)
     if frame.specTheme then frame.specTheme:SetChecked(self.db.specTheme == true) end
+    if frame.showExperimental then frame.showExperimental:SetChecked(showExp) end
     if frame.specBadge then
         if self.db.specTheme == true and self.activeTheme then
             frame.specBadge:SetLabel(self.activeTheme.label:upper())

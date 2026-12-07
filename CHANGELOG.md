@@ -2,6 +2,22 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.1.0] - 2026-12-07
+
+### New Module: Roll Manager (`0.1.0`)
+- **Portrait 9:16 Loot Roll HUD (`/rm`):** Automatically pops up during active loot rolls in a **party or raid** (default ON) with an optional toggle for **solo** play (default OFF), stacked cleanly with normal or compact Active Rolls on top (BoP tucked right beside the item name), Ready-Check Party Roll Status below, a clean `History` / `Clear Completed` / `Settings` bar, and a bottom-right 6-dot corner drag-to-scale grip. **Hide Completed Items** and **Hide Blizzard Roll Frames** default ON.
+- **Always Show Mini Roller (`/rm mini`):** **Always Show Mini Roller** (default ON) and **Full Window Out of Combat Only** (default ON) display a non-stacking single-card Mini Roller in Blizzard's default roll zone with a high-visibility queue badge (`1 OF N (+K MORE)`), clickable quality pips, optional **Use Compact Mini** (default OFF), separate **Lock Mini Roller Position** (default ON), and **Close Mini When Full Opens** (default OFF). Voting or timer expiration immediately advances to the next pending roll and auto-hides when done.
+- **Mis-Click-Proof Action Buttons:** Generously padded **NEED**, **GREED**, and **Disenchant** buttons on the left with **PASS** isolated on the far right, plus automatic **PASS** on roll timer expiration. **Disenchant** defaults OFF unless the character has Enchanting trained (skill ≥ 1) while honoring explicit per-character ON/OFF overrides.
+- **Dedicated Autopass Rules (`/rm autopass` or `Autopass...` in `/rm settings`):** Optional per-rarity auto-pass toggles (Poor through Legendary, all default OFF) plus category/level rules (**Crafting Items**, **Junk**, **Food**, **Water**, and **Low Level Equippable Items** with configurable level gap defaulting to `12` that overrides rarity rules). Auto-passed items skip the Mini Roller and record as **Pass** in the Full window and Roll History.
+- **Session Reset, Unlimited Roll History & Flight Deck Settings (`/rm history`, `/rm settings`):** Current view resets on each new party/raid while completed real rolls archive permanently with search/filter controls and a Clear History confirmation modal; includes 3 independent **50%–150%** scales (`Full Window`, `Mini Roller`, `Settings & History`), live **Spec Theme** sync across all 6 Roll Manager windows, and built-in simulators (`/rm test`, `/rm testmini`) that never pollute real history.
+
+### ArchmageX Hub & Suite Organization
+- **Show Experimental Modules Toggle:** Added a **Show Experimental Modules** switch (default **OFF**) next to **Spec Theme** in the `/amx` hub footer; when off, experimental modules and any resulting empty categories (such as **Unit Frames & Shields**) are hidden cleanly from both the left category rail and the main deck.
+- **Category, Experimental & Theme Polish:** Marked **Bag Upgrade Highlight** (`0.1.11`) as Experimental (default OFF for new installs), moved **Class Reagents** into **Bags & Inventory**, renamed **Reagents & Vendors** to **Vendors**, and synced the minimap button tooltip title color to the active **Spec Theme**.
+
+### Level Tracker (`1.0.48`)
+- Unified the Live Popout and Journey Replay corner resize grip glyph to the same 6-dot diagonal pixel staircase used by **AngryMobs** and **Roll Manager**.
+
 ## [2.0.0] - 2026-12-07
 
 ### Unified Single-Addon Packaging (`ArchmageX 2.0.0`)

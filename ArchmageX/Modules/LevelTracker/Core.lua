@@ -1,5 +1,5 @@
 local _, _AMX = ...; local PCS = _AMX and _AMX.Module and _AMX.Module("LevelTracker") or _AMX
-PCS.version="1.0.47"
+PCS.version="1.0.48"
 function PCS.Public(value)
     return not (issecretvalue and issecretvalue(value))
 end
@@ -271,23 +271,19 @@ function UI.ResizeGrip(parent, size, offset)
     grip:SetSize(s, s)
     grip:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -d, d)
     UI.Level(grip, parent, 5)
-    local bars = {}
-    local lengths = { 3, 6, 9 }
-    for idx, len in ipairs(lengths) do
-        local off = (idx - 1) * 3 + 2
-        local seg = UI.Fill(grip, "OVERLAY", C.muted)
-        seg:SetSize(len, 1)
-        seg:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -off, off)
-        bars[#bars + 1] = seg
-        local cap = UI.Fill(grip, "OVERLAY", C.muted)
-        cap:SetSize(1, len)
-        cap:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -off, off)
-        bars[#bars + 1] = cap
+    local dots = {}
+    for col = 0, 2 do
+        for rowIdx = 0, col do
+            local dot = UI.Fill(grip, "OVERLAY", C.muted)
+            dot:SetSize(2, 2)
+            dot:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -2 - (2 - col) * 3, 2 + rowIdx * 3)
+            dots[#dots + 1] = dot
+        end
     end
     grip.hovered = false
     local function Paint()
         local col = grip.hovered and C.accentBright or C.muted
-        for _, tex in ipairs(bars) do tex:SetColorTexture(unpack(col)) end
+        for _, tex in ipairs(dots) do tex:SetColorTexture(unpack(col)) end
     end
     grip:SetScript("OnEnter", function(self) self.hovered = true; Paint() end)
     grip:SetScript("OnLeave", function(self) self.hovered = false; Paint() end)

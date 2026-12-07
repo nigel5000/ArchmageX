@@ -38,7 +38,12 @@ local function Create(map)
     end)
     button:SetScript("OnEnter",function(self)
         if self.dragging or not GameTooltip or N.Read(GameTooltip.IsForbidden,GameTooltip)~=false then return end
-        GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("ArchmageX v"..N.version,1.0,0.36,0.39)
+        local tr,tg,tb=1.0,0.36,0.39
+        local theme=type(N.GetActiveTheme)=="function" and N:GetActiveTheme() or nil
+        if type(theme)=="table" and N.Number(theme.r) and N.Number(theme.g) and N.Number(theme.b) then
+            tr,tg,tb=math.min(1,theme.r*1.12+0.15),math.min(1,theme.g*1.12+0.15),math.min(1,theme.b*1.12+0.15)
+        end
+        GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("ArchmageX v"..N.version,tr,tg,tb)
         GameTooltip:AddLine("Click: Open your addon list and settings.",1,1,1)
         GameTooltip:AddLine("Drag: Reposition this button.",1,1,1)
         GameTooltip:AddLine(#N.ordered.." addons loaded. /amx opens the hub.",0.7,0.7,0.75)

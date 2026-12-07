@@ -1,0 +1,1354 @@
+local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
+local floor, max, min = math.floor, math.max, math.min
+
+R.version = "0.1.0"
+R.title = "Roll Manager"
+R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
+
+local function Public(v)
+    return not (issecretvalue and issecretvalue(v))
+end
+local function Text(v)
+    return Public(v) and type(v) == "string" and v ~= ""
+end
+local function Number(v)
+    return Public(v) and type(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
+local function Table(v)
+    return Public(v) and type(v) == "table"
+end
+local function Read(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c, d, e, f, g, h, i, j, k, l = pcall(fn, ...)
+    if not ok then return nil end
+    return a, b, c, d, e, f, g, h, i, j, k, l
+end
+R.Public, R.Text, R.Number, R.Table, R.Read = Public, Text, Number, Table, Read
+
+local function Now()
+    return type(GetTime) == "function" and GetTime() or 0
+end
+local function WallTime()
+    return type(time) == "function" and time() or 0
+end
+R.Now = Now
+
+local DEFAULTS = {
+    enabled = true,
+    popupInGroup = true,
+    popupSolo = false,
+    outOfCombatBigOnly = true,
+    alwaysShowMini = true,
+    autoCloseFinished = false,
+    autoCloseDelay = 5,
+    hideBlizzardFrames = true,
+    showTimerBar = true,
+    showBoPBadge = true,
+    showDisenchant = false,
+    autoConfirmBoP = false,
+    fadeCompleted = true,
+    hideCompleted = true,
+    autoSelectNewest = true,
+    compactRows = false,
+    compactMini = false,
+    classColorNames = true,
+    showTallyBar = true,
+    showPassedMembers = true,
+    sortByRoll = true,
+    showOffline = true,
+    locked = false,
+    miniLocked = true,
+    closeMiniOnFull = false,
+    escapeCloses = true,
+    fullScale = 1.0,
+    miniScale = 1.0,
+    settingsScale = 1.0,
+    point = "CENTER",
+    x = 0,
+    y = 0,
+    miniPoint = "BOTTOM",
+    miniX = 0,
+    miniY = 230,
+    -- Autopass rules (ALL default OFF)
+    autopassPoor = false,
+    autopassCommon = false,
+    autopassUncommon = false,
+    autopassRare = false,
+    autopassEpic = false,
+    autopassLegendary = false,
+    autopassCrafting = false,
+    autopassJunk = false,
+    autopassFood = false,
+    autopassWater = false,
+    autopassLowLevel = false,
+    autopassLevelGap = 12,
+}
+R.DEFAULTS = DEFAULTS
+
+R.ROLL_PASS = 0
+R.ROLL_NEED = 1
+R.ROLL_GREED = 2
+R.ROLL_DE = 3
+
+R.currentRolls = {}
+R.selectedKey = nil
+local nextSeq = 0
+local testRollCounter = 900000
+local autoCloseToken = 0
+local lastGroupKind = "SOLO"
+local lastGroupSignature = ""
+local hadGroup = false
+
+local function StripRealm(name)
+    if not Text(name) then return nil end
+    local base = name:match("^([^%-]+)")
+    return base and base ~= "" and base or name
+end
+R.StripRealm = StripRealm
+
+local function PlayerName()
+    local n = Read(UnitName, "player")
+    return Text(n) and StripRealm(n) or "Player"
+end
+local function PlayerClass()
+    local _, token = Read(UnitClass, "player")
+    return Text(token) and token or "MAGE"
+end
+local function CurrentZone()
+    local z = Read(GetRealZoneText) or Read(GetZoneText)
+    return Text(z) and z or "Unknown"
+end
+
+local function CharKey()
+    local guid = Read(UnitGUID, "player")
+    if Text(guid) then return guid end
+    return PlayerName()
+end
+
+function R.HasEnchanting()
+    -- 1. Classic skill lines (WoW Forever 16001)
+    if type(GetNumSkillLines) == "function" and type(GetSkillLineInfo) == "function" then
+        local n = Read(GetNumSkillLines)
+        if Number(n) and n > 0 then
+            for i = 1, n do
+                local name, isHeader, _, rank = Read(GetSkillLineInfo, i)
+                if not (Public(isHeader) and isHeader == true) and Text(name)
+                    and name:lower():find("enchanting", 1, true)
+                    and (not Number(rank) or rank >= 1) then
+                    return true
+                end
+            end
+        end
+    end
+    -- 2. Modern professions API fallback
+    if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+        local p1, p2 = Read(GetProfessions)
+        for _, idx in ipairs({ p1, p2 }) do
+            if Number(idx) then
+                local name, _, rank, _, _, _, skillLine = Read(GetProfessionInfo, idx)
+                if (Number(skillLine) and skillLine == 333)
+                    or (Text(name) and name:lower():find("enchanting", 1, true) and (not Number(rank) or rank >= 1)) then
+                    return true
+                end
+            end
+        end
+    end
+    -- 3. Disenchant spellbook fallback (spell ID 13262)
+    if type(IsPlayerSpell) == "function" and Read(IsPlayerSpell, 13262) == true then return true end
+    if type(IsSpellKnown) == "function" and Read(IsSpellKnown, 13262) == true then return true end
+    return false
+end
+
+function R.IsDisenchantShown()
+    if R.db and Table(R.db.showDisenchantByChar) then
+        local ov = R.db.showDisenchantByChar[CharKey()]
+        if Public(ov) and type(ov) == "boolean" then
+            return ov
+        end
+    end
+    return R.HasEnchanting()
+end
+
+local function ClampScale(v)
+    return max(0.50, min(1.50, floor((Number(v) and v or 1) * 100 + 0.5) / 100))
+end
+
+function R.LoadSettings()
+    if not Public(RollManagerDB) or type(RollManagerDB) ~= "table" then
+        RollManagerDB = {}
+    end
+    local db = RollManagerDB
+    -- Migrate single legacy scale -> fullScale once if present
+    if db.fullScale == nil and Number(db.scale) then
+        db.fullScale = ClampScale(db.scale)
+    end
+    for k, v in pairs(DEFAULTS) do
+        if not Public(db[k]) or type(db[k]) ~= type(v) then
+            db[k] = v
+        end
+    end
+    db.fullScale = ClampScale(db.fullScale)
+    db.miniScale = ClampScale(db.miniScale)
+    db.settingsScale = ClampScale(db.settingsScale)
+    db.autoCloseDelay = max(1, min(30, floor((db.autoCloseDelay or 5) + 0.5)))
+    db.autopassLevelGap = max(1, min(60, floor((db.autopassLevelGap or 12) + 0.5)))
+    if not Table(db.showDisenchantByChar) then db.showDisenchantByChar = {} end
+    if not Table(db.history) then db.history = {} end
+    R.db = db
+    db.showDisenchant = R.IsDisenchantShown()
+    return db
+end
+
+function R.GetGroupState()
+    local inRaid = Read(IsInRaid) == true
+    local inGroup = inRaid or (Read(IsInGroup) == true)
+    local count = Read(GetNumGroupMembers)
+    if not Number(count) or count < 1 then
+        count = inGroup and 2 or 1
+    end
+    local kind = inRaid and "RAID" or (inGroup and "PARTY" or "SOLO")
+    local roster = {}
+    local seen = {}
+    local function addUnit(unit, isSelf)
+        local full = Read(UnitName, unit)
+        if not Text(full) or full == UNKNOWNOBJECT then return end
+        local short = StripRealm(full)
+        if not short or seen[short] then return end
+        seen[short] = true
+        local _, cls = Read(UnitClass, unit)
+        local online = true
+        if not isSelf and type(UnitIsConnected) == "function" then
+            local conn = Read(UnitIsConnected, unit)
+            if Public(conn) and conn == false then online = false end
+        end
+        roster[#roster + 1] = {
+            name = short,
+            fullName = full,
+            class = Text(cls) and cls or "PRIEST",
+            isPlayer = isSelf == true,
+            online = online,
+        }
+    end
+    if inRaid then
+        for i = 1, count do
+            local u = "raid" .. i
+            local isSelf = Read(UnitIsUnit, u, "player") == true
+            addUnit(u, isSelf)
+        end
+        if not seen[PlayerName()] then addUnit("player", true) end
+    elseif inGroup then
+        addUnit("player", true)
+        for i = 1, 4 do addUnit("party" .. i, false) end
+    else
+        addUnit("player", true)
+    end
+    local keys = {}
+    for _, m in ipairs(roster) do keys[#keys + 1] = m.name end
+    table.sort(keys)
+    return kind, #roster, roster, kind .. ":" .. table.concat(keys, ",")
+end
+
+function R.InCombat()
+    if Read(InCombatLockdown) == true then return true end
+    if Read(UnitAffectingCombat, "player") == true then return true end
+    return false
+end
+
+function R.GetPendingPlayerRolls()
+    local list = {}
+    for _, entry in ipairs(R.currentRolls) do
+        if not entry.resolved and entry.myVote == nil then
+            list[#list + 1] = entry
+        end
+    end
+    return list
+end
+
+function R.ShouldPopupFull()
+    if not R.db or not R.db.enabled then return false end
+    local kind = R.GetGroupState()
+    local allowed = (kind == "SOLO" and R.db.popupSolo == true)
+        or (kind ~= "SOLO" and R.db.popupInGroup == true)
+    if not allowed then return false end
+    if R.db.outOfCombatBigOnly and R.InCombat() then return false end
+    return true
+end
+
+function R.ShouldPopupMini()
+    if not R.db or not R.db.enabled then return false end
+    local kind = R.GetGroupState()
+    if kind == "SOLO" then
+        if R.db.popupSolo ~= true then return false end
+        return R.db.alwaysShowMini == true or (R.db.outOfCombatBigOnly and R.InCombat())
+    end
+    return R.db.alwaysShowMini == true or (R.db.popupInGroup == true and R.db.outOfCombatBigOnly and R.InCombat())
+end
+
+function R.ShouldPopup()
+    return R.ShouldPopupFull() or R.ShouldPopupMini()
+end
+
+local function RollTypeToStatus(rollType)
+    if rollType == R.ROLL_NEED or rollType == 1 then return "NEED" end
+    if rollType == R.ROLL_GREED or rollType == 2 then return "GREED" end
+    if rollType == R.ROLL_DE or rollType == 3 then return "DE" end
+    if rollType == R.ROLL_PASS or rollType == 0 then return "PASS" end
+    return "PENDING"
+end
+R.RollTypeToStatus = RollTypeToStatus
+
+local function ArchiveEntry(entry)
+    if not entry or entry.archived or entry.isTest or not R.db then return end
+    entry.archived = true
+    local membersSnap = {}
+    for _, key in ipairs(entry.memberOrder or {}) do
+        local m = entry.members[key]
+        if m then
+            membersSnap[#membersSnap + 1] = {
+                name = m.name,
+                class = m.class,
+                status = m.status,
+                roll = m.roll,
+                isWinner = m.isWinner == true,
+                isPlayer = m.isPlayer == true,
+            }
+        end
+    end
+    local rec = {
+        timestamp = entry.timestamp or WallTime(),
+        zone = entry.zone or CurrentZone(),
+        name = entry.name or "Unknown Item",
+        link = entry.link,
+        texture = entry.texture,
+        quality = entry.quality or 1,
+        count = entry.count or 1,
+        bop = entry.bop == true,
+        winner = entry.winner,
+        winnerClass = entry.winnerClass,
+        winType = entry.winType,
+        winRoll = entry.winRoll,
+        allPassed = entry.allPassed == true,
+        myStatus = entry.myStatus or "PENDING",
+        myRoll = entry.myRoll,
+        autoPassed = entry.autoPassed == true,
+        autopassReason = entry.autopassReason,
+        members = membersSnap,
+    }
+    table.insert(R.db.history, 1, rec)
+    if R.RefreshHistory then R.RefreshHistory() end
+end
+
+local function HasUnresolvedRolls()
+    for _, entry in ipairs(R.currentRolls) do
+        if not entry.resolved then return true end
+    end
+    return false
+end
+R.HasUnresolvedRolls = HasUnresolvedRolls
+
+local function ScheduleAutoClose()
+    if not R.db or not R.db.autoCloseFinished then return end
+    if HasUnresolvedRolls() then return end
+    autoCloseToken = autoCloseToken + 1
+    local token = autoCloseToken
+    local delay = R.db.autoCloseDelay or 5
+    if C_Timer and C_Timer.After then
+        C_Timer.After(delay, function()
+            if token ~= autoCloseToken then return end
+            if not HasUnresolvedRolls() and R.HideMain then R.HideMain() end
+        end)
+    end
+end
+
+local function RefreshAll()
+    if R.RefreshMain then R.RefreshMain() end
+    if R.RefreshMini then R.RefreshMini() end
+    if R.RefreshHistory then R.RefreshHistory() end
+end
+
+function R.ClearCurrentSession()
+    for _, entry in ipairs(R.currentRolls) do
+        if entry.resolved and not entry.archived and not entry.isTest then
+            ArchiveEntry(entry)
+        end
+    end
+    R.currentRolls = {}
+    R.selectedKey = nil
+    RefreshAll()
+end
+
+function R.ClearCompletedRolls()
+    local kept = {}
+    local selStillExists = false
+    for _, entry in ipairs(R.currentRolls) do
+        if entry.resolved then
+            if not entry.archived and not entry.isTest then
+                ArchiveEntry(entry)
+            end
+        else
+            kept[#kept + 1] = entry
+            if R.selectedKey and entry.key == R.selectedKey then
+                selStillExists = true
+            end
+        end
+    end
+    R.currentRolls = kept
+    if not selStillExists then
+        R.selectedKey = kept[1] and kept[1].key or nil
+    end
+    RefreshAll()
+end
+
+function R.ClearHistory()
+    if not R.db then return end
+    R.db.history = {}
+    if R.RefreshHistory then R.RefreshHistory() end
+end
+
+local function CheckGroupSessionChange(event)
+    local kind, _, _, sig = R.GetGroupState()
+    local inGroup = kind ~= "SOLO"
+    local reset = false
+    if event == "GROUP_LEFT" then
+        hadGroup = false
+        lastGroupKind = "SOLO"
+        lastGroupSignature = sig
+        return
+    end
+    if event == "GROUP_JOINED" then
+        reset = true
+    elseif inGroup and not hadGroup then
+        reset = true
+    elseif inGroup and lastGroupKind ~= "SOLO" and kind ~= lastGroupKind then
+        reset = true
+    end
+    hadGroup = inGroup
+    lastGroupKind = kind
+    lastGroupSignature = sig
+    if reset then
+        R.ClearCurrentSession()
+    else
+        RefreshAll()
+    end
+end
+
+local function EnsureMember(entry, rawName, classHint)
+    local short = StripRealm(rawName)
+    if not short then return nil end
+    local m = entry.members[short]
+    if not m then
+        m = {
+            name = short,
+            fullName = rawName,
+            class = Text(classHint) and classHint or "PRIEST",
+            status = "PENDING",
+            roll = nil,
+            isWinner = false,
+            isPlayer = (short == PlayerName()),
+            online = true,
+        }
+        entry.members[short] = m
+        entry.memberOrder[#entry.memberOrder + 1] = short
+    elseif Text(classHint) and m.class == "PRIEST" then
+        m.class = classHint
+    end
+    return m
+end
+
+local function FindEntryByRollID(rollID)
+    for _, entry in ipairs(R.currentRolls) do
+        if entry.rollID == rollID then return entry end
+    end
+end
+
+local function ExtractItemID(link)
+    if not Text(link) then return nil end
+    return tonumber(link:match("item:(%d+)"))
+end
+
+local function FindEntryForChat(itemLink, playerName, needUnresolved, preferWithoutRoll)
+    local targetID = ExtractItemID(itemLink)
+    local short = StripRealm(playerName)
+    -- Pass 1: exact link / itemID, unresolved, player has not yet finalized this step
+    for _, entry in ipairs(R.currentRolls) do
+        local sameItem = (entry.link and entry.link == itemLink)
+            or (targetID and entry.itemID and entry.itemID == targetID)
+            or (Text(entry.name) and Text(itemLink) and itemLink:find(entry.name, 1, true))
+        if sameItem and (not needUnresolved or not entry.resolved) then
+            local m = short and entry.members[short]
+            if not short or not m then return entry end
+            if preferWithoutRoll and m.roll == nil then return entry end
+            if not preferWithoutRoll and m.status == "PENDING" then return entry end
+        end
+    end
+    -- Pass 2: any matching unresolved entry
+    for _, entry in ipairs(R.currentRolls) do
+        local sameItem = (entry.link and entry.link == itemLink)
+            or (targetID and entry.itemID and entry.itemID == targetID)
+            or (Text(entry.name) and Text(itemLink) and itemLink:find(entry.name, 1, true))
+        if sameItem and (not needUnresolved or not entry.resolved) then
+            return entry
+        end
+    end
+    -- Pass 3: most recent matching entry even if recently resolved
+    for i = #R.currentRolls, 1, -1 do
+        local entry = R.currentRolls[i]
+        local sameItem = (entry.link and entry.link == itemLink)
+            or (targetID and entry.itemID and entry.itemID == targetID)
+            or (Text(entry.name) and Text(itemLink) and itemLink:find(entry.name, 1, true))
+        if sameItem then return entry end
+    end
+end
+
+local function RecordMemberRoll(entry, rawName, status, rollValue, isWinner, classHint)
+    if not entry then return end
+    local m = EnsureMember(entry, rawName, classHint)
+    if not m then return end
+    if status then m.status = status end
+    if Number(rollValue) then m.roll = floor(rollValue + 0.5) end
+    if m.isPlayer then
+        entry.myStatus = m.status
+        if m.roll then entry.myRoll = m.roll end
+    end
+    if isWinner then
+        for _, other in pairs(entry.members) do other.isWinner = false end
+        m.isWinner = true
+        entry.winner = m.name
+        entry.winnerClass = m.class
+        entry.winType = m.status
+        entry.winRoll = m.roll
+        entry.resolved = true
+        entry.allPassed = false
+        ArchiveEntry(entry)
+        ScheduleAutoClose()
+    end
+end
+
+local function MarkAllPassed(entry)
+    if not entry then return end
+    for _, m in pairs(entry.members) do
+        if m.status == "PENDING" then m.status = "PASS" end
+    end
+    entry.allPassed = true
+    entry.resolved = true
+    ArchiveEntry(entry)
+    ScheduleAutoClose()
+end
+
+-- Autopass Engine (all rules default OFF; Low Level Equippable overrides rarity rules)
+local AUTOPASS_BOOL_KEYS = {
+    "autopassPoor", "autopassCommon", "autopassUncommon",
+    "autopassRare", "autopassEpic", "autopassLegendary",
+    "autopassCrafting", "autopassJunk", "autopassFood",
+    "autopassWater", "autopassLowLevel",
+}
+local RARITY_RULE = {
+    [0] = { key = "autopassPoor", label = "Poor" },
+    [1] = { key = "autopassCommon", label = "Common" },
+    [2] = { key = "autopassUncommon", label = "Uncommon" },
+    [3] = { key = "autopassRare", label = "Rare" },
+    [4] = { key = "autopassEpic", label = "Epic" },
+    [5] = { key = "autopassLegendary", label = "Legendary" },
+}
+local WATER_WORDS = { "water", "juice", "milk", "nectar", "tea", "spring", "dew", "ale", "wine", "drink", "mana" }
+local FOOD_WORDS = {
+    "bread", "meat", "cheese", "fish", "jerky", "pie", "stew", "cake", "chop", "rib", "haunch",
+    "shank", "apple", "melon", "berry", "fungus", "mushroom", "sausage", "roast", "steak", "fillet",
+    "food", "snack", "cookie", "biscuit", "muffin", "cornbread", "quail", "turkey", "boar", "mutton",
+    "pork", "snapper", "trout", "catfish", "cod", "lobster", "salmon", "banana", "ham", "bacon",
+}
+
+function R.CountActiveAutopassRules()
+    if not R.db then return 0 end
+    local n = 0
+    for _, k in ipairs(AUTOPASS_BOOL_KEYS) do
+        if R.db[k] == true then n = n + 1 end
+    end
+    return n
+end
+
+function R.ResetAutopassRules()
+    if not R.db then return end
+    for _, k in ipairs(AUTOPASS_BOOL_KEYS) do R.db[k] = false end
+    R.db.autopassLevelGap = 12
+    if R.RefreshAutopass then R.RefreshAutopass() end
+    if R.RefreshSettings then R.RefreshSettings() end
+end
+
+local function InspectTooltipFoodWater(entry)
+    if not Table(C_TooltipInfo) then return nil, nil end
+    local tip = nil
+    if not entry.isTest and Number(entry.rollID) and type(C_TooltipInfo.GetLootRollItem) == "function" then
+        tip = Read(C_TooltipInfo.GetLootRollItem, entry.rollID)
+    end
+    if not Table(tip) and Text(entry.link) and type(C_TooltipInfo.GetHyperlink) == "function" then
+        tip = Read(C_TooltipInfo.GetHyperlink, entry.link)
+    end
+    if not Table(tip) or not Table(tip.lines) then return nil, nil end
+    local isFood, isWater = false, false
+    for _, line in ipairs(tip.lines) do
+        local txt = Table(line) and Text(line.leftText) and line.leftText:lower() or nil
+        if txt then
+            if txt:find("eating", 1, true) or (txt:find("restores", 1, true) and txt:find("health", 1, true)) then
+                isFood = true
+            end
+            if txt:find("drinking", 1, true) or (txt:find("restores", 1, true) and txt:find("mana", 1, true)) then
+                isWater = true
+            end
+        end
+    end
+    if isFood or isWater then return isFood, isWater end
+    return nil, nil
+end
+
+local function InspectItemMeta(entry)
+    local itemFn = (Table(C_Item) and C_Item.GetItemInfo) or _G.GetItemInfo
+    local instFn = (Table(C_Item) and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
+    local query = entry.link or entry.itemID
+    local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID
+    if query and type(itemFn) == "function" then
+        local _, _, _, iLvl, reqLvl, iType, iSub, _, eLoc, _, _, cID, scID = Read(itemFn, query)
+        if Number(iLvl) then itemLevel = iLvl end
+        if Number(reqLvl) then minLevel = reqLvl end
+        if Text(iType) then itemType = iType end
+        if Text(iSub) then itemSubType = iSub end
+        if Text(eLoc) then equipLoc = eLoc end
+        if Number(cID) then classID = cID end
+        if Number(scID) then subClassID = scID end
+    end
+    if query and type(instFn) == "function" and (not classID or not equipLoc) then
+        local _, iType, iSub, eLoc, _, cID, scID = Read(instFn, query)
+        if not itemType and Text(iType) then itemType = iType end
+        if not itemSubType and Text(iSub) then itemSubType = iSub end
+        if not equipLoc and Text(eLoc) then equipLoc = eLoc end
+        if not classID and Number(cID) then classID = cID end
+        if not subClassID and Number(scID) then subClassID = scID end
+    end
+    return itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID
+end
+
+function R.GetAutopassReason(entry)
+    if not entry or not R.db then return nil end
+    local db = R.db
+    local anyOn = false
+    for _, k in ipairs(AUTOPASS_BOOL_KEYS) do
+        if db[k] == true then anyOn = true; break end
+    end
+    if not anyOn then return nil end
+
+    local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID = InspectItemMeta(entry)
+    local typeLower = Text(itemType) and itemType:lower() or ""
+    local subLower = Text(itemSubType) and itemSubType:lower() or ""
+    local nameLower = Text(entry.name) and entry.name:lower() or ""
+
+    -- 1. Low Level Equippable Items (OVERRIDES rarity settings)
+    if db.autopassLowLevel then
+        local isEquippable = (Text(equipLoc) and equipLoc ~= "" and equipLoc ~= "INVTYPE_BAG"
+            and equipLoc ~= "INVTYPE_NON_EQUIP" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE")
+            or classID == 2 or classID == 4
+        if isEquippable then
+            local myLevel = Read(UnitLevel, "player")
+            local effLevel = (Number(minLevel) and minLevel > 0) and minLevel
+                or (Number(itemLevel) and itemLevel > 0 and itemLevel or nil)
+            local gap = db.autopassLevelGap or 12
+            if Number(myLevel) and effLevel and (myLevel - effLevel) >= gap then
+                return "Low Level (Lv " .. floor(effLevel) .. ")"
+            end
+        end
+    end
+
+    -- 2. Category rules: Junk, Crafting, Food, Water
+    if db.autopassJunk then
+        if entry.quality == 0 or (classID == 15 and subClassID == 0) or subLower == "junk" then
+            return "Junk"
+        end
+    end
+    if db.autopassCrafting then
+        if classID == 7 or classID == 9 or classID == 5 or (classID == 15 and subClassID == 1)
+            or typeLower == "trade goods" or typeLower == "tradeskill"
+            or typeLower == "recipe" or typeLower == "reagent" then
+            return "Crafting"
+        end
+    end
+    if db.autopassFood or db.autopassWater then
+        local isConsumable = classID == 0 or typeLower == "consumable"
+            or subLower:find("food", 1, true) ~= nil or subLower:find("drink", 1, true) ~= nil
+        if isConsumable then
+            local isFood, isWater = InspectTooltipFoodWater(entry)
+            if isFood == nil and isWater == nil then
+                isFood, isWater = false, false
+                for _, w in ipairs(WATER_WORDS) do
+                    if nameLower:find(w, 1, true) then isWater = true; break end
+                end
+                for _, w in ipairs(FOOD_WORDS) do
+                    if nameLower:find(w, 1, true) then isFood = true; break end
+                end
+            end
+            if db.autopassFood and isFood then return "Food" end
+            if db.autopassWater and isWater then return "Water" end
+        end
+    end
+
+    -- 3. Rarity rules
+    local rSpec = RARITY_RULE[entry.quality]
+    if rSpec and db[rSpec.key] == true then
+        return rSpec.label
+    end
+    return nil
+end
+
+local function OnStartLootRoll(rollID, rollTime, lootHandle)
+    if not R.db or not R.db.enabled then return end
+    if not Number(rollID) then return end
+    if FindEntryByRollID(rollID) then return end
+    local texture, name, count, quality, bop, canNeed, canGreed, canDisenchant, reasonNeed, reasonGreed, reasonDE =
+        Read(GetLootRollItemInfo, rollID)
+    local link = Read(GetLootRollItemLink, rollID)
+    local durationMs = Number(rollTime) and rollTime or (Read(GetLootRollTimeLeft, rollID) or 60000)
+    if not Number(durationMs) or durationMs <= 0 then durationMs = 60000 end
+    local duration = durationMs / 1000
+    nextSeq = nextSeq + 1
+    local _, _, roster = R.GetGroupState()
+    local members, order = {}, {}
+    for _, r in ipairs(roster) do
+        members[r.name] = {
+            name = r.name,
+            fullName = r.fullName,
+            class = r.class,
+            status = "PENDING",
+            roll = nil,
+            isWinner = false,
+            isPlayer = r.isPlayer,
+            online = r.online,
+        }
+        order[#order + 1] = r.name
+    end
+    local entry = {
+        key = "roll_" .. nextSeq .. "_" .. tostring(rollID),
+        rollID = rollID,
+        lootHandle = Public(lootHandle) and lootHandle or nil,
+        name = Text(name) and name or (Text(link) and link:match("%[(.-)%]")) or ("Loot Item #" .. tostring(rollID)),
+        link = Text(link) and link or nil,
+        itemID = ExtractItemID(link),
+        texture = (Number(texture) or Text(texture)) and texture or 134400,
+        count = Number(count) and max(1, floor(count)) or 1,
+        quality = Number(quality) and quality or 2,
+        bop = Public(bop) and bop == true or false,
+        canNeed = not Public(canNeed) or canNeed ~= false,
+        canGreed = not Public(canGreed) or canGreed ~= false,
+        canDisenchant = Public(canDisenchant) and canDisenchant == true or false,
+        reasonNeed = Public(reasonNeed) and reasonNeed or nil,
+        reasonGreed = Public(reasonGreed) and reasonGreed or nil,
+        reasonDE = Public(reasonDE) and reasonDE or nil,
+        startedAt = Now(),
+        duration = duration,
+        expiresAt = Now() + duration,
+        timestamp = WallTime(),
+        zone = CurrentZone(),
+        members = members,
+        memberOrder = order,
+        myVote = nil,
+        myStatus = "PENDING",
+        myRoll = nil,
+        resolved = false,
+        allPassed = false,
+        archived = false,
+        isTest = false,
+    }
+    R.currentRolls[#R.currentRolls + 1] = entry
+    if not R.selectedKey or R.db.autoSelectNewest then
+        R.selectedKey = entry.key
+    end
+    autoCloseToken = autoCloseToken + 1
+
+    local autoReason = R.GetAutopassReason(entry)
+    if autoReason then
+        entry.autoPassed = true
+        entry.autopassReason = autoReason
+        R.CastRoll(entry, R.ROLL_PASS)
+        -- Never appear on Mini Roller; stays visible as PASS in Full window & History
+        RefreshAll()
+        return
+    end
+
+    local showFull = R.ShouldPopupFull()
+    local showMini = R.ShouldPopupMini()
+    if showFull and R.ShowMain then R.ShowMain() end
+    if showMini and not (showFull and R.db and R.db.closeMiniOnFull) and R.ShowMini then R.ShowMini() end
+    if not showFull and not showMini then RefreshAll() end
+end
+
+function R.CastRoll(entry, rollType)
+    if not entry or entry.resolved or entry.myVote ~= nil then return false end
+    if rollType == R.ROLL_NEED and not entry.canNeed then return false end
+    if rollType == R.ROLL_GREED and not entry.canGreed then return false end
+    if rollType == R.ROLL_DE and not entry.canDisenchant then return false end
+    entry.myVote = rollType
+    local status = RollTypeToStatus(rollType)
+    if entry.isTest then
+        local myRoll = (rollType ~= R.ROLL_PASS) and math.random(1, 100) or nil
+        RecordMemberRoll(entry, PlayerName(), status, myRoll, false, PlayerClass())
+        R.CheckTestResolution(entry)
+        RefreshAll()
+        return true
+    end
+    if type(RollOnLoot) == "function" then
+        pcall(RollOnLoot, entry.rollID, rollType)
+    end
+    RecordMemberRoll(entry, PlayerName(), status, nil, false, PlayerClass())
+    RefreshAll()
+    return true
+end
+
+-- Dynamic global-string pattern builder for CHAT_MSG_LOOT
+local function BuildPattern(fmt, fallback)
+    local src = Text(fmt) and fmt or fallback
+    if not Text(src) then return nil end
+    -- Escape Lua pattern metacharacters while keeping %s / %d / %1$s placeholders
+    local escaped = src:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    escaped = escaped:gsub("%%%%(%d+)%%%$s", "(.+)")
+    escaped = escaped:gsub("%%%%(%d+)%%%$d", "(%%d+)")
+    escaped = escaped:gsub("%%%%s", "(.+)")
+    escaped = escaped:gsub("%%%%d", "(%%d+)")
+    return "^" .. escaped .. "$"
+end
+
+local chatPatterns = nil
+local function EnsureChatPatterns()
+    if chatPatterns then return chatPatterns end
+    chatPatterns = {
+        -- Winner with roll value (no-spam formats first so they match before generic won)
+        { kind = "WIN_SELF", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON_NO_SPAM_NEED, "You won: %s (Need - %d)") },
+        { kind = "WIN_SELF", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON_NO_SPAM_GREED, "You won: %s (Greed - %d)") },
+        { kind = "WIN_SELF", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON_NO_SPAM_DE, "You won: %s (Disenchant - %d)") },
+        { kind = "WIN_OTHER_VAL", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_WON_NO_SPAM_NEED, "%s won: %s (Need - %d)") },
+        { kind = "WIN_OTHER_VAL", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_WON_NO_SPAM_GREED, "%s won: %s (Greed - %d)") },
+        { kind = "WIN_OTHER_VAL", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_WON_NO_SPAM_DE, "%s won: %s (Disenchant - %d)") },
+        { kind = "WIN_SELF_SIMPLE", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON, "You won: %s") },
+        { kind = "WIN_OTHER_SIMPLE", pat = BuildPattern(_G.LOOT_ROLL_WON, "%s won: %s") },
+        { kind = "ALL_PASSED", pat = BuildPattern(_G.LOOT_ROLL_ALL_PASSED, "Everyone Passed on: %s") },
+        -- Roll values ("Need Roll - 87 for [Item] by Alice")
+        { kind = "ROLLED", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_ROLLED_NEED, "Need Roll - %d for %s by %s") },
+        { kind = "ROLLED", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_ROLLED_GREED, "Greed Roll - %d for %s by %s") },
+        { kind = "ROLLED", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_ROLLED_DE, "Disenchant Roll - %d for %s by %s") },
+        -- Selection notifications
+        { kind = "PICK_SELF", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_NEED_SELF, "You have selected Need for: %s") },
+        { kind = "PICK_SELF", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_GREED_SELF, "You have selected Greed for: %s") },
+        { kind = "PICK_SELF", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_DISENCHANT_SELF, "You have selected Disenchant for: %s") },
+        { kind = "PICK_SELF", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_SELF, "You passed on: %s") },
+        { kind = "PICK_SELF", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_SELF_AUTO, "You automatically passed on: %s because you cannot loot that item.") },
+        { kind = "PICK_OTHER", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_NEED, "%s has selected Need for: %s") },
+        { kind = "PICK_OTHER", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_GREED, "%s has selected Greed for: %s") },
+        { kind = "PICK_OTHER", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_DISENCHANT, "%s has selected Disenchant for: %s") },
+        { kind = "PICK_OTHER", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_AUTO, "%s automatically passed on: %s because he cannot loot that item.") },
+        { kind = "PICK_OTHER", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_AUTO_FEMALE, "%s automatically passed on: %s because she cannot loot that item.") },
+        { kind = "PICK_OTHER", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED, "%s passed on: %s") },
+    }
+    return chatPatterns
+end
+
+local function HandleChatLoot(msg)
+    if not Text(msg) or #R.currentRolls == 0 then return false end
+    local me = PlayerName()
+    for _, rule in ipairs(EnsureChatPatterns()) do
+        if rule.pat then
+            if rule.kind == "WIN_SELF" then
+                local item, val = msg:match(rule.pat)
+                if item and val then
+                    local entry = FindEntryForChat(item, me, false, false)
+                    RecordMemberRoll(entry, me, rule.status, tonumber(val), true, PlayerClass())
+                    RefreshAll(); return true
+                end
+            elseif rule.kind == "WIN_OTHER_VAL" then
+                local who, item, val = msg:match(rule.pat)
+                if who and item and val then
+                    local entry = FindEntryForChat(item, who, false, false)
+                    RecordMemberRoll(entry, who, rule.status, tonumber(val), true)
+                    RefreshAll(); return true
+                end
+            elseif rule.kind == "WIN_SELF_SIMPLE" then
+                local item = msg:match(rule.pat)
+                if item then
+                    local entry = FindEntryForChat(item, me, false, false)
+                    RecordMemberRoll(entry, me, nil, nil, true, PlayerClass())
+                    RefreshAll(); return true
+                end
+            elseif rule.kind == "WIN_OTHER_SIMPLE" then
+                local who, item = msg:match(rule.pat)
+                if who and item then
+                    local entry = FindEntryForChat(item, who, false, false)
+                    RecordMemberRoll(entry, who, nil, nil, true)
+                    RefreshAll(); return true
+                end
+            elseif rule.kind == "ALL_PASSED" then
+                local item = msg:match(rule.pat)
+                if item then
+                    local entry = FindEntryForChat(item, nil, true, false)
+                    MarkAllPassed(entry)
+                    RefreshAll(); return true
+                end
+            elseif rule.kind == "ROLLED" then
+                local val, item, who = msg:match(rule.pat)
+                if val and item and who then
+                    local entry = FindEntryForChat(item, who, false, true)
+                    RecordMemberRoll(entry, who, rule.status, tonumber(val), false)
+                    RefreshAll(); return true
+                end
+            elseif rule.kind == "PICK_SELF" then
+                local item = msg:match(rule.pat)
+                if item then
+                    local entry = FindEntryForChat(item, me, true, false)
+                    RecordMemberRoll(entry, me, rule.status, nil, false, PlayerClass())
+                    RefreshAll(); return true
+                end
+            elseif rule.kind == "PICK_OTHER" then
+                local who, item = msg:match(rule.pat)
+                if who and item then
+                    local entry = FindEntryForChat(item, who, true, false)
+                    RecordMemberRoll(entry, who, rule.status, nil, false)
+                    RefreshAll(); return true
+                end
+            end
+        end
+    end
+    return false
+end
+R.HandleChatLoot = HandleChatLoot
+
+-- Source A: Native C_LootHistory (supports Classic GetItem/GetPlayerInfo and Modern 11.x GetSortedInfoForDrop)
+local function SyncFromLootHistory(encounterID, lootListID)
+    if not Table(C_LootHistory) then return end
+    -- Classic C_LootHistory API
+    if type(C_LootHistory.GetNumItems) == "function" and type(C_LootHistory.GetItem) == "function"
+        and type(C_LootHistory.GetPlayerInfo) == "function" then
+        local num = Read(C_LootHistory.GetNumItems)
+        if Number(num) and num > 0 then
+            for idx = 1, num do
+                local rollID, itemLink, numPlayers, isDone, winnerIdx = Read(C_LootHistory.GetItem, idx)
+                local entry = (Number(rollID) and FindEntryByRollID(rollID))
+                    or (Text(itemLink) and FindEntryForChat(itemLink, nil, false, false))
+                if entry and Number(numPlayers) and numPlayers > 0 then
+                    for pIdx = 1, numPlayers do
+                        local pName, pClass, rType, rVal, isWinner = Read(C_LootHistory.GetPlayerInfo, idx, pIdx)
+                        if Text(pName) then
+                            local status = Number(rType) and RollTypeToStatus(rType) or nil
+                            local won = (Public(isWinner) and isWinner == true)
+                                or (Number(winnerIdx) and winnerIdx == pIdx)
+                            RecordMemberRoll(entry, pName, status, Number(rVal) and rVal or nil, won, Text(pClass) and pClass or nil)
+                        end
+                    end
+                    if Public(isDone) and isDone == true and not entry.resolved then
+                        entry.resolved = true
+                        ArchiveEntry(entry)
+                        ScheduleAutoClose()
+                    end
+                end
+            end
+        end
+    end
+    -- Modern 11.x C_LootHistory API
+    if Number(encounterID) and Number(lootListID) and type(C_LootHistory.GetSortedInfoForDrop) == "function" then
+        local drop = Read(C_LootHistory.GetSortedInfoForDrop, encounterID, lootListID)
+        if Table(drop) and Table(drop.allRolls) then
+            local link = Text(drop.itemHyperlink) and drop.itemHyperlink or nil
+            local entry = link and FindEntryForChat(link, nil, false, false)
+            if entry then
+                for _, info in ipairs(drop.allRolls) do
+                    if Table(info) and Text(info.playerName) then
+                        local st = "PENDING"
+                        local state = info.state
+                        if state == 0 then st = "NEED"
+                        elseif state == 1 then st = "NEED"
+                        elseif state == 2 then st = "GREED"
+                        elseif state == 3 then st = "DE"
+                        elseif state == 4 then st = "PASS" end
+                        local won = Public(info.isWinner) and info.isWinner == true
+                        RecordMemberRoll(entry, info.playerName, st, Number(info.roll) and info.roll or nil, won, Text(info.playerClass) and info.playerClass or nil)
+                    end
+                end
+            end
+        end
+    end
+    RefreshAll()
+end
+
+-- Simulated Test Roll Engine (tagged isTest = true, never pollutes real RollManagerDB.history)
+local TEST_ITEMS = {
+    { name = "Blade of Eternal Darkness", quality = 4, bop = true, canDE = true, icon = 135349, id = 17780 },
+    { name = "Hand of Justice", quality = 3, bop = true, canDE = true, icon = 134914, id = 11815 },
+    { name = "Righteous Orb", quality = 2, bop = false, canDE = false, icon = 135224, id = 12811 },
+    { name = "Savage Gladiator Chain", quality = 4, bop = true, canDE = true, icon = 132631, id = 11726 },
+    { name = "Small Radiant Shard", quality = 3, bop = false, canDE = false, icon = 132875, id = 11177 },
+}
+local TEST_MATES = {
+    { name = "Valkor", class = "WARRIOR" },
+    { name = "Seraphina", class = "PRIEST" },
+    { name = "Shadeblade", class = "ROGUE" },
+    { name = "Thornweave", class = "DRUID" },
+}
+local QUALITY_HEX = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
+R.QUALITY_HEX = QUALITY_HEX
+
+function R.CheckTestResolution(entry)
+    if not entry or not entry.isTest or entry.resolved then return end
+    for _, key in ipairs(entry.memberOrder) do
+        if entry.members[key].status == "PENDING" then return end
+    end
+    local best, bestPrio, bestVal = nil, 0, -1
+    local prioMap = { NEED = 3, GREED = 2, DE = 2, PASS = 0 }
+    for _, key in ipairs(entry.memberOrder) do
+        local m = entry.members[key]
+        local p = prioMap[m.status] or 0
+        local v = m.roll or 0
+        if p > 0 and (p > bestPrio or (p == bestPrio and v > bestVal)) then
+            best, bestPrio, bestVal = m, p, v
+        end
+    end
+    if best then
+        RecordMemberRoll(entry, best.name, best.status, best.roll, true, best.class)
+    else
+        MarkAllPassed(entry)
+    end
+end
+
+function R.ExpireRoll(entry, force)
+    if not entry or entry.resolved then return false end
+    if not entry.isTest and not force and type(GetLootRollTimeLeft) == "function" then
+        local left = Read(GetLootRollTimeLeft, entry.rollID)
+        if Number(left) and left > 0 then
+            return false
+        end
+    end
+    local changed = false
+    if entry.myVote == nil then
+        entry.myVote = R.ROLL_PASS
+        entry.myStatus = "PASS"
+        RecordMemberRoll(entry, PlayerName(), "PASS", nil, false, PlayerClass())
+        if not entry.isTest and type(RollOnLoot) == "function" then
+            pcall(RollOnLoot, entry.rollID, R.ROLL_PASS)
+        end
+        changed = true
+    end
+    if entry.isTest then
+        for _, m in pairs(entry.members) do
+            if m.status == "PENDING" then m.status = "PASS" end
+        end
+        R.CheckTestResolution(entry)
+        changed = true
+    elseif force or Now() >= (entry.expiresAt or 0) + 3 then
+        for _, m in pairs(entry.members) do
+            if m.status == "PENDING" then m.status = "PASS" end
+        end
+        if not entry.resolved then
+            entry.resolved = true
+            entry.allPassed = (entry.winner == nil)
+            ArchiveEntry(entry)
+            ScheduleAutoClose()
+        end
+        changed = true
+    end
+    if changed then RefreshAll() end
+    return changed
+end
+
+function R.CheckExpiredRolls()
+    local now = Now()
+    local anyChanged = false
+    for _, entry in ipairs(R.currentRolls) do
+        if not entry.resolved and entry.expiresAt and now >= entry.expiresAt then
+            if R.ExpireRoll(entry, false) then
+                anyChanged = true
+            end
+        end
+    end
+    return anyChanged
+end
+
+function R.SimulateRoll(count, instant, forceMini, durationOverride)
+    count = max(1, min(10, floor(tonumber(count) or 1)))
+    local dur = Number(durationOverride) and max(2, durationOverride) or 15
+
+    local function spawnOne(i, expireOffset)
+        testRollCounter = testRollCounter + 1
+        nextSeq = nextSeq + 1
+        local spec = TEST_ITEMS[((nextSeq - 1) % #TEST_ITEMS) + 1]
+        local hex = QUALITY_HEX[spec.quality] or "ffffff"
+        local link = string.format("|cff%s|Hitem:%d::::::::60:::::::|h[%s]|h|r", hex, spec.id, spec.name)
+        local members, order = {}, {}
+        local me = PlayerName()
+        members[me] = { name = me, fullName = me, class = PlayerClass(), status = "PENDING", roll = nil, isWinner = false, isPlayer = true, online = true }
+        order[#order + 1] = me
+        for _, mate in ipairs(TEST_MATES) do
+            members[mate.name] = { name = mate.name, fullName = mate.name, class = mate.class, status = "PENDING", roll = nil, isWinner = false, isPlayer = false, online = true }
+            order[#order + 1] = mate.name
+        end
+        local started = Now()
+        local entry = {
+            key = "test_" .. nextSeq .. "_" .. testRollCounter,
+            rollID = testRollCounter,
+            name = spec.name,
+            link = link,
+            itemID = spec.id,
+            texture = spec.icon,
+            count = 1,
+            quality = spec.quality,
+            bop = spec.bop,
+            canNeed = true,
+            canGreed = true,
+            canDisenchant = spec.canDE,
+            startedAt = started,
+            duration = dur,
+            expiresAt = started + dur + (expireOffset or 0),
+            timestamp = WallTime(),
+            zone = CurrentZone(),
+            members = members,
+            memberOrder = order,
+            myVote = nil,
+            myStatus = "PENDING",
+            myRoll = nil,
+            resolved = false,
+            allPassed = false,
+            archived = false,
+            isTest = true,
+        }
+        R.currentRolls[#R.currentRolls + 1] = entry
+        if i == 1 or (R.db and R.db.autoSelectNewest) then
+            R.selectedKey = entry.key
+        end
+        if not instant and C_Timer and C_Timer.After then
+            local choices = { "NEED", "GREED", "PASS", "GREED" }
+            for idx, mate in ipairs(TEST_MATES) do
+                local choice = choices[((idx + i - 2) % #choices) + 1]
+                local delay = 0.8 * idx
+                C_Timer.After(delay, function()
+                    if entry.resolved then return end
+                    local val = (choice ~= "PASS") and math.random(12, 99) or nil
+                    RecordMemberRoll(entry, mate.name, choice, val, false, mate.class)
+                    R.CheckTestResolution(entry)
+                    RefreshAll()
+                end)
+            end
+        end
+        local autoReason = R.GetAutopassReason(entry)
+        if autoReason then
+            entry.autoPassed = true
+            entry.autopassReason = autoReason
+            R.CastRoll(entry, R.ROLL_PASS)
+            if not forceMini and R.ShowMain then R.ShowMain() else RefreshAll() end
+            return
+        end
+        if forceMini then
+            if R.ShowMini then R.ShowMini() else RefreshAll() end
+        else
+            local showFull = not (R.db and R.db.outOfCombatBigOnly and R.InCombat())
+            local showMini = (R.db and R.db.alwaysShowMini == true) or (not showFull)
+            if showFull and R.ShowMain then R.ShowMain() end
+            if showMini and not (showFull and R.db and R.db.closeMiniOnFull) and R.ShowMini then R.ShowMini() end
+            if not showFull and not showMini then RefreshAll() end
+        end
+    end
+
+    if not instant and count > 1 and C_Timer and C_Timer.After then
+        spawnOne(1, 0)
+        for i = 2, count do
+            C_Timer.After((i - 1) * 0.5, function() spawnOne(i, 0) end)
+        end
+    else
+        for i = 1, count do
+            spawnOne(i, (i - 1) * 0.5)
+        end
+    end
+end
+
+-- Optional Blizzard GroupLoot frame suppression
+local blizzHidden = false
+function R.ApplyBlizzardFrameVisibility()
+    if not R.db then return end
+    local wantHide = R.db.enabled and R.db.hideBlizzardFrames == true
+    if wantHide == blizzHidden then return end
+    if type(InCombatLockdown) == "function" and InCombatLockdown() == true then return end
+    local container = _G.GroupLootContainer
+    if Table(container) then
+        if wantHide then
+            pcall(container.UnregisterEvent, container, "START_LOOT_ROLL")
+            pcall(container.Hide, container)
+        else
+            pcall(container.RegisterEvent, container, "START_LOOT_ROLL")
+        end
+    end
+    for i = 1, 4 do
+        local f = _G["GroupLootFrame" .. i]
+        if Table(f) and wantHide then
+            pcall(f.Hide, f)
+        end
+    end
+    blizzHidden = wantHide
+end
+
+function R.SetOption(key, value)
+    if key == "scale" then key = "fullScale" end
+    if not R.db or DEFAULTS[key] == nil then return end
+    if key == "showDisenchant" then
+        if not Table(R.db.showDisenchantByChar) then R.db.showDisenchantByChar = {} end
+        local flag = value == true
+        R.db.showDisenchantByChar[CharKey()] = flag
+        R.db.showDisenchant = flag
+    elseif type(DEFAULTS[key]) == "boolean" then
+        R.db[key] = value == true
+    elseif (key == "fullScale" or key == "miniScale" or key == "settingsScale") and Number(value) then
+        R.db[key] = ClampScale(value)
+    elseif key == "autoCloseDelay" and Number(value) then
+        R.db.autoCloseDelay = max(1, min(30, floor(value + 0.5)))
+    elseif key == "autopassLevelGap" and Number(value) then
+        R.db.autopassLevelGap = max(1, min(60, floor(value + 0.5)))
+    end
+    if key == "hideBlizzardFrames" or key == "enabled" then
+        R.ApplyBlizzardFrameVisibility()
+    end
+    if R.ApplyWindowScale then R.ApplyWindowScale() end
+    if R.RefreshSettings then R.RefreshSettings() end
+    if R.RefreshAutopass then R.RefreshAutopass() end
+    RefreshAll()
+end
+
+-- Slash Commands
+SLASH_ARCHMAGEXROLLMANAGER1 = "/rm"
+SLASH_ARCHMAGEXROLLMANAGER2 = "/rollmanager"
+SlashCmdList.ARCHMAGEXROLLMANAGER = function(msg)
+    local cmd, arg = type(msg) == "string" and msg:match("^%s*(%S*)%s*(.-)%s*$") or "", ""
+    cmd = (cmd or ""):lower()
+    if cmd == "history" or cmd == "hist" then
+        if R.OpenHistory then R.OpenHistory() end
+    elseif cmd == "autopass" or cmd == "ap" then
+        if R.OpenAutopass then R.OpenAutopass() end
+    elseif cmd == "settings" or cmd == "config" or cmd == "options" then
+        if R.OpenSettings then R.OpenSettings() end
+    elseif cmd == "clear" or cmd == "reset" then
+        R.ClearCurrentSession()
+    elseif cmd == "mini" then
+        if R.ToggleMini then R.ToggleMini() end
+    elseif cmd == "testmini" then
+        R.SimulateRoll(tonumber(arg) or 5, false, true)
+    elseif cmd == "test5" then
+        R.SimulateRoll(5, false)
+    elseif cmd == "test" then
+        R.SimulateRoll(tonumber(arg) or 1, false)
+    else
+        if R.ToggleMain then R.ToggleMain() end
+    end
+end
+
+-- ArchmageX Hub Registration
+local function RegisterHub()
+    local hub = _G.ArchmageX
+    if not hub or type(hub.Register) ~= "function" then return end
+    hub:Register("RollManager", {
+        title = R.title,
+        version = R.version,
+        alias = "rm",
+        category = "bags",
+        icon = R.icon,
+        description = "Dual-pane party & raid loot roll manager with clear Need/Greed/Pass controls, ready-check member roll status, and full roll history.",
+        open = function() if R.ToggleMain then R.ToggleMain() end end,
+        settings = function() if R.OpenSettings then R.OpenSettings() end end,
+        isEnabled = function() return R.db and R.db.enabled == true end,
+        setEnabled = function(v) R.SetOption("enabled", v == true) end,
+    })
+end
+
+local events = CreateFrame("Frame")
+R.events = events
+events:RegisterEvent("ADDON_LOADED")
+events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
+    if event == "ADDON_LOADED" then
+        if arg1 == ADDON and not R.db then
+            R.LoadSettings()
+            R.ApplyBlizzardFrameVisibility()
+            local kind, _, _, sig = R.GetGroupState()
+            lastGroupKind, lastGroupSignature, hadGroup = kind, sig, kind ~= "SOLO"
+            for _, ev in ipairs({
+                "START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "CANCEL_ALL_LOOT_ROLLS",
+                "CONFIRM_LOOT_ROLL", "LOOT_ROLLS_COMPLETE",
+                "CHAT_MSG_LOOT",
+                "LOOT_HISTORY_ROLL_CHANGED", "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_FULL_UPDATE",
+                "GROUP_ROSTER_UPDATE", "GROUP_JOINED", "GROUP_LEFT",
+                "SKILL_LINES_CHANGED", "SPELLS_CHANGED",
+                "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
+            }) do
+                pcall(self.RegisterEvent, self, ev)
+            end
+        end
+        if arg1 == ADDON or arg1 == "ArchmageX" then
+            RegisterHub()
+            if R.SyncTheme then R.SyncTheme() elseif R.RefreshTheme then R.RefreshTheme() end
+        end
+    elseif event == "START_LOOT_ROLL" then
+        OnStartLootRoll(arg1, arg2, arg3)
+    elseif event == "CANCEL_LOOT_ROLL" then
+        local entry = Number(arg1) and FindEntryByRollID(arg1)
+        if entry and not entry.resolved then
+            entry.rollClosed = true
+            if entry.myVote == nil then
+                entry.myVote = R.ROLL_PASS
+                entry.myStatus = "PASS"
+                RecordMemberRoll(entry, PlayerName(), "PASS", nil, false, PlayerClass())
+            end
+            local anyPending = false
+            for _, m in pairs(entry.members) do
+                if m.status == "PENDING" then anyPending = true; break end
+            end
+            if not anyPending then
+                entry.resolved = true
+                entry.allPassed = (entry.winner == nil)
+                ArchiveEntry(entry)
+                ScheduleAutoClose()
+            end
+            RefreshAll()
+        end
+    elseif event == "CANCEL_ALL_LOOT_ROLLS" then
+        for _, entry in ipairs(R.currentRolls) do
+            if not entry.resolved and not entry.isTest then
+                entry.resolved = true
+                ArchiveEntry(entry)
+            end
+        end
+        ScheduleAutoClose()
+        RefreshAll()
+    elseif event == "CONFIRM_LOOT_ROLL" then
+        if R.db and R.db.autoConfirmBoP and Number(arg1) and Number(arg2) and type(ConfirmLootRoll) == "function" then
+            pcall(ConfirmLootRoll, arg1, arg2)
+        end
+    elseif event == "LOOT_ROLLS_COMPLETE" then
+        SyncFromLootHistory()
+    elseif event == "CHAT_MSG_LOOT" then
+        HandleChatLoot(arg1)
+    elseif event == "LOOT_HISTORY_UPDATE_DROP" then
+        SyncFromLootHistory(arg1, arg2)
+    elseif event == "LOOT_HISTORY_ROLL_CHANGED" or event == "LOOT_HISTORY_FULL_UPDATE" then
+        SyncFromLootHistory()
+    elseif event == "GROUP_ROSTER_UPDATE" or event == "GROUP_JOINED" or event == "GROUP_LEFT" then
+        CheckGroupSessionChange(event)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        R.ApplyBlizzardFrameVisibility()
+    elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" then
+        if R.db then R.db.showDisenchant = R.IsDisenchantShown() end
+        if R.RefreshSettings then R.RefreshSettings() end
+        RefreshAll()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if R.db then R.db.showDisenchant = R.IsDisenchantShown() end
+        if R.SyncTheme then R.SyncTheme() elseif R.RefreshTheme then R.RefreshTheme() end
+        if R.RefreshSettings then R.RefreshSettings() end
+        RefreshAll()
+    end
+end)
+
+local expireAcc = 0
+events:SetScript("OnUpdate", function(_, elapsed)
+    if #R.currentRolls == 0 then return end
+    expireAcc = expireAcc + (elapsed or 0)
+    if expireAcc < 0.25 then return end
+    expireAcc = 0
+    R.CheckExpiredRolls()
+end)
+
+RegisterHub()
