@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.0"
+R.version = "0.1.1"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -761,6 +761,11 @@ local function OnStartLootRoll(rollID, rollTime, lootHandle)
     end
     autoCloseToken = autoCloseToken + 1
 
+    R.ApplyBlizzardFrameVisibility()
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0, R.ApplyBlizzardFrameVisibility)
+    end
+
     local autoReason = R.GetAutopassReason(entry)
     if autoReason then
         entry.autoPassed = true
@@ -1129,7 +1134,12 @@ function R.SimulateRoll(count, instant, forceMini, durationOverride)
                 end)
             end
         end
-        local autoReason = R.GetAutopassReason(entry)
+        R.ApplyBlizzardFrameVisibility()
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0, R.ApplyBlizzardFrameVisibility)
+    end
+
+    local autoReason = R.GetAutopassReason(entry)
         if autoReason then
             entry.autoPassed = true
             entry.autopassReason = autoReason
@@ -1160,29 +1170,176 @@ function R.SimulateRoll(count, instant, forceMini, durationOverride)
     end
 end
 
--- Optional Blizzard GroupLoot frame suppression
-local blizzHidden = false
+-- Optional Blizzard GroupLoot frame suppression (zero-taint, combat-safe)
+local blizzFrames = {}
+local blizzGlobalsHooked = {}
+local writingBlizzAlpha = false
+
+local BLIZZ_BUTTON_KEYS = {
+    "NeedButton", "GreedButton", "PassButton", "DisenchantButton",
+    "IconFrame", "RollButton", "CancelButton",
+}
+
+local function WantHideBlizzard()
+    return R.db ~= nil and R.db.enabled == true and R.db.hideBlizzardFrames == true
+end
+
+local function IsFrameObj(f)
+    return Public(f) and (type(f) == "table" or type(f) == "userdata")
+end
+
+local function SafeIsForbidden(f)
+    return Read(f.IsForbidden, f) == true
+end
+
+local function SafeCanHide(f)
+    if type(InCombatLockdown) == "function" and InCombatLockdown() == true then
+        if Read(f.IsProtected, f) == true then return false end
+    end
+    return true
+end
+
+local function CollectInteractiveParts(frame)
+    local parts, seen = {}, {}
+    local function Add(part)
+        if not IsFrameObj(part) or seen[part] or SafeIsForbidden(part) then return end
+        if type(part.EnableMouse) ~= "function" then return end
+        seen[part] = true
+        parts[#parts + 1] = part
+    end
+    Add(frame)
+    for _, key in ipairs(BLIZZ_BUTTON_KEYS) do
+        local ok, child = pcall(function() return frame[key] end)
+        if ok then Add(child) end
+    end
+    if type(frame.GetChildren) == "function" then
+        local ok, c1, c2, c3, c4, c5, c6, c7, c8 = pcall(frame.GetChildren, frame)
+        if ok then
+            for _, child in ipairs({ c1, c2, c3, c4, c5, c6, c7, c8 }) do
+                Add(child)
+            end
+        end
+    end
+    return parts
+end
+
+local function SetBlizzAlpha(frame, value)
+    if type(frame.SetAlpha) ~= "function" then return end
+    writingBlizzAlpha = true
+    pcall(frame.SetAlpha, frame, value)
+    writingBlizzAlpha = false
+end
+
+local function ApplyBlizzFrame(frame)
+    local state = blizzFrames[frame]
+    if not state or state.applying or not IsFrameObj(frame) or SafeIsForbidden(frame) then return end
+    state.applying = true
+    if WantHideBlizzard() then
+        if not state.suppressed then
+            local curAlpha = Read(frame.GetAlpha, frame)
+            if Number(curAlpha) and curAlpha > 0 then state.alpha = curAlpha end
+        end
+        local curAlpha = Read(frame.GetAlpha, frame)
+        if not Number(curAlpha) or curAlpha ~= 0 then
+            SetBlizzAlpha(frame, 0)
+        end
+        for _, part in ipairs(CollectInteractiveParts(frame)) do
+            if state.mouse[part] == nil then
+                local enabled = Read(part.IsMouseEnabled, part)
+                state.mouse[part] = Public(enabled) and (enabled == true) or (part ~= frame)
+            end
+            pcall(part.EnableMouse, part, false)
+        end
+        if SafeCanHide(frame) and Read(frame.IsShown, frame) ~= false and type(frame.Hide) == "function" then
+            pcall(frame.Hide, frame)
+        end
+        state.suppressed = true
+    elseif state.suppressed then
+        state.suppressed = nil
+        SetBlizzAlpha(frame, state.alpha or 1)
+        for part, wasEnabled in pairs(state.mouse) do
+            if IsFrameObj(part) and not SafeIsForbidden(part) and type(part.EnableMouse) == "function" then
+                pcall(part.EnableMouse, part, wasEnabled == true)
+            end
+        end
+    end
+    state.applying = nil
+end
+
+local function HookBlizzFrame(frame)
+    if not IsFrameObj(frame) or blizzFrames[frame] or SafeIsForbidden(frame) then return end
+    local alpha = Read(frame.GetAlpha, frame)
+    blizzFrames[frame] = {
+        alpha = (Number(alpha) and alpha > 0) and alpha or 1,
+        mouse = {},
+    }
+    if type(frame.HookScript) == "function" then
+        pcall(frame.HookScript, frame, "OnShow", function(self) ApplyBlizzFrame(self) end)
+    end
+    if type(hooksecurefunc) == "function" then
+        if type(frame.Show) == "function" then
+            pcall(hooksecurefunc, frame, "Show", function(self) ApplyBlizzFrame(self) end)
+        end
+        if type(frame.SetAlpha) == "function" then
+            pcall(hooksecurefunc, frame, "SetAlpha", function(self, value)
+                if writingBlizzAlpha then return end
+                local st = blizzFrames[self]
+                if st and Number(value) and value > 0 then st.alpha = value end
+                ApplyBlizzFrame(self)
+            end)
+        end
+    end
+end
+
+local function HookBlizzGlobals()
+    if type(hooksecurefunc) ~= "function" then return end
+    if not blizzGlobalsHooked.GroupLootFrame_OpenNewFrame and type(_G.GroupLootFrame_OpenNewFrame) == "function" then
+        blizzGlobalsHooked.GroupLootFrame_OpenNewFrame = true
+        pcall(hooksecurefunc, "GroupLootFrame_OpenNewFrame", function()
+            R.ApplyBlizzardFrameVisibility()
+        end)
+    end
+    if not blizzGlobalsHooked.GroupLootContainer_AddFrame and type(_G.GroupLootContainer_AddFrame) == "function" then
+        blizzGlobalsHooked.GroupLootContainer_AddFrame = true
+        pcall(hooksecurefunc, "GroupLootContainer_AddFrame", function(_, frame)
+            if frame then HookBlizzFrame(frame) end
+            R.ApplyBlizzardFrameVisibility()
+        end)
+    end
+    if not blizzGlobalsHooked.GroupLootContainer_Update and type(_G.GroupLootContainer_Update) == "function" then
+        blizzGlobalsHooked.GroupLootContainer_Update = true
+        pcall(hooksecurefunc, "GroupLootContainer_Update", function()
+            R.ApplyBlizzardFrameVisibility()
+        end)
+    end
+end
+
 function R.ApplyBlizzardFrameVisibility()
     if not R.db then return end
-    local wantHide = R.db.enabled and R.db.hideBlizzardFrames == true
-    if wantHide == blizzHidden then return end
-    if type(InCombatLockdown) == "function" and InCombatLockdown() == true then return end
+    HookBlizzGlobals()
     local container = _G.GroupLootContainer
-    if Table(container) then
-        if wantHide then
-            pcall(container.UnregisterEvent, container, "START_LOOT_ROLL")
-            pcall(container.Hide, container)
-        else
-            pcall(container.RegisterEvent, container, "START_LOOT_ROLL")
+    if IsFrameObj(container) then
+        HookBlizzFrame(container)
+        local okRF, rf = pcall(function() return container.rollFrames end)
+        if okRF and Table(rf) then
+            for _, f in pairs(rf) do HookBlizzFrame(f) end
+        end
+        if type(container.GetChildren) == "function" then
+            local okC, c1, c2, c3, c4, c5, c6, c7, c8 = pcall(container.GetChildren, container)
+            if okC then
+                for _, child in ipairs({ c1, c2, c3, c4, c5, c6, c7, c8 }) do
+                    HookBlizzFrame(child)
+                end
+            end
         end
     end
-    for i = 1, 4 do
-        local f = _G["GroupLootFrame" .. i]
-        if Table(f) and wantHide then
-            pcall(f.Hide, f)
-        end
+    local limit = max(Number(_G.NUM_GROUP_LOOT_FRAMES) and _G.NUM_GROUP_LOOT_FRAMES or 4, 8)
+    for i = 1, limit do
+        HookBlizzFrame(_G["GroupLootFrame" .. i])
     end
-    blizzHidden = wantHide
+    for frame in pairs(blizzFrames) do
+        ApplyBlizzFrame(frame)
+    end
 end
 
 function R.SetOption(key, value)
@@ -1336,6 +1493,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         RefreshAll()
     elseif event == "PLAYER_ENTERING_WORLD" then
         if R.db then R.db.showDisenchant = R.IsDisenchantShown() end
+        R.ApplyBlizzardFrameVisibility()
         if R.SyncTheme then R.SyncTheme() elseif R.RefreshTheme then R.RefreshTheme() end
         if R.RefreshSettings then R.RefreshSettings() end
         RefreshAll()

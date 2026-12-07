@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.1.1] - 2026-12-07
+
+### Roll Manager (`0.1.1`)
+- **Fixed Hide Blizzard Roll Frames:** Rebuilt Blizzard roll frame suppression to hook `GroupLootContainer`, `GroupLootFrame1`–`GroupLootFrame4` (`OnShow`, `Show`, and `SetAlpha`), and Blizzard's `GroupLootFrame_OpenNewFrame` / `GroupLootContainer_AddFrame` / `GroupLootContainer_Update` directly—keeping native Blizzard roll popups hidden and click-through both out of combat and during combat lockdown without tainting `UIParent`.
+- **Default ON:** Confirmed **Hide Blizzard Roll Frames** defaults to **ON** on new installs while restoring native Blizzard frames immediately if toggled off in `/rm settings`.
+
 ## [2.1.0] - 2026-12-07
 
 ### New Module: Roll Manager (`0.1.0`)
