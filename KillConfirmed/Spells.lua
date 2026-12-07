@@ -1,6 +1,7 @@
 local _, K = ...
 K.spells, K.byKey = {}, {}
-local cached, requests = {}, {}
+local cached, combatCache, requests = {}, {}, {}
+local lastMeleeLo, lastMeleeHi, lastRangedLo, lastRangedHi
 
 local function Public(v) return not (issecretvalue and issecretvalue(v)) end
 local function Text(v) return Public(v) and type(v) == "string" and v ~= "" end
@@ -12,6 +13,65 @@ local function Read(fn, ...)
     if type(fn) ~= "function" then return end
     local ok, value = pcall(fn, ...)
     if ok and Public(value) then return value end
+end
+
+local function IsInCombat()
+    if type(InCombatLockdown) == "function" then
+        local ok, locked = pcall(InCombatLockdown)
+        if ok and Public(locked) and locked == true then return true end
+    end
+    if type(UnitAffectingCombat) == "function" then
+        local ok, active = pcall(UnitAffectingCombat, "player")
+        if ok and Public(active) and active == true then return true end
+    end
+    return false
+end
+
+local function ValidDamagePair(lo, hi)
+    return Public(lo) and Public(hi) and type(lo) == "number" and type(hi) == "number"
+        and lo > 0 and hi >= lo and hi < 1000000000
+end
+
+function K.SnapshotWeaponDamage()
+    if type(UnitDamage) == "function" then
+        local ok, lo, hi = pcall(UnitDamage, "player")
+        if ok and ValidDamagePair(lo, hi) then
+            lastMeleeLo, lastMeleeHi = lo, hi
+        end
+    end
+    if type(UnitRangedDamage) == "function" then
+        local ok, _, lo, hi = pcall(UnitRangedDamage, "player")
+        if ok and ValidDamagePair(lo, hi) then
+            lastRangedLo, lastRangedHi = lo, hi
+        end
+    end
+end
+
+function K.GetWeaponDamage(ranged)
+    if ranged then
+        if type(UnitRangedDamage) == "function" then
+            local ok, _, lo, hi = pcall(UnitRangedDamage, "player")
+            if ok and ValidDamagePair(lo, hi) then
+                lastRangedLo, lastRangedHi = lo, hi
+                return lo, hi, false
+            end
+        end
+        if IsInCombat() and lastRangedLo and lastRangedHi then
+            return lastRangedLo, lastRangedHi, true
+        end
+        return nil
+    end
+    if type(UnitDamage) == "function" then
+        local ok, lo, hi = pcall(UnitDamage, "player")
+        if ok and ValidDamagePair(lo, hi) then
+            lastMeleeLo, lastMeleeHi = lo, hi
+            return lo, hi, false
+        end
+    end
+    if IsInCombat() and lastMeleeLo and lastMeleeHi then
+        return lastMeleeLo, lastMeleeHi, true
+    end
+    return nil
 end
 
 local function Request(id)
@@ -221,6 +281,7 @@ function K.RebuildSpellbook()
         return a.name < b.name
     end)
     K.spells, K.byKey, cached = list, eligible, {}
+    if not IsInCombat() then combatCache = {} end
     return true
 end
 
@@ -239,15 +300,30 @@ local function WeaponAmount(text)
     if text:find("off%-hand") or text:find("offhand") or text:find("off hand") or text:find("both weapons")
         or text:find("per second") or text:find("every ") or text:find("per stack") then return end
     local ranged = text:find("ranged weapon damage") or text:find("ranged damage")
-    local formula = text:gsub("ranged weapon damage", "weapon damage"):gsub("melee weapon damage","weapon damage")
+    local formula = text:gsub("weapon's damage", "weapon damage")
+        :gsub("ranged weapon damage", "weapon damage"):gsub("melee weapon damage","weapon damage")
     formula = formula:gsub("of your normal weapon damage","of weapon damage")
         :gsub("of normal weapon damage","of weapon damage")
         :gsub("of your weapon damage","of weapon damage")
         :gsub("your normal weapon damage","normal weapon damage")
         :gsub("your weapon damage","weapon damage")
+    local bonusLo, bonusHi, school = 0, 0, 1
     local percent, ending = formula:match("([%d%.]+)%%%s+of%s+weapon damage()")
     if not percent then percent, ending = formula:match("([%d%.]+)%%%s+weapon damage()") end
-    local bonusLo, bonusHi, school = 0, 0, 1
+    if percent and ending then
+        local preToken, preSchool = formula:match("(%d[%d%-]*)%s+([%a ]-)damage,?%s+plus%s+[%d%.]+%%%s+of%s+weapon damage")
+        if not preToken then
+            preToken, preSchool = formula:match("(%d[%d%-]*)%s+([%a ]-)damage,?%s+plus%s+[%d%.]+%%%s+weapon damage")
+        end
+        if preToken then
+            local bLo, bHi = Amount(preToken)
+            local sName = preSchool:match("^%s*(.-)%s*$"):gsub("^as%s+", "")
+            if bLo and schools[sName] then
+                bonusLo, bonusHi = bLo, bHi
+                if schoolMasks[sName] then school = CombineMask(school, schoolMasks[sName]) end
+            end
+        end
+    end
     if not ending then
         local extraToken, extraSchool, finish = formula:match("(%d[%d%-]*)%s+([%a ]-)damage in addition to normal weapon damage()")
         if not extraToken then
@@ -267,6 +343,7 @@ local function WeaponAmount(text)
                 or formula:match("inflicts%s+weapon damage()") or formula:match("inflicts%s+normal weapon damage()")
                 or formula:match("inflicting%s+weapon damage()") or formula:match("inflicting%s+normal weapon damage()")
                 or formula:match("for%s+weapon damage()") or formula:match("for%s+normal weapon damage()")
+                or formula:match("with%s+weapon damage()") or formula:match("with%s+normal weapon damage()")
         end
         percent = 100
     end
@@ -278,9 +355,9 @@ local function WeaponAmount(text)
             school = schoolMasks[asSchool]
             tail = tail:sub(afterAs)
         end
-        local sep = tail:match("^%s*plus%s+()") or tail:match("^%s*%+%s*()")
-            or tail:match("^%s*and%s+an%s+additional%s+()") or tail:match("^%s*and%s+additional%s+()")
-            or tail:match("^%s*and%s+an%s+extra%s+()") or tail:match("^%s*and%s+extra%s+()")
+        local sep = tail:match("^%s*,?%s*plus%s+()") or tail:match("^%s*,?%s*%+%s*()")
+            or tail:match("^%s*,?%s*and%s+an%s+additional%s+()") or tail:match("^%s*,?%s*and%s+additional%s+()")
+            or tail:match("^%s*,?%s*and%s+an%s+extra%s+()") or tail:match("^%s*,?%s*and%s+extra%s+()")
         if sep then
             local afterSep = tail:sub(sep)
                 :gsub("^an%s+additional%s+", ""):gsub("^additional%s+", "")
@@ -291,6 +368,9 @@ local function WeaponAmount(text)
     else
         token, rest = formula:match("attack that increases melee damage by (%d[%d%-]*)(.*)$")
         if not token then token, rest = formula:match("shot that increases ranged damage by (%d[%d%-]*)(.*)$") end
+        if not token and (formula:find("next melee") or formula:find("next swing")) then
+            token, rest = formula:match("additional%s+(%d[%d%-]*)(.*)$")
+        end
         if not token then return end
         percent = 100
     end
@@ -309,17 +389,9 @@ local function WeaponAmount(text)
             end
         end
     end
-    local ok, lo, hi
-    if ranged then
-        local speed
-        ok, speed, lo, hi = pcall(UnitRangedDamage,"player")
-    else
-        -- An unqualified shot does not establish which weapon the tooltip uses.
-        if formula:find("%f[%a]shot%f[%A]") then return end
-        ok, lo, hi = pcall(UnitDamage,"player")
-    end
-    if not ok or not Public(lo) or not Public(hi) or type(lo)~="number" or type(hi)~="number"
-        or not (lo>0 and hi>=lo and hi<1000000000) then return end
+    if not ranged and formula:find("%f[%a]shot%f[%A]") then return end
+    local lo, hi = K.GetWeaponDamage(ranged)
+    if not lo or not hi then return end
     percent=tonumber(percent)
     if not percent or percent<=0 or percent>10000 then return end
     local factor=percent/100
@@ -345,7 +417,9 @@ local function Estimate(text)
         "when attacked","attack power","spell power","damage taken"}) do
         if text:find(fragment) then return end
     end
-    if text:find("weapon damage") or text:find("increases melee damage by") or text:find("increases ranged damage by") then
+    if text:find("weapon damage") or text:find("weapon's damage")
+        or text:find("increases melee damage by") or text:find("increases ranged damage by")
+        or ((text:find("next melee") or text:find("next swing")) and text:find("additional")) then
         return WeaponAmount(text)
     end
     local at, totalLow, totalHigh, totalMask = 1, 0, 0, 0
@@ -393,8 +467,17 @@ function K.GetDamageRows(key)
         rows = Estimate(ReadTooltip(id))
         if not rows and not Text(desc) then Request(id) end
     end
-    cached[id] = rows or false
-    return rows
+    if rows then
+        combatCache[id] = rows
+        cached[id] = rows
+        return rows
+    end
+    if IsInCombat() and combatCache[id] then
+        cached[id] = combatCache[id]
+        return combatCache[id]
+    end
+    cached[id] = false
+    return nil
 end
 
 function K.GetDamageRowBySpellID(spellID, fallbackName)
@@ -407,7 +490,15 @@ function K.GetDamageRowBySpellID(spellID, fallbackName)
                 rows = Estimate(ReadTooltip(spellID))
                 if not rows and not Text(desc) then Request(spellID) end
             end
-            cached[spellID] = rows or false
+            if rows then
+                combatCache[spellID] = rows
+                cached[spellID] = rows
+            elseif IsInCombat() and combatCache[spellID] then
+                rows = combatCache[spellID]
+                cached[spellID] = rows
+            else
+                cached[spellID] = false
+            end
         end
         if rows and rows[0] then return rows[0] end
     end
@@ -441,9 +532,12 @@ function K.DebugSpells(filter)
     local out = function(msg) print("|cffffcc44KillConfirmed:|r " .. msg) end
     local okM, mLo, mHi = pcall(UnitDamage, "player")
     local okR, _, rLo, rHi = pcall(UnitRangedDamage, "player")
-    local mStr = (okM and Public(mLo) and Public(mHi)) and (string.format("%.1f-%.1f", mLo or 0, mHi or 0)) or "secret/unavail"
-    local rStr = (okR and Public(rLo) and Public(rHi)) and (string.format("%.1f-%.1f", rLo or 0, rHi or 0)) or "secret/unavail"
-    out(string.format("v%s class=%s melee=%s ranged=%s", tostring(K.version), tostring(K.class), mStr, rStr))
+    local mStr = (okM and ValidDamagePair(mLo, mHi)) and string.format("%.1f-%.1f", mLo, mHi) or "secret/unavail"
+    local rStr = (okR and ValidDamagePair(rLo, rHi)) and string.format("%.1f-%.1f", rLo, rHi) or "secret/unavail"
+    local cMStr = (lastMeleeLo and lastMeleeHi) and string.format("%.1f-%.1f", lastMeleeLo, lastMeleeHi) or "none"
+    local estMode = K.db and K.db.estimate or "?"
+    out(string.format("v%s class=%s combat=%s est=%s melee=%s (cached=%s) ranged=%s",
+        tostring(K.version), tostring(K.class), tostring(IsInCombat()), tostring(estMode), mStr, cMStr, rStr))
     local query = Text(filter) and filter:lower() or nil
     local keys = {}
     if query then

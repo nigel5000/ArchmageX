@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [1.0.15] - 2026-12-06
+
+### KillConfirmed (`0.2.22`)
+- **Combat Persistence Fix:** Fixed Paladin **Holy Strike** (and other weapon-damage spells) disappearing once combat starts when `UnitDamage()` returns restricted/secret values in combat lockdown, refreshing cleanly from live stats as soon as combat ends.
+- **Incoming Melee Damage Preview:** Added a default-ON **Melee** incoming damage preview band in v2 Overlay Blocks while auto-attacking, with matching color, opacity, **Min offset**, **Max range**, and **Melee edge** subsettings—pushing overlapped Kill Blocks cleanly to the left just like casts and projectiles.
+- **Live Damage Readout:** Selected spell slots in `/kc` now display their live computed damage range (e.g., `Est: 11-16 (Minimum: 11)`) so weapon + bonus spell math is immediately visible.
+- **Suite-Matched Settings UI:** Redesigned the `/kc` Settings window to match the rest of the ArchmageX Flight Deck aesthetic with procedural dark carbon surfaces, Tesla toggle switches, alloy buttons, and live **Spec Theme** color sync.
+
 ## [1.0.14] - 2026-12-06
 
 ### KillConfirmed (`0.2.21`)

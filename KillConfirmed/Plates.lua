@@ -559,12 +559,14 @@ local function BarGeometry(view)
     return w,h
 end
 
+local PREVIEW_BANDS={"proj","melee","core","max"}
+
 local function EnsureCastPreview(view)
     local base=GetLevel(view.blockClip)+28
     if not view.castPreview then
         local clip=view.blockClip
         local preview={}
-        for _,key in ipairs({"proj","core","max"}) do
+        for _,key in ipairs(PREVIEW_BANDS) do
             local bar=NativeBar(clip)
             bar.edge=bar:CreateTexture(nil,"OVERLAY")
             bar.edge:Hide()
@@ -594,7 +596,7 @@ local function EnsureCastPreview(view)
         view.castPreview=preview
         view.castPreviewLevel=base
     elseif view.castPreviewLevel~=base then
-        for _,key in ipairs({"proj","core","max"}) do
+        for _,key in ipairs(PREVIEW_BANDS) do
             local bar=view.castPreview[key]
             SetLevel(bar,base)
             if bar.clampLower then SetLevel(bar.clampLower,base+1) end
@@ -607,7 +609,7 @@ end
 HideCastPreview=function(view)
     local preview=view.castPreview
     if not preview then return end
-    for _,key in ipairs({"proj","core","max"}) do
+    for _,key in ipairs(PREVIEW_BANDS) do
         local bar=preview[key]
         bar:SetValue(0)
         bar:ClearAllPoints()
@@ -1226,7 +1228,31 @@ end
 
 local FLIGHT_GRACE,FLIGHT_TIMEOUT,MAX_IN_FLIGHT=0.03,2.2,8
 local castingSpellID,completedCastID
+local autoAttacking=false
 local sentCasts,inFlight,flightTimerToken={},{},0
+
+local function SyncAutoAttack()
+    if type(IsCurrentSpell)=="function" then
+        autoAttacking=Read(IsCurrentSpell,6603)==true
+    else
+        autoAttacking=false
+    end
+end
+SyncAutoAttack()
+
+local function IsPlayerCasting()
+    if type(UnitCastingInfo)=="function" then
+        local ok,n,_,_,_,_,_,cid=pcall(UnitCastingInfo,"player")
+        if ok and Public(n) and type(n)=="string" and n~="" then
+            if not (completedCastID and Public(cid) and cid==completedCastID) then return true end
+        end
+    end
+    if type(UnitChannelInfo)=="function" then
+        local ok,n=pcall(UnitChannelInfo,"player")
+        if ok and Public(n) and type(n)=="string" and n~="" then return true end
+    end
+    return false
+end
 local impactEvents={
     WOUND=true,RESIST=true,IMMUNE=true,ABSORB=true,BLOCK=true,
     MISS=true,DODGE=true,PARRY=true,EVADE=true,DEFLECT=true,REFLECT=true,
@@ -1353,7 +1379,7 @@ local function ActiveIncomingPreview()
     local v2=K.db and K.db.v2
     if not v2 or not v2.castPreview then return nil end
     PruneInFlight()
-    local projLo,projHi,castLo,castHi=0,0,0,0
+    local projLo,projHi,meleeLo,meleeHi,castLo,castHi=0,0,0,0,0,0
     local active=ReadActiveCast(castingSpellID)
     if active and active.minimum and active.minimum>0 then
         castLo=active.minimum
@@ -1367,8 +1393,16 @@ local function ActiveIncomingPreview()
     elseif #inFlight>0 then
         ClearInFlight()
     end
-    if projLo<=0 and castLo<=0 then return nil end
-    return projLo,projHi,castLo,castHi
+    if v2.showMelee==true and autoAttacking and castLo<=0 and not IsPlayerCasting()
+        and type(K.GetWeaponDamage)=="function" then
+        local lo,hi=K.GetWeaponDamage(false)
+        if lo and hi and lo>0 then
+            meleeLo=math.floor(lo+.5)
+            meleeHi=math.max(meleeLo,math.floor(hi+.5))
+        end
+    end
+    if projLo<=0 and meleeLo<=0 and castLo<=0 then return nil end
+    return projLo,projHi,meleeLo,meleeHi,castLo,castHi
 end
 
 local function AnchorCastBand(bar,prevTex,isFirst,w,h,vertical,reverse)
@@ -1396,34 +1430,45 @@ local function AnchorCastBand(bar,prevTex,isFirst,w,h,vertical,reverse)
     end
 end
 
-local function PaintCastPreview(view,hp,cap,projLo,projHi,castLo,castHi)
+local function PaintCastPreview(view,hp,cap,projLo,projHi,meleeLo,meleeHi,castLo,castHi)
     local v2=K.db.v2
-    projLo,castLo=projLo or 0,castLo or 0
-    if (projLo<=0 and castLo<=0) or not v2.castPreview then HideCastPreview(view);return 0,nil end
+    projLo,meleeLo,castLo=projLo or 0,meleeLo or 0,castLo or 0
+    if (projLo<=0 and meleeLo<=0 and castLo<=0) or not v2.castPreview then HideCastPreview(view);return 0,nil end
     projHi=projLo>0 and math.max(projLo,projHi or projLo) or 0
+    meleeHi=meleeLo>0 and math.max(meleeLo,meleeHi or meleeLo) or 0
     castHi=castLo>0 and math.max(castLo,castHi or castLo) or 0
     local offset=Clamp(v2.minOffset or 0,-100,100)
     local projSplit=projLo>0 and Clamp(math.floor(projLo*(1+offset/100)+.5),0,projHi) or 0
+    local meleeSplit=meleeLo>0 and Clamp(math.floor(meleeLo*(1+offset/100)+.5),0,meleeHi) or 0
     local castSplit=castLo>0 and Clamp(math.floor(castLo*(1+offset/100)+.5),0,castHi) or 0
     local maxSpread=(projLo>0 and math.max(0,projHi-projSplit) or 0)
+        +(meleeLo>0 and math.max(0,meleeHi-meleeSplit) or 0)
         +(castLo>0 and math.max(0,castHi-castSplit) or 0)
     local widths={
         proj=v2.showProjectiles==true and projSplit or 0,
+        melee=v2.showMelee==true and meleeSplit or 0,
         core=castSplit,
         max=v2.showMax and maxSpread or 0,
     }
     local colors={
         proj={RGBA(v2.projColor,v2.projAlpha)},
+        melee={RGBA(v2.meleeColor,v2.meleeAlpha)},
         core={RGBA(v2.coreColor,v2.coreAlpha)},
         max={RGBA(v2.maxColor,v2.maxAlpha)},
     }
     local edgeShown={
-        proj=v2.showProjectiles==true and v2.projEdgeLine==true and castLo<=0,
+        proj=v2.showProjectiles==true and v2.projEdgeLine==true and castLo<=0 and meleeLo<=0,
+        melee=v2.showMelee==true and v2.meleeEdgeLine==true and castLo<=0,
         core=v2.edgeLine==true,
-        max=(castLo>0 and v2.edgeLine==true) or (castLo<=0 and projLo>0 and v2.showProjectiles==true and v2.projEdgeLine==true),
+        max=(castLo>0 and v2.edgeLine==true)
+            or (castLo<=0 and meleeLo>0 and v2.showMelee==true and v2.meleeEdgeLine==true)
+            or (castLo<=0 and meleeLo<=0 and projLo>0 and v2.showProjectiles==true and v2.projEdgeLine==true),
     }
     local clampEdgeShown={
-        proj=edgeShown.proj or (castLo>0 and v2.showProjectiles==true and v2.edgeLine==true),
+        proj=edgeShown.proj
+            or (castLo>0 and v2.showProjectiles==true and v2.edgeLine==true)
+            or (castLo<=0 and meleeLo>0 and v2.showProjectiles==true and v2.meleeEdgeLine==true),
+        melee=edgeShown.melee,
         core=edgeShown.core,
         max=edgeShown.max,
     }
@@ -1433,7 +1478,7 @@ local function PaintCastPreview(view,hp,cap,projLo,projHi,castLo,castHi)
     local barTex=view.bar and Read(view.bar.GetStatusBarTexture,view.bar)
     local prevTex=(Container(barTex) and Read(barTex.IsShown,barTex)~=false) and barTex or view.hpTrack:GetStatusBarTexture()
     local isFirst,incomingReach=true,0
-    for _,key in ipairs({"proj","core","max"}) do
+    for _,key in ipairs(PREVIEW_BANDS) do
         local bar=preview[key]
         local bandW=widths[key]
         if bandW>0 and prevTex then
@@ -1592,8 +1637,8 @@ local function OnResize(overlay)
                 local hp,cap=UnitHealth("target"),UnitHealthMax("target")
                 if (not Public(hp) or (type(hp)=="number" and hp>0))
                     and (not Public(cap) or (type(cap)=="number" and cap>0)) then
-                    local pLo,pHi,cLo,cHi=ActiveIncomingPreview()
-                    incomingReach,lastIncomingTex=PaintCastPreview(view,hp,cap,pLo,pHi,cLo,cHi)
+                    local pLo,pHi,mLo,mHi,cLo,cHi=ActiveIncomingPreview()
+                    incomingReach,lastIncomingTex=PaintCastPreview(view,hp,cap,pLo,pHi,mLo,mHi,cLo,cHi)
                 end
             else
                 HideCastPreview(view)
@@ -1650,7 +1695,7 @@ end
 
 local function UpdateBlocks(hp,cap)
     local v2=K.db.v2
-    local pLo,pHi,cLo,cHi=ActiveIncomingPreview()
+    local pLo,pHi,mLo,mHi,cLo,cHi=ActiveIncomingPreview()
     local slotInfo={}
     for slot=1,2 do
         local spell=selected[slot]
@@ -1682,7 +1727,7 @@ local function UpdateBlocks(hp,cap)
             view.hpTrack:SetReverseFill(view.reverse)
             view.hpTrack:SetMinMaxValues(0,cap)
             view.hpTrack:SetValue(hp)
-            local incomingReach,lastIncomingTex=PaintCastPreview(view,hp,cap,pLo,pHi,cLo,cHi)
+            local incomingReach,lastIncomingTex=PaintCastPreview(view,hp,cap,pLo,pHi,mLo,mHi,cLo,cHi)
             local s1,s2=order[1],order[2]
             local info1,info2=slotInfo[s1],slotInfo[s2]
             local firstAmt,firstTex=PaintBlockSlot(view,s1,info1.spell,info1.rows,info1.lane,hp,cap,info1.points,info1.rc,info1.ra,info1.wc,info1.wa,v2,offsets[s1],incomingReach,lastIncomingTex,nil,nil)
@@ -1794,7 +1839,7 @@ local castStarts={UNIT_SPELLCAST_START=true,UNIT_SPELLCAST_CHANNEL_START=true,UN
 local castEnds={UNIT_SPELLCAST_STOP=true,UNIT_SPELLCAST_FAILED=true,UNIT_SPELLCAST_INTERRUPTED=true,UNIT_SPELLCAST_CHANNEL_STOP=true}
 
 local events=CreateFrame("Frame")
-for _,name in ipairs({"PLAYER_TARGET_CHANGED","PLAYER_ENTERING_WORLD","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_ENABLED"}) do events:RegisterEvent(name) end
+for _,name in ipairs({"PLAYER_TARGET_CHANGED","PLAYER_ENTERING_WORLD","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_ENABLED","PLAYER_ENTER_COMBAT","PLAYER_LEAVE_COMBAT","PLAYER_DEAD"}) do events:RegisterEvent(name) end
 for _,name in ipairs({"UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_FACTION","UNIT_COMBAT"}) do events:RegisterUnitEvent(name,"target") end
 events:RegisterUnitEvent("UNIT_POWER_UPDATE","player")
 events:RegisterUnitEvent("UNIT_POWER_FREQUENT","player")
@@ -1846,7 +1891,15 @@ events:SetScript("OnEvent",function(_,event,unit,arg2,arg3,arg4,arg5)
         if not Public(unit) then return end
         if plate and platesByUnit[unit]==plate then StopWatchingPlate() end
         platesByUnit[unit]=nil
+    elseif event=="PLAYER_ENTER_COMBAT" then
+        autoAttacking=true
+        if K.db and K.db.mode=="blocks" then UpdateMarkers() end
+    elseif event=="PLAYER_LEAVE_COMBAT" or event=="PLAYER_DEAD" then
+        autoAttacking=false
+        if K.db and K.db.mode=="blocks" then UpdateMarkers() end
     elseif event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_ENTERING_WORLD" then
-        ClearInFlight();sentCasts={};K.RefreshPlates()
+        ClearInFlight();sentCasts={};SyncAutoAttack();K.RefreshPlates()
+    elseif event=="PLAYER_REGEN_ENABLED" then
+        SyncAutoAttack();K.RefreshPlates()
     else K.RefreshPlates() end
 end)

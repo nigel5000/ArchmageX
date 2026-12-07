@@ -1,6 +1,6 @@
 local addon,K=...
 K.title="KillConfirmed"
-K.version="0.2.21"
+K.version="0.2.22"
 
 local function Public(value)
     return not (issecretvalue and issecretvalue(value))
@@ -21,6 +21,7 @@ local V2_DEFAULTS={
     castPreview=true, coreColor="3864E8", coreAlpha=0.72,
     showMax=true, maxColor="66D4FF", maxAlpha=0.25,
     showProjectiles=true, projColor="A855F7", projAlpha=0.72, projEdgeLine=true,
+    showMelee=true, meleeColor="F59E0B", meleeAlpha=0.72, meleeEdgeLine=true,
     minOffset=0,
 }
 
@@ -44,10 +45,10 @@ local function LoadSettings()
     for key,value in pairs(V2_DEFAULTS) do
         if not Public(v2[key]) or type(v2[key])~=type(value) then v2[key]=value end
     end
-    for _,key in ipairs({"waitingColor","readyColor","coreColor","maxColor","projColor"}) do
+    for _,key in ipairs({"waitingColor","readyColor","coreColor","maxColor","projColor","meleeColor"}) do
         if IsColor(v2[key]) then v2[key]=v2[key]:upper() else v2[key]=V2_DEFAULTS[key] end
     end
-    for _,key in ipairs({"waitingAlpha","readyAlpha","coreAlpha","maxAlpha","projAlpha"}) do
+    for _,key in ipairs({"waitingAlpha","readyAlpha","coreAlpha","maxAlpha","projAlpha","meleeAlpha"}) do
         if v2[key]>=0.05 and v2[key]<=1 then v2[key]=ClampAlpha(v2[key]) else v2[key]=V2_DEFAULTS[key] end
     end
     if not (v2.scale>=0.5 and v2.scale<=2) then v2.scale=1 end
@@ -228,6 +229,7 @@ local function Refresh()
         ReadClass()
         K.RebuildSpellbook()
     end
+    if K.SnapshotWeaponDamage then K.SnapshotWeaponDamage() end
     K.ClearDamageCache()
     K.RefreshPlates()
     if rebuild then K.RefreshSettings()
@@ -252,7 +254,7 @@ events:SetScript("OnEvent",function(self,event,arg1,arg2)
         self:UnregisterEvent("ADDON_LOADED")
         for _,name in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","SPELLS_CHANGED",
                 "PLAYER_EQUIPMENT_CHANGED","PLAYER_DAMAGE_DONE_MODS","PLAYER_TALENT_UPDATE",
-                "SPELL_DATA_LOAD_RESULT"}) do
+                "SPELL_DATA_LOAD_RESULT","PLAYER_REGEN_ENABLED"}) do
             pcall(self.RegisterEvent,self,name)
         end
         for _,name in ipairs({"UNIT_ATTACK_POWER","UNIT_RANGED_ATTACK_POWER","UNIT_STATS","UNIT_DAMAGE","UNIT_AURA"}) do

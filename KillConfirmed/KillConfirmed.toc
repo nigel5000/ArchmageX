@@ -4,7 +4,7 @@
 ## Group: ArchmageX
 ## Notes: Show damage thresholds for up to two learned class spells on the target frame and enemy nameplate.
 ## Author: nigel5000
-## Version: 0.2.21
+## Version: 0.2.22
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\KillConfirmed\Icon
 ## SavedVariables: KillConfirmedDB
