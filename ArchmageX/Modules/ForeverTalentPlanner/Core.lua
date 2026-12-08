@@ -1,6 +1,6 @@
 local _, _AMX = ...; local P = _AMX and _AMX.Module and _AMX.Module("ForeverTalentPlanner") or _AMX
 _G.ForeverTalentPlanner=P
-P.version="0.2.13"
+P.version="0.2.14"
 P.POINT_CAP=51
 P.SIDEBAR_WIDTH=224
 

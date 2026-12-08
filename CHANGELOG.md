@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.1.5] - 2026-12-08
+
+### Forever Talent Planner (`0.2.14`)
+- **Centered Calculator / Live Talents Toggle:** Moved the **Calculator** / **Live Talents** toggle button to the horizontal center of the top bar so it sits cleanly between the `Primary`/`Secondary` tabs and `Search` box on Live Talents and centered in the Calculator header bar.
+- **Separate Level Mode Buttons:** Replaced the **Use Max Level** checkbox on the Calculator header with two separate buttons — **Use Current Level** and **Use Max Level** — matching the **Calculator** / **Live Talents** active/inactive Flight Deck button style and live Spec Theme sync.
+
 ## [2.1.4] - 2026-12-08
 
 ### Roll Manager (`0.1.4`)

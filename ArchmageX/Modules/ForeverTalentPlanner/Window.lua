@@ -227,8 +227,13 @@ function P.LayoutGraph()
 end
 function P.RefreshDisplay()
     if not P.window then return end
-    P.window.maximum:SetChecked(P.db.maxLevel)
-    P.window.maxLabel:SetText("Use Max Level ("..P.LevelCap()..")")
+    local isMax=P.db and P.db.maxLevel==true
+    if P.window.currentLevelBtn and P.window.currentLevelBtn.SetUIStyle then
+        P.window.currentLevelBtn:SetUIStyle(isMax and "default" or "accent")
+    end
+    if P.window.maxLevelBtn and P.window.maxLevelBtn.SetUIStyle then
+        P.window.maxLevelBtn:SetUIStyle(isMax and "accent" or "default")
+    end
     local build=P.build
     P.window.empty:SetShown(not build)
     if not build then
@@ -336,9 +341,15 @@ function P.Attach()
         vtext:SetTextColor(unpack(C.accentBright))
     end)
     panel.summary=P.Font(panel,12,C.text);panel.summary:SetPoint("TOPLEFT",19,-51);panel.summary:SetWidth(650)
-    panel.maximum=P.CheckBox(panel,function(self) P.SetMaximum(self:GetChecked()==true) end)
-    panel.maximum:SetPoint("TOPRIGHT",-208,-16)
-    panel.maxLabel=P.Font(panel,11.5,C.text);panel.maxLabel:SetPoint("LEFT",panel.maximum,"RIGHT",6,0)
+    local isMax=P.db and P.db.maxLevel==true
+    panel.maxLevelBtn=P.Button(panel,"Use Max Level",118,function()
+        if not P.db or not P.db.maxLevel then P.SetMaximum(true) end
+    end,isMax and "accent" or "default")
+    panel.maxLevelBtn:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-14,-13)
+    panel.currentLevelBtn=P.Button(panel,"Use Current Level",132,function()
+        if not P.db or P.db.maxLevel then P.SetMaximum(false) end
+    end,isMax and "default" or "accent")
+    panel.currentLevelBtn:SetPoint("RIGHT",panel.maxLevelBtn,"LEFT",-8,0)
     local reset=P.Button(panel,"Reset",90,function()
         if P.build then P.build:Reset();P.RefreshDisplay();P.Message("Planned build cleared.") end
         if P.choicesFrame then P.choicesFrame:Hide() end
@@ -361,7 +372,7 @@ function P.Attach()
     P.graph:SetScript("OnSizeChanged",function() if P.planning then P.LayoutGraph() end end)
     P.switch=P.Button(host,"Calculator",118,function() P.SetPlanning(not P.planning) end)
     P.switch:SetFrameStrata("DIALOG");P.switch:SetFrameLevel(panel:GetFrameLevel()+100)
-    P.switch:SetPoint("TOPRIGHT",spells,"TOPRIGHT",-108,-3)
+    P.switch:SetPoint("TOP",host,"TOP",0,-13)
     host:HookScript("OnShow",function()
         local inspecting=P.Bool(P.Read(host.IsInspecting,host))
         P.switch:SetShown(ButtonVisible() and not inspecting)
