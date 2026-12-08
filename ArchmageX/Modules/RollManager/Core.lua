@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.1"
+R.version = "0.1.2"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -101,8 +101,16 @@ local hadGroup = false
 
 local function StripRealm(name)
     if not Text(name) then return nil end
-    local base = name:match("^([^%-]+)")
-    return base and base ~= "" and base or name
+    local s = name:gsub("^%s+", ""):gsub("%s+$", "")
+    -- Unwrap player hyperlink or color escapes if present
+    local linkInner = s:match("|Hplayer:[^|]+|h%[?([^%]|]+)%]?|h")
+    if linkInner and linkInner ~= "" then s = linkInner end
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]+:", ""):gsub("|r", "")
+    s = s:gsub("%s*%(%*%)%s*$", "")
+    local base = s:match("^([^%-]+)")
+    s = (base and base ~= "") and base or s
+    s = s:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%.$", "")
+    return s ~= "" and s or nil
 end
 R.StripRealm = StripRealm
 
@@ -213,7 +221,16 @@ function R.GetGroupState()
         local full = Read(UnitName, unit)
         if not Text(full) or full == UNKNOWNOBJECT then return end
         local short = StripRealm(full)
-        if not short or seen[short] then return end
+        if not short then return end
+        if type(GetUnitName) == "function" then
+            local disp = Read(GetUnitName, unit, false)
+            local dispClean = Text(disp) and StripRealm(disp) or nil
+            if dispClean and #dispClean > #short
+                and dispClean:sub(1, #short + 1):lower() == (short:lower() .. " ") then
+                short = dispClean
+            end
+        end
+        if seen[short] then return end
         seen[short] = true
         local _, cls = Read(UnitClass, unit)
         local online = true
@@ -432,25 +449,63 @@ local function CheckGroupSessionChange(event)
     end
 end
 
-local function EnsureMember(entry, rawName, classHint)
+local function ResolveMemberKey(entry, rawName)
     local short = StripRealm(rawName)
-    if not short then return nil end
-    local m = entry.members[short]
+    if not short then return nil, nil end
+    if entry and entry.members then
+        if entry.members[short] then return short, short end
+        local shortLow = short:lower()
+        for k, m in pairs(entry.members) do
+            if k:lower() == shortLow or (Text(m.name) and m.name:lower() == shortLow) then
+                return k, short
+            end
+        end
+        local firstIn = short:match("^(%S+)")
+        local firstInLow = firstIn and firstIn:lower()
+        if firstInLow then
+            local matchedKey, matchCount = nil, 0
+            for k, m in pairs(entry.members) do
+                local kFirst = (k:match("^(%S+)") or k):lower()
+                local mFirst = (Text(m.name) and (m.name:match("^(%S+)") or m.name) or k):lower()
+                if k:lower() == firstInLow or kFirst == shortLow or mFirst == firstInLow then
+                    matchedKey = k
+                    matchCount = matchCount + 1
+                end
+            end
+            if matchCount == 1 and matchedKey then
+                return matchedKey, short
+            end
+        end
+    end
+    return short, short
+end
+R.ResolveMemberKey = ResolveMemberKey
+
+local function EnsureMember(entry, rawName, classHint)
+    local key, display = ResolveMemberKey(entry, rawName)
+    if not key then return nil end
+    local m = entry.members[key]
     if not m then
         m = {
-            name = short,
+            name = display or key,
             fullName = rawName,
             class = Text(classHint) and classHint or "PRIEST",
             status = "PENDING",
             roll = nil,
             isWinner = false,
-            isPlayer = (short == PlayerName()),
+            isPlayer = (key == PlayerName() or (display and display == PlayerName())),
             online = true,
         }
-        entry.members[short] = m
-        entry.memberOrder[#entry.memberOrder + 1] = short
-    elseif Text(classHint) and m.class == "PRIEST" then
-        m.class = classHint
+        entry.members[key] = m
+        entry.memberOrder[#entry.memberOrder + 1] = key
+    else
+        if display and Text(m.name) and #display > #m.name then
+            m.name = display
+            m.fullName = rawName
+        end
+        if Text(classHint) and m.class == "PRIEST" then
+            m.class = classHint
+        end
     end
     return m
 end
@@ -468,15 +523,15 @@ end
 
 local function FindEntryForChat(itemLink, playerName, needUnresolved, preferWithoutRoll)
     local targetID = ExtractItemID(itemLink)
-    local short = StripRealm(playerName)
     -- Pass 1: exact link / itemID, unresolved, player has not yet finalized this step
     for _, entry in ipairs(R.currentRolls) do
         local sameItem = (entry.link and entry.link == itemLink)
             or (targetID and entry.itemID and entry.itemID == targetID)
             or (Text(entry.name) and Text(itemLink) and itemLink:find(entry.name, 1, true))
         if sameItem and (not needUnresolved or not entry.resolved) then
-            local m = short and entry.members[short]
-            if not short or not m then return entry end
+            local key = playerName and ResolveMemberKey(entry, playerName) or nil
+            local m = key and entry.members[key]
+            if not key or not m then return entry end
             if preferWithoutRoll and m.roll == nil then return entry end
             if not preferWithoutRoll and m.status == "PENDING" then return entry end
         end
@@ -511,7 +566,12 @@ local function RecordMemberRoll(entry, rawName, status, rollValue, isWinner, cla
         if m.roll then entry.myRoll = m.roll end
     end
     if isWinner then
-        for _, other in pairs(entry.members) do other.isWinner = false end
+        for _, other in pairs(entry.members) do
+            other.isWinner = false
+            if other ~= m and other.status == "PENDING" then
+                other.status = "PASS"
+            end
+        end
         m.isWinner = true
         entry.winner = m.name
         entry.winnerClass = m.class
@@ -806,121 +866,263 @@ function R.CastRoll(entry, rollType)
 end
 
 -- Dynamic global-string pattern builder for CHAT_MSG_LOOT
+local function StripLootPrefix(s)
+    if not Text(s) then return nil end
+    local out = s:gsub("^%s+", ""):gsub("%s+$", "")
+    -- Strip leading Blizzard loot-history link / color / bracket prefixes:
+    -- "|HlootHistory:1|h[Loot]|h: ...", "|cff...|HlootHistory:1|h[Loot]|h|r: ...", "[Loot]: ..."
+    for _ = 1, 3 do
+        local prev = out
+        out = out:gsub("^|c%x%x%x%x%x%x%x%x", "")
+        out = out:gsub("^|cn[^:]+:", "")
+        out = out:gsub("^|H[^|]+|h%[[^%]]+%]|h|?r?:?%s*", "")
+        out = out:gsub("^%[[^%]]+%]:?%s*", "")
+        out = out:gsub("^|r%s*", "")
+        if out == prev then break end
+    end
+    return out
+end
+R.StripLootPrefix = StripLootPrefix
+
 local function BuildPattern(fmt, fallback)
     local src = Text(fmt) and fmt or fallback
     if not Text(src) then return nil end
+    src = StripLootPrefix(src)
+    if not Text(src) then return nil end
+    src = src:gsub("%.$", "")
     -- Escape Lua pattern metacharacters while keeping %s / %d / %1$s placeholders
     local escaped = src:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
     escaped = escaped:gsub("%%%%(%d+)%%%$s", "(.+)")
     escaped = escaped:gsub("%%%%(%d+)%%%$d", "(%%d+)")
     escaped = escaped:gsub("%%%%s", "(.+)")
     escaped = escaped:gsub("%%%%d", "(%%d+)")
-    return "^" .. escaped .. "$"
+    return "^" .. escaped .. "%.?$"
 end
 
 local chatPatterns = nil
 local function EnsureChatPatterns()
     if chatPatterns then return chatPatterns end
-    chatPatterns = {
-        -- Winner with roll value (no-spam formats first so they match before generic won)
-        { kind = "WIN_SELF", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON_NO_SPAM_NEED, "You won: %s (Need - %d)") },
-        { kind = "WIN_SELF", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON_NO_SPAM_GREED, "You won: %s (Greed - %d)") },
-        { kind = "WIN_SELF", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON_NO_SPAM_DE, "You won: %s (Disenchant - %d)") },
-        { kind = "WIN_OTHER_VAL", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_WON_NO_SPAM_NEED, "%s won: %s (Need - %d)") },
-        { kind = "WIN_OTHER_VAL", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_WON_NO_SPAM_GREED, "%s won: %s (Greed - %d)") },
-        { kind = "WIN_OTHER_VAL", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_WON_NO_SPAM_DE, "%s won: %s (Disenchant - %d)") },
-        { kind = "WIN_SELF_SIMPLE", pat = BuildPattern(_G.LOOT_ROLL_YOU_WON, "You won: %s") },
-        { kind = "WIN_OTHER_SIMPLE", pat = BuildPattern(_G.LOOT_ROLL_WON, "%s won: %s") },
-        { kind = "ALL_PASSED", pat = BuildPattern(_G.LOOT_ROLL_ALL_PASSED, "Everyone Passed on: %s") },
-        -- Roll values ("Need Roll - 87 for [Item] by Alice")
-        { kind = "ROLLED", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_ROLLED_NEED, "Need Roll - %d for %s by %s") },
-        { kind = "ROLLED", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_ROLLED_GREED, "Greed Roll - %d for %s by %s") },
-        { kind = "ROLLED", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_ROLLED_DE, "Disenchant Roll - %d for %s by %s") },
-        -- Selection notifications
-        { kind = "PICK_SELF", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_NEED_SELF, "You have selected Need for: %s") },
-        { kind = "PICK_SELF", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_GREED_SELF, "You have selected Greed for: %s") },
-        { kind = "PICK_SELF", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_DISENCHANT_SELF, "You have selected Disenchant for: %s") },
-        { kind = "PICK_SELF", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_SELF, "You passed on: %s") },
-        { kind = "PICK_SELF", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_SELF_AUTO, "You automatically passed on: %s because you cannot loot that item.") },
-        { kind = "PICK_OTHER", status = "NEED", pat = BuildPattern(_G.LOOT_ROLL_NEED, "%s has selected Need for: %s") },
-        { kind = "PICK_OTHER", status = "GREED", pat = BuildPattern(_G.LOOT_ROLL_GREED, "%s has selected Greed for: %s") },
-        { kind = "PICK_OTHER", status = "DE", pat = BuildPattern(_G.LOOT_ROLL_DISENCHANT, "%s has selected Disenchant for: %s") },
-        { kind = "PICK_OTHER", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_AUTO, "%s automatically passed on: %s because he cannot loot that item.") },
-        { kind = "PICK_OTHER", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED_AUTO_FEMALE, "%s automatically passed on: %s because she cannot loot that item.") },
-        { kind = "PICK_OTHER", status = "PASS", pat = BuildPattern(_G.LOOT_ROLL_PASSED, "%s passed on: %s") },
-    }
+    local list, seen = {}, {}
+    local function add(kind, status, fmt, fallback)
+        local p1 = Text(fmt) and BuildPattern(fmt, nil) or nil
+        if p1 and not seen[kind .. ":" .. (status or "") .. ":" .. p1] then
+            seen[kind .. ":" .. (status or "") .. ":" .. p1] = true
+            list[#list + 1] = { kind = kind, status = status, pat = p1 }
+        end
+        local p2 = Text(fallback) and BuildPattern(fallback, nil) or nil
+        if p2 and not seen[kind .. ":" .. (status or "") .. ":" .. p2] then
+            seen[kind .. ":" .. (status or "") .. ":" .. p2] = true
+            list[#list + 1] = { kind = kind, status = status, pat = p2 }
+        end
+    end
+    -- Winner with roll value (no-spam formats first so they match before generic won)
+    add("WIN_SELF", "NEED", _G.LOOT_ROLL_YOU_WON_NO_SPAM_NEED, "You won: %s (Need - %d)")
+    add("WIN_SELF", "GREED", _G.LOOT_ROLL_YOU_WON_NO_SPAM_GREED, "You won: %s (Greed - %d)")
+    add("WIN_SELF", "DE", _G.LOOT_ROLL_YOU_WON_NO_SPAM_DE, "You won: %s (Disenchant - %d)")
+    add("WIN_OTHER_VAL", "NEED", _G.LOOT_ROLL_WON_NO_SPAM_NEED, "%s won: %s (Need - %d)")
+    add("WIN_OTHER_VAL", "GREED", _G.LOOT_ROLL_WON_NO_SPAM_GREED, "%s won: %s (Greed - %d)")
+    add("WIN_OTHER_VAL", "DE", _G.LOOT_ROLL_WON_NO_SPAM_DE, "%s won: %s (Disenchant - %d)")
+    add("WIN_SELF_SIMPLE", nil, _G.LOOT_ROLL_YOU_WON, "You won: %s")
+    add("WIN_OTHER_SIMPLE", nil, _G.LOOT_ROLL_WON, "%s won: %s")
+    add("ALL_PASSED", nil, _G.LOOT_ROLL_ALL_PASSED, "Everyone Passed on: %s")
+    -- Roll values ("Need Roll - 87 for [Item] by Alice")
+    add("ROLLED", "NEED", _G.LOOT_ROLL_ROLLED_NEED, "Need Roll - %d for %s by %s")
+    add("ROLLED", "GREED", _G.LOOT_ROLL_ROLLED_GREED, "Greed Roll - %d for %s by %s")
+    add("ROLLED", "DE", _G.LOOT_ROLL_ROLLED_DE, "Disenchant Roll - %d for %s by %s")
+    -- Selection notifications
+    add("PICK_SELF", "NEED", _G.LOOT_ROLL_NEED_SELF, "You have selected Need for: %s")
+    add("PICK_SELF", "GREED", _G.LOOT_ROLL_GREED_SELF, "You have selected Greed for: %s")
+    add("PICK_SELF", "DE", _G.LOOT_ROLL_DISENCHANT_SELF, "You have selected Disenchant for: %s")
+    add("PICK_SELF", "PASS", _G.LOOT_ROLL_PASSED_SELF, "You passed on: %s")
+    add("PICK_SELF", "PASS", _G.LOOT_ROLL_PASSED_SELF_AUTO, "You automatically passed on: %s because you cannot loot that item.")
+    add("PICK_OTHER", "NEED", _G.LOOT_ROLL_NEED, "%s has selected Need for: %s")
+    add("PICK_OTHER", "GREED", _G.LOOT_ROLL_GREED, "%s has selected Greed for: %s")
+    add("PICK_OTHER", "DE", _G.LOOT_ROLL_DISENCHANT, "%s has selected Disenchant for: %s")
+    add("PICK_OTHER", "PASS", _G.LOOT_ROLL_PASSED_AUTO, "%s automatically passed on: %s because he cannot loot that item.")
+    add("PICK_OTHER", "PASS", _G.LOOT_ROLL_PASSED_AUTO_FEMALE, "%s automatically passed on: %s because she cannot loot that item.")
+    add("PICK_OTHER", "PASS", _G.LOOT_ROLL_PASSED, "%s passed on: %s")
+    -- Last-resort loot receipt fallback (ONLY resolves an already-tracked unresolved roll)
+    add("LOOT_WIN_SELF", nil, _G.LOOT_ITEM_SELF, "You receive loot: %s.")
+    add("LOOT_WIN_OTHER", nil, _G.LOOT_ITEM, "%s receives loot: %s.")
+    chatPatterns = list
     return chatPatterns
 end
 
+function R.ResetChatPatterns()
+    chatPatterns = nil
+end
+
+local debugLootLog = {}
+local function LogDebugLoot(isPublic, text, matchedKind)
+    debugLootLog[#debugLootLog + 1] = {
+        pub = isPublic,
+        text = text,
+        matched = matchedKind or "none",
+    }
+    if #debugLootLog > 10 then
+        table.remove(debugLootLog, 1)
+    end
+end
+
+local function NormalizeWho(who, me)
+    local clean = StripRealm(who)
+    if not clean then return nil end
+    if clean:lower() == "you" then return me end
+    return clean
+end
+
 local function HandleChatLoot(msg)
-    if not Text(msg) or #R.currentRolls == 0 then return false end
+    if not Public(msg) then
+        LogDebugLoot(false, "<secret>", "secret")
+        return false
+    end
+    if not Text(msg) then return false end
+    local cleanMsg = StripLootPrefix(msg)
+    if not Text(cleanMsg) then return false end
+    if #R.currentRolls == 0 then
+        LogDebugLoot(true, cleanMsg, "no_rolls")
+        return false
+    end
     local me = PlayerName()
     for _, rule in ipairs(EnsureChatPatterns()) do
         if rule.pat then
             if rule.kind == "WIN_SELF" then
-                local item, val = msg:match(rule.pat)
+                local item, val = cleanMsg:match(rule.pat)
                 if item and val then
                     local entry = FindEntryForChat(item, me, false, false)
                     RecordMemberRoll(entry, me, rule.status, tonumber(val), true, PlayerClass())
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
                 end
             elseif rule.kind == "WIN_OTHER_VAL" then
-                local who, item, val = msg:match(rule.pat)
+                local who, item, val = cleanMsg:match(rule.pat)
                 if who and item and val then
+                    who = NormalizeWho(who, me)
                     local entry = FindEntryForChat(item, who, false, false)
                     RecordMemberRoll(entry, who, rule.status, tonumber(val), true)
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
                 end
             elseif rule.kind == "WIN_SELF_SIMPLE" then
-                local item = msg:match(rule.pat)
+                local item = cleanMsg:match(rule.pat)
                 if item then
                     local entry = FindEntryForChat(item, me, false, false)
                     RecordMemberRoll(entry, me, nil, nil, true, PlayerClass())
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
                 end
             elseif rule.kind == "WIN_OTHER_SIMPLE" then
-                local who, item = msg:match(rule.pat)
+                local who, item = cleanMsg:match(rule.pat)
                 if who and item then
+                    who = NormalizeWho(who, me)
                     local entry = FindEntryForChat(item, who, false, false)
                     RecordMemberRoll(entry, who, nil, nil, true)
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
                 end
             elseif rule.kind == "ALL_PASSED" then
-                local item = msg:match(rule.pat)
+                local item = cleanMsg:match(rule.pat)
                 if item then
                     local entry = FindEntryForChat(item, nil, true, false)
                     MarkAllPassed(entry)
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
                 end
             elseif rule.kind == "ROLLED" then
-                local val, item, who = msg:match(rule.pat)
+                local val, item, who = cleanMsg:match(rule.pat)
                 if val and item and who then
+                    who = NormalizeWho(who, me)
                     local entry = FindEntryForChat(item, who, false, true)
                     RecordMemberRoll(entry, who, rule.status, tonumber(val), false)
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
                 end
             elseif rule.kind == "PICK_SELF" then
-                local item = msg:match(rule.pat)
+                local item = cleanMsg:match(rule.pat)
                 if item then
                     local entry = FindEntryForChat(item, me, true, false)
                     RecordMemberRoll(entry, me, rule.status, nil, false, PlayerClass())
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
                 end
             elseif rule.kind == "PICK_OTHER" then
-                local who, item = msg:match(rule.pat)
+                local who, item = cleanMsg:match(rule.pat)
                 if who and item then
+                    who = NormalizeWho(who, me)
                     local entry = FindEntryForChat(item, who, true, false)
                     RecordMemberRoll(entry, who, rule.status, nil, false)
+                    LogDebugLoot(true, cleanMsg, rule.kind)
                     RefreshAll(); return true
+                end
+            elseif rule.kind == "LOOT_WIN_SELF" then
+                local item = cleanMsg:match(rule.pat)
+                if item then
+                    local entry = FindEntryForChat(item, me, true, false)
+                    if entry and not entry.resolved then
+                        RecordMemberRoll(entry, me, nil, nil, true, PlayerClass())
+                        LogDebugLoot(true, cleanMsg, rule.kind)
+                        RefreshAll(); return true
+                    end
+                end
+            elseif rule.kind == "LOOT_WIN_OTHER" then
+                local who, item = cleanMsg:match(rule.pat)
+                if who and item then
+                    who = NormalizeWho(who, me)
+                    local entry = FindEntryForChat(item, who, true, false)
+                    if entry and not entry.resolved then
+                        RecordMemberRoll(entry, who, nil, nil, true)
+                        LogDebugLoot(true, cleanMsg, rule.kind)
+                        RefreshAll(); return true
+                    end
                 end
             end
         end
     end
+    LogDebugLoot(true, cleanMsg, "unmatched")
     return false
 end
 R.HandleChatLoot = HandleChatLoot
 
--- Source A: Native C_LootHistory (supports Classic GetItem/GetPlayerInfo and Modern 11.x GetSortedInfoForDrop)
+-- Source A: Native C_LootHistory (supports Classic GetItem/GetPlayerInfo and Modern 11.x Encounter/Drop APIs)
+local function MapModernRollState(state)
+    if not Number(state) then return nil end
+    local en = Table(Enum) and Table(Enum.EncounterLootDropRollState) and Enum.EncounterLootDropRollState or nil
+    if en then
+        if state == en.NeedMainSpec or state == en.NeedOffSpec then return "NEED" end
+        if state == en.Greed or state == en.Transmog then return "GREED" end
+        if en.Disenchant and state == en.Disenchant then return "DE" end
+        if state == en.Pass or state == en.NoRoll then return "PASS" end
+    end
+    if state == 0 or state == 1 then return "NEED"
+    elseif state == 2 or state == 3 then return "GREED"
+    elseif state == 4 or state == 5 then return "PASS" end
+    return nil
+end
+
+local function ApplyModernDrop(drop)
+    if not Table(drop) then return end
+    local link = Text(drop.itemHyperlink) and drop.itemHyperlink or nil
+    if not link then return end
+    local entry = FindEntryForChat(link, nil, false, false)
+    if not entry then return end
+    if Table(drop.allRolls) then
+        for _, info in ipairs(drop.allRolls) do
+            if Table(info) and Text(info.playerName) then
+                local st = MapModernRollState(info.state)
+                local won = Public(info.isWinner) and info.isWinner == true
+                RecordMemberRoll(entry, info.playerName, st, Number(info.roll) and info.roll or nil, won, Text(info.playerClass) and info.playerClass or nil)
+            end
+        end
+    end
+    if Table(drop.winner) and Text(drop.winner.playerName) then
+        local w = drop.winner
+        local st = MapModernRollState(w.state)
+        RecordMemberRoll(entry, w.playerName, st, Number(w.roll) and w.roll or nil, true, Text(w.playerClass) and w.playerClass or nil)
+    elseif Public(drop.allPassed) and drop.allPassed == true and not entry.resolved then
+        MarkAllPassed(entry)
+    end
+end
+
 local function SyncFromLootHistory(encounterID, lootListID)
     if not Table(C_LootHistory) then return end
     -- Classic C_LootHistory API
@@ -953,28 +1155,47 @@ local function SyncFromLootHistory(encounterID, lootListID)
     end
     -- Modern 11.x C_LootHistory API
     if Number(encounterID) and Number(lootListID) and type(C_LootHistory.GetSortedInfoForDrop) == "function" then
-        local drop = Read(C_LootHistory.GetSortedInfoForDrop, encounterID, lootListID)
-        if Table(drop) and Table(drop.allRolls) then
-            local link = Text(drop.itemHyperlink) and drop.itemHyperlink or nil
-            local entry = link and FindEntryForChat(link, nil, false, false)
-            if entry then
-                for _, info in ipairs(drop.allRolls) do
-                    if Table(info) and Text(info.playerName) then
-                        local st = "PENDING"
-                        local state = info.state
-                        if state == 0 then st = "NEED"
-                        elseif state == 1 then st = "NEED"
-                        elseif state == 2 then st = "GREED"
-                        elseif state == 3 then st = "DE"
-                        elseif state == 4 then st = "PASS" end
-                        local won = Public(info.isWinner) and info.isWinner == true
-                        RecordMemberRoll(entry, info.playerName, st, Number(info.roll) and info.roll or nil, won, Text(info.playerClass) and info.playerClass or nil)
+        ApplyModernDrop(Read(C_LootHistory.GetSortedInfoForDrop, encounterID, lootListID))
+    elseif Number(encounterID) and type(C_LootHistory.GetSortedDropsForEncounter) == "function" then
+        local drops = Read(C_LootHistory.GetSortedDropsForEncounter, encounterID)
+        if Table(drops) then
+            for _, drop in ipairs(drops) do ApplyModernDrop(drop) end
+        end
+    elseif type(C_LootHistory.GetAllEncounterInfos) == "function" and type(C_LootHistory.GetSortedDropsForEncounter) == "function" then
+        local infos = Read(C_LootHistory.GetAllEncounterInfos)
+        if Table(infos) then
+            local startIdx = max(1, #infos - 2)
+            for i = startIdx, #infos do
+                local info = infos[i]
+                if Table(info) and Number(info.lootListID or info.encounterID) then
+                    local encID = info.lootListID or info.encounterID
+                    local drops = Read(C_LootHistory.GetSortedDropsForEncounter, encID)
+                    if Table(drops) then
+                        for _, drop in ipairs(drops) do ApplyModernDrop(drop) end
                     end
                 end
             end
         end
     end
     RefreshAll()
+end
+R.SyncFromLootHistory = SyncFromLootHistory
+
+function R.PrintDebug()
+    local function out(s)
+        if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffc8b3efRoll Manager:|r " .. s) end
+    end
+    local kind, count, roster = R.GetGroupState()
+    local names = {}
+    for _, m in ipairs(roster) do names[#names + 1] = m.name end
+    out(string.format("v%s | %s (%d): %s | activeRolls=%d", R.version, kind, count, table.concat(names, ", "), #R.currentRolls))
+    local lh = Table(C_LootHistory) and ((type(C_LootHistory.GetItem) == "function" and "classic") or (type(C_LootHistory.GetSortedDropsForEncounter) == "function" and "modern") or "present") or "nil"
+    out("C_LootHistory=" .. lh .. " | hideBlizz=" .. tostring(R.db and R.db.hideBlizzardFrames))
+    local start = max(1, #debugLootLog - 4)
+    for i = start, #debugLootLog do
+        local d = debugLootLog[i]
+        out(string.format("  chat[%d] (%s/%s): %s", i, d.pub and "pub" or "secret", d.matched, tostring(d.text):sub(1, 90)))
+    end
 end
 
 -- Simulated Test Roll Engine (tagged isTest = true, never pollutes real RollManagerDB.history)
@@ -1384,6 +1605,8 @@ SlashCmdList.ARCHMAGEXROLLMANAGER = function(msg)
         R.ClearCurrentSession()
     elseif cmd == "mini" then
         if R.ToggleMini then R.ToggleMini() end
+    elseif cmd == "debug" then
+        R.PrintDebug()
     elseif cmd == "testmini" then
         R.SimulateRoll(tonumber(arg) or 5, false, true)
     elseif cmd == "test5" then
@@ -1427,7 +1650,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
                 "START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "CANCEL_ALL_LOOT_ROLLS",
                 "CONFIRM_LOOT_ROLL", "LOOT_ROLLS_COMPLETE",
                 "CHAT_MSG_LOOT",
-                "LOOT_HISTORY_ROLL_CHANGED", "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_FULL_UPDATE",
+                "LOOT_HISTORY_ROLL_CHANGED", "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_UPDATE_ENCOUNTER", "LOOT_HISTORY_FULL_UPDATE",
                 "GROUP_ROSTER_UPDATE", "GROUP_JOINED", "GROUP_LEFT",
                 "SKILL_LINES_CHANGED", "SPELLS_CHANGED",
                 "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
@@ -1481,6 +1704,8 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         HandleChatLoot(arg1)
     elseif event == "LOOT_HISTORY_UPDATE_DROP" then
         SyncFromLootHistory(arg1, arg2)
+    elseif event == "LOOT_HISTORY_UPDATE_ENCOUNTER" then
+        SyncFromLootHistory(arg1)
     elseif event == "LOOT_HISTORY_ROLL_CHANGED" or event == "LOOT_HISTORY_FULL_UPDATE" then
         SyncFromLootHistory()
     elseif event == "GROUP_ROSTER_UPDATE" or event == "GROUP_JOINED" or event == "GROUP_LEFT" then

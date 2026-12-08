@@ -425,15 +425,15 @@ end
 
 local function StatusBadgeStyle(status, isWinner)
     if isWinner then
-        return "★", 1.00, 0.95, 0.65, C.winBg
+        return "W", 1.00, 0.95, 0.65, C.winBg
     elseif status == "NEED" then
-        return "✓", C.needTxt[1], C.needTxt[2], C.needTxt[3], C.needBg
+        return "N", C.needTxt[1], C.needTxt[2], C.needTxt[3], C.needBg
     elseif status == "GREED" then
-        return "✓", C.greedTxt[1], C.greedTxt[2], C.greedTxt[3], C.greedBg
+        return "G", C.greedTxt[1], C.greedTxt[2], C.greedTxt[3], C.greedBg
     elseif status == "DE" then
-        return "✦", C.deTxt[1], C.deTxt[2], C.deTxt[3], C.deBg
+        return "D", C.deTxt[1], C.deTxt[2], C.deTxt[3], C.deBg
     elseif status == "PASS" then
-        return "×", C.passTxt[1], C.passTxt[2], C.passTxt[3], { 0.16, 0.08, 0.09, 0.90 }
+        return "X", C.passTxt[1], C.passTxt[2], C.passTxt[3], { 0.16, 0.08, 0.09, 0.90 }
     end
     return "?", C.waitTxt[1], C.waitTxt[2], C.waitTxt[3], { 0.16, 0.13, 0.06, 0.85 }
 end

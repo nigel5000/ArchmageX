@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.1.2] - 2026-12-07
+
+### Roll Manager (`0.1.2`)
+- **Fixed Party Roll Tracking & Winner Resolution:** Stripped Blizzard's `[Loot]:` / `|HlootHistory:...|h[Loot]|h:` hyperlink prefixes from `CHAT_MSG_LOOT` messages and `GlobalStrings` templates so party Need/Greed/Disenchant selections, numeric roll values, winners, and `receives loot` fallbacks are recorded live whether the Full window is open or closed.
+- **WoW Forever Two-Word Character Name Support:** Reconciled two-word names (such as `Tot Nak` or `Astrid Voss`) against first-word `UnitName` party roster entries with zero duplicate rows, upgraded display labels cleanly, and finalized remaining pending members as Passed once a winner is crowned.
+- **Expanded `C_LootHistory` Sync & Diagnostics:** Added `LOOT_HISTORY_UPDATE_ENCOUNTER`, `GetAllEncounterInfos` / `GetSortedDropsForEncounter`, and `Enum.EncounterLootDropRollState` mapping, plus a read-only `/rm debug` diagnostic command.
+- **Fixed Status Badge Glyphs:** Replaced unsupported Unicode glyphs (`✓`, `★`, `✦`) in Party Roll Status rows with crisp `FRIZQT__.TTF`-native `W` / `N` / `G` / `D` / `X` / `?` badges.
+
 ## [2.1.1] - 2026-12-07
 
 ### Roll Manager (`0.1.1`)
