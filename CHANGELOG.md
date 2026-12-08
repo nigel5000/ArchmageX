@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.8] - 2026-12-08
+
+### Rogue Plate Points (`0.1.12`)
+- **Optional Energy Bar Underneath Combo Points:** Added a toggleable Energy Bar (default **OFF**) beneath your target nameplate combo points, accessible via `/amx` → **Rogue Plate Points** → **Energy Bar Settings** (or `/rpp energybar` / `/rpp energy on|off`).
+- **Automatic Upward Offset, Gap & Vertical Position:** Enabling the Energy Bar automatically shifts your combo points upward by the bar's height plus gap. Customize **Gap to Combo Points** (`0–60`, default `4`) and **Vertical Position / Offset** (`-150` to `300`, default `0`) to move the energy bar up or down while pushing the combo points along with it obeying the gap.
+- **Rounded or Squared Shape & Dynamic Width Matching:** Toggle between **Rounded** pill (default) and **Square** shapes, keep **Match Combo Points Width** (default **ON**) so both ends align flush with the outermost combo points as pip size or gap changes, or turn it off to set a **Manual Bar Width** (`20–400`). Includes customizable **Bar Height** (`2–30`, default `10`) and **Energy Yellow** (default), **Red**, or **Gunmetal** colors.
+- **Combat & Plater Safe:** Uses native `StatusBar` rendering compatible with restricted combat values, shares Border Thickness and Inactive Fill with combo points, inherits Plater and Blizzard nameplate scaling/visibility, previews at 75% energy during `/rpp test`, and syncs across characters via Settings Sync.
+
 ## [2.2.7] - 2026-12-08
 
 ### Owned Items (`0.9.19`)

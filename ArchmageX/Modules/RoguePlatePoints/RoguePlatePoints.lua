@@ -1,13 +1,17 @@
--- Rogue Plate Points 0.1.7, intended for WoW: Forever beta 1.60.1.
+-- Rogue Plate Points 0.1.12, intended for WoW: Forever beta 1.60.1.
 -- Standalone Lua. No libraries, secure-frame edits, or combat-log parsing.
 local ADDON_NAME, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("RoguePlatePoints") or _AMX
 local POINTS = 5
+local ENERGY = Enum and Enum.PowerType and Enum.PowerType.Energy or 3
 local defaults = {
     enabled = true, size = 16, gap = 4, x = 0, y = 24,
     shape = "circle", color = "red", border = 2, background = "gray",
     eviscerate = false, rupture = false, betweeneyes = false, amounts = true, lineborder = 1,
     waitingcolor = "FFFFFF", readycolor = "FFD044",
     estimate = "midpoint",
+    energy = false, energyshape = "rounded", energycolor = "yellow",
+    energymatchwidth = true, energywidth = 96, energyheight = 10,
+    energygap = 4, energyy = 0,
 }
 local textures = {
     circle = "Interface\\AddOns\\ArchmageX\\Modules\\RoguePlatePoints\\Circle.tga",
@@ -17,16 +21,24 @@ local colors = {
     red = { fill = { 1, 0.15, 0.15 }, empty = { 0.16, 0.04, 0.04, 0.95 } },
     gold = { fill = { 1, 0.77, 0.18 }, empty = { 0.16, 0.14, 0.10, 0.95 } },
 }
+local energyColors = {
+    yellow = { fill = { 1, 0.88, 0.12 }, empty = { 0.16, 0.14, 0.04, 0.95 } },
+    red = { fill = { 1, 0.15, 0.15 }, empty = { 0.16, 0.04, 0.04, 0.95 } },
+    gunmetal = { fill = { 0.56, 0.62, 0.70 }, empty = { 0.11, 0.12, 0.14, 0.95 } },
+}
 local grayFill = { 0.10, 0.10, 0.10, 1 }
 local choices = {
     estimate = { "midpoint", "maximum", "minimum" },
     shape = { "circle", "square" },
     color = { "red", "gold" },
     background = { "gray", "tinted" },
+    energyshape = { "rounded", "square" },
+    energycolor = { "yellow", "red", "gunmetal" },
 }
 local limits = {
     lineborder = { 0, 8 },
     size = { 6, 40 }, gap = { 0, 20 }, x = { -300, 300 }, y = { -150, 300 }, border = { 0, 8 },
+    energywidth = { 20, 400 }, energyheight = { 2, 30 }, energygap = { 0, 60 }, energyy = { -150, 300 },
 }
 local db
 local ready = false
@@ -164,8 +176,42 @@ local function LoadSettings()
     if db.eviscerate and db.rupture and db.betweeneyes then db.betweeneyes = false end
 end
 
+local function StylePillParts(left, mid, right, r, g, b, a)
+    left:SetTexture(textures.circle)
+    left:SetTexCoord(0, 0.5, 0, 1)
+    left:SetVertexColor(r, g, b, a)
+    right:SetTexture(textures.circle)
+    right:SetTexCoord(0.5, 1, 0, 1)
+    right:SetVertexColor(r, g, b, a)
+    mid:SetTexture(textures.square)
+    mid:SetVertexColor(r, g, b, a)
+end
+
+local function LayoutPillParts(container, left, mid, right, width, height)
+    local radius = math.min(height / 2, width / 2)
+    left:ClearAllPoints()
+    left:SetPoint("TOPLEFT", container, "TOPLEFT")
+    left:SetPoint("BOTTOMLEFT", container, "BOTTOMLEFT")
+    left:SetWidth(radius)
+    left:Show()
+    right:ClearAllPoints()
+    right:SetPoint("TOPRIGHT", container, "TOPRIGHT")
+    right:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT")
+    right:SetWidth(radius)
+    right:Show()
+    if width > 2 * radius then
+        mid:ClearAllPoints()
+        mid:SetPoint("TOPLEFT", left, "TOPRIGHT")
+        mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+        mid:Show()
+    else
+        mid:Hide()
+    end
+end
+
 local function Style(row)
-    if row.styleShape == db.shape and row.styleColor == db.color and row.styleBackground == db.background then
+    if row.styleShape == db.shape and row.styleColor == db.color and row.styleBackground == db.background
+        and row.styleEnergyShape == db.energyshape and row.styleEnergyColor == db.energycolor then
         return
     end
     local texture = textures[db.shape]
@@ -182,16 +228,65 @@ local function Style(row)
         bar:SetStatusBarTexture(texture)
         bar:SetStatusBarColor(palette.fill[1], palette.fill[2], palette.fill[3], 1)
     end
+    local e = row.energy
+    local epal = energyColors[db.energycolor]
+    local eEmpty = db.background == "gray" and grayFill or epal.empty
+    StylePillParts(e.borderLeft, e.borderMid, e.borderRight, 0.02, 0.02, 0.025, 0.98)
+    StylePillParts(e.emptyLeft, e.emptyMid, e.emptyRight, eEmpty[1], eEmpty[2], eEmpty[3], eEmpty[4])
+    StylePillParts(e.fillLeft, e.fillMid, e.fillRight, epal.fill[1], epal.fill[2], epal.fill[3], 1)
+    if db.energyshape == "rounded" then
+        e.bar:SetStatusBarColor(1, 1, 1, 0)
+    else
+        e.bar:SetStatusBarColor(epal.fill[1], epal.fill[2], epal.fill[3], 1)
+    end
     row.styleShape, row.styleColor, row.styleBackground = db.shape, db.color, db.background
+    row.styleEnergyShape, row.styleEnergyColor = db.energyshape, db.energycolor
 end
 
 local function Layout(row)
     Style(row)
-    row:SetSize(POINTS * db.size + (POINTS - 1) * db.gap, db.size)
+    local pipsW = POINTS * db.size + (POINTS - 1) * db.gap
+    row:SetSize(pipsW, db.size)
     -- Anchor our own frame only. Do not move Blizzard's health bar or name.
     local anchor = row.health or row.plate
     row:ClearAllPoints()
-    row:SetPoint("BOTTOM", anchor, "TOP", db.x, db.y)
+    local e = row.energy
+    if db.energy then
+        local barW = db.energymatchwidth and pipsW or db.energywidth
+        local barH = db.energyheight
+        local barGap = db.energygap
+        row:SetPoint("BOTTOM", anchor, "TOP", db.x, db.y + db.energyy + barH + barGap)
+        e:SetSize(barW, barH)
+        e:ClearAllPoints()
+        e:SetPoint("TOP", row, "BOTTOM", 0, -barGap)
+        local eInset = math.min(db.border, math.max(0, (math.min(barW, barH) - 2) / 2))
+        local innerW = math.max(2, barW - 2 * eInset)
+        local innerH = math.max(2, barH - 2 * eInset)
+        e.inner:ClearAllPoints()
+        e.inner:SetPoint("TOPLEFT", e, "TOPLEFT", eInset, -eInset)
+        e.inner:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", -eInset, eInset)
+        if db.energyshape == "square" then
+            e.borderLeft:Hide()
+            e.borderRight:Hide()
+            e.borderMid:ClearAllPoints()
+            e.borderMid:SetAllPoints(e)
+            e.borderMid:Show()
+            e.emptyLeft:Hide()
+            e.emptyRight:Hide()
+            e.emptyMid:ClearAllPoints()
+            e.emptyMid:SetAllPoints(e.inner)
+            e.emptyMid:Show()
+            e.clip:Hide()
+        else
+            LayoutPillParts(e, e.borderLeft, e.borderMid, e.borderRight, barW, barH)
+            LayoutPillParts(e.inner, e.emptyLeft, e.emptyMid, e.emptyRight, innerW, innerH)
+            LayoutPillParts(e.fillWrap, e.fillLeft, e.fillMid, e.fillRight, innerW, innerH)
+        end
+        e:Show()
+    else
+        row:SetPoint("BOTTOM", anchor, "TOP", db.x, db.y)
+        e:Hide()
+    end
     -- Keep at least a 2-unit interior on small pips. Preserve the saved
     -- thickness so enlarging the pips restores the requested border.
     local inset = math.min(db.border, (db.size - 2) / 2)
@@ -235,6 +330,35 @@ local function CreateRow(plate)
         row.cells[index] = cell
         row.bars[index] = bar
     end
+
+    local e = CreateFrame("Frame", nil, row)
+    e:EnableMouse(false)
+    e:Hide()
+    e.borderLeft = e:CreateTexture(nil, "BACKGROUND")
+    e.borderMid = e:CreateTexture(nil, "BACKGROUND")
+    e.borderRight = e:CreateTexture(nil, "BACKGROUND")
+    e.inner = CreateFrame("Frame", nil, e)
+    e.inner:EnableMouse(false)
+    e.emptyLeft = e.inner:CreateTexture(nil, "BACKGROUND")
+    e.emptyMid = e.inner:CreateTexture(nil, "BACKGROUND")
+    e.emptyRight = e.inner:CreateTexture(nil, "BACKGROUND")
+    e.bar = CreateFrame("StatusBar", nil, e.inner)
+    e.bar:EnableMouse(false)
+    e.bar:SetAllPoints(e.inner)
+    e.bar:SetStatusBarTexture(textures.square)
+    e.bar:SetMinMaxValues(0, 100)
+    e.bar:SetValue(0)
+    e.clip = CreateFrame("Frame", nil, e.bar)
+    e.clip:EnableMouse(false)
+    e.clip:SetAllPoints(e.bar:GetStatusBarTexture())
+    if type(e.clip.SetClipsChildren) == "function" then e.clip:SetClipsChildren(true) end
+    e.fillWrap = CreateFrame("Frame", nil, e.clip)
+    e.fillWrap:EnableMouse(false)
+    e.fillWrap:SetAllPoints(e.inner)
+    e.fillLeft = e.fillWrap:CreateTexture(nil, "ARTWORK")
+    e.fillMid = e.fillWrap:CreateTexture(nil, "ARTWORK")
+    e.fillRight = e.fillWrap:CreateTexture(nil, "ARTWORK")
+    row.energy = e
 
     rows[plate] = row
     return row
@@ -498,6 +622,38 @@ local function UpdatePoints(skipFinishers)
     if not skipFinishers then UpdateFinishers(points) end
 end
 
+local function UpdateEnergy()
+    if not activeRow or not db.energy then
+        return
+    end
+    local e = activeRow.energy
+    local energy, maxEnergy
+    if preview then
+        energy, maxEnergy = 75, 100
+    elseif type(UnitPower) == "function" and type(UnitPowerMax) == "function" then
+        energy = UnitPower("player", ENERGY)
+        maxEnergy = UnitPowerMax("player", ENERGY)
+    end
+    if (Public(maxEnergy) and (type(maxEnergy) ~= "number" or maxEnergy <= 0))
+        or (Public(energy) and type(energy) ~= "number") then
+        e.bar:SetMinMaxValues(0, 100)
+        e.bar:SetValue(0)
+        if db.energyshape == "rounded" then e.clip:Hide() end
+        return
+    end
+    -- IMPORTANT: energy and maxEnergy may be secret values in instances/combat.
+    -- Pass them directly to the native StatusBar without comparisons or arithmetic.
+    e.bar:SetMinMaxValues(0, maxEnergy)
+    e.bar:SetValue(energy)
+    if db.energyshape == "rounded" then
+        if Public(energy) and energy <= 0 then
+            e.clip:Hide()
+        else
+            e.clip:Show()
+        end
+    end
+end
+
 -- Most profile edits propagate through the anchors themselves. Plater can also
 -- replace a bar, change its fill direction, elevate its strata/level, or finish
 -- attaching after our event. Check only the selected plate while Plater is active.
@@ -512,6 +668,7 @@ local function UpdateBinding()
     if BindHealthBar(activeRow) then
         Layout(activeRow)
         UpdatePoints()
+        UpdateEnergy()
     end
     if not Read(activeRow.IsShown, activeRow) then activeRow:Show() end
 end
@@ -550,6 +707,7 @@ Refresh = function()
     BindHealthBar(row)
     Layout(row)
     UpdatePoints()
+    UpdateEnergy()
     row:Show()
     if row.customPlate or Plater then
         if not platerWatch and C_Timer and C_Timer.NewTicker then
@@ -566,7 +724,7 @@ local function Debug()
     local plater = Accessible(plate) and plate.unitFrame or nil
     local onScreen = Accessible(plater) and Public(plater.PlaterOnScreen) and plater.PlaterOnScreen or nil
     local hbShown = Accessible(plater) and Accessible(plater.healthBar) and Read(plater.healthBar.IsShown, plater.healthBar) or nil
-    Say("v0.1.11; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.1.12; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Rogue=" .. tostring(isRogue) .. "; enabled=" .. tostring(db.enabled) ..
         "; enemy nameplates=" .. tostring(Read(C_CVar and C_CVar.GetCVar, "nameplateShowEnemies")) ..
         "; target plate=" .. tostring(plate ~= nil) .. "; Plater=" .. tostring(Plater ~= nil) .. ".")
@@ -582,19 +740,25 @@ local function Debug()
     Say("size=" .. db.size .. "; gap=" .. db.gap .. "; x=" .. db.x .. "; y=" .. db.y ..
         "; shape=" .. db.shape .. "; color=" .. db.color .. "; border=" .. db.border ..
         "; background=" .. db.background .. "; preview=" .. tostring(preview) .. ".")
-    -- Deliberately do not print a combo-point count: it may be secret.
+    Say("energy=" .. tostring(db.energy) .. "; energyshape=" .. db.energyshape ..
+        "; energycolor=" .. db.energycolor .. "; energymatchwidth=" .. tostring(db.energymatchwidth) ..
+        "; energywidth=" .. db.energywidth .. "; energyheight=" .. db.energyheight ..
+        "; energygap=" .. db.energygap .. "; energyy=" .. db.energyy .. ".")
+    -- Deliberately do not print combo-point or energy values: they may be secret.
 end
 
 local function Help()
     Say("/rpp estimate [midpoint|maximum|minimum] (currently " .. db.estimate .. ")")
     Say("/rpp finishers | eviscerate, rupture, betweeneyes or amounts on/off | lineborder 0-8 | waitingcolor RRGGBB | readycolor RRGGBB")
+    Say("/rpp energybar | energy [on|off] | energyshape [rounded|square] | energycolor [yellow|red|gunmetal]")
+    Say("/rpp energymatchwidth [on|off] | energywidth 20-400 | energyheight 2-30 | energygap 0-60 | energyy -150..300")
     Say("/rpp shape [circle|square] | /rpp color [red|gold]")
     Say("/rpp border 2 (0-8 UI units) | /rpp background [gray|tinted]")
     Say("/rpp size 20 | /rpp gap 4 | /rpp x 0 | /rpp y 24")
     Say("/rpp on | off | test | reset | debug")
     Say("Shape = " .. db.shape .. "; color = " .. db.color .. "; border = " .. db.border ..
-        "; background = " .. db.background .. ". shape, color and background toggle when used alone.")
-    Say("Higher y moves the pips up. test toggles five fake points on an enemy nameplate.")
+        "; background = " .. db.background .. ". shape, color, background, energyshape and energycolor toggle when used alone.")
+    Say("Higher y moves the pips up. test toggles five fake points (and 75% energy when enabled) on an enemy nameplate.")
 end
 
 SLASH_ROGUEPLATEPOINTS1 = "/rpp"
@@ -605,8 +769,26 @@ SlashCmdList.ROGUEPLATEPOINTS = function(message)
     end
     local command, argument = (message or ""):match("^%s*(%S*)%s*(.-)%s*$")
     command = command:lower()
+    if command == "energyoffset" then command = "energyy" end
     if command == "finishers" then
         if M.OpenFinishers and ArchmageX then M.OpenFinishers() else Help() end
+    elseif command == "energybar" then
+        if M.OpenEnergyBar and ArchmageX then M.OpenEnergyBar() else Help() end
+    elseif command == "energy" or command == "energymatchwidth" then
+        local mode = argument:lower()
+        if mode == "" or mode == "toggle" then
+            db[command] = not db[command]
+        elseif mode == "on" or mode == "off" then
+            db[command] = mode == "on"
+        else
+            Help()
+            return
+        end
+        for _, row in pairs(rows) do
+            Layout(row)
+        end
+        Refresh()
+        Say(command .. " = " .. (db[command] and "on" or "off") .. ".")
     elseif command == "eviscerate" or command == "rupture" or command == "betweeneyes" or command == "amounts" then
         if argument ~= "on" and argument ~= "off" then Help(); return end
         if command ~= "amounts" and argument == "on" and not db[command] and SelectionCount() >= 2 then
@@ -645,7 +827,7 @@ SlashCmdList.ROGUEPLATEPOINTS = function(message)
         end
         db[command] = choice
         for _, row in pairs(rows) do
-            Style(row)
+            Layout(row)
         end
         Refresh()
         Say(command .. " = " .. choice .. ".")
@@ -657,7 +839,7 @@ SlashCmdList.ROGUEPLATEPOINTS = function(message)
     elseif command == "test" then
         preview = not preview
         Refresh()
-        Say(preview and "Preview ON: five fake points. Target an enemy with a visible nameplate. Use /rpp test again to return to live points." or "Preview OFF: live points.")
+        Say(preview and "Preview ON: five fake points (and 75% energy when enabled). Target an enemy with a visible nameplate. Use /rpp test again to return to live values." or "Preview OFF: live values.")
     elseif command == "reset" then
         for key, value in pairs(defaults) do
             db[key] = value
@@ -699,6 +881,8 @@ events:SetScript("OnEvent", function(self, event, unit, detail)
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
         self:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
         self:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+        self:RegisterUnitEvent("UNIT_MAXPOWER", "player")
+        self:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
         self:RegisterUnitEvent("UNIT_FACTION", "target")
         if isRogue then
             self:RegisterUnitEvent("UNIT_HEALTH","target")
@@ -711,6 +895,11 @@ events:SetScript("OnEvent", function(self, event, unit, detail)
         Refresh()
     elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" then
         UpdatePoints(Public(detail) and detail ~= nil and detail ~= "COMBO_POINTS")
+        if not Public(detail) or detail == nil or detail == "ENERGY" then
+            UpdateEnergy()
+        end
+    elseif event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
+        UpdateEnergy()
     elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         if activeRow and SelectionCount() > 0 then
             UpdateFinishers(preview and POINTS or GetComboPoints("player","target"))

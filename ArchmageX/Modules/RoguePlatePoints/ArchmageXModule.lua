@@ -43,8 +43,9 @@ local function PickColor(key)
         g=tonumber(original:sub(3,4),16)/255,b=tonumber(original:sub(5,6),16)/255,
         hasOpacity=false,swatchFunc=ApplyColor,cancelFunc=function() Command(key.." "..original) end})
 end
+local ICON="Interface\\AddOns\\ArchmageX\\Modules\\RoguePlatePoints\\Icon"
 local finisherOptions={
-    id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.1.11",
+    id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.1.12",icon=ICON,
     description="Mark estimated damage on your target's health bar. Select up to two finishers. Clear all selections to switch the markers off.",
     options={
         Check("Eviscerate  ·  direct hit","eviscerate","eviscerate"),
@@ -60,21 +61,41 @@ local finisherOptions={
     },
 }
 function M.OpenFinishers() ArchmageX:ShowModuleOptions(finisherOptions) end
+local energyOptions={
+    id="RoguePlatePoints.EnergyBar",title="Energy Bar",version="0.1.12",icon=ICON,
+    description="Optional energy bar beneath your combo points. Enabling it offsets the combo points upward.",
+    options={
+        Check("Enable Energy Bar","energy","energy"),
+        Choice("Bar Shape","energyshape",nil,{{"rounded","Rounded"},{"square","Square"}}),
+        Choice("Bar Color","energycolor",nil,{{"yellow","Energy Yellow"},{"red","Red"},{"gunmetal","Gunmetal"}}),
+        Check("Match Combo Points Width","energymatchwidth","energymatchwidth"),
+        Number("Manual Bar Width","energywidth",nil,20,400,"UI units"),
+        Number("Bar Height","energyheight",nil,2,30,"UI units"),
+        Number("Gap to Combo Points","energygap",nil,0,60,"UI units"),
+        Number("Vertical Position / Offset","energyy",nil,-150,300,"UI units"),
+        Action("Toggle Preview","test"),
+        {kind="action",label="Back to Rogue Plate Points",run=function() ArchmageX:Open("RoguePlatePoints","settings") end},
+        Note("Match Combo Points Width justifies the bar's ends with the outermost combo points; turn it off to use Manual Bar Width. Vertical Position / Offset moves the energy bar up or down and pushes the combo points along with it while obeying Gap to Combo Points. Border Thickness and Inactive Fill are shared with Combo Points.",56),
+    },
+}
+function M.OpenEnergyBar() ArchmageX:ShowModuleOptions(energyOptions) end
 local spec={
-    title="Rogue Plate Points",version="0.1.11",alias="rpp",icon="Interface\\AddOns\\ArchmageX\\Modules\\RoguePlatePoints\\Icon",
+    title="Rogue Plate Points",version="0.1.12",alias="rpp",icon=ICON,
     description="Combo points above your target's nameplate. Appearance changes apply immediately.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={
         Check("Enable Combo Points","enabled"),
+        Check("Enable Energy Bar","energy","energy"),
         Choice("Shape","shape",nil,{{"circle","Circle"},{"square","Square"}}),
         Choice("Active Color","color",nil,{{"red","Red"},{"gold","Gold"}}),
         Choice("Inactive Fill","background",nil,{{"gray","10% Gray"},{"tinted","Tinted"}}),
-        Number("Point Size","size",nil,6,40,"UI units"),Number("Point Gap","gap",nil,0,20,"UI units"),
         Number("Border Thickness","border",nil,0,8,"UI units"),
+        Number("Point Size","size",nil,6,40,"UI units"),Number("Point Gap","gap",nil,0,20,"UI units"),
         Number("Horizontal Offset","x",nil,-300,300,"UI units"),Number("Vertical Offset","y",nil,-150,300,"UI units"),
+        {kind="action",label="Energy Bar Settings",run=M.OpenEnergyBar},
         {kind="action",label="Finisher Thresholds",run=M.OpenFinishers},
         Action("Toggle Five-Point Preview","test"),
-        Note("Preview requires a rogue with a hostile target and a visible enemy nameplate. Click again to return to real combo points."),
+        Note("Preview shows five fake combo points (and 75% energy when the energy bar is enabled) on a hostile target's visible enemy nameplate. Click again to return to live values."),
     },
 }
 

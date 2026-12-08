@@ -19,7 +19,7 @@ local schema={
     {"PowerCastCount","enabled size x y color fractional format hideFree reagents"},
     {"ProfessionTooltipInfo","enabled showCurrentSkill showNodes showCorpses showItems showLockpicking"},
     {"QuestFlow","enabled skipLowLevel interactionDelay minimapAngle showMinimapButton"},
-    {"RoguePlatePoints","enabled size gap x y shape color border background"},
+    {"RoguePlatePoints","enabled size gap x y shape color border background energy energyshape energycolor energymatchwidth energywidth energyheight energygap energyy"},
     {"ShieldBar","enabled x y"},
     {"TargetCombatStats","enabled locked predictionFallback showHistory showSubtext rowOrder opacity visible position"},
 }
