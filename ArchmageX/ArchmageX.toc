@@ -2,11 +2,11 @@
 ## Title: ArchmageX
 ## Notes: Modular stat tracking, combat HUDs, leveling telemetry, and quality-of-life suite for WoW Forever. Open /amx to configure.
 ## Author: nigel5000
-## Version: 2.1.5
+## Version: 2.2.0
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\ArchmageX\Logo
 ## OptionalDeps: Blizzard_UnitFrame, Blizzard_AuraContainer
-## SavedVariables: ArchmageXDB, ErrorCollectorDB, SettingsSyncDB, AngryMobsDB, BagAutoSortDB, BagUpgradeHighlightDB, KillConfirmedDB, LevelUpScreenshotDB, MacroIconSearchDB, MaxRankBarsDB, MouseTooltipDB, OwnedItemsDB, PowerCastBarDB, PowerCastCountDB, QuestFlowDB, ReagentCaddyDB, RoguePlatePointsDB, RollManagerDB, SheepTimerDB, ShieldBarDB, SpellPowerTooltipDB, TargetCombatStatsDB
+## SavedVariables: ArchmageXDB, ErrorCollectorDB, SettingsSyncDB, AngryMobsDB, BagAutoSortDB, BagUpgradeHighlightDB, KillConfirmedDB, LevelUpScreenshotDB, MacroIconSearchDB, MaxRankBarsDB, MouseTooltipDB, OwnedItemsDB, PowerCastBarDB, PowerCastCountDB, ProfessionTooltipInfoDB, QuestFlowDB, ReagentCaddyDB, RoguePlatePointsDB, RollManagerDB, SheepTimerDB, ShieldBarDB, SpellPowerTooltipDB, TargetCombatStatsDB
 ## SavedVariablesPerCharacter: GatekeeperDB, LevelTrackerDB, PersonalCombatStatsDB, ClassReagentBagsDB, DoubleTargetFrameDB, ForeverTalentPlannerDB, TargetCombatStatsHistoryDB
 
 ArchmageX.lua
@@ -216,6 +216,10 @@ Modules\PowerCastBar\CastHistoryOptions.lua
 # PowerCastCount
 Modules\PowerCastCount\PowerCastCount.lua
 Modules\PowerCastCount\ArchmageXModule.lua
+
+# ProfessionTooltipInfo
+Modules\ProfessionTooltipInfo\Data.lua
+Modules\ProfessionTooltipInfo\Core.lua
 
 # QuestFlow
 Modules\QuestFlow\QuestFlow.lua

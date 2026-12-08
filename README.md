@@ -1,4 +1,4 @@
-# ArchmageX (v2.1.5)
+# ArchmageX (v2.2.0)
 
 A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 
@@ -22,7 +22,7 @@ A unified collection of Stat Tracking and Quality of Life features for **World o
 ## Inventory, Questing & QoL Modules
 - **Bags & Inventory:** `RollManager` (portrait 9:16 party/raid loot roll HUD, combat-safe Mini Roller, Autopass rules, unlimited Roll History), `OwnedItems`, `BagAutoSort`, `BagUpgradeHighlight`, `ClassReagentBags`.
 - **Vendors:** `ReagentCaddy`.
-- **Questing & Tools:** `QuestFlow` (InstantQuestFlow), `ForeverTalentPlanner`, `MacroIconSearch`, `MouseTooltip`, `LevelUpScreenshot`.
+- **Questing & Tools:** `QuestFlow` (InstantQuestFlow), `ForeverTalentPlanner`, `MacroIconSearch`, `MouseTooltip`, `ProfessionTooltipInfo`, `LevelUpScreenshot`.
 
 ## Installation
 1. Install via the **CurseForge App** (Project ID `1856720`), or extract the single `ArchmageX` folder from the release archive directly into your WoW Forever `Interface/AddOns/` directory.

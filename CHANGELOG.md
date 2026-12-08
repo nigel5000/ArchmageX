@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.0] - 2026-12-08
+
+### New Module: Profession Tooltip Info (`0.1.0`)
+- **Minimum Skill Suffix on Red Trade Skills (`/pti`):** Whenever a tooltip displays a **red** trade skill line without a skill number, **Profession Tooltip Info** appends the minimum required skill level before it turns orange/usable (e.g., `Mining` → `Mining (65)`, `Herbalism` → `Herbalism (70)`, `Skinnable` → `Skinnable (50)`, `Locked` → `Locked (175)`). Non-red lines (orange, yellow, green, grey, white) and lines that already include a `(<number>)` suffix are left untouched.
+- **Full Classic Era + WoW Forever Coverage:** Covers all Classic Era and WoW Forever Mount Hyjal **Mining** veins/deposits/lodes (`Copper Vein` 1 through `Heavy Thorium Lode` 300 and `Obsidian Chunk` 305), **Herbalism** nodes (`Peacebloom` 1 through `Black Lotus` / `Demonsage` / `Marefoil` 300), **Corpse Gathering** (`Skinnable`, `Mining`, `Herbalism`, `Engineering` via the Classic mob-level formula), **Lockpicking** (fixed-level footlockers, lockboxes, junkboxes, and fished locked chests), and **Equippable / Usable Item** profession & specialization requirements (`Gnomish`/`Goblin Engineering` 200, `Armorsmith`/`Weaponsmith` 200, Master Weapon Smiths 250, Leatherworking specializations 225, and base trade skill requirements at 1).
+- **Hub Integration:** Registered in `/amx` under **Tools & UI** with a custom icon and individual category toggles for nodes, corpses, items, and lockpicking.
+
 ## [2.1.5] - 2026-12-08
 
 ### Forever Talent Planner (`0.2.14`)
