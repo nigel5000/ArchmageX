@@ -27,11 +27,12 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Owned Items",version="0.9.16",alias="oi",icon="Interface\\AddOns\\ArchmageX\\Modules\\OwnedItems\\Icon",
+    title="Owned Items",version="0.9.17",alias="oi",icon="Interface\\AddOns\\ArchmageX\\Modules\\OwnedItems\\Icon",
     description="Cross-character inventories, tooltip totals, quest requirements and searchable item lists.",
     toggleLabel="Tooltip Totals",isEnabled=function() return Read("enabled") end,
     setEnabled=function(v) Command(v and "on" or "off") end,
-    open=function() if not M.browser or not M.browser:IsShown() then M.ToggleBrowser() end end,
+    cardAction="open",
+    open=function() if not M.browser or not M.browser:IsShown() then M.ToggleBrowser() elseif M.browser.Raise then M.browser:Raise() end end,
     suppressMinimap=function() if M.minimapButton then M.minimapButton:Hide() end end,
     options={
         Check("Show Owned Totals in Item Tooltips","enabled"),

@@ -1184,7 +1184,10 @@ local function CreateRow(frame)
         PaintCardHover()
     end)
     row:SetScript("OnMouseUp", function(_, button)
-        if button == "LeftButton" then N:Open(row.module.id, "settings") end
+        if button == "LeftButton" then
+            local action = (row.module and row.module.cardAction == "open" and type(row.module.open) == "function") and "open" or "settings"
+            N:Open(row.module.id, action)
+        end
     end)
     return row
 end

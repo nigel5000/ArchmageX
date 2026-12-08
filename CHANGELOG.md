@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.5] - 2026-12-08
+
+### ArchmageX Hub & Owned Items (`0.9.17`)
+- **Direct Inventory Open from Hub Card:** Clicking the **Owned Items** card in `/amx` now opens the **Owned Items** inventory browser window directly (bringing it to the front if already open), while the **Settings** button on the card opens Owned Items Settings.
+
 ## [2.2.4] - 2026-12-08
 
 ### Profession Tooltip Info (`0.1.2`)

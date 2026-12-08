@@ -2,7 +2,7 @@
 ## Title: ArchmageX
 ## Notes: Modular stat tracking, combat HUDs, leveling telemetry, and quality-of-life suite for WoW Forever. Open /amx to configure.
 ## Author: nigel5000
-## Version: 2.2.4
+## Version: 2.2.5
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\ArchmageX\Logo
 ## OptionalDeps: Blizzard_UnitFrame, Blizzard_AuraContainer
