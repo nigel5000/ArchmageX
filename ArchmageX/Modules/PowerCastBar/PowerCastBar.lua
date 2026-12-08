@@ -95,6 +95,7 @@ local function ReadThemeRGB()
     end
     return DEFAULT_ACCENT.r, DEFAULT_ACCENT.g, DEFAULT_ACCENT.b
 end
+M.GlobalColor = ReadThemeRGB
 
 function UI.RefreshPalette()
     local r, g, b = ReadThemeRGB()
@@ -1921,8 +1922,8 @@ end
 local baseTint
 local function PaintCastColor(current)
     local r, g, b
-    if current and current.utility and M.db.specColorCentered then
-        r, g, b = M.SpecColor()
+    if current and current.utility and M.db.globalColorCentered then
+        r, g, b = ReadThemeRGB()
     elseif M.db.spellColor and current then
         r, g, b = M.SpellColor(current)
     end
@@ -1932,6 +1933,11 @@ local function PaintCastColor(current)
     end
     frame.nativeBar:SetStatusBarColor(unpack(M.tint))
 end
+UI.OnTheme(function()
+    if frame and M.db and M.db.globalColorCentered and baseTint then
+        PaintCastColor(cast or (finishing and finishing.cast) or (preview and M.previewCast))
+    end
+end)
 
 function M.RefreshColors()
     if not frame then return end

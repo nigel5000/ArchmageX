@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.2] - 2026-12-08
+
+### Power Cast Bar (`0.1.67`)
+- **Match Global Color on Centered Spells:** Updated the centered-spell color toggle in `/pcb` Settings to **Match global color on centered spells** so centered utility casts (Hearthstone, mounting, gathering, crafting, opening) follow ArchmageX's global theme color—using your active Spec Theme color when Spec Theme is enabled, and default Roadster Red when Spec Theme is disabled. Works alongside both **Match spell color** and **Match specialization color**, repaints live when toggling Spec Theme in `/amx`, and carries over any saved `2.2.1` toggle cleanly.
+
 ## [2.2.1] - 2026-12-08
 
 ### Power Cast Bar (`0.1.66`)

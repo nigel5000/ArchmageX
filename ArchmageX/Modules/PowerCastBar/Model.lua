@@ -1,8 +1,8 @@
 local _, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("PowerCastBar") or _AMX
-M.version = "0.1.66"
+M.version = "0.1.67"
 M.icon = "Interface\\AddOns\\ArchmageX\\Modules\\PowerCastBar\\Icon"
 M.defaults = {
-    enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, specColorCentered = false, spellColor = false, latency = true,
+    enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, globalColorCentered = false, spellColor = false, latency = true,
     width = 360, height = 28, budgetWidth = 283, budgetHeight = 5, edgePadding = 4, buffSize = 28,
     budgetMatchWidth = true, budgetBlocks = false, budgetProgress = false, budgetSeparateProgress = false, dividerWidth = 2, locked = false,
     capReagents = true, fractional = true, percent = false, hideFree = false,
@@ -65,6 +65,9 @@ end
 function M.InitDB()
     if type(PowerCastBarDB) ~= "table" then PowerCastBarDB = {} end
     M.db = PowerCastBarDB
+    if type(M.db.globalColorCentered) ~= "boolean" and type(M.db.specColorCentered) == "boolean" then
+        M.db.globalColorCentered = M.db.specColorCentered
+    end
     for key, value in pairs(M.defaults) do
         if type(M.db[key]) ~= type(value) then M.db[key] = value end
     end
