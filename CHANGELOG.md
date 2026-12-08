@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.4] - 2026-12-08
+
+### Profession Tooltip Info (`0.1.2`)
+- **ArchmageX Suite Icon & Palette Match:** Regenerated the **Profession Tooltip Info** module icon (`Icon.tga`) to match the unified ArchmageX palette—matte obsidian background, flush beveled gunmetal-silver square border, dark forged carbon-steel pickaxe & crafting gear with Roadster crimson red rune seams, and a luminous arcane magenta-violet crystal herb leaf—and aligned the `/pti` chat prefix color with the suite.
+
 ## [2.2.3] - 2026-12-08
 
 ### Profession Tooltip Info (`0.1.1`)

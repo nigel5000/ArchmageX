@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("ProfessionTooltipInfo") or _AMX
 
-M.version = "0.1.1"
+M.version = "0.1.2"
 M.title = "Profession Tooltip Info"
 M.icon = "Interface\\AddOns\\ArchmageX\\Modules\\ProfessionTooltipInfo\\Icon"
 
@@ -53,7 +53,7 @@ end
 
 local function Say(msg)
     if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
-        pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME, "|cffffd24dProfession Tooltip Info:|r " .. tostring(msg))
+        pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME, "|cffc8b3efProfession Tooltip Info:|r " .. tostring(msg))
     end
 end
 
