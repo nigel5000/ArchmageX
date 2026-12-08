@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.3"
+R.version = "0.1.4"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -1391,7 +1391,12 @@ function R.SimulateRoll(count, instant, forceMini, durationOverride)
     end
 end
 
--- Optional Blizzard GroupLoot frame suppression (zero-taint, combat-safe)
+-- Optional Blizzard GroupLoot frame suppression (zero-taint, combat-safe).
+-- Never call :Hide(), :Show(), :SetScale(), :SetSize(), :SetPoint(),
+-- :ClearAllPoints(), or :SetParent() on GroupLootContainer or GroupLootFrame1..N:
+-- GroupLootContainer is a UIParentBottomManagedFrameContainer / Edit Mode child,
+-- so calling :Hide() taints UIParentManagedFrameMixin:OnHide ->
+-- EditModeManagerFrame:UpdateBottomActionBarPositions() and blocks action bars.
 local blizzFrames = {}
 local blizzGlobalsHooked = {}
 local writingBlizzAlpha = false
@@ -1400,6 +1405,10 @@ local BLIZZ_BUTTON_KEYS = {
     "NeedButton", "GreedButton", "PassButton", "DisenchantButton",
     "IconFrame", "RollButton", "CancelButton",
 }
+
+local function Pack(...)
+    return { n = select("#", ...), ... }
+end
 
 local function WantHideBlizzard()
     return R.db ~= nil and R.db.enabled == true and R.db.hideBlizzardFrames == true
@@ -1413,18 +1422,38 @@ local function SafeIsForbidden(f)
     return Read(f.IsForbidden, f) == true
 end
 
-local function SafeCanHide(f)
-    if type(InCombatLockdown) == "function" and InCombatLockdown() == true then
-        if Read(f.IsProtected, f) == true then return false end
+local function CollectSubParts(frame)
+    local parts, seen = {}, {}
+    local function Add(obj)
+        if not IsFrameObj(obj) or seen[obj] or SafeIsForbidden(obj) then return end
+        if type(obj.SetAlpha) ~= "function" then return end
+        seen[obj] = true
+        parts[#parts + 1] = obj
     end
-    return true
+    for _, key in ipairs(BLIZZ_BUTTON_KEYS) do
+        local ok, child = pcall(function() return frame[key] end)
+        if ok then Add(child) end
+    end
+    if type(frame.GetRegions) == "function" then
+        local res = Pack(pcall(frame.GetRegions, frame))
+        if res[1] then
+            for i = 2, res.n do Add(res[i]) end
+        end
+    end
+    if type(frame.GetChildren) == "function" then
+        local res = Pack(pcall(frame.GetChildren, frame))
+        if res[1] then
+            for i = 2, res.n do Add(res[i]) end
+        end
+    end
+    return parts
 end
 
 local function CollectInteractiveParts(frame)
     local parts, seen = {}, {}
     local function Add(part)
         if not IsFrameObj(part) or seen[part] or SafeIsForbidden(part) then return end
-        if type(part.EnableMouse) ~= "function" then return end
+        if type(part.EnableMouse) ~= "function" and type(part.SetMouseMotionEnabled) ~= "function" then return end
         seen[part] = true
         parts[#parts + 1] = part
     end
@@ -1434,11 +1463,9 @@ local function CollectInteractiveParts(frame)
         if ok then Add(child) end
     end
     if type(frame.GetChildren) == "function" then
-        local ok, c1, c2, c3, c4, c5, c6, c7, c8 = pcall(frame.GetChildren, frame)
-        if ok then
-            for _, child in ipairs({ c1, c2, c3, c4, c5, c6, c7, c8 }) do
-                Add(child)
-            end
+        local res = Pack(pcall(frame.GetChildren, frame))
+        if res[1] then
+            for i = 2, res.n do Add(res[i]) end
         end
     end
     return parts
@@ -1464,35 +1491,73 @@ local function ApplyBlizzFrame(frame)
         if not Number(curAlpha) or curAlpha ~= 0 then
             SetBlizzAlpha(frame, 0)
         end
-        for _, part in ipairs(CollectInteractiveParts(frame)) do
-            if state.mouse[part] == nil then
-                local enabled = Read(part.IsMouseEnabled, part)
-                state.mouse[part] = Public(enabled) and (enabled == true) or (part ~= frame)
+        if not state.isContainer then
+            for _, part in ipairs(CollectSubParts(frame)) do
+                if state.partAlpha[part] == nil then
+                    local a = Read(part.GetAlpha, part)
+                    state.partAlpha[part] = Number(a) and a or 1
+                end
+                local pa = Read(part.GetAlpha, part)
+                if not Number(pa) or pa ~= 0 then
+                    pcall(part.SetAlpha, part, 0)
+                end
             end
-            pcall(part.EnableMouse, part, false)
-        end
-        if SafeCanHide(frame) and Read(frame.IsShown, frame) ~= false and type(frame.Hide) == "function" then
-            pcall(frame.Hide, frame)
+            for _, part in ipairs(CollectInteractiveParts(frame)) do
+                if type(part.EnableMouse) == "function" then
+                    if state.mouse[part] == nil then
+                        local enabled = Read(part.IsMouseEnabled, part)
+                        state.mouse[part] = Public(enabled) and (enabled == true) or (part ~= frame)
+                    end
+                    pcall(part.EnableMouse, part, false)
+                end
+                if type(part.SetMouseMotionEnabled) == "function" then
+                    if state.mouseMotion[part] == nil then
+                        local motion = Read(part.IsMouseMotionEnabled, part)
+                        state.mouseMotion[part] = Public(motion) and (motion == true) or (part ~= frame)
+                    end
+                    pcall(part.SetMouseMotionEnabled, part, false)
+                end
+            end
         end
         state.suppressed = true
     elseif state.suppressed then
         state.suppressed = nil
         SetBlizzAlpha(frame, state.alpha or 1)
+        for part, origAlpha in pairs(state.partAlpha) do
+            if IsFrameObj(part) and not SafeIsForbidden(part) and type(part.SetAlpha) == "function" then
+                pcall(part.SetAlpha, part, origAlpha or 1)
+            end
+        end
+        state.partAlpha = {}
         for part, wasEnabled in pairs(state.mouse) do
             if IsFrameObj(part) and not SafeIsForbidden(part) and type(part.EnableMouse) == "function" then
                 pcall(part.EnableMouse, part, wasEnabled == true)
             end
         end
+        state.mouse = {}
+        for part, wasMotion in pairs(state.mouseMotion) do
+            if IsFrameObj(part) and not SafeIsForbidden(part) and type(part.SetMouseMotionEnabled) == "function" then
+                pcall(part.SetMouseMotionEnabled, part, wasMotion == true)
+            end
+        end
+        state.mouseMotion = {}
     end
     state.applying = nil
 end
 
-local function HookBlizzFrame(frame)
-    if not IsFrameObj(frame) or blizzFrames[frame] or SafeIsForbidden(frame) then return end
+local function HookBlizzFrame(frame, isContainer)
+    if not IsFrameObj(frame) or SafeIsForbidden(frame) then return end
+    if blizzFrames[frame] then
+        if isContainer then blizzFrames[frame].isContainer = true end
+        return
+    end
     local alpha = Read(frame.GetAlpha, frame)
     blizzFrames[frame] = {
         alpha = (Number(alpha) and alpha > 0) and alpha or 1,
+        isContainer = isContainer == true,
+        partAlpha = {},
         mouse = {},
+        mouseMotion = {},
     }
     if type(frame.HookScript) == "function" then
         pcall(frame.HookScript, frame, "OnShow", function(self) ApplyBlizzFrame(self) end)
@@ -1523,7 +1588,7 @@ local function HookBlizzGlobals()
     if not blizzGlobalsHooked.GroupLootContainer_AddFrame and type(_G.GroupLootContainer_AddFrame) == "function" then
         blizzGlobalsHooked.GroupLootContainer_AddFrame = true
         pcall(hooksecurefunc, "GroupLootContainer_AddFrame", function(_, frame)
-            if frame then HookBlizzFrame(frame) end
+            if frame then HookBlizzFrame(frame, false) end
             R.ApplyBlizzardFrameVisibility()
         end)
     end
@@ -1540,23 +1605,23 @@ function R.ApplyBlizzardFrameVisibility()
     HookBlizzGlobals()
     local container = _G.GroupLootContainer
     if IsFrameObj(container) then
-        HookBlizzFrame(container)
+        HookBlizzFrame(container, true)
         local okRF, rf = pcall(function() return container.rollFrames end)
         if okRF and Table(rf) then
-            for _, f in pairs(rf) do HookBlizzFrame(f) end
+            for _, f in pairs(rf) do HookBlizzFrame(f, false) end
         end
         if type(container.GetChildren) == "function" then
-            local okC, c1, c2, c3, c4, c5, c6, c7, c8 = pcall(container.GetChildren, container)
-            if okC then
-                for _, child in ipairs({ c1, c2, c3, c4, c5, c6, c7, c8 }) do
-                    HookBlizzFrame(child)
+            local res = Pack(pcall(container.GetChildren, container))
+            if res[1] then
+                for i = 2, res.n do
+                    HookBlizzFrame(res[i], false)
                 end
             end
         end
     end
     local limit = max(Number(_G.NUM_GROUP_LOOT_FRAMES) and _G.NUM_GROUP_LOOT_FRAMES or 4, 8)
     for i = 1, limit do
-        HookBlizzFrame(_G["GroupLootFrame" .. i])
+        HookBlizzFrame(_G["GroupLootFrame" .. i], false)
     end
     for frame in pairs(blizzFrames) do
         ApplyBlizzFrame(frame)

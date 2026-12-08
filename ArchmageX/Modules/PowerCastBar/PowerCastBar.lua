@@ -1822,31 +1822,74 @@ local function ShouldSuppress(stock)
         type(UnitCastingInfo) == "function" and not stock.isInEditMode
 end
 
+local function PackStock(...)
+    return {n = select("#", ...), ...}
+end
+
+local function CollectStockParts(stock)
+    local parts, seen = {}, {}
+    local function Add(obj)
+        if not obj or M.Secret(obj) or seen[obj] then return end
+        if M.Safe(obj.IsForbidden, obj) == true then return end
+        if type(obj.SetAlpha) ~= "function" then return end
+        seen[obj] = true
+        parts[#parts + 1] = obj
+    end
+    if type(stock.GetStatusBarTexture) == "function" then
+        Add(M.Safe(stock.GetStatusBarTexture, stock))
+    end
+    if type(stock.GetRegions) == "function" then
+        local res = PackStock(pcall(stock.GetRegions, stock))
+        if res[1] then
+            for i = 2, res.n do Add(res[i]) end
+        end
+    end
+    if type(stock.GetChildren) == "function" then
+        local res = PackStock(pcall(stock.GetChildren, stock))
+        if res[1] then
+            for i = 2, res.n do Add(res[i]) end
+        end
+    end
+    return parts
+end
+
 local function SetStockAlpha(stock, value)
     writingAlpha = true
     M.Method(stock, "SetAlpha", value)
     writingAlpha = false
 end
 
+-- Pure C-side zero-taint suppression for PlayerCastingBarFrame /
+-- OverlayPlayerCastingBarFrame. Never call :Hide(), :Show(), :UpdateShownState(),
+-- or :StopInterruptAnims(): PlayerCastingBarFrame is an Edit Mode /
+-- UIParentBottomManagedFrameContainer child, so hiding it taints
+-- EditModeManagerFrame:UpdateBottomActionBarPositions() and blocks action bars.
 local function ApplyStock(stock, state)
     if state.applying then return end
     state.applying = true
     if ShouldSuppress(stock) then
-        -- Native animation alpha can bypass SetAlpha hooks. Hide the stock
-        -- frame itself while keeping its event registrations intact.
-        if M.Safe(stock.IsShown, stock) == true and M.Method(stock, "Hide") then
-            state.hidden = true
-        end
         local alpha = M.Safe(stock.GetAlpha, stock)
         if not M.Number(alpha) or alpha ~= 0 then SetStockAlpha(stock, 0) end
+        for _, part in ipairs(CollectStockParts(stock)) do
+            if state.partAlpha[part] == nil then
+                local a = M.Safe(part.GetAlpha, part)
+                state.partAlpha[part] = M.Number(a) and a or 1
+            end
+            local pa = M.Safe(part.GetAlpha, part)
+            if not M.Number(pa) or pa ~= 0 then
+                M.Method(part, "SetAlpha", 0)
+            end
+        end
         state.suppressed = true
     elseif state.suppressed then
-        local hidden = state.hidden
-        state.suppressed, state.hidden = nil, nil
-        SetStockAlpha(stock, state.alpha)
-        if hidden and (stock.isInEditMode or (stock.showCastbar ~= false and M.ReadCast())) then
-            if not M.Method(stock, "UpdateShownState", true) then M.Method(stock, "Show") end
+        state.suppressed = nil
+        SetStockAlpha(stock, state.alpha or 1)
+        for part, origAlpha in pairs(state.partAlpha) do
+            if not M.Secret(part) and M.Safe(part.IsForbidden, part) ~= true then
+                M.Method(part, "SetAlpha", origAlpha or 1)
+            end
         end
+        state.partAlpha = {}
     end
     state.applying = nil
 end
@@ -1855,20 +1898,12 @@ local function HookStock(stock)
     if not stock or stocks[stock] or type(hooksecurefunc) ~= "function" then return end
     if M.Safe(stock.IsForbidden, stock) then return end
     local alpha = M.Safe(stock.GetAlpha, stock)
-    local state = {alpha = M.Number(alpha) and alpha or 1}
+    local state = {alpha = M.Number(alpha) and alpha or 1, partAlpha = {}}
     stocks[stock] = state
     local function Refresh() ApplyStock(stock, state) end
     M.Method(stock, "HookScript", "OnShow", Refresh)
-    for _, name in ipairs({"UpdateShownState", "PlayFadeAnim"}) do
+    for _, name in ipairs({"UpdateShownState", "PlayFadeAnim", "PlayFinishAnim", "PlayInterruptAnims"}) do
         if type(stock[name]) == "function" then pcall(hooksecurefunc, stock, name, Refresh) end
-    end
-    if type(stock.PlayInterruptAnims) == "function" then
-        pcall(hooksecurefunc, stock, "PlayInterruptAnims", function()
-            Refresh()
-            if ShouldSuppress(stock) and M.Safe(stock.IsShown, stock) == true then
-                M.Method(stock, "StopInterruptAnims")
-            end
-        end)
     end
     pcall(hooksecurefunc, stock, "SetAlpha", function(_, value)
         if writingAlpha then return end

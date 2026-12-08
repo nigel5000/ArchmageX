@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.1.4] - 2026-12-08
+
+### Roll Manager (`0.1.4`)
+- **Fixed Edit Mode & Action Bar Combat Taint:** Removed all `:Hide()` calls on Blizzard's bottom-managed `GroupLootContainer` and `GroupLootFrame1`–`GroupLootFrame4` frames, eliminating `ADDON_ACTION_BLOCKED` errors on `MainActionBar:SetPointBase()`, `MultiBarBottomLeft:ClearAllPointsBase()/SetPointBase()`, and `MultiBarBottomRight:ClearAllPointsBase()/SetPointBase()` that could cause action bars to disappear in combat. Blizzard roll frames are now suppressed with pure C-side `SetAlpha(0)` (including direct sub-parts) plus `EnableMouse(false)` and `SetMouseMotionEnabled(false)` on roll frames and buttons, restoring cleanly when toggled off.
+
+### Power Cast Bar (`0.1.65`)
+- **Fixed Edit Mode & Action Bar Combat Taint:** Removed `:Hide()`, `:Show()`, `:UpdateShownState()`, and `:StopInterruptAnims()` calls on Blizzard's bottom-managed `PlayerCastingBarFrame` and `OverlayPlayerCastingBarFrame`. Stock castbar suppression now uses pure C-side `SetAlpha(0)` across the frame, its `StatusBarTexture`, and all direct child regions/frames so native fade/flash animations remain invisible without tainting `UIParentBottomManagedFrameContainer` or Edit Mode action bar layout, and restores original alphas cleanly when disabled or in Edit Mode.
+
 ## [2.1.3] - 2026-12-07
 
 ### Roll Manager (`0.1.3`)
