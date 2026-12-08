@@ -56,7 +56,11 @@ function M.RefreshCastHistory()
         row:SetShown(item ~= nil)
         if item then
             local entry = item.entry
-            row.icon:SetTexture(entry.icon or M.icon)
+            local resolved = M.ResolveCastIcon and M.ResolveCastIcon({
+                icon = entry.icon, spell = entry.spell, name = entry.name,
+                utility = (entry.mode or entry.automatic) == "centered",
+            }) or entry.icon
+            row.icon:SetTexture(resolved or M.icon)
             row.name:SetText(EscapeText(entry.name))
             row.count:SetText(tostring(entry.count))
             row.auto:SetText("Auto (" .. (entry.automatic == "centered" and "Centered" or "Normal") .. ")")

@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.11] - 2026-12-08
+
+### Power Cast Bar (`0.1.70`)
+- **Proper Icons for Crafting, Professions, Interact Prompts & Spec Switching:** Fixed non-spell casts displaying generic placeholder icons (such as the blue-purple `136243` tradeskill icon on recipes like **Heavy Linen Bandage**, `Temp`, or `?`) on both the live cast bar and **Cast Layout History**:
+  - **Trade Skills & Crafting:** Automatically resolves the crafted item or recipe icon (with Smelting, Enchanting, and profession icon fallbacks even when the crafting window is closed).
+  - **Dual Spec Switching:** Displays the icon of the talent specialization you are switching into.
+  - **Professions, Gathering, Mounts, Items & World Interactions:** Displays matching native WoW icons for Mining, Herbalism, Skinning, Fishing, Pick Lock, Disenchant, Opening, Reading, Digging, Breaking, Repairing, mounts, and usable items, while leaving all regular spells untouched.
+
 ## [2.2.10] - 2026-12-08
 
 ### Power Cast Bar (`0.1.69`)

@@ -2293,7 +2293,8 @@ local function ApplyCast(current)
     PaintCastColor(current)
     M.Layout()
     UpdateSpark(nil)
-    local icon = M.Present(current.icon) and current.icon or M.icon
+    local resolved = M.ResolveCastIcon and M.ResolveCastIcon(current) or current.icon
+    local icon = M.Present(resolved) and resolved or M.icon
     if not M.Method(frame.icon, "SetTexture", icon) then frame.icon:SetTexture(M.icon) end
     if not M.Method(frame.name, "SetText", current.name) then frame.name:SetText("Casting") end
     frame.time:SetText("—")

@@ -123,7 +123,7 @@ function M.ObserveCast(current, previous)
             changed = true
         end
         local automatic = current.automaticUtility and "centered" or "normal"
-        local icon = PublicIcon(current.icon)
+        local icon = PublicIcon(M.ResolveCastIcon and M.ResolveCastIcon(current) or current.icon)
         if row.automatic ~= automatic then row.automatic = automatic; changed = true end
         if spell then
             if not row.spellIDs[spell] then row.spellIDs[spell] = true; changed = true end
