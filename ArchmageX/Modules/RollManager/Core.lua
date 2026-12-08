@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.2"
+R.version = "0.1.3"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -411,7 +411,7 @@ function R.ClearCompletedRolls()
     end
     R.currentRolls = kept
     if not selStillExists then
-        R.selectedKey = kept[1] and kept[1].key or nil
+        R.selectedKey = kept[#kept] and kept[#kept].key or nil
     end
     RefreshAll()
 end

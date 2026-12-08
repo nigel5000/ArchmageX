@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.1.3] - 2026-12-07
+
+### Roll Manager (`0.1.3`)
+- **Newest-on-Top Full Roll View:** Updated the Full Roll View item list so newest rolls appear at the top and older items populate downward by default (matching Roll History, while the Mini Roller continues presenting oldest/soonest-expiring rolls first).
+- **Clean Winner Banner Text:** Removed the unsupported star glyph from resolved `WON BY` item card banners so they render cleanly in WoW's default font, and updated **Clear Completed** to select the newest remaining roll when the selected item is cleared.
+
 ## [2.1.2] - 2026-12-07
 
 ### Roll Manager (`0.1.2`)

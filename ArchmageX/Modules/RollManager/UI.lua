@@ -1103,7 +1103,8 @@ function R.RefreshMain()
     local kind, count = R.GetGroupState()
     local activeCount = 0
     local visible = {}
-    for _, e in ipairs(R.currentRolls) do
+    for i = #R.currentRolls, 1, -1 do
+        local e = R.currentRolls[i]
         if not e.resolved then activeCount = activeCount + 1 end
         if not (db.hideCompleted and e.resolved) then
             visible[#visible + 1] = e
@@ -1173,7 +1174,7 @@ function R.RefreshMain()
                 card.banner:Show()
                 if entry.resolved and entry.winner then
                     local winTag = FormatStatusLabel(entry.winType, entry.winRoll, true)
-                    card.banner.txt:SetText(string.format("★ WON BY %s (%s)", entry.winner, winTag))
+                    card.banner.txt:SetText(string.format("WON BY %s (%s)", entry.winner, winTag))
                     local me = R.StripRealm(R.Read(UnitName, "player") or "")
                     local iWon = (me and entry.winner == me)
                         or (entry.members and entry.members[entry.winner] and entry.members[entry.winner].isPlayer == true)
