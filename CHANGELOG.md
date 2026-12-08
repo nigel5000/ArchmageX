@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.7] - 2026-12-08
+
+### Owned Items (`0.9.19`)
+- **Fixed Wide-Thumb Scrollbar Dragging:** Replaced WoW's native `Slider` widget in Owned Items' horizontal and vertical scrollbars with a custom procedural relative-drag scrollbar (`Frame` track + draggable `Button` thumb). Grabbing anywhere on the horizontal or vertical scrollbar thumb now tracks 1:1 with your mouse cursor without jumping or moving in the opposite direction.
+
 ## [2.2.6] - 2026-12-08
 
 ### Owned Items (`0.9.18`)

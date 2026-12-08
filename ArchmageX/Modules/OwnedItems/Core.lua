@@ -1,5 +1,5 @@
 local NAME, _AMX = ...; local O = _AMX and _AMX.Module and _AMX.Module("OwnedItems") or _AMX
-O.name, O.version = NAME, "0.9.18"
+O.name, O.version = NAME, "0.9.19"
 O.MAX_MONEY=1000000000000
 O.MAX_MONEY_TOTAL=1000000000000000
 O.generation, O.cache = 0, {}
