@@ -1,8 +1,8 @@
 local _, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("PowerCastBar") or _AMX
-M.version = "0.1.65"
+M.version = "0.1.66"
 M.icon = "Interface\\AddOns\\ArchmageX\\Modules\\PowerCastBar\\Icon"
 M.defaults = {
-    enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, spellColor = false, latency = true,
+    enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, specColorCentered = false, spellColor = false, latency = true,
     width = 360, height = 28, budgetWidth = 283, budgetHeight = 5, edgePadding = 4, buffSize = 28,
     budgetMatchWidth = true, budgetBlocks = false, budgetProgress = false, budgetSeparateProgress = false, dividerWidth = 2, locked = false,
     capReagents = true, fractional = true, percent = false, hideFree = false,
@@ -257,22 +257,27 @@ local function PrimaryTreeFallback()
     if M.Number(tree) and tree >= 1 and tree <= 3 then return tree end
 end
 
+function M.SpecColor()
+    local api = C_SpecializationInfo or {}
+    local index = M.Safe(api.GetSpecialization or GetSpecialization)
+    local spec = M.Number(index) and index > 0 and M.Safe(api.GetSpecializationInfo or GetSpecializationInfo, index)
+    if M.Number(spec) and specs[spec] then return HexRGB(specs[spec]) end
+    local _, class = M.Read(UnitClass, "player")
+    if not M.Secret(class) and type(class) == "string" then
+        local tree = ClassicTreeInfo() or PrimaryTreeFallback()
+        local palette = classTrees[class]
+        if palette and M.Number(tree) and specs[palette[tree] or 0] then
+            return HexRGB(specs[palette[tree]])
+        end
+        local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if color then return color.r, color.g, color.b end
+    end
+end
+
 function M.CastColor()
     if M.db.specColor then
-        local api = C_SpecializationInfo or {}
-        local index = M.Safe(api.GetSpecialization or GetSpecialization)
-        local spec = M.Number(index) and index > 0 and M.Safe(api.GetSpecializationInfo or GetSpecializationInfo, index)
-        if M.Number(spec) and specs[spec] then return HexRGB(specs[spec]) end
-        local _, class = M.Read(UnitClass, "player")
-        if not M.Secret(class) and type(class) == "string" then
-            local tree = ClassicTreeInfo() or PrimaryTreeFallback()
-            local palette = classTrees[class]
-            if palette and M.Number(tree) and specs[palette[tree] or 0] then
-                return HexRGB(specs[palette[tree]])
-            end
-            local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-            if color then return color.r, color.g, color.b end
-        end
+        local r, g, b = M.SpecColor()
+        if r then return r, g, b end
     end
     return HexRGB(M.db.color)
 end

@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.1] - 2026-12-08
+
+### Power Cast Bar (`0.1.66`)
+- **Match Spec Color on Centered Spells:** Added a new **Match spec color on centered spells** toggle in `/pcb` Settings directly under **Match specialization color**. It can be turned on alongside **Match spell color** (or Custom Color) so regular spells keep their spell school colors while centered utility casts (Hearthstone, mounting, gathering, crafting, opening, etc.) use your active specialization or class color.
+- **Settings Sync & Live Layout Updates:** Synced via Settings Sync, automatically dimmed without losing its saved value when full **Match specialization color** is already enabled, and repaints live if you toggle an active cast between normal and centered layout in Cast Layout History.
+
 ## [2.2.0] - 2026-12-08
 
 ### New Module: Profession Tooltip Info (`0.1.0`)

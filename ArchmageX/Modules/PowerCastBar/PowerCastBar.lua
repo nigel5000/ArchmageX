@@ -1921,7 +1921,11 @@ end
 local baseTint
 local function PaintCastColor(current)
     local r, g, b
-    if M.db.spellColor and current then r, g, b = M.SpellColor(current) end
+    if current and current.utility and M.db.specColorCentered then
+        r, g, b = M.SpecColor()
+    elseif M.db.spellColor and current then
+        r, g, b = M.SpellColor(current)
+    end
     M.tint = r and {r, g, b} or baseTint
     if not finishing or finishing.result == "complete" then
         frame.bar:SetStatusBarColor(unpack(M.tint))
@@ -2137,6 +2141,7 @@ function M.RefreshActiveCastLayout(key)
     local current = cast or (finishing and finishing.cast)
     if not current or current.historyKey ~= key then return end
     current.utility = M.CastLayout(key, current.automaticUtility)
+    PaintCastColor(current)
     M.Layout()
     PaintTotal(current)
     if not current.utility and not current.unavailable then
