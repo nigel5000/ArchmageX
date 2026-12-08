@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Owned Items",version="0.9.17",alias="oi",icon="Interface\\AddOns\\ArchmageX\\Modules\\OwnedItems\\Icon",
+    title="Owned Items",version="0.9.18",alias="oi",icon="Interface\\AddOns\\ArchmageX\\Modules\\OwnedItems\\Icon",
     description="Cross-character inventories, tooltip totals, quest requirements and searchable item lists.",
     toggleLabel="Tooltip Totals",isEnabled=function() return Read("enabled") end,
     setEnabled=function(v) Command(v and "on" or "off") end,
@@ -41,6 +41,7 @@ local spec={
             set=function(value) M.db.browser.characterSort=value;M.RefreshBrowser(true) end},
         Note("The current character always appears first. Hiding tooltip totals does not stop inventory tracking. Item type and rarity filters remain in the item browser.",64),
         {kind="action",label="Open Item Browser",run=function() if not M.browser or not M.browser:IsShown() then M.ToggleBrowser() end end},
+        {kind="action",label="Manage Characters",run=function() if M.OpenCharactersWindow then M.OpenCharactersWindow() end end},
         Action("Refresh Current Character Snapshot","scan"),Action("Export Inventory Snapshot","export"),Action("Import Inventory Snapshot","import"),
     },
 }

@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.6] - 2026-12-08
+
+### Owned Items (`0.9.18`)
+- **Fixed Inverted Horizontal Scrollbar:** Fixed the bottom horizontal scrollbar in the Owned Items inventory window moving in the opposite direction—dragging the thumb right now scrolls right to reveal additional character columns, and dragging left scrolls left. Also added horizontal mouse-wheel scrolling over the bottom scrollbar (and Shift + mouse wheel over the item table).
+- **Manage Characters & Delete Confirmation Dialog:** Added a **Characters** button in the Owned Items toolbar (and **Manage Characters** in `/amx` Settings) to view all saved character snapshots and delete snapshots for characters you have deleted in WoW, complete with a **Confirm Removal** dialog. The currently logged-in character is always protected from deletion.
+
 ## [2.2.5] - 2026-12-08
 
 ### ArchmageX Hub & Owned Items (`0.9.17`)

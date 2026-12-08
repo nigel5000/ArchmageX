@@ -74,9 +74,10 @@ SlashCmdList.OWNEDITEMS=function(message)
     elseif command=="characters" or command=="chars" then Characters(argument:lower()=="all")
     elseif command=="export" or command=="import" then O.TransferWindow(command)
     elseif command=="forget" then
-        if argument=="confirm" and O.pendingForget and (not O.current or O.pendingForget~=O.current.guid) then
-            O.db.characters[O.pendingForget]=nil;O.pendingForget=nil;O.Changed();O.RefreshTooltip()
-            O.Say("Cached character removed.")
+        if argument=="confirm" and O.pendingForget then
+            local ok, reason = O.DeleteCharacter(O.pendingForget)
+            if ok then O.Say("Cached character removed.")
+            else O.Say(reason or "No cached character removed.") end
         else
             local found
             for guid,r in pairs(O.db.characters) do

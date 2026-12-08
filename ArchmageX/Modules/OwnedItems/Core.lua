@@ -1,5 +1,5 @@
 local NAME, _AMX = ...; local O = _AMX and _AMX.Module and _AMX.Module("OwnedItems") or _AMX
-O.name, O.version = NAME, "0.9.17"
+O.name, O.version = NAME, "0.9.18"
 O.MAX_MONEY=1000000000000
 O.MAX_MONEY_TOTAL=1000000000000000
 O.generation, O.cache = 0, {}
@@ -193,4 +193,47 @@ function O.Totals(id)
         currentInventoryKnown=current.inventoryKnown }
     O.cache[id] = result
     return result
+end
+
+function O.ListSavedCharacters()
+    local list = {}
+    if not O.db or not O.Table(O.db.characters) then return list end
+    for guid, record in pairs(O.db.characters) do
+        if O.Text(guid) and O.Table(record) and O.Text(record.name) and O.Text(record.realm) then
+            local isCurrent = O.current == record or (O.current and O.current.guid == guid)
+            list[#list + 1] = {
+                guid = guid,
+                record = record,
+                isCurrent = isCurrent == true,
+                compatible = O.Compatible(O.current, record),
+            }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.isCurrent ~= b.isCurrent then return a.isCurrent end
+        if a.compatible ~= b.compatible then return a.compatible end
+        local an, bn = O.FullName(a.record):lower(), O.FullName(b.record):lower()
+        if an ~= bn then return an < bn end
+        return a.guid < b.guid
+    end)
+    return list
+end
+
+function O.DeleteCharacter(guid)
+    if not O.db or not O.Table(O.db.characters) or not O.Text(guid) then
+        return false, "Invalid character record."
+    end
+    if O.current and O.current.guid == guid then
+        return false, "The current character cannot be removed."
+    end
+    local record = O.db.characters[guid]
+    if not O.Table(record) then
+        return false, "Character record not found."
+    end
+    O.db.characters[guid] = nil
+    if O.pendingForget == guid then O.pendingForget = nil end
+    O.Changed()
+    if O.RefreshTooltip then O.RefreshTooltip() end
+    if O.RefreshCharactersWindow then O.RefreshCharactersWindow() end
+    return true, record
 end

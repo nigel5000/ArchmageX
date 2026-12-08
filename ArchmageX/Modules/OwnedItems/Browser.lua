@@ -639,7 +639,7 @@ end
 local function Row()
     local row = { cells = {}, colRules = {}, index = 1 }
     row.left = CreateFrame("Button", nil, window.leftContent); row.left:SetSize(FROZEN_W, ROW_H)
-    row.right = CreateFrame("Button", nil, window.characterContent); row.right:SetSize(window.contentWidth, ROW_H)
+    row.right = CreateFrame("Button", nil, window.characterSlide); row.right:SetSize(window.contentWidth, ROW_H)
     for _, part in ipairs({ row.left, row.right }) do
         part:EnableMouse(true); part:RegisterForClicks("LeftButtonUp"); part.ownedItemsBrowser = true
         part.background = UI.Fill(part, "BACKGROUND", C.rowOdd); part.background:SetAllPoints()
@@ -852,6 +852,10 @@ local function CreateGoldRow(tableWell, goldOffsetY, characterWidth)
     gold.scroll, gold.content = Viewport(tableWell, FROZEN_W + 2, -goldOffsetY, characterWidth, GOLD_H, 2)
     gold.background = UI.Fill(gold.content, "BACKGROUND", C.goldBg); gold.background:SetAllPoints()
     ApplyGoldChrome(gold.content)
+    gold.slide = CreateFrame("Frame", nil, gold.content)
+    gold.slide:SetPoint("TOPLEFT", gold.content, "TOPLEFT", 0, 0)
+    gold.slide:SetSize(characterWidth, GOLD_H)
+    UI.Level(gold.slide, gold.content, 1)
     gold.left:Show()
     return gold
 end
@@ -890,22 +894,23 @@ end
 local function RefreshGoldRow(frame)
     local row, gold = frame.goldRow, frame.model.gold
     row.content:SetWidth(frame.contentWidth)
+    row.slide:SetSize(frame.contentWidth, GOLD_H)
     MoneyText(row.total, gold.total, gold.knownCharacters > 0, gold.incomplete)
     for i, column in ipairs(frame.model.characters) do
         local cell = row.cells[i]
         if not cell then
-            cell = Label(row.content, 11, "RIGHT")
+            cell = Label(row.slide, 11, "RIGHT")
             row.cells[i] = cell
         end
         local rule = row.colRules[i]
         if not rule then
-            rule = UI.Fill(row.content, "BORDER", C.colRule)
+            rule = UI.Fill(row.slide, "BORDER", C.colRule)
             rule:SetWidth(1)
             row.colRules[i] = rule
         end
         rule:ClearAllPoints()
-        rule:SetPoint("TOPLEFT", row.content, "TOPLEFT", column.offset + column.width - 1, 0)
-        rule:SetPoint("BOTTOMLEFT", row.content, "BOTTOMLEFT", column.offset + column.width - 1, 0)
+        rule:SetPoint("TOPLEFT", row.slide, "TOPLEFT", column.offset + column.width - 1, 0)
+        rule:SetPoint("BOTTOMLEFT", row.slide, "BOTTOMLEFT", column.offset + column.width - 1, 0)
         rule:Show()
 
         cell:ClearAllPoints(); cell:SetPoint("LEFT", column.offset + 10, 0); cell:SetWidth(column.width - 22)
@@ -919,7 +924,7 @@ local function BuildSearchRow(frame, width)
     local searchTag = Label(frame, 10); searchTag:SetPoint("TOPLEFT", PAD_X, -61); searchTag:SetText("SEARCH")
     searchTag:SetTextColor(unpack(C.muted))
 
-    local searchW = max(140, min(360, width - 360))
+    local searchW = max(120, min(320, width - 460))
     local searchWell = CreateFrame("Frame", nil, frame)
     searchWell:SetPoint("TOPLEFT", 74, -54); searchWell:SetSize(searchW, 26)
     searchWell.bg = UI.Fill(searchWell, "BACKGROUND", C.well); searchWell.bg:SetAllPoints()
@@ -954,6 +959,14 @@ local function BuildSearchRow(frame, width)
     frame.scan:SetPoint("TOPRIGHT", -PAD_X, -54)
     frame.resetFilters = UI.AlloyButton(frame, "Reset Filters", 106, 26, function() O.ResetBrowserFilters() end)
     frame.resetFilters:SetPoint("RIGHT", frame.scan, "LEFT", -8, 0)
+    frame.manageCharacters = UI.AlloyButton(frame, "Characters", 88, 26, function() O.OpenCharactersWindow() end)
+    frame.manageCharacters:SetPoint("RIGHT", frame.resetFilters, "LEFT", -8, 0)
+    frame.manageCharacters._enterTip = function(self)
+        Tooltip(self, "Manage Recorded Characters", {
+            "View all saved character snapshots and remove deleted or unwanted alts.",
+        })
+    end
+    frame.manageCharacters._leaveTip = function(self) HideTooltip(self) end
 
     local function UpdateSearchVisuals()
         local focused = search.hasFocus == true
@@ -1128,26 +1141,59 @@ local function Create()
     frame.totalHeader = Header(frame.fixedHeader, TOTAL_W, "total"); frame.totalHeader:SetPoint("TOPLEFT", ITEM_W, 0)
     frame.totalHeader.name:SetText("Total"); frame.totalHeader.detail:SetText("All compatible")
     frame.headerScroll, frame.headerContent = Viewport(tableWell, FROZEN_W + 2, -headerY, frame.characterWidth, HEADER_H, 2)
+    frame.headerSlide = CreateFrame("Frame", nil, frame.headerContent)
+    frame.headerSlide:SetPoint("TOPLEFT", frame.headerContent, "TOPLEFT", 0, 0)
+    frame.headerSlide:SetSize(frame.characterWidth, HEADER_H)
+    UI.Level(frame.headerSlide, frame.headerContent, 1)
     frame.goldRow = CreateGoldRow(tableWell, goldY, frame.characterWidth)
     frame.leftScroll, frame.leftContent = Viewport(tableWell, 2, -bodyY, FROZEN_W, frame.bodyHeight, 2)
     frame.characterScroll, frame.characterContent = Viewport(tableWell, FROZEN_W + 2, -bodyY, frame.characterWidth, frame.bodyHeight, 2)
+    frame.characterSlide = CreateFrame("Frame", nil, frame.characterContent)
+    frame.characterSlide:SetPoint("TOPLEFT", frame.characterContent, "TOPLEFT", 0, 0)
+    frame.characterSlide:SetSize(frame.characterWidth, frame.bodyHeight)
+    UI.Level(frame.characterSlide, frame.characterContent, 1)
+
+    local function ApplyHorizontalScroll(value)
+        local offset = max(0, O.Number(value) and value or 0)
+        frame.hScroll = offset
+        frame.headerScroll:SetHorizontalScroll(0)
+        frame.characterScroll:SetHorizontalScroll(0)
+        frame.goldRow.scroll:SetHorizontalScroll(0)
+        frame.headerSlide:ClearAllPoints()
+        frame.headerSlide:SetPoint("TOPLEFT", frame.headerContent, "TOPLEFT", -offset, 0)
+        frame.characterSlide:ClearAllPoints()
+        frame.characterSlide:SetPoint("TOPLEFT", frame.characterContent, "TOPLEFT", -offset, 0)
+        frame.goldRow.slide:ClearAllPoints()
+        frame.goldRow.slide:SetPoint("TOPLEFT", frame.goldRow.content, "TOPLEFT", -offset, 0)
+    end
+    frame.ApplyHorizontalScroll = ApplyHorizontalScroll
 
     frame.vertical = UI.ScrollBar(tableWell, "VERTICAL", SCROLL_W, frame.bodyHeight, function(_, value)
         frame.leftScroll:SetVerticalScroll(value); frame.characterScroll:SetVerticalScroll(value); PaintRows()
     end)
     frame.vertical:SetPoint("TOPRIGHT", tableWell, "TOPRIGHT", -4, -bodyY)
     UI.Level(frame.vertical, tableWell, 4)
-    local function Wheel(_, delta)
+    local function HorizontalWheel(_, delta)
+        local cur = frame.horizontal:GetValue() or 0
+        local maxH = frame.maxHorizontal or 0
+        frame.horizontal:SetValue(max(0, min(maxH, cur - delta * 60)))
+    end
+    local function Wheel(self, delta)
+        if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() and (frame.maxHorizontal or 0) > 0 then
+            HorizontalWheel(self, delta)
+            return
+        end
         frame.vertical:SetValue(max(0, min(frame.maxVertical or 0, frame.vertical:GetValue() - delta * ROW_H * 3)))
     end
     for _, scroll in ipairs({ frame.leftScroll, frame.characterScroll, frame.vertical }) do
         scroll:EnableMouseWheel(true); scroll:SetScript("OnMouseWheel", Wheel)
     end
     frame.horizontal = UI.ScrollBar(frame, "HORIZONTAL", frame.characterWidth, SCROLL_W, function(_, value)
-        frame.headerScroll:SetHorizontalScroll(value); frame.characterScroll:SetHorizontalScroll(value)
-        frame.goldRow.scroll:SetHorizontalScroll(value)
+        ApplyHorizontalScroll(value)
     end)
     frame.horizontal:SetPoint("TOPLEFT", frame.characterScroll, "BOTTOMLEFT", 0, -5)
+    frame.horizontal:EnableMouseWheel(true)
+    frame.horizontal:SetScript("OnMouseWheel", HorizontalWheel)
     UI.Level(frame.horizontal, frame, 2)
 
     BuildFooter(frame, width)
@@ -1197,7 +1243,7 @@ function O.RefreshBrowser(resetScroll)
     local offset = 0
     for i, column in ipairs(model.characters) do
         local header = frame.headers[i]
-        if not header then header = Header(frame.headerContent, CHAR_W, column.guid); frame.headers[i] = header end
+        if not header then header = Header(frame.headerSlide, CHAR_W, column.guid); frame.headers[i] = header end
         header.key, header.column = column.guid, column
         header.isCurrent = column.record == O.current
         header.name:SetText(O.Literal(column.name) .. (column.headerNeedsScan and "*" or ""))
@@ -1218,8 +1264,10 @@ function O.RefreshBrowser(resetScroll)
 
     frame.contentWidth = max(frame.characterWidth, offset)
     frame.headerContent:SetWidth(frame.contentWidth); frame.characterContent:SetWidth(frame.contentWidth)
+    frame.headerSlide:SetSize(frame.contentWidth, HEADER_H)
     local contentHeight = max(frame.bodyHeight, #model.rows * ROW_H)
     frame.leftContent:SetHeight(contentHeight); frame.characterContent:SetHeight(contentHeight)
+    frame.characterSlide:SetSize(frame.contentWidth, contentHeight)
     frame.characterSort:SetText("Characters: " .. O.CharacterSort().label)
     RefreshCharacterInfo(frame); RefreshGoldRow(frame)
 
@@ -1230,8 +1278,11 @@ function O.RefreshBrowser(resetScroll)
     if frame.maxVertical > 0 then frame.vertical:Show() else frame.vertical:Hide() end
 
     local horizontal = max(0, frame.contentWidth - frame.characterWidth)
+    frame.maxHorizontal = horizontal
     frame.horizontal:SetMinMaxValues(0, horizontal)
-    frame.horizontal:SetValue(min(frame.horizontal:GetValue(), horizontal))
+    local clampedH = min(frame.horizontal:GetValue(), horizontal)
+    frame.horizontal:SetValue(clampedH)
+    if frame.ApplyHorizontalScroll then frame.ApplyHorizontalScroll(clampedH) end
     frame.horizontal:UpdateThumb(frame.characterWidth, frame.contentWidth)
     if horizontal > 0 then frame.horizontal:Show() else frame.horizontal:Hide() end
 
@@ -1266,6 +1317,281 @@ function O.ToggleBrowser()
     local frame = window or Create()
     if frame:IsShown() then frame:Hide()
     else O.Scan(); O.RequestPlayed(); frame:Show(); O.RefreshBrowser() end
+end
+
+-- Manage Recorded Characters sub-window & Delete Confirmation Dialog
+local charsWindow, confirmWindow
+
+local function CountRecordedItems(record)
+    local seen = {}
+    if O.Table(record.inventory) then
+        for id, qty in pairs(record.inventory) do
+            if O.Integer(qty) and qty > 0 then seen[id] = true end
+        end
+    end
+    if O.Table(record.bank) then
+        for id, qty in pairs(record.bank) do
+            if O.Integer(qty) and qty > 0 then seen[id] = true end
+        end
+    end
+    local count = 0
+    for _ in pairs(seen) do count = count + 1 end
+    return count
+end
+
+local function EnsureConfirmDialog()
+    if confirmWindow then return confirmWindow end
+    local dlg = CreateFrame("Frame", "OwnedItemsConfirmDeleteFrame", UIParent)
+    confirmWindow = dlg
+    dlg:Hide()
+    dlg:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    UI.BuildChrome(dlg, "OWNED ITEMS", 396, 188, function() dlg:Hide() end)
+    dlg:SetFrameStrata("FULLSCREEN_DIALOG")
+    local sub = UI.Font(dlg.header, 9.5, C.dim, "LEFT")
+    sub:SetPoint("LEFT", dlg.versionPill, "RIGHT", 10, 0)
+    sub:SetText("CONFIRM REMOVAL")
+    dlg.drag:SetScript("OnDragStart", function() dlg:StartMoving() end)
+    dlg.drag:SetScript("OnDragStop", function() dlg:StopMovingOrSizing() end)
+
+    local prompt = Label(dlg, 11, "CENTER", true)
+    prompt:SetPoint("TOPLEFT", dlg, "TOPLEFT", 18, -58)
+    prompt:SetPoint("TOPRIGHT", dlg, "TOPRIGHT", -18, -58)
+    prompt:SetText("Remove saved inventory data for:")
+    prompt:SetTextColor(unpack(C.muted))
+
+    local targetName = Label(dlg, 13, "CENTER", true)
+    targetName:SetPoint("TOPLEFT", prompt, "BOTTOMLEFT", 0, -6)
+    targetName:SetPoint("TOPRIGHT", prompt, "BOTTOMRIGHT", 0, -6)
+    targetName:SetTextColor(unpack(C.text))
+
+    local detail = Label(dlg, 10, "CENTER", true)
+    detail:SetPoint("TOPLEFT", targetName, "BOTTOMLEFT", 0, -8)
+    detail:SetPoint("TOPRIGHT", targetName, "BOTTOMRIGHT", 0, -8)
+    detail:SetText("This removes its cached bags, bank, and gold from Owned Items. Log in to that character again if you ever want to re-record it.")
+    detail:SetTextColor(unpack(C.dim))
+
+    local footer = CreateFrame("Frame", nil, dlg)
+    footer:SetPoint("BOTTOMLEFT", dlg, "BOTTOMLEFT", 2, 2)
+    footer:SetPoint("BOTTOMRIGHT", dlg, "BOTTOMRIGHT", -2, 2)
+    footer:SetHeight(42)
+    footer.bg = UI.Fill(footer, "BACKGROUND", C.chrome); footer.bg:SetAllPoints()
+    footer.divider = UI.Fill(footer, "BORDER", C.hairline)
+    footer.divider:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
+    footer.divider:SetPoint("TOPRIGHT", footer, "TOPRIGHT", 0, 0); footer.divider:SetHeight(1)
+
+    local confirmBtn = UI.AlloyButton(footer, "Delete Character", 132, 24, function()
+        local guid = dlg.pendingGuid
+        dlg.pendingGuid = nil
+        dlg:Hide()
+        if guid then
+            local ok, record = O.DeleteCharacter(guid)
+            if ok and O.Table(record) then
+                O.Say("Removed cached character " .. O.Literal(O.FullName(record)) .. ".")
+            end
+        end
+    end, "accent")
+    confirmBtn:SetPoint("RIGHT", footer, "RIGHT", -14, 0)
+
+    local cancelBtn = UI.AlloyButton(footer, "Cancel", 86, 24, function()
+        dlg.pendingGuid = nil
+        dlg:Hide()
+    end)
+    cancelBtn:SetPoint("RIGHT", confirmBtn, "LEFT", -8, 0)
+
+    dlg.prompt, dlg.targetName, dlg.detail = prompt, targetName, detail
+    dlg.confirmBtn, dlg.cancelBtn = confirmBtn, cancelBtn
+    if UISpecialFrames then table.insert(UISpecialFrames, "OwnedItemsConfirmDeleteFrame") end
+    return dlg
+end
+
+function O.ConfirmDeleteCharacter(guid)
+    if not O.db or not O.Table(O.db.characters) or not O.Text(guid) then return false end
+    if O.current and O.current.guid == guid then return false end
+    local record = O.db.characters[guid]
+    if not O.Table(record) then return false end
+    local dlg = EnsureConfirmDialog()
+    dlg.pendingGuid = guid
+    dlg.targetName:SetText(O.Literal(O.FullName(record)))
+    dlg:Show()
+    if dlg.Raise then dlg:Raise() end
+    return true
+end
+
+local CHAR_ROW_H = 44
+
+local function CreateCharacterRow(parent, width)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(width, CHAR_ROW_H)
+    row.bg = UI.Fill(row, "BACKGROUND", C.rowOdd); row.bg:SetAllPoints()
+    row.rule = UI.Fill(row, "BORDER", C.rowRule)
+    row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0); row.rule:SetHeight(1)
+    row.stripe = UI.Fill(row, "OVERLAY", C.hairline)
+    row.stripe:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.stripe:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 1); row.stripe:SetWidth(3)
+
+    row.name = Label(row, 11.5)
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -7)
+    row.name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -90, -7)
+
+    row.meta = Label(row, 9.5)
+    row.meta:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -24)
+    row.meta:SetPoint("TOPRIGHT", row, "TOPRIGHT", -90, -24)
+    row.meta:SetTextColor(unpack(C.muted))
+
+    row.activeTag = Label(row, 9.5, "RIGHT")
+    row.activeTag:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    row.activeTag:SetWidth(68)
+    row.activeTag:SetText("Current")
+    row.activeTag:SetTextColor(unpack(C.accentBright))
+    row.activeTag:Hide()
+
+    row.deleteBtn = UI.AlloyButton(row, "Delete", 64, 22, function()
+        if row.guid then O.ConfirmDeleteCharacter(row.guid) end
+    end)
+    row.deleteBtn:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+    row.deleteBtn:Hide()
+
+    function row.PaintState()
+        local odd = (row.rowIndex or 1) % 2 == 1
+        row.bg:SetColorTexture(unpack(odd and C.rowOdd or C.rowEven))
+        row.stripe:SetColorTexture(unpack(row.isCurrent and C.accent or C.hairline))
+        row.activeTag:SetTextColor(unpack(C.accentBright))
+    end
+    UI.OnTheme(row.PaintState)
+    return row
+end
+
+local function EnsureCharactersWindow()
+    if charsWindow then return charsWindow end
+    local win = CreateFrame("Frame", "OwnedItemsCharactersFrame", UIParent)
+    charsWindow = win
+    win:Hide()
+    win:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
+    UI.BuildChrome(win, "OWNED ITEMS", 520, 440, function() win:Hide() end)
+    local sub = UI.Font(win.header, 9.5, C.dim, "LEFT")
+    sub:SetPoint("LEFT", win.versionPill, "RIGHT", 10, 0)
+    sub:SetText("MANAGE CHARACTERS")
+    win.drag:SetScript("OnDragStart", function() win:StartMoving() end)
+    win.drag:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
+
+    local note = Label(win, 10, "LEFT", true)
+    note:SetPoint("TOPLEFT", win, "TOPLEFT", PAD_X, -54)
+    note:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD_X, -54)
+    note:SetText("WoW does not notify addons when characters are deleted. Remove any deleted or unwanted alt snapshot below.")
+    note:SetTextColor(unpack(C.muted))
+
+    local wellTop, wellBot = 86, 48
+    local well = CreateFrame("Frame", nil, win)
+    well:SetPoint("TOPLEFT", win, "TOPLEFT", PAD_X, -wellTop)
+    well:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD_X, wellBot)
+    UI.Level(well, win, 1)
+    well.bg = UI.Fill(well, "BACKGROUND", C.well); well.bg:SetAllPoints()
+    well.outer = UI.Border(well, C.black, 1, "BORDER", 0)
+    well.inner = UI.Border(well, C.border, 1, "ARTWORK", 1)
+
+    local viewW = 520 - PAD_X * 2 - 18
+    local viewH = 440 - wellTop - wellBot - 4
+    local scroll, content = Viewport(well, 2, -2, viewW, viewH, 2)
+    local vbar = UI.ScrollBar(well, "VERTICAL", SCROLL_W, viewH, function(_, value)
+        scroll:SetVerticalScroll(value)
+    end)
+    vbar:SetPoint("TOPRIGHT", well, "TOPRIGHT", -4, -2)
+    UI.Level(vbar, well, 4)
+
+    local function Wheel(_, delta)
+        vbar:SetValue(max(0, min(win.maxScroll or 0, (vbar:GetValue() or 0) - delta * CHAR_ROW_H * 2)))
+    end
+    for _, target in ipairs({ well, scroll, vbar }) do
+        target:EnableMouseWheel(true); target:SetScript("OnMouseWheel", Wheel)
+    end
+
+    local footer = CreateFrame("Frame", nil, win)
+    footer:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 2, 2)
+    footer:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 2)
+    footer:SetHeight(40)
+    footer.bg = UI.Fill(footer, "BACKGROUND", C.chrome); footer.bg:SetAllPoints()
+    footer.divider = UI.Fill(footer, "BORDER", C.hairline)
+    footer.divider:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
+    footer.divider:SetPoint("TOPRIGHT", footer, "TOPRIGHT", 0, 0); footer.divider:SetHeight(1)
+
+    local countLabel = Label(footer, 10)
+    countLabel:SetPoint("LEFT", footer, "LEFT", 14, 0)
+    countLabel:SetTextColor(unpack(C.muted))
+
+    local closeBtn = UI.AlloyButton(footer, "Close", 78, 24, function() win:Hide() end)
+    closeBtn:SetPoint("RIGHT", footer, "RIGHT", -14, 0)
+
+    win.well, win.scroll, win.content, win.vbar = well, scroll, content, vbar
+    win.viewW, win.viewH, win.countLabel, win.closeBtn = viewW, viewH, countLabel, closeBtn
+    win.rows = {}
+    win:SetScript("OnHide", function()
+        if confirmWindow and confirmWindow:IsShown() then
+            confirmWindow.pendingGuid = nil
+            confirmWindow:Hide()
+        end
+    end)
+    if UISpecialFrames then table.insert(UISpecialFrames, "OwnedItemsCharactersFrame") end
+    O.SyncTheme()
+    return win
+end
+
+function O.RefreshCharactersWindow()
+    if not charsWindow or not charsWindow:IsShown() then return end
+    local win = charsWindow
+    local list = O.ListSavedCharacters()
+    for i, entry in ipairs(list) do
+        local row = win.rows[i]
+        if not row then
+            row = CreateCharacterRow(win.content, win.viewW)
+            win.rows[i] = row
+        end
+        local record = entry.record
+        local profile = O.CharacterInfo(record)
+        local itemCount = CountRecordedItems(record)
+        row.guid = entry.guid
+        row.isCurrent = entry.isCurrent
+        row.rowIndex = i
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, -(i - 1) * CHAR_ROW_H)
+        local title = O.Literal(O.FullName(record))
+        if not entry.isCurrent and not entry.compatible then
+            title = title .. "  |cff808a9d(Other Realm/Faction)|r"
+        end
+        row.name:SetText(title)
+        local meta = "Lv " .. (profile.level or "--") .. "  ·  " ..
+            BalanceText(record.money, O.MoneyKnown(record), false) .. "  ·  " ..
+            O.Format(itemCount) .. (itemCount == 1 and " item" or " items")
+        if record.imported then meta = meta .. "  ·  Imported" end
+        row.meta:SetText(meta)
+        if entry.isCurrent then
+            row.activeTag:Show(); row.deleteBtn:Hide()
+        else
+            row.activeTag:Hide(); row.deleteBtn:Show()
+        end
+        row.PaintState()
+        row:Show()
+    end
+    for i = #list + 1, #win.rows do
+        win.rows[i].guid = nil
+        win.rows[i]:Hide()
+    end
+    local contentH = max(win.viewH, #list * CHAR_ROW_H)
+    win.content:SetSize(win.viewW, contentH)
+    win.maxScroll = max(0, contentH - win.viewH)
+    win.vbar:SetMinMaxValues(0, win.maxScroll)
+    win.vbar:SetValue(min(win.vbar:GetValue() or 0, win.maxScroll))
+    win.vbar:UpdateThumb(win.viewH, contentH)
+    if win.maxScroll > 0 then win.vbar:Show() else win.vbar:Hide() end
+    win.countLabel:SetText(#list .. (#list == 1 and " recorded character" or " recorded characters"))
+end
+
+function O.OpenCharactersWindow()
+    if not O.db then return end
+    local win = EnsureCharactersWindow()
+    win:Show()
+    if win.Raise then win:Raise() end
+    O.RefreshCharactersWindow()
 end
 
 function O.InitializeBrowser()
