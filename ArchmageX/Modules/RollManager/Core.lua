@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.4"
+R.version = "0.1.5"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -1190,7 +1190,7 @@ function R.PrintDebug()
     for _, m in ipairs(roster) do names[#names + 1] = m.name end
     out(string.format("v%s | %s (%d): %s | activeRolls=%d", R.version, kind, count, table.concat(names, ", "), #R.currentRolls))
     local lh = Table(C_LootHistory) and ((type(C_LootHistory.GetItem) == "function" and "classic") or (type(C_LootHistory.GetSortedDropsForEncounter) == "function" and "modern") or "present") or "nil"
-    out("C_LootHistory=" .. lh .. " | hideBlizz=" .. tostring(R.db and R.db.hideBlizzardFrames))
+    out("C_LootHistory=" .. lh .. " | hideBlizz=" .. tostring(R.db and R.db.hideBlizzardFrames) .. " | skipBoP=" .. tostring(R.db and R.db.autoConfirmBoP))
     local start = max(1, #debugLootLog - 4)
     for i = start, #debugLootLog do
         local d = debugLootLog[i]
@@ -1701,6 +1701,39 @@ local function RegisterHub()
     })
 end
 
+local BOP_ROLL_POPUPS = { "CONFIRM_LOOT_ROLL", "CONFIRM_DISENCHANT_ROLL" }
+local BOP_LOOT_POPUPS = { "LOOT_BIND", "LOOT_BIND_CONFIRM" }
+
+local function DismissBoPPopups(whichList)
+    if not R.db or not R.db.enabled or not R.db.autoConfirmBoP then return end
+    local want = {}
+    for _, which in ipairs(whichList) do
+        want[which] = true
+        if type(_G.StaticPopup_Hide) == "function" then
+            pcall(_G.StaticPopup_Hide, which)
+        end
+    end
+    local count = Number(_G.STATICPOPUP_NUMDIALOGS) and _G.STATICPOPUP_NUMDIALOGS or 4
+    for i = 1, count do
+        local dlg = _G["StaticPopup" .. i]
+        if IsFrameObj(dlg) and not SafeIsForbidden(dlg) then
+            local okW, which = pcall(function() return dlg.which end)
+            if okW and Text(which) and want[which] and Read(dlg.IsShown, dlg) == true and type(dlg.Hide) == "function" then
+                pcall(dlg.Hide, dlg)
+            end
+        end
+    end
+end
+
+local function HideBoPPopups(whichList)
+    DismissBoPPopups(whichList)
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0, function()
+            DismissBoPPopups(whichList)
+        end)
+    end
+end
+
 local events = CreateFrame("Frame")
 R.events = events
 events:RegisterEvent("ADDON_LOADED")
@@ -1713,7 +1746,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
             lastGroupKind, lastGroupSignature, hadGroup = kind, sig, kind ~= "SOLO"
             for _, ev in ipairs({
                 "START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "CANCEL_ALL_LOOT_ROLLS",
-                "CONFIRM_LOOT_ROLL", "LOOT_ROLLS_COMPLETE",
+                "CONFIRM_LOOT_ROLL", "CONFIRM_DISENCHANT_ROLL", "LOOT_BIND_CONFIRM", "LOOT_ROLLS_COMPLETE",
                 "CHAT_MSG_LOOT",
                 "LOOT_HISTORY_ROLL_CHANGED", "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_UPDATE_ENCOUNTER", "LOOT_HISTORY_FULL_UPDATE",
                 "GROUP_ROSTER_UPDATE", "GROUP_JOINED", "GROUP_LEFT",
@@ -1759,9 +1792,19 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         end
         ScheduleAutoClose()
         RefreshAll()
-    elseif event == "CONFIRM_LOOT_ROLL" then
-        if R.db and R.db.autoConfirmBoP and Number(arg1) and Number(arg2) and type(ConfirmLootRoll) == "function" then
-            pcall(ConfirmLootRoll, arg1, arg2)
+    elseif event == "CONFIRM_LOOT_ROLL" or event == "CONFIRM_DISENCHANT_ROLL" then
+        if R.db and R.db.enabled and R.db.autoConfirmBoP and Number(arg1) and Number(arg2) then
+            if type(ConfirmLootRoll) == "function" then
+                pcall(ConfirmLootRoll, arg1, arg2)
+            end
+            HideBoPPopups(BOP_ROLL_POPUPS)
+        end
+    elseif event == "LOOT_BIND_CONFIRM" then
+        if R.db and R.db.enabled and R.db.autoConfirmBoP and Number(arg1) then
+            if type(ConfirmLootSlot) == "function" then
+                pcall(ConfirmLootSlot, arg1)
+            end
+            HideBoPPopups(BOP_LOOT_POPUPS)
         end
     elseif event == "LOOT_ROLLS_COMPLETE" then
         SyncFromLootHistory()

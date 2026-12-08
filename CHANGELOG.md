@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.12] - 2026-12-08
+
+### Roll Manager (`0.1.5`)
+- **Skip BoP Confirmation Prompts (Default OFF):** Added a clear **Skip BoP Confirmation Prompts** toggle in `/rm settings` (under **Popup & Automation**, off by default) that automatically confirms Bind on Pickup loot rolls, disenchant rolls, and direct BoP loot pickups while dismissing Blizzard's confirmation popup without affecting unrelated dialogs or BoE equip prompts.
+
 ## [2.2.11] - 2026-12-08
 
 ### Power Cast Bar (`0.1.70`)

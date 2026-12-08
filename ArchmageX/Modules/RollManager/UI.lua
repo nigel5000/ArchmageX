@@ -2086,9 +2086,9 @@ local settingsFrame = nil
 local toggleControls = {}
 local stepperControls = {}
 
-local function CreateTeslaSwitch(parent, labelText, key, colorRGB)
+local function CreateTeslaSwitch(parent, labelText, key, colorRGB, width, tip)
     local row = CreateFrame("Button", nil, parent)
-    row:SetSize(250, 24)
+    row:SetSize(width or 250, 24)
     local track = CreateFrame("Frame", nil, row)
     track:SetSize(36, 16)
     track:SetPoint("LEFT", 0, 0)
@@ -2106,6 +2106,7 @@ local function CreateTeslaSwitch(parent, labelText, key, colorRGB)
     lbl:SetPoint("RIGHT", 0, 0)
     lbl:SetText(labelText)
     lbl:SetWordWrap(false)
+    row.lbl = lbl
 
     row._key = key
     function row:Refresh()
@@ -2137,6 +2138,18 @@ local function CreateTeslaSwitch(parent, labelText, key, colorRGB)
             R.SetOption(self._key, not (R.db[self._key] == true))
         end
     end)
+    if type(tip) == "string" and tip ~= "" then
+        row:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(labelText, 1, 1, 1)
+            GameTooltip:AddLine(tip, 0.78, 0.82, 0.88, true)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+    end
     toggleControls[#toggleControls + 1] = row
     return row
 end
@@ -2223,6 +2236,7 @@ local function EnsureSettingsWindow()
     R.settingsFrame = f
     settingsFrame = f
     f.sectionCards = {}
+    f.toggles = {}
 
     local autopassBtn = FlatButton(f.header, 108, 24, "Autopass...", function() R.OpenAutopass() end)
     autopassBtn:SetPoint("RIGHT", f.closeBtn, "LEFT", -8, 0)
@@ -2234,8 +2248,9 @@ local function EnsureSettingsWindow()
             local r = floor((idx - 1) / 2)
             local ctrl = spec.step
                 and CreateAlloyStepper(card, spec.label, spec.key, spec.step, spec.fmt)
-                or CreateTeslaSwitch(card, spec.label, spec.key)
+                or CreateTeslaSwitch(card, spec.label, spec.key, nil, 280, spec.tip)
             ctrl:SetPoint("TOPLEFT", 14 + col * 296, -(startY + r * 30))
+            if not spec.step then f.toggles[spec.key] = ctrl end
         end
     end
 
@@ -2251,7 +2266,7 @@ local function EnsureSettingsWindow()
         { label = "Always Show Mini Roller", key = "alwaysShowMini" },
         { label = "Auto-Close When Finished", key = "autoCloseFinished" },
         { label = "Hide Blizzard Roll Frames", key = "hideBlizzardFrames" },
-        { label = "Auto-Confirm BoP Rolls", key = "autoConfirmBoP" },
+        { label = "Skip BoP Confirmation Prompts", key = "autoConfirmBoP", tip = "Automatically confirms Bind on Pickup roll, disenchant, and direct loot confirmation prompts and dismisses Blizzard's confirmation popup." },
         { label = "Auto-Close Delay", key = "autoCloseDelay", step = 1, fmt = function(v) return v .. "s" end },
     }, 30)
     f.sectionCards[#f.sectionCards + 1] = c1
