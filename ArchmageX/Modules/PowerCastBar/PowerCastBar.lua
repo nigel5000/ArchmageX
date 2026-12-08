@@ -1944,31 +1944,77 @@ local function PackStock(...)
     return {n = select("#", ...), ...}
 end
 
+local STOCK_GLOW_KEYS = {
+    "InterruptGlow", "Flash", "StandardGlow", "BorderGlow", "ChargeFlash",
+    "Spark", "Wipe", "ChannelShadow", "InterruptedOverlay",
+}
+
+local function IsStockObject(obj)
+    local kind = type(obj)
+    return (kind == "table" or kind == "userdata") and not M.Secret(obj)
+end
+
 local function CollectStockParts(stock)
     local parts, seen = {}, {}
-    local function Add(obj)
-        if not obj or M.Secret(obj) or seen[obj] then return end
+    local function Walk(obj, depth)
+        if not IsStockObject(obj) or seen[obj] or depth > 8 then return end
         if M.Safe(obj.IsForbidden, obj) == true then return end
-        if type(obj.SetAlpha) ~= "function" then return end
         seen[obj] = true
-        parts[#parts + 1] = obj
-    end
-    if type(stock.GetStatusBarTexture) == "function" then
-        Add(M.Safe(stock.GetStatusBarTexture, stock))
-    end
-    if type(stock.GetRegions) == "function" then
-        local res = PackStock(pcall(stock.GetRegions, stock))
-        if res[1] then
-            for i = 2, res.n do Add(res[i]) end
+        if obj ~= stock and type(obj.SetAlpha) == "function" then
+            parts[#parts + 1] = obj
+        end
+        if type(obj.GetStatusBarTexture) == "function" then
+            Walk(M.Safe(obj.GetStatusBarTexture, obj), depth + 1)
+        end
+        if type(obj.GetRegions) == "function" then
+            local res = PackStock(pcall(obj.GetRegions, obj))
+            if res[1] then
+                for i = 2, res.n do Walk(res[i], depth + 1) end
+            end
+        end
+        if type(obj.GetChildren) == "function" then
+            local res = PackStock(pcall(obj.GetChildren, obj))
+            if res[1] then
+                for i = 2, res.n do Walk(res[i], depth + 1) end
+            end
         end
     end
-    if type(stock.GetChildren) == "function" then
-        local res = PackStock(pcall(stock.GetChildren, stock))
-        if res[1] then
-            for i = 2, res.n do Add(res[i]) end
-        end
-    end
+    Walk(stock, 0)
     return parts
+end
+
+local function HideStockGlowTextures(stock)
+    for _, key in ipairs(STOCK_GLOW_KEYS) do
+        local tex = stock[key]
+        if IsStockObject(tex) and M.Safe(tex.IsForbidden, tex) ~= true
+            and M.Safe(tex.IsObjectType, tex, "Texture") == true then
+            M.Method(tex, "SetAlpha", 0)
+            M.Method(tex, "SetIgnoreParentAlpha", false)
+            M.Method(tex, "Hide")
+        end
+    end
+end
+
+local function StopStockVisualAnims(stock, parts)
+    local skip = {}
+    if IsStockObject(stock.HoldFadeOutAnim) then skip[stock.HoldFadeOutAnim] = true end
+    if IsStockObject(stock.FadeOutAnim) then skip[stock.FadeOutAnim] = true end
+    local function StopOn(obj)
+        if not IsStockObject(obj) or M.Safe(obj.IsForbidden, obj) == true then return end
+        if type(obj.GetAnimationGroups) ~= "function" then return end
+        local res = PackStock(pcall(obj.GetAnimationGroups, obj))
+        if not res[1] then return end
+        for i = 2, res.n do
+            local ag = res[i]
+            if IsStockObject(ag) and not skip[ag] and M.Safe(ag.IsForbidden, ag) ~= true then
+                if M.Safe(ag.GetScript, ag, "OnStop") == nil and M.Safe(ag.IsPlaying, ag) == true then
+                    M.Method(ag, "Stop")
+                end
+            end
+        end
+    end
+    StopOn(stock)
+    for _, part in ipairs(parts) do StopOn(part) end
 end
 
 local function SetStockAlpha(stock, value)
@@ -1985,19 +2031,29 @@ end
 local function ApplyStock(stock, state)
     if state.applying then return end
     state.applying = true
+    state.partIgnoreAlpha = state.partIgnoreAlpha or {}
     if ShouldSuppress(stock) then
         local alpha = M.Safe(stock.GetAlpha, stock)
         if not M.Number(alpha) or alpha ~= 0 then SetStockAlpha(stock, 0) end
-        for _, part in ipairs(CollectStockParts(stock)) do
+        local parts = CollectStockParts(stock)
+        for _, part in ipairs(parts) do
             if state.partAlpha[part] == nil then
                 local a = M.Safe(part.GetAlpha, part)
                 state.partAlpha[part] = M.Number(a) and a or 1
+            end
+            if state.partIgnoreAlpha[part] == nil and type(part.IsIgnoringParentAlpha) == "function" then
+                state.partIgnoreAlpha[part] = M.Safe(part.IsIgnoringParentAlpha, part) == true
+            end
+            if type(part.SetIgnoreParentAlpha) == "function" and M.Safe(part.IsIgnoringParentAlpha, part) == true then
+                M.Method(part, "SetIgnoreParentAlpha", false)
             end
             local pa = M.Safe(part.GetAlpha, part)
             if not M.Number(pa) or pa ~= 0 then
                 M.Method(part, "SetAlpha", 0)
             end
         end
+        HideStockGlowTextures(stock)
+        StopStockVisualAnims(stock, parts)
         state.suppressed = true
     elseif state.suppressed then
         state.suppressed = nil
@@ -2007,7 +2063,13 @@ local function ApplyStock(stock, state)
                 M.Method(part, "SetAlpha", origAlpha or 1)
             end
         end
+        for part, origIgnore in pairs(state.partIgnoreAlpha) do
+            if not M.Secret(part) and M.Safe(part.IsForbidden, part) ~= true then
+                M.Method(part, "SetIgnoreParentAlpha", origIgnore == true)
+            end
+        end
         state.partAlpha = {}
+        state.partIgnoreAlpha = {}
     end
     state.applying = nil
 end
@@ -2016,7 +2078,7 @@ local function HookStock(stock)
     if not stock or stocks[stock] or type(hooksecurefunc) ~= "function" then return end
     if M.Safe(stock.IsForbidden, stock) then return end
     local alpha = M.Safe(stock.GetAlpha, stock)
-    local state = {alpha = M.Number(alpha) and alpha or 1, partAlpha = {}}
+    local state = {alpha = M.Number(alpha) and alpha or 1, partAlpha = {}, partIgnoreAlpha = {}}
     stocks[stock] = state
     local function Refresh() ApplyStock(stock, state) end
     M.Method(stock, "HookScript", "OnShow", Refresh)
@@ -2371,6 +2433,7 @@ local function TickFinish(now)
     -- Power and reagents can update after the cast-stop event. Recheck on
     -- the next frame, then keep the budget live until the bar disappears.
     if elapsed > 0 then RefreshBudget(finishing, finishing.cast, now) end
+    UpdateStock()
     frame:SetAlpha(elapsed <= linger and 1 or 1 - (elapsed - linger) / fade)
     if finishing.result ~= "complete" then
         local flash = math.max(0, 1 - elapsed / .16)

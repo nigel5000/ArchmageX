@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.10] - 2026-12-08
+
+### Power Cast Bar (`0.1.69`)
+- **Fixed Floating Red Interrupt Glow on Cancelled Spells:** Fixed Blizzard's stock `PlayerCastingBarFrame` red interrupt failure glow bleeding through above Power Cast Bar when a spell is cancelled or interrupted. Stock castbar suppression now recursively mutes nested regions, clears `ignoreParentAlpha` while suppressed (restoring it cleanly in Edit Mode or when disabled), hides transient stock glow/flash textures, and stops visual-only stock glow animations—keeping Edit Mode and combat action bars completely taint-free.
+
 ## [2.2.9] - 2026-12-08
 
 ### Power Cast Bar (`0.1.68`)

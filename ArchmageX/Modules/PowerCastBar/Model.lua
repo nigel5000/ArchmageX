@@ -1,5 +1,5 @@
 local _, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("PowerCastBar") or _AMX
-M.version = "0.1.68"
+M.version = "0.1.69"
 M.icon = "Interface\\AddOns\\ArchmageX\\Modules\\PowerCastBar\\Icon"
 M.defaults = {
     enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, globalColorCentered = false, spellColor = false, latency = true,
