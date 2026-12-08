@@ -17,6 +17,7 @@ local schema={
     {"PersonalCombatStats",[[visible locked scrollingMode feedStandardOrder feedConsolidate feedAlwaysConsolidate feedMergeWindow showSchoolLabels showDesyncColor autoResetOnDesync expandedTimeToLevel expandedDistance distanceDecimals tracking24Hour showMinimapButton minimapAngle distanceUnits alpha scale width liveMaxHeight point relativePoint x y rows feedHidden order categoryOrder expandedGold majorCooldownSpells]]},
     {"PowerCastBar",[[enabled color progressColor backgroundBar specColor globalColorCentered spellColor latency width height budgetWidth budgetHeight edgePadding budgetMatchWidth budgetBlocks budgetProgress dividerWidth locked capReagents fractional percent hideFree powerColor blizzardBorder silverBorder linger fade x y schoolColors scannerHead scannerGlow scannerTail scannerSeconds scannerTrailPercent scannerGlowPercent]]},
     {"PowerCastCount","enabled size x y color fractional format hideFree reagents"},
+    {"ProfessionTooltipInfo","enabled showCurrentSkill showNodes showCorpses showItems showLockpicking"},
     {"QuestFlow","enabled skipLowLevel interactionDelay minimapAngle showMinimapButton"},
     {"RoguePlatePoints","enabled size gap x y shape color border background"},
     {"ShieldBar","enabled x y"},

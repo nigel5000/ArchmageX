@@ -145,6 +145,41 @@ M.SPECIALIZATION_SKILLS = {
     ["tribal leatherworking"] = 225,
 }
 
+M.SPECIALIZATION_PARENT = {
+    ["gnomish engineer"] = "engineering",
+    ["gnomish engineering"] = "engineering",
+    ["goblin engineer"] = "engineering",
+    ["goblin engineering"] = "engineering",
+    ["armorsmith"] = "blacksmithing",
+    ["weaponsmith"] = "blacksmithing",
+    ["master axesmith"] = "blacksmithing",
+    ["master hammersmith"] = "blacksmithing",
+    ["master swordsmith"] = "blacksmithing",
+    ["dragonscale leatherworking"] = "leatherworking",
+    ["elemental leatherworking"] = "leatherworking",
+    ["tribal leatherworking"] = "leatherworking",
+}
+
+-- Classic Era / WoW Forever skillLineID -> canonical lowercase skill key.
+M.SKILL_LINE_IDS = {
+    [186] = "mining",
+    [182] = "herbalism",
+    [393] = "skinning",
+    [171] = "alchemy",
+    [164] = "blacksmithing",
+    [333] = "enchanting",
+    [202] = "engineering",
+    [165] = "leatherworking",
+    [197] = "tailoring",
+    [185] = "cooking",
+    [129] = "first aid",
+    [356] = "fishing",
+    [633] = "lockpicking",
+    [40]  = "poisons",
+    [755] = "jewelcrafting",
+    [773] = "inscription",
+}
+
 -- Base trade skills where a red "Requires <Skill>" line with no rank number
 -- indicates minimum skill 1 (trained profession). Riding is intentionally
 -- excluded because Classic Riding starts at 75 / 150.

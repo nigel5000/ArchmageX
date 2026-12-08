@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.3] - 2026-12-08
+
+### Profession Tooltip Info (`0.1.1`)
+- **Show Current Skill Level (`(10/65)`):** Added a new default-ON **Show current skill level** toggle in `/amx` → **Profession Tooltip Info** (`/pti`) so red trade skill lines display your current effective skill alongside the minimum requirement (e.g., `Mining (10/65)`, `Herbalism (65/70)` including positive gear/enchant/racial bonuses, `Locked (25/70)`).
+- **Live Updates & Clean Fallbacks:** Refreshes automatically on skill-ups and equipment changes, falls back cleanly to `(required)` when toggled off or when your skill already meets the minimum (such as a wrong profession specialization), and syncs across characters via Settings Sync.
+
 ## [2.2.2] - 2026-12-08
 
 ### Power Cast Bar (`0.1.67`)

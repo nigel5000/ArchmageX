@@ -1,11 +1,12 @@
 local ADDON, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("ProfessionTooltipInfo") or _AMX
 
-M.version = "0.1.0"
+M.version = "0.1.1"
 M.title = "Profession Tooltip Info"
 M.icon = "Interface\\AddOns\\ArchmageX\\Modules\\ProfessionTooltipInfo\\Icon"
 
 local DEFAULTS = {
     enabled = true,
+    showCurrentSkill = true,
     showNodes = true,
     showCorpses = true,
     showItems = true,
@@ -17,6 +18,9 @@ local hooked = false
 local onShowHooked = false
 local registered = false
 local processing = setmetatable({}, { __mode = "k" })
+local skillCache = {}
+local skillCacheDirty = true
+local skillCacheLoaded = false
 
 local function Public(v)
     return not (issecretvalue and issecretvalue(v))
@@ -93,8 +97,103 @@ local function HasInlineRedColor(text)
     return M.IsRedColor(r / 255, g / 255, b / 255)
 end
 
-local function AppendSkillSuffix(rawText, skill)
-    local suffix = " (" .. tostring(skill) .. ")"
+function M.InvalidateSkillCache()
+    skillCacheDirty = true
+end
+
+local function RefreshSkillCache()
+    skillCache = {}
+    local sawData = false
+    local function Record(key, baseRank, modRank)
+        if not Text(key) or not Number(baseRank) or baseRank < 0 then return end
+        local norm = key:lower():gsub("^%s+", ""):gsub("%s+$", "")
+        if norm == "" then return end
+        local eff = math.floor(baseRank) + (Number(modRank) and modRank > 0 and math.floor(modRank) or 0)
+        if not skillCache[norm] or eff > skillCache[norm] then
+            skillCache[norm] = eff
+        end
+    end
+
+    local api = C_SkillInfo or {}
+    local numFn = api.GetNumSkillLines or GetNumSkillLines
+    local infoFn = api.GetSkillLineInfo or GetSkillLineInfo
+    local total = Read(numFn)
+    if Number(total) and total > 0 and type(infoFn) == "function" then
+        sawData = true
+        local limit = math.min(math.floor(total), 512)
+        for i = 1, limit do
+            local ok, a, b, _, d, _, f = pcall(infoFn, i)
+            if ok then
+                if Table(a) then
+                    if Public(a.isHeader) and a.isHeader ~= true then
+                        local name = Text(a.skillName) and a.skillName or (Text(a.name) and a.name or nil)
+                        local rank = Number(a.skillRank) and a.skillRank or (Number(a.rank) and a.rank or nil)
+                        local mod = Number(a.skillModifier) and a.skillModifier or (Number(a.modifier) and a.modifier or 0)
+                        local lineID = Number(a.skillLineID) and a.skillLineID or (Number(a.skillID) and a.skillID or nil)
+                        if rank then
+                            if name then Record(name, rank, mod) end
+                            if lineID and M.SKILL_LINE_IDS and M.SKILL_LINE_IDS[lineID] then
+                                Record(M.SKILL_LINE_IDS[lineID], rank, mod)
+                            end
+                        end
+                    end
+                elseif Public(b) and b ~= true and Text(a) and Number(d) then
+                    Record(a, d, f)
+                end
+            end
+        end
+    end
+
+    if type(api.GetSkillLineInfoByID) == "function" and M.SKILL_LINE_IDS then
+        for id, canonicalKey in pairs(M.SKILL_LINE_IDS) do
+            local row = Read(api.GetSkillLineInfoByID, id)
+            if Table(row) then
+                local rank = Number(row.skillRank) and row.skillRank or (Number(row.rank) and row.rank or nil)
+                local mod = Number(row.skillModifier) and row.skillModifier or (Number(row.modifier) and row.modifier or 0)
+                if rank and rank > 0 then
+                    sawData = true
+                    Record(canonicalKey, rank, mod)
+                end
+            end
+        end
+    end
+
+    if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+        local ok, p1, p2, p3, p4, p5, p6 = pcall(GetProfessions)
+        if ok then
+            for _, idx in ipairs({ p1, p2, p3, p4, p5, p6 }) do
+                if Number(idx) then
+                    local ok2, name, _, rank, _, _, _, skillLine, mod = pcall(GetProfessionInfo, idx)
+                    if ok2 and Number(rank) then
+                        sawData = true
+                        if Text(name) then Record(name, rank, mod) end
+                        if Number(skillLine) and M.SKILL_LINE_IDS and M.SKILL_LINE_IDS[skillLine] then
+                            Record(M.SKILL_LINE_IDS[skillLine], rank, mod)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    skillCacheLoaded = sawData
+    skillCacheDirty = false
+end
+
+function M.GetPlayerSkill(skillKey)
+    if not Text(skillKey) then return nil end
+    if skillCacheDirty then RefreshSkillCache() end
+    if not skillCacheLoaded then return nil end
+    return skillCache[skillKey:lower()] or 0
+end
+
+local function AppendSkillSuffix(rawText, requiredSkill, currentSkill)
+    local suffix
+    if db and db.showCurrentSkill ~= false and Number(currentSkill) and currentSkill < requiredSkill then
+        suffix = " (" .. tostring(currentSkill) .. "/" .. tostring(requiredSkill) .. ")"
+    else
+        suffix = " (" .. tostring(requiredSkill) .. ")"
+    end
     if rawText:sub(-2) == "|r" then
         return rawText:sub(1, -3) .. suffix .. "|r"
     end
@@ -105,53 +204,61 @@ function M.ResolveSkill(kind, plainLine, headerName, itemID, unitLevel)
     if not db then M.InitDB() end
     if not db or not db.enabled then return nil end
     if not Text(plainLine) then return nil end
-    if plainLine:find("%(%d+%)") then return nil end
+    if plainLine:find("%(%d+%)") or plainLine:find("%(%d+/%d+%)") then return nil end
 
     local lower = plainLine:lower():gsub("%s+", " ")
 
     if lower == "mining" or lower == "requires mining" then
         if kind == "UNIT" and Number(unitLevel) then
-            if db.showCorpses then return M.CorpseSkillForLevel(unitLevel) end
+            if db.showCorpses then
+                local s = M.CorpseSkillForLevel(unitLevel)
+                if s then return s, "mining" end
+            end
             return nil
         end
         if db.showNodes then
             local nodeSkill = M.LookupNodeSkill("MINING", headerName)
-            if nodeSkill then return nodeSkill end
+            if nodeSkill then return nodeSkill, "mining" end
         end
         if kind == "ITEM" and lower == "requires mining" and db.showItems then
-            return 1
+            return 1, "mining"
         end
         return nil
     end
 
     if lower == "herbalism" or lower == "requires herbalism" then
         if kind == "UNIT" and Number(unitLevel) then
-            if db.showCorpses then return M.CorpseSkillForLevel(unitLevel) end
+            if db.showCorpses then
+                local s = M.CorpseSkillForLevel(unitLevel)
+                if s then return s, "herbalism" end
+            end
             return nil
         end
         if db.showNodes then
             local nodeSkill = M.LookupNodeSkill("HERBALISM", headerName)
-            if nodeSkill then return nodeSkill end
+            if nodeSkill then return nodeSkill, "herbalism" end
         end
         if kind == "ITEM" and lower == "requires herbalism" and db.showItems then
-            return 1
+            return 1, "herbalism"
         end
         return nil
     end
 
     if lower == "skinnable" or lower == "skinning" or lower == "requires skinning" then
         if Number(unitLevel) and db.showCorpses then
-            return M.CorpseSkillForLevel(unitLevel)
+            local s = M.CorpseSkillForLevel(unitLevel)
+            if s then return s, "skinning" end
         end
         if kind == "ITEM" and lower == "requires skinning" and db.showItems then
-            return 1
+            return 1, "skinning"
         end
         return nil
     end
 
     if lower == "engineering" then
         if kind == "UNIT" and Number(unitLevel) and db.showCorpses then
-            return M.CorpseSkillForLevel(unitLevel)
+            local s = M.CorpseSkillForLevel(unitLevel)
+            if s then return s, "engineering" end
         end
         return nil
     end
@@ -159,17 +266,20 @@ function M.ResolveSkill(kind, plainLine, headerName, itemID, unitLevel)
     if lower == "locked" or lower == "lockpicking" or lower == "requires lockpicking" then
         if not db.showLockpicking then return nil end
         local itemLock = M.LookupItemLockpicking(itemID, headerName)
-        if itemLock then return itemLock end
+        if itemLock then return itemLock, "lockpicking" end
         local objLock = M.LookupNodeSkill("LOCKPICKING", headerName)
-        if objLock then return objLock end
+        if objLock then return objLock, "lockpicking" end
         return nil
     end
 
     local req = lower:match("^requires%s+(.+)$")
     if req and db.showItems then
         local specSkill = M.SPECIALIZATION_SKILLS[req]
-        if specSkill then return specSkill end
-        if M.TRADE_SKILLS[req] then return 1 end
+        if specSkill then
+            local parentKey = M.SPECIALIZATION_PARENT and M.SPECIALIZATION_PARENT[req] or req
+            return specSkill, parentKey
+        end
+        if M.TRADE_SKILLS[req] then return 1, req end
     end
 
     return nil
@@ -265,9 +375,10 @@ function M.ProcessTooltip(tip, kind, data)
                 local r, g, b = Read(fs.GetTextColor, fs)
                 if M.IsRedColor(r, g, b) or HasInlineRedColor(raw) then
                     local plain = StripColors(raw)
-                    local skill = M.ResolveSkill(effKind, plain, headerName, itemID, unitLevel)
+                    local skill, skillKey = M.ResolveSkill(effKind, plain, headerName, itemID, unitLevel)
                     if Number(skill) and skill > 0 then
-                        local updated = AppendSkillSuffix(raw, skill)
+                        local current = (db.showCurrentSkill ~= false) and M.GetPlayerSkill(skillKey) or nil
+                        local updated = AppendSkillSuffix(raw, skill, current)
                         if updated ~= raw and type(fs.SetText) == "function" then
                             pcall(fs.SetText, fs, updated)
                             changed = true
@@ -295,7 +406,7 @@ local function RegisterHub()
         alias = "pti",
         category = "tools",
         icon = M.icon,
-        description = "Append minimum required skill levels (e.g. Mining (65)) to red trade skill lines on nodes, corpses, and items.",
+        description = "Append minimum required skill levels (e.g. Mining (10/65) or Mining (65)) to red trade skill lines on nodes, corpses, and items.",
         toggleLabel = "Profession Tooltip Info",
         isEnabled = function() return db and db.enabled == true or false end,
         setEnabled = function(on)
@@ -303,6 +414,12 @@ local function RegisterHub()
             db.enabled = on == true
         end,
         options = {
+            {
+                kind = "check",
+                label = "Show current skill level (e.g. Mining (10/65))",
+                get = function() return db and db.showCurrentSkill ~= false end,
+                set = function(on) if db then db.showCurrentSkill = on == true end end,
+            },
             {
                 kind = "check",
                 label = "Ore veins & herb nodes (Mining / Herbalism)",
@@ -376,9 +493,10 @@ SlashCmdList.ARCHMAGEXPROFESSIONTOOLTIPINFO = function(msg)
         db.enabled = not db.enabled
         Say(db.enabled and "Enabled." or "Disabled.")
     elseif cmd == "status" then
-        Say(string.format("v%s — %s (nodes=%s, corpses=%s, items=%s, lockpicking=%s)",
+        Say(string.format("v%s — %s (current=%s, nodes=%s, corpses=%s, items=%s, lockpicking=%s)",
             M.version,
             db.enabled and "ON" or "OFF",
+            tostring(db.showCurrentSkill),
             tostring(db.showNodes), tostring(db.showCorpses),
             tostring(db.showItems), tostring(db.showLockpicking)))
     else
@@ -392,8 +510,12 @@ SlashCmdList.ARCHMAGEXPROFESSIONTOOLTIPINFO = function(msg)
 end
 
 local driver = CreateFrame("Frame")
-driver:RegisterEvent("ADDON_LOADED")
-driver:RegisterEvent("PLAYER_LOGIN")
+for _, ev in ipairs({
+    "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD",
+    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "PLAYER_EQUIPMENT_CHANGED", "SPELLS_CHANGED",
+}) do
+    pcall(driver.RegisterEvent, driver, ev)
+end
 driver:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON or arg1 == "ArchmageX" or arg1 == "ProfessionTooltipInfo" then
@@ -403,8 +525,11 @@ driver:SetScript("OnEvent", function(_, event, arg1)
         end
     elseif event == "PLAYER_LOGIN" then
         M.InitDB()
+        M.InvalidateSkillCache()
         SetupHooks()
         RegisterHub()
+    else
+        M.InvalidateSkillCache()
     end
 end)
 M.driver = driver
