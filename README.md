@@ -1,4 +1,4 @@
-# ArchmageX (v2.2.8)
+# ArchmageX (v2.2.9)
 
 A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 

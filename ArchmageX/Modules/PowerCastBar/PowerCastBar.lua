@@ -2,6 +2,9 @@ local addon, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("PowerCa
 local unpack = unpack or table.unpack
 local FONT_PATH = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local BACK = "Interface\\Buttons\\WHITE8X8"
+local BLIZZARD_BAR_ATLAS = "ui-castingbar-filling-standard"
+local BLIZZARD_BAR_FALLBACK = "Interface\\TargetingFrame\\UI-StatusBar"
+local BLIZZARD_SPARK_TEX = "Interface\\CastingBar\\UI-CastingBar-Spark"
 local frame, driver, cast, finishing
 local sentProc, sentBarrage
 local procUp, procInstance
@@ -1348,8 +1351,102 @@ function M.NewScanner(parent)
     return scanner
 end
 
+local function ApplyBarTexture(bar, useBlizzard)
+    if not bar then return end
+    if useBlizzard then
+        local tex = M.Safe(bar.GetStatusBarTexture, bar)
+        if not tex then
+            bar:SetStatusBarTexture(BACK)
+            tex = M.Safe(bar.GetStatusBarTexture, bar)
+        end
+        local atlasOK = false
+        if tex and type(tex.SetAtlas) == "function" then
+            local hasAtlas = not (C_Texture and type(C_Texture.GetAtlasInfo) == "function")
+                or M.Safe(C_Texture.GetAtlasInfo, BLIZZARD_BAR_ATLAS) ~= nil
+            if hasAtlas then
+                atlasOK = pcall(tex.SetAtlas, tex, BLIZZARD_BAR_ATLAS, false)
+            end
+        end
+        if not atlasOK then
+            bar:SetStatusBarTexture(BLIZZARD_BAR_FALLBACK)
+            tex = M.Safe(bar.GetStatusBarTexture, bar)
+        end
+        if tex then M.Method(tex, "SetDesaturated", true) end
+    else
+        bar:SetStatusBarTexture(BACK)
+        local tex = M.Safe(bar.GetStatusBarTexture, bar)
+        if tex then M.Method(tex, "SetDesaturated", false) end
+    end
+end
+
+local function UpdateBarTexture()
+    if not frame or not M.db then return end
+    local want = M.db.blizzardTexture == true
+    if frame.blizzardTexture == want then return end
+    frame.blizzardTexture = want
+    ApplyBarTexture(frame.bar, want)
+    ApplyBarTexture(frame.nativeBar, want)
+end
+
+local function PaintEndGlow(r, g, b)
+    if not frame or not frame.endGlowBloom then return end
+    local hr, hg, hb = 0.62 + 0.38 * r, 0.62 + 0.38 * g, 0.62 + 0.38 * b
+    if type(CreateColor) == "function" and type(frame.endGlowBloom.SetGradient) == "function" then
+        frame.endGlowBloom:SetColorTexture(1, 1, 1, 1)
+        frame.endGlowBloom:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(hr, hg, hb, 0.72))
+        frame.endGlowCore:SetColorTexture(1, 1, 1, 1)
+        frame.endGlowCore:SetGradient("HORIZONTAL", CreateColor(hr, hg, hb, 0), CreateColor(1, 1, 1, 0.85))
+    else
+        frame.endGlowBloom:SetColorTexture(hr, hg, hb, 0.45)
+        frame.endGlowCore:SetColorTexture(1, 1, 1, 0.65)
+    end
+    M.Method(frame.endGlowSpark, "SetVertexColor", 0.75 + 0.25 * r, 0.75 + 0.25 * g, 0.75 + 0.25 * b, 0.95)
+end
+
+local function HideEndGlow()
+    if not frame or not frame.endGlowBloom then return end
+    frame.endGlowBloom:Hide()
+    frame.endGlowCore:Hide()
+    frame.endGlowSpark:Hide()
+end
+
 local function UpdateSpark(fraction)
     if not frame or not frame.spark then return end
+    if M.db and M.db.blizzardGlow then
+        frame.spark:Hide()
+        frame.sparkGlow:Hide()
+        local ntex = frame.nativeBar and frame.nativeBar:IsShown() and M.Safe(frame.nativeBar.GetStatusBarTexture, frame.nativeBar)
+        if ntex then
+            frame.endGlowBloom:ClearAllPoints()
+            frame.endGlowBloom:SetPoint("TOPRIGHT", ntex, "TOPRIGHT", 0, 0)
+            frame.endGlowBloom:SetPoint("BOTTOMRIGHT", ntex, "BOTTOMRIGHT", 0, 0)
+            frame.endGlowCore:ClearAllPoints()
+            frame.endGlowCore:SetPoint("TOPRIGHT", ntex, "TOPRIGHT", 0, 0)
+            frame.endGlowCore:SetPoint("BOTTOMRIGHT", ntex, "BOTTOMRIGHT", 0, 0)
+            Put(frame.endGlowSpark, "CENTER", ntex, "RIGHT", 0, 0)
+            frame.endGlowBloom:Show()
+            frame.endGlowCore:Show()
+            frame.endGlowSpark:Show()
+            return
+        end
+        if not M.Number(fraction) or fraction <= 0.006 or fraction > 1 or (frame.fillWidth or 0) <= 4 then
+            HideEndGlow()
+            return
+        end
+        local x = M.Clamp(frame.fillWidth * fraction, 1, frame.fillWidth)
+        frame.endGlowBloom:ClearAllPoints()
+        frame.endGlowBloom:SetPoint("TOPRIGHT", frame.barOverlay, "TOPLEFT", x, 0)
+        frame.endGlowBloom:SetPoint("BOTTOMRIGHT", frame.barOverlay, "BOTTOMLEFT", x, 0)
+        frame.endGlowCore:ClearAllPoints()
+        frame.endGlowCore:SetPoint("TOPRIGHT", frame.barOverlay, "TOPLEFT", x, 0)
+        frame.endGlowCore:SetPoint("BOTTOMRIGHT", frame.barOverlay, "BOTTOMLEFT", x, 0)
+        Put(frame.endGlowSpark, "CENTER", frame.barOverlay, "LEFT", x, 0)
+        frame.endGlowBloom:Show()
+        frame.endGlowCore:Show()
+        frame.endGlowSpark:Show()
+        return
+    end
+    HideEndGlow()
     if not M.Number(fraction) or fraction <= 0.006 or fraction >= 0.995 or (frame.fillWidth or 0) <= 4 then
         frame.spark:Hide()
         frame.sparkGlow:Hide()
@@ -1454,6 +1551,22 @@ local function NewFrame()
     frame.spark = Texture(barOverlay, "OVERLAY", 1, 1, 1, 0.94, 1)
     frame.spark:SetSize(2, 16)
     frame.spark:Hide()
+    frame.endGlowClip = CreateFrame("Frame", nil, barOverlay)
+    frame.endGlowClip:SetAllPoints(barOverlay)
+    frame.endGlowClip:EnableMouse(false)
+    M.Method(frame.endGlowClip, "SetClipsChildren", true)
+    frame.endGlowBloom = frame.endGlowClip:CreateTexture(nil, "OVERLAY", nil, 0)
+    frame.endGlowBloom:SetColorTexture(1, 1, 1, 1)
+    M.Method(frame.endGlowBloom, "SetBlendMode", "ADD")
+    frame.endGlowBloom:Hide()
+    frame.endGlowCore = frame.endGlowClip:CreateTexture(nil, "OVERLAY", nil, 1)
+    frame.endGlowCore:SetColorTexture(1, 1, 1, 1)
+    M.Method(frame.endGlowCore, "SetBlendMode", "ADD")
+    frame.endGlowCore:Hide()
+    frame.endGlowSpark = barOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
+    frame.endGlowSpark:SetTexture(BLIZZARD_SPARK_TEX)
+    M.Method(frame.endGlowSpark, "SetBlendMode", "ADD")
+    frame.endGlowSpark:Hide()
 
     frame.mainText = CreateFrame("Frame", nil, frame.main)
     frame.mainText:SetAllPoints()
@@ -1718,6 +1831,10 @@ function M.Layout()
     frame.barShade:SetHeight(math.max(2, math.floor(h * 0.28)))
     frame.spark:SetSize(2, h)
     frame.sparkGlow:SetSize(8, h)
+    local bloomW = math.min(math.max(12, math.floor((frame.fillWidth or 0) * 0.28)), math.max(22, math.floor(h * 1.8)))
+    frame.endGlowBloom:SetWidth(bloomW)
+    frame.endGlowCore:SetWidth(math.max(6, math.floor(h * 0.35)))
+    frame.endGlowSpark:SetSize(math.max(16, math.floor(h * 0.85)), math.floor(h * 1.95))
     for i = 1, 3 do
         Put(frame.trackTicks[i], "BOTTOM", frame.barOverlay, "BOTTOMLEFT", math.floor(frame.fillWidth * i / 4 + 0.5), 0)
     end
@@ -1932,6 +2049,7 @@ local function PaintCastColor(current)
         frame.bar:SetStatusBarColor(unpack(M.tint))
     end
     frame.nativeBar:SetStatusBarColor(unpack(M.tint))
+    PaintEndGlow(unpack(M.tint))
 end
 UI.OnTheme(function()
     if frame and M.db and M.db.globalColorCentered and baseTint then
@@ -1942,6 +2060,7 @@ end)
 function M.RefreshColors()
     if not frame then return end
     M.RefreshHUDTheme()
+    UpdateBarTexture()
     if frame.scanner:IsShown() then frame.scanner:RefreshColors() end
     if frame.backgroundBar ~= M.db.backgroundBar then
         frame.backgroundBar=M.db.backgroundBar
@@ -2128,6 +2247,7 @@ local function ApplyCast(current)
         local direction = current.kind == "channel" and (directions.RemainingTime or 1) or (directions.ElapsedTime or 0)
         if M.Present(duration) and M.Method(frame.nativeBar, "SetTimerDuration", duration, 0, direction) then
             frame.nativeBar:Show()
+            UpdateSpark(nil)
             if M.Method(frame.binding, "SetDuration", duration) and M.Method(frame.binding, "Enable") then
                 M.Method(frame.binding, "UpdateFontString")
             end
@@ -2228,10 +2348,12 @@ local function Finish(current, result, now)
     if complete then
         frame.bar:SetStatusBarColor(unpack(M.tint))
         frame.time:SetText("0.0")
+        UpdateSpark(current.kind ~= "channel" and M.db.blizzardGlow and 1 or nil)
     else
         frame.bar:SetStatusBarColor(.90, .22, .24)
         frame.name:SetText(result == "failed" and (FAILED or "Failed") or (INTERRUPTED or "Interrupted"))
         frame.time:SetText("—")
+        UpdateSpark(nil)
     end
     RefreshBudget(finishing, current, now)
     PositionMarker()
@@ -2401,6 +2523,9 @@ function M.ApplyOptions()
     elseif finishing then
         PaintTotal(finishing.cast)
         TickFinish(GetTime())
+        if finishing then
+            UpdateSpark(finishing.result == "complete" and finishing.cast.kind ~= "channel" and M.db.blizzardGlow and 1 or nil)
+        end
     elseif not Sync() then
         Idle()
     end

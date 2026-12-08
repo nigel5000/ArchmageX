@@ -2,6 +2,16 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.9] - 2026-12-08
+
+### Power Cast Bar (`0.1.68`)
+- **Blizzard Bar Texture Toggle:** Added an optional **Blizzard bar texture** toggle (default **OFF**) in `/pcb` Settings that applies Blizzard's default swirling cast bar fill texture (`ui-castingbar-filling-standard`), desaturated and tinted cleanly by your active Power Cast Bar color rules (Custom Color, Match specialization color, Match spell color, Match global color on centered spells, and fail/interrupt flash).
+- **Blizzard End Glow Toggle:** Added an independent **Blizzard end glow** toggle (default **OFF**) in `/pcb` Settings that adds a luminous additive trailing bloom and Blizzard `UI-CastingBar-Spark` flare along the leading edge of the cast bar across timed casts, preview, completed cast linger, and restricted combat timer bars. Both toggles sync across characters via Settings Sync.
+
+### Rogue Plate Points (`0.1.13`)
+- **Blizzard Bar Texture & End Glow on Energy Bar:** Added independent **Blizzard Bar Texture** (`/rpp energytexture`) and **Blizzard End Glow** (`/rpp energyglow`) toggles (both default **OFF**) in `/amx` → **Rogue Plate Points** → **Energy Bar Settings**.
+- **Color-Accurate & Rounded/Square Safe:** When **Energy Yellow** is selected, Blizzard's cast bar texture keeps its authentic golden-yellow look; when **Red** or **Gunmetal** is selected, it desaturates and tints cleanly. Both the texture and additive end glow work across **Rounded** (circle-masked stadium ends) and **Square** bar shapes, stay 100% secret-value safe in combat and instances, and sync via Settings Sync.
+
 ## [2.2.8] - 2026-12-08
 
 ### Rogue Plate Points (`0.1.12`)

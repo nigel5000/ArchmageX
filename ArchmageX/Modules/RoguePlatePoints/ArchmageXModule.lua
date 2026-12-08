@@ -45,7 +45,7 @@ local function PickColor(key)
 end
 local ICON="Interface\\AddOns\\ArchmageX\\Modules\\RoguePlatePoints\\Icon"
 local finisherOptions={
-    id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.1.12",icon=ICON,
+    id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.1.13",icon=ICON,
     description="Mark estimated damage on your target's health bar. Select up to two finishers. Clear all selections to switch the markers off.",
     options={
         Check("Eviscerate  ·  direct hit","eviscerate","eviscerate"),
@@ -62,13 +62,15 @@ local finisherOptions={
 }
 function M.OpenFinishers() ArchmageX:ShowModuleOptions(finisherOptions) end
 local energyOptions={
-    id="RoguePlatePoints.EnergyBar",title="Energy Bar",version="0.1.12",icon=ICON,
+    id="RoguePlatePoints.EnergyBar",title="Energy Bar",version="0.1.13",icon=ICON,
     description="Optional energy bar beneath your combo points. Enabling it offsets the combo points upward.",
     options={
         Check("Enable Energy Bar","energy","energy"),
         Choice("Bar Shape","energyshape",nil,{{"rounded","Rounded"},{"square","Square"}}),
         Choice("Bar Color","energycolor",nil,{{"yellow","Energy Yellow"},{"red","Red"},{"gunmetal","Gunmetal"}}),
         Check("Match Combo Points Width","energymatchwidth","energymatchwidth"),
+        Check("Blizzard Bar Texture","energytexture","energytexture"),
+        Check("Blizzard End Glow","energyglow","energyglow"),
         Number("Manual Bar Width","energywidth",nil,20,400,"UI units"),
         Number("Bar Height","energyheight",nil,2,30,"UI units"),
         Number("Gap to Combo Points","energygap",nil,0,60,"UI units"),
@@ -80,7 +82,7 @@ local energyOptions={
 }
 function M.OpenEnergyBar() ArchmageX:ShowModuleOptions(energyOptions) end
 local spec={
-    title="Rogue Plate Points",version="0.1.12",alias="rpp",icon=ICON,
+    title="Rogue Plate Points",version="0.1.13",alias="rpp",icon=ICON,
     description="Combo points above your target's nameplate. Appearance changes apply immediately.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={

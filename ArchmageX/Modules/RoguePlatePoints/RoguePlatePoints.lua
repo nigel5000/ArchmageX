@@ -1,8 +1,11 @@
--- Rogue Plate Points 0.1.12, intended for WoW: Forever beta 1.60.1.
+-- Rogue Plate Points 0.1.13, intended for WoW: Forever beta 1.60.1.
 -- Standalone Lua. No libraries, secure-frame edits, or combat-log parsing.
 local ADDON_NAME, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("RoguePlatePoints") or _AMX
 local POINTS = 5
 local ENERGY = Enum and Enum.PowerType and Enum.PowerType.Energy or 3
+local BLIZZARD_BAR_ATLAS = "ui-castingbar-filling-standard"
+local BLIZZARD_BAR_FALLBACK = "Interface\\TargetingFrame\\UI-StatusBar"
+local BLIZZARD_SPARK_TEX = "Interface\\CastingBar\\UI-CastingBar-Spark"
 local defaults = {
     enabled = true, size = 16, gap = 4, x = 0, y = 24,
     shape = "circle", color = "red", border = 2, background = "gray",
@@ -12,6 +15,7 @@ local defaults = {
     energy = false, energyshape = "rounded", energycolor = "yellow",
     energymatchwidth = true, energywidth = 96, energyheight = 10,
     energygap = 4, energyy = 0,
+    energytexture = false, energyglow = false,
 }
 local textures = {
     circle = "Interface\\AddOns\\ArchmageX\\Modules\\RoguePlatePoints\\Circle.tga",
@@ -209,9 +213,48 @@ local function LayoutPillParts(container, left, mid, right, width, height)
     end
 end
 
+local function ApplyBlizzardAtlas(tex)
+    if not tex then return end
+    local atlasOK = false
+    if type(tex.SetAtlas) == "function" then
+        local hasAtlas = not (C_Texture and type(C_Texture.GetAtlasInfo) == "function")
+            or Read(C_Texture.GetAtlasInfo, BLIZZARD_BAR_ATLAS) ~= nil
+        if hasAtlas then
+            atlasOK = pcall(tex.SetAtlas, tex, BLIZZARD_BAR_ATLAS, false)
+        end
+    end
+    if not atlasOK then
+        tex:SetTexture(BLIZZARD_BAR_FALLBACK)
+    end
+end
+
+local function ApplyGlowGradient(bloom, core, r, g, b)
+    local hr, hg, hb = 0.62 + 0.38 * r, 0.62 + 0.38 * g, 0.62 + 0.38 * b
+    if type(CreateColor) == "function" and type(bloom.SetGradient) == "function" then
+        bloom:SetColorTexture(1, 1, 1, 1)
+        bloom:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(hr, hg, hb, 0.72))
+        core:SetColorTexture(1, 1, 1, 1)
+        core:SetGradient("HORIZONTAL", CreateColor(hr, hg, hb, 0), CreateColor(1, 1, 1, 0.85))
+    else
+        bloom:SetColorTexture(hr, hg, hb, 0.45)
+        core:SetColorTexture(1, 1, 1, 0.65)
+    end
+end
+
+local function EnergyFillTint()
+    local epal = energyColors[db.energycolor]
+    if db.energytexture and db.energycolor == "yellow" then
+        return false, 1, 1, 1, epal
+    elseif db.energytexture then
+        return true, epal.fill[1], epal.fill[2], epal.fill[3], epal
+    end
+    return false, epal.fill[1], epal.fill[2], epal.fill[3], epal
+end
+
 local function Style(row)
     if row.styleShape == db.shape and row.styleColor == db.color and row.styleBackground == db.background
-        and row.styleEnergyShape == db.energyshape and row.styleEnergyColor == db.energycolor then
+        and row.styleEnergyShape == db.energyshape and row.styleEnergyColor == db.energycolor
+        and row.styleEnergyTexture == db.energytexture and row.styleEnergyGlow == db.energyglow then
         return
     end
     local texture = textures[db.shape]
@@ -229,18 +272,61 @@ local function Style(row)
         bar:SetStatusBarColor(palette.fill[1], palette.fill[2], palette.fill[3], 1)
     end
     local e = row.energy
-    local epal = energyColors[db.energycolor]
+    local desat, fr, fg, fb, epal = EnergyFillTint()
     local eEmpty = db.background == "gray" and grayFill or epal.empty
     StylePillParts(e.borderLeft, e.borderMid, e.borderRight, 0.02, 0.02, 0.025, 0.98)
     StylePillParts(e.emptyLeft, e.emptyMid, e.emptyRight, eEmpty[1], eEmpty[2], eEmpty[3], eEmpty[4])
     StylePillParts(e.fillLeft, e.fillMid, e.fillRight, epal.fill[1], epal.fill[2], epal.fill[3], 1)
-    if db.energyshape == "rounded" then
-        e.bar:SetStatusBarColor(1, 1, 1, 0)
+    if db.energyshape == "square" then
+        if db.energytexture then
+            local barTex = e.bar:GetStatusBarTexture()
+            if not barTex then e.bar:SetStatusBarTexture(textures.square); barTex = e.bar:GetStatusBarTexture() end
+            ApplyBlizzardAtlas(barTex)
+            if barTex and type(barTex.SetDesaturated) == "function" then barTex:SetDesaturated(desat) end
+        else
+            e.bar:SetStatusBarTexture(textures.square)
+            local barTex = e.bar:GetStatusBarTexture()
+            if barTex and type(barTex.SetDesaturated) == "function" then barTex:SetDesaturated(false) end
+        end
+        e.bar:SetStatusBarColor(fr, fg, fb, 1)
     else
-        e.bar:SetStatusBarColor(epal.fill[1], epal.fill[2], epal.fill[3], 1)
+        e.bar:SetStatusBarTexture(textures.square)
+        local barTex = e.bar:GetStatusBarTexture()
+        if barTex and type(barTex.SetDesaturated) == "function" then barTex:SetDesaturated(false) end
+        e.bar:SetStatusBarColor(1, 1, 1, 0)
+        for _, tex in ipairs({ e.texLeft, e.texMid, e.texRight }) do
+            ApplyBlizzardAtlas(tex)
+            if type(tex.SetDesaturated) == "function" then tex:SetDesaturated(desat) end
+            tex:SetVertexColor(fr, fg, fb, 1)
+        end
     end
+    local gr, gg, gb = epal.fill[1], epal.fill[2], epal.fill[3]
+    ApplyGlowGradient(e.bloomLeft, e.coreLeft, gr, gg, gb)
+    ApplyGlowGradient(e.bloomMid, e.coreMid, gr, gg, gb)
+    ApplyGlowGradient(e.bloomRight, e.coreRight, gr, gg, gb)
+    ApplyGlowGradient(e.squareBloom, e.squareCore, gr, gg, gb)
+    e.endSpark:SetVertexColor(0.75 + 0.25 * gr, 0.75 + 0.25 * gg, 0.75 + 0.25 * gb, 0.95)
     row.styleShape, row.styleColor, row.styleBackground = db.shape, db.color, db.background
     row.styleEnergyShape, row.styleEnergyColor = db.energyshape, db.energycolor
+    row.styleEnergyTexture, row.styleEnergyGlow = db.energytexture, db.energyglow
+end
+
+local function AnchorBloomPair(bloom, core, statusTex, bloomW, coreW, shown)
+    bloom:ClearAllPoints()
+    bloom:SetPoint("TOPRIGHT", statusTex, "TOPRIGHT")
+    bloom:SetPoint("BOTTOMRIGHT", statusTex, "BOTTOMRIGHT")
+    bloom:SetWidth(bloomW)
+    core:ClearAllPoints()
+    core:SetPoint("TOPRIGHT", statusTex, "TOPRIGHT")
+    core:SetPoint("BOTTOMRIGHT", statusTex, "BOTTOMRIGHT")
+    core:SetWidth(coreW)
+    if shown then
+        bloom:Show()
+        core:Show()
+    else
+        bloom:Hide()
+        core:Hide()
+    end
 end
 
 local function Layout(row)
@@ -265,6 +351,19 @@ local function Layout(row)
         e.inner:ClearAllPoints()
         e.inner:SetPoint("TOPLEFT", e, "TOPLEFT", eInset, -eInset)
         e.inner:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", -eInset, eInset)
+        local statusTex = e.bar:GetStatusBarTexture()
+        e.clip:ClearAllPoints()
+        e.clip:SetAllPoints(statusTex)
+        e.squareGlowClip:ClearAllPoints()
+        e.squareGlowClip:SetAllPoints(statusTex)
+        local bloomW = math.min(innerW * 0.38, math.max(14, innerH * 2.2))
+        local coreW = math.max(4, innerH * 0.45)
+        e.sparkGate:ClearAllPoints()
+        e.sparkGate:SetPoint("TOPLEFT", e.inner, "TOPLEFT", -32, barH)
+        e.sparkGate:SetPoint("BOTTOMRIGHT", e.inner, "BOTTOMRIGHT", 32, -barH)
+        e.endSpark:ClearAllPoints()
+        e.endSpark:SetPoint("CENTER", statusTex, "RIGHT", 0, 0)
+        e.endSpark:SetSize(math.max(10, barH * 1.15), barH * 1.9)
         if db.energyshape == "square" then
             e.borderLeft:Hide()
             e.borderRight:Hide()
@@ -277,11 +376,66 @@ local function Layout(row)
             e.emptyMid:SetAllPoints(e.inner)
             e.emptyMid:Show()
             e.clip:Hide()
+            e.texLeftClip:Hide()
+            e.texMidClip:Hide()
+            e.texRightClip:Hide()
+            AnchorBloomPair(e.squareBloom, e.squareCore, statusTex, bloomW, coreW, db.energyglow)
+            if db.energyglow then e.squareGlowClip:Show() else e.squareGlowClip:Hide() end
         else
+            e.squareGlowClip:Hide()
             LayoutPillParts(e, e.borderLeft, e.borderMid, e.borderRight, barW, barH)
             LayoutPillParts(e.inner, e.emptyLeft, e.emptyMid, e.emptyRight, innerW, innerH)
-            LayoutPillParts(e.fillWrap, e.fillLeft, e.fillMid, e.fillRight, innerW, innerH)
+            if db.energytexture then
+                e.fillLeft:Hide(); e.fillMid:Hide(); e.fillRight:Hide()
+            else
+                LayoutPillParts(e.fillWrap, e.fillLeft, e.fillMid, e.fillRight, innerW, innerH)
+            end
+            local innerR = math.min(innerH / 2, innerW / 2)
+            local useZones = db.energytexture or db.energyglow
+            if useZones then
+                e.texLeftClip:ClearAllPoints()
+                e.texLeftClip:SetPoint("TOPLEFT", e.fillWrap, "TOPLEFT")
+                e.texLeftClip:SetPoint("BOTTOMLEFT", e.fillWrap, "BOTTOMLEFT")
+                e.texLeftClip:SetWidth(innerR)
+                e.texLeftClip:Show()
+                e.texRightClip:ClearAllPoints()
+                e.texRightClip:SetPoint("TOPRIGHT", e.fillWrap, "TOPRIGHT")
+                e.texRightClip:SetPoint("BOTTOMRIGHT", e.fillWrap, "BOTTOMRIGHT")
+                e.texRightClip:SetWidth(innerR)
+                e.texRightClip:Show()
+                if innerW > 2 * innerR then
+                    e.texMidClip:ClearAllPoints()
+                    e.texMidClip:SetPoint("TOPLEFT", e.texLeftClip, "TOPRIGHT")
+                    e.texMidClip:SetPoint("BOTTOMRIGHT", e.texRightClip, "BOTTOMLEFT")
+                    e.texMidClip:Show()
+                else
+                    e.texMidClip:Hide()
+                end
+                if e.maskLeft then
+                    e.maskLeft:ClearAllPoints()
+                    e.maskLeft:SetPoint("LEFT", e.inner, "LEFT")
+                    e.maskLeft:SetSize(innerH, innerH)
+                end
+                if e.maskRight then
+                    e.maskRight:ClearAllPoints()
+                    e.maskRight:SetPoint("RIGHT", e.inner, "RIGHT")
+                    e.maskRight:SetSize(innerH, innerH)
+                end
+                if db.energytexture then
+                    e.texLeft:Show(); e.texMid:Show(); e.texRight:Show()
+                else
+                    e.texLeft:Hide(); e.texMid:Hide(); e.texRight:Hide()
+                end
+                AnchorBloomPair(e.bloomLeft, e.coreLeft, statusTex, bloomW, coreW, db.energyglow)
+                AnchorBloomPair(e.bloomMid, e.coreMid, statusTex, bloomW, coreW, db.energyglow)
+                AnchorBloomPair(e.bloomRight, e.coreRight, statusTex, bloomW, coreW, db.energyglow)
+            else
+                e.texLeftClip:Hide()
+                e.texMidClip:Hide()
+                e.texRightClip:Hide()
+            end
         end
+        if not db.energyglow then e.sparkClip:Hide() end
         e:Show()
     else
         row:SetPoint("BOTTOM", anchor, "TOP", db.x, db.y)
@@ -358,6 +512,53 @@ local function CreateRow(plate)
     e.fillLeft = e.fillWrap:CreateTexture(nil, "ARTWORK")
     e.fillMid = e.fillWrap:CreateTexture(nil, "ARTWORK")
     e.fillRight = e.fillWrap:CreateTexture(nil, "ARTWORK")
+    local function NewFillZone(withMask)
+        local zone = CreateFrame("Frame", nil, e.fillWrap)
+        zone:EnableMouse(false)
+        if type(zone.SetClipsChildren) == "function" then zone:SetClipsChildren(true) end
+        zone:Hide()
+        local tex = zone:CreateTexture(nil, "ARTWORK")
+        tex:SetAllPoints(e.inner)
+        local bloom = zone:CreateTexture(nil, "OVERLAY", nil, 0)
+        if type(bloom.SetBlendMode) == "function" then bloom:SetBlendMode("ADD") end
+        local core = zone:CreateTexture(nil, "OVERLAY", nil, 1)
+        if type(core.SetBlendMode) == "function" then core:SetBlendMode("ADD") end
+        local mask
+        if withMask and type(zone.CreateMaskTexture) == "function" and type(tex.AddMaskTexture) == "function" then
+            mask = zone:CreateMaskTexture()
+            mask:SetTexture(textures.circle, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            tex:AddMaskTexture(mask)
+            bloom:AddMaskTexture(mask)
+            core:AddMaskTexture(mask)
+        end
+        return zone, tex, bloom, core, mask
+    end
+    e.texLeftClip, e.texLeft, e.bloomLeft, e.coreLeft, e.maskLeft = NewFillZone(true)
+    e.texMidClip, e.texMid, e.bloomMid, e.coreMid = NewFillZone(false)
+    e.texRightClip, e.texRight, e.bloomRight, e.coreRight, e.maskRight = NewFillZone(true)
+    e.squareGlowClip = CreateFrame("Frame", nil, e.bar)
+    e.squareGlowClip:EnableMouse(false)
+    e.squareGlowClip:SetAllPoints(e.bar:GetStatusBarTexture())
+    if type(e.squareGlowClip.SetClipsChildren) == "function" then e.squareGlowClip:SetClipsChildren(true) end
+    e.squareGlowClip:Hide()
+    e.squareBloom = e.squareGlowClip:CreateTexture(nil, "OVERLAY", nil, 0)
+    if type(e.squareBloom.SetBlendMode) == "function" then e.squareBloom:SetBlendMode("ADD") end
+    e.squareCore = e.squareGlowClip:CreateTexture(nil, "OVERLAY", nil, 1)
+    if type(e.squareCore.SetBlendMode) == "function" then e.squareCore:SetBlendMode("ADD") end
+    e.sparkGate = CreateFrame("StatusBar", nil, e.inner)
+    e.sparkGate:EnableMouse(false)
+    e.sparkGate:SetStatusBarTexture(textures.square)
+    e.sparkGate:SetStatusBarColor(1, 1, 1, 0)
+    e.sparkGate:SetMinMaxValues(0, 1)
+    e.sparkGate:SetValue(0)
+    e.sparkClip = CreateFrame("Frame", nil, e.sparkGate)
+    e.sparkClip:EnableMouse(false)
+    e.sparkClip:SetAllPoints(e.sparkGate:GetStatusBarTexture())
+    if type(e.sparkClip.SetClipsChildren) == "function" then e.sparkClip:SetClipsChildren(true) end
+    e.sparkClip:Hide()
+    e.endSpark = e.sparkClip:CreateTexture(nil, "OVERLAY", nil, 2)
+    e.endSpark:SetTexture(BLIZZARD_SPARK_TEX)
+    if type(e.endSpark.SetBlendMode) == "function" then e.endSpark:SetBlendMode("ADD") end
     row.energy = e
 
     rows[plate] = row
@@ -638,20 +839,24 @@ local function UpdateEnergy()
         or (Public(energy) and type(energy) ~= "number") then
         e.bar:SetMinMaxValues(0, 100)
         e.bar:SetValue(0)
+        e.sparkGate:SetValue(0)
         if db.energyshape == "rounded" then e.clip:Hide() end
+        e.sparkClip:Hide()
+        e.squareGlowClip:Hide()
         return
     end
     -- IMPORTANT: energy and maxEnergy may be secret values in instances/combat.
     -- Pass them directly to the native StatusBar without comparisons or arithmetic.
     e.bar:SetMinMaxValues(0, maxEnergy)
     e.bar:SetValue(energy)
+    e.sparkGate:SetValue(energy)
+    local isZero = Public(energy) and energy <= 0
     if db.energyshape == "rounded" then
-        if Public(energy) and energy <= 0 then
-            e.clip:Hide()
-        else
-            e.clip:Show()
-        end
+        if isZero then e.clip:Hide() else e.clip:Show() end
+    else
+        if db.energyglow and not isZero then e.squareGlowClip:Show() else e.squareGlowClip:Hide() end
     end
+    if db.energyglow and not isZero then e.sparkClip:Show() else e.sparkClip:Hide() end
 end
 
 -- Most profile edits propagate through the anchors themselves. Plater can also
@@ -724,7 +929,7 @@ local function Debug()
     local plater = Accessible(plate) and plate.unitFrame or nil
     local onScreen = Accessible(plater) and Public(plater.PlaterOnScreen) and plater.PlaterOnScreen or nil
     local hbShown = Accessible(plater) and Accessible(plater.healthBar) and Read(plater.healthBar.IsShown, plater.healthBar) or nil
-    Say("v0.1.12; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.1.13; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Rogue=" .. tostring(isRogue) .. "; enabled=" .. tostring(db.enabled) ..
         "; enemy nameplates=" .. tostring(Read(C_CVar and C_CVar.GetCVar, "nameplateShowEnemies")) ..
         "; target plate=" .. tostring(plate ~= nil) .. "; Plater=" .. tostring(Plater ~= nil) .. ".")
@@ -743,7 +948,8 @@ local function Debug()
     Say("energy=" .. tostring(db.energy) .. "; energyshape=" .. db.energyshape ..
         "; energycolor=" .. db.energycolor .. "; energymatchwidth=" .. tostring(db.energymatchwidth) ..
         "; energywidth=" .. db.energywidth .. "; energyheight=" .. db.energyheight ..
-        "; energygap=" .. db.energygap .. "; energyy=" .. db.energyy .. ".")
+        "; energygap=" .. db.energygap .. "; energyy=" .. db.energyy ..
+        "; energytexture=" .. tostring(db.energytexture) .. "; energyglow=" .. tostring(db.energyglow) .. ".")
     -- Deliberately do not print combo-point or energy values: they may be secret.
 end
 
@@ -751,6 +957,7 @@ local function Help()
     Say("/rpp estimate [midpoint|maximum|minimum] (currently " .. db.estimate .. ")")
     Say("/rpp finishers | eviscerate, rupture, betweeneyes or amounts on/off | lineborder 0-8 | waitingcolor RRGGBB | readycolor RRGGBB")
     Say("/rpp energybar | energy [on|off] | energyshape [rounded|square] | energycolor [yellow|red|gunmetal]")
+    Say("/rpp energytexture [on|off] | energyglow [on|off]")
     Say("/rpp energymatchwidth [on|off] | energywidth 20-400 | energyheight 2-30 | energygap 0-60 | energyy -150..300")
     Say("/rpp shape [circle|square] | /rpp color [red|gold]")
     Say("/rpp border 2 (0-8 UI units) | /rpp background [gray|tinted]")
@@ -774,7 +981,7 @@ SlashCmdList.ROGUEPLATEPOINTS = function(message)
         if M.OpenFinishers and ArchmageX then M.OpenFinishers() else Help() end
     elseif command == "energybar" then
         if M.OpenEnergyBar and ArchmageX then M.OpenEnergyBar() else Help() end
-    elseif command == "energy" or command == "energymatchwidth" then
+    elseif command == "energy" or command == "energymatchwidth" or command == "energytexture" or command == "energyglow" then
         local mode = argument:lower()
         if mode == "" or mode == "toggle" then
             db[command] = not db[command]

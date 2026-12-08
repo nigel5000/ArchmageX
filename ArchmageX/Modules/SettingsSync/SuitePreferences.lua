@@ -15,11 +15,11 @@ local schema={
     {"MouseTooltip","enabled x y edge margin instant timing detach linger fade combat combatx combaty park"},
     {"OwnedItems","enabled showMinimapButton minimapAngle browser.x browser.y browser.characterSort browser.filters"},
     {"PersonalCombatStats",[[visible locked scrollingMode feedStandardOrder feedConsolidate feedAlwaysConsolidate feedMergeWindow showSchoolLabels showDesyncColor autoResetOnDesync expandedTimeToLevel expandedDistance distanceDecimals tracking24Hour showMinimapButton minimapAngle distanceUnits alpha scale width liveMaxHeight point relativePoint x y rows feedHidden order categoryOrder expandedGold majorCooldownSpells]]},
-    {"PowerCastBar",[[enabled color progressColor backgroundBar specColor globalColorCentered spellColor latency width height budgetWidth budgetHeight edgePadding budgetMatchWidth budgetBlocks budgetProgress dividerWidth locked capReagents fractional percent hideFree powerColor blizzardBorder silverBorder linger fade x y schoolColors scannerHead scannerGlow scannerTail scannerSeconds scannerTrailPercent scannerGlowPercent]]},
+    {"PowerCastBar",[[enabled color progressColor backgroundBar specColor globalColorCentered spellColor latency width height budgetWidth budgetHeight edgePadding budgetMatchWidth budgetBlocks budgetProgress dividerWidth locked capReagents fractional percent hideFree powerColor blizzardBorder silverBorder blizzardTexture blizzardGlow linger fade x y schoolColors scannerHead scannerGlow scannerTail scannerSeconds scannerTrailPercent scannerGlowPercent]]},
     {"PowerCastCount","enabled size x y color fractional format hideFree reagents"},
     {"ProfessionTooltipInfo","enabled showCurrentSkill showNodes showCorpses showItems showLockpicking"},
     {"QuestFlow","enabled skipLowLevel interactionDelay minimapAngle showMinimapButton"},
-    {"RoguePlatePoints","enabled size gap x y shape color border background energy energyshape energycolor energymatchwidth energywidth energyheight energygap energyy"},
+    {"RoguePlatePoints","enabled size gap x y shape color border background energy energyshape energycolor energymatchwidth energywidth energyheight energygap energyy energytexture energyglow"},
     {"ShieldBar","enabled x y"},
     {"TargetCombatStats","enabled locked predictionFallback showHistory showSubtext rowOrder opacity visible position"},
 }
