@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.6"
+R.version = "0.1.7"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -76,10 +76,6 @@ local DEFAULTS = {
     autopassRare = false,
     autopassEpic = false,
     autopassLegendary = false,
-    autopassCloth = false,
-    autopassLeather = false,
-    autopassMail = false,
-    autopassPlate = false,
     autopassCrafting = false,
     autopassJunk = false,
     autopassFood = false,
@@ -181,37 +177,136 @@ function R.IsDisenchantShown()
     return R.HasEnchanting()
 end
 
-local AUTOPASS_ARMOR_KEYS = {
-    autopassCloth = true,
-    autopassLeather = true,
-    autopassMail = true,
-    autopassPlate = true,
+R.AUTOPASS_RARITIES = {
+    { q = 1, label = "Common" },
+    { q = 2, label = "Uncommon" },
+    { q = 3, label = "Rare" },
+    { q = 4, label = "Epic" },
+    { q = 5, label = "Legendary" },
 }
-local ARMOR_SUBCLASS_RULE = {
-    [1] = { key = "autopassCloth", label = "Cloth", sub = "cloth" },
-    [2] = { key = "autopassLeather", label = "Leather", sub = "leather" },
-    [3] = { key = "autopassMail", label = "Mail", sub = "mail" },
-    [4] = { key = "autopassPlate", label = "Plate", sub = "plate" },
+R.AUTOPASS_ARMOR_TYPES = {
+    { key = "cloth",   label = "Cloth",   tag = "Cloth",   subClassID = 1, sub = "cloth" },
+    { key = "leather", label = "Leather", tag = "Leather", subClassID = 2, sub = "leather" },
+    { key = "mail",    label = "Mail",    tag = "Mail",    subClassID = 3, sub = "mail" },
+    { key = "plate",   label = "Plate",   tag = "Plate",   subClassID = 4, sub = "plate" },
+    { key = "shield",  label = "Shields", tag = "Shield",  subClassID = 6, sub = "shields" },
+}
+R.AUTOPASS_WEAPON_TYPES = {
+    { key = "axe1h",    label = "1H Axes",      tag = "1H Axe",    subClassID = 0,  sub = "one-handed axes" },
+    { key = "axe2h",    label = "2H Axes",      tag = "2H Axe",    subClassID = 1,  sub = "two-handed axes" },
+    { key = "mace1h",   label = "1H Maces",     tag = "1H Mace",   subClassID = 4,  sub = "one-handed maces" },
+    { key = "mace2h",   label = "2H Maces",     tag = "2H Mace",   subClassID = 5,  sub = "two-handed maces" },
+    { key = "sword1h",  label = "1H Swords",    tag = "1H Sword",  subClassID = 7,  sub = "one-handed swords" },
+    { key = "sword2h",  label = "2H Swords",    tag = "2H Sword",  subClassID = 8,  sub = "two-handed swords" },
+    { key = "dagger",   label = "Daggers",      tag = "Dagger",    subClassID = 15, sub = "daggers" },
+    { key = "fist",     label = "Fist Weapons", tag = "Fist",      subClassID = 13, sub = "fist weapons" },
+    { key = "polearm",  label = "Polearms",     tag = "Polearm",   subClassID = 6,  sub = "polearms" },
+    { key = "staff",    label = "Staves",       tag = "Staff",     subClassID = 10, sub = "staves" },
+    { key = "bow",      label = "Bows",         tag = "Bow",       subClassID = 2,  sub = "bows" },
+    { key = "crossbow", label = "Crossbows",    tag = "Crossbow",  subClassID = 18, sub = "crossbows" },
+    { key = "gun",      label = "Guns",         tag = "Gun",       subClassID = 3,  sub = "guns" },
+    { key = "wand",     label = "Wands",        tag = "Wand",      subClassID = 19, sub = "wands" },
+    { key = "thrown",   label = "Thrown",       tag = "Thrown",    subClassID = 16, sub = "thrown" },
 }
 
-function R.IsArmorAutopassKey(key)
-    return AUTOPASS_ARMOR_KEYS[key] == true
+local ARMOR_BY_SUBID, ARMOR_BY_SUB = {}, {}
+for _, spec in ipairs(R.AUTOPASS_ARMOR_TYPES) do
+    ARMOR_BY_SUBID[spec.subClassID] = spec
+    ARMOR_BY_SUB[spec.sub] = spec
+end
+ARMOR_BY_SUB["shield"] = ARMOR_BY_SUB["shields"]
+
+local WEAPON_BY_SUBID, WEAPON_BY_SUB = {}, {}
+for _, spec in ipairs(R.AUTOPASS_WEAPON_TYPES) do
+    WEAPON_BY_SUBID[spec.subClassID] = spec
+    WEAPON_BY_SUB[spec.sub] = spec
 end
 
-function R.GetArmorAutopass(key)
-    if not AUTOPASS_ARMOR_KEYS[key] or not R.db or not Table(R.db.autopassArmorByChar) then
-        return false
+local LEGACY_ARMOR_MAP = {
+    autopassCloth = "cloth",
+    autopassLeather = "leather",
+    autopassMail = "mail",
+    autopassPlate = "plate",
+}
+
+local function GearMatrixRoot(kind, create)
+    if not R.db then return nil end
+    local field = (kind == "weapon") and "autopassWeaponMatrixByChar" or "autopassArmorMatrixByChar"
+    if not Table(R.db[field]) then
+        if not create then return nil end
+        R.db[field] = {}
     end
-    local perChar = R.db.autopassArmorByChar[CharKey()]
-    return Table(perChar) and perChar[key] == true or false
+    local ck = CharKey()
+    if not Table(R.db[field][ck]) then
+        if not create then return nil end
+        R.db[field][ck] = {}
+    end
+    return R.db[field][ck]
 end
 
-local function SyncArmorAutopass()
-    if not R.db then return end
-    if not Table(R.db.autopassArmorByChar) then R.db.autopassArmorByChar = {} end
-    for k in pairs(AUTOPASS_ARMOR_KEYS) do
-        R.db[k] = R.GetArmorAutopass(k)
+local function MigrateLegacyArmorAutopass()
+    if not R.db or not Table(R.db.autopassArmorByChar) then return end
+    local ck = CharKey()
+    local legacy = R.db.autopassArmorByChar[ck]
+    if not Table(legacy) then return end
+    local root = nil
+    for oldKey, newKey in pairs(LEGACY_ARMOR_MAP) do
+        if legacy[oldKey] == true then
+            root = root or GearMatrixRoot("armor", true)
+            if root and not Table(root[newKey]) then
+                root[newKey] = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true }
+            end
+            legacy[oldKey] = nil
+        end
     end
+end
+
+function R.GetGearAutopass(kind, typeKey, quality)
+    if not Text(typeKey) or not Number(quality) then return false end
+    local root = GearMatrixRoot(kind, false)
+    local row = root and root[typeKey]
+    return Table(row) and row[quality] == true or false
+end
+
+function R.HasAnyGearAutopass(kind, typeKey)
+    if not Text(typeKey) then return false end
+    local root = GearMatrixRoot(kind, false)
+    local row = root and root[typeKey]
+    if not Table(row) then return false end
+    for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+        if row[rSpec.q] == true then return true end
+    end
+    return false
+end
+
+function R.SetGearAutopass(kind, typeKey, quality, value)
+    if not R.db or not Text(typeKey) or not Number(quality) then return end
+    local root = GearMatrixRoot(kind, true)
+    if not root then return end
+    if not Table(root[typeKey]) then root[typeKey] = {} end
+    root[typeKey][quality] = (value == true)
+    if R.RefreshAutopass then R.RefreshAutopass() end
+    if R.RefreshSettings then R.RefreshSettings() end
+end
+
+function R.ToggleGearAutopassRow(kind, typeKey)
+    if not R.db or not Text(typeKey) then return end
+    local allOn = true
+    for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+        if not R.GetGearAutopass(kind, typeKey, rSpec.q) then
+            allOn = false
+            break
+        end
+    end
+    local root = GearMatrixRoot(kind, true)
+    if not root then return end
+    if not Table(root[typeKey]) then root[typeKey] = {} end
+    local target = not allOn
+    for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+        root[typeKey][rSpec.q] = target
+    end
+    if R.RefreshAutopass then R.RefreshAutopass() end
+    if R.RefreshSettings then R.RefreshSettings() end
 end
 
 local function ClampScale(v)
@@ -238,11 +333,12 @@ function R.LoadSettings()
     db.autoCloseDelay = max(1, min(30, floor((db.autoCloseDelay or 5) + 0.5)))
     db.autopassLevelGap = max(1, min(60, floor((db.autopassLevelGap or 12) + 0.5)))
     if not Table(db.showDisenchantByChar) then db.showDisenchantByChar = {} end
-    if not Table(db.autopassArmorByChar) then db.autopassArmorByChar = {} end
+    if not Table(db.autopassArmorMatrixByChar) then db.autopassArmorMatrixByChar = {} end
+    if not Table(db.autopassWeaponMatrixByChar) then db.autopassWeaponMatrixByChar = {} end
     if not Table(db.history) then db.history = {} end
     R.db = db
     db.showDisenchant = R.IsDisenchantShown()
-    SyncArmorAutopass()
+    MigrateLegacyArmorAutopass()
     return db
 end
 
@@ -638,7 +734,6 @@ end
 local AUTOPASS_BOOL_KEYS = {
     "autopassPoor", "autopassCommon", "autopassUncommon",
     "autopassRare", "autopassEpic", "autopassLegendary",
-    "autopassCloth", "autopassLeather", "autopassMail", "autopassPlate",
     "autopassCrafting", "autopassJunk", "autopassFood",
     "autopassWater", "autopassLowLevel",
 }
@@ -662,8 +757,13 @@ function R.CountActiveAutopassRules()
     if not R.db then return 0 end
     local n = 0
     for _, k in ipairs(AUTOPASS_BOOL_KEYS) do
-        local on = AUTOPASS_ARMOR_KEYS[k] and R.GetArmorAutopass(k) or (R.db[k] == true)
-        if on then n = n + 1 end
+        if R.db[k] == true then n = n + 1 end
+    end
+    for _, spec in ipairs(R.AUTOPASS_ARMOR_TYPES) do
+        if R.HasAnyGearAutopass("armor", spec.key) then n = n + 1 end
+    end
+    for _, spec in ipairs(R.AUTOPASS_WEAPON_TYPES) do
+        if R.HasAnyGearAutopass("weapon", spec.key) then n = n + 1 end
     end
     return n
 end
@@ -671,10 +771,9 @@ end
 function R.ResetAutopassRules()
     if not R.db then return end
     for _, k in ipairs(AUTOPASS_BOOL_KEYS) do R.db[k] = false end
-    if Table(R.db.autopassArmorByChar) and Table(R.db.autopassArmorByChar[CharKey()]) then
-        local perChar = R.db.autopassArmorByChar[CharKey()]
-        for k in pairs(AUTOPASS_ARMOR_KEYS) do perChar[k] = false end
-    end
+    local ck = CharKey()
+    if Table(R.db.autopassArmorMatrixByChar) then R.db.autopassArmorMatrixByChar[ck] = {} end
+    if Table(R.db.autopassWeaponMatrixByChar) then R.db.autopassWeaponMatrixByChar[ck] = {} end
     R.db.autopassLevelGap = 12
     if R.RefreshAutopass then R.RefreshAutopass() end
     if R.RefreshSettings then R.RefreshSettings() end
@@ -732,17 +831,48 @@ local function InspectItemMeta(entry)
     return itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID
 end
 
+function R.ClassifyGear(entry)
+    if not entry then return nil, nil, nil end
+    local _, _, itemType, itemSubType, equipLoc, classID, subClassID = InspectItemMeta(entry)
+    local typeLower = Text(itemType) and itemType:lower() or ""
+    local subLower = Text(itemSubType) and itemSubType:lower() or ""
+    if (classID == 4) or (classID == nil and typeLower == "armor") then
+        if equipLoc == "INVTYPE_CLOAK" then
+            return "cloak", nil, "Cloak"
+        end
+        local spec = Number(subClassID) and ARMOR_BY_SUBID[subClassID] or nil
+        if not spec and subClassID == nil and subLower ~= "" then
+            spec = ARMOR_BY_SUB[subLower]
+        end
+        if spec then
+            return "armor", spec, spec.tag
+        end
+        return nil, nil, nil
+    elseif (classID == 2) or (classID == nil and typeLower == "weapon") then
+        local spec = Number(subClassID) and WEAPON_BY_SUBID[subClassID] or nil
+        if not spec and subClassID == nil and subLower ~= "" then
+            spec = WEAPON_BY_SUB[subLower]
+        end
+        if spec then
+            return "weapon", spec, spec.tag
+        end
+        return nil, nil, nil
+    end
+    if entry.isTest and Text(entry.testTypeTag) then
+        return nil, nil, entry.testTypeTag
+    end
+    return nil, nil, nil
+end
+
+function R.GetItemTypeTag(entry)
+    local _, _, tag = R.ClassifyGear(entry)
+    return tag
+end
+
 function R.GetAutopassReason(entry)
     if not entry or not R.db then return nil end
     local db = R.db
-    local anyOn = false
-    for _, k in ipairs(AUTOPASS_BOOL_KEYS) do
-        if (AUTOPASS_ARMOR_KEYS[k] and R.GetArmorAutopass(k)) or (not AUTOPASS_ARMOR_KEYS[k] and db[k] == true) then
-            anyOn = true
-            break
-        end
-    end
-    if not anyOn then return nil end
+    if R.CountActiveAutopassRules() == 0 then return nil end
 
     local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID = InspectItemMeta(entry)
     local typeLower = Text(itemType) and itemType:lower() or ""
@@ -765,22 +895,12 @@ function R.GetAutopassReason(entry)
         end
     end
 
-    -- 2. Armor Type rules (per-character; overrides rarity settings; excludes Cloaks INVTYPE_CLOAK)
-    local isArmor = (classID == 4) or (classID == nil and typeLower == "armor")
-    if isArmor then
-        local armorSpec = Number(subClassID) and ARMOR_SUBCLASS_RULE[subClassID] or nil
-        if not armorSpec and subClassID == nil and subLower ~= "" then
-            for _, spec in pairs(ARMOR_SUBCLASS_RULE) do
-                if subLower == spec.sub then
-                    armorSpec = spec
-                    break
-                end
-            end
-        end
-        if armorSpec and not (armorSpec.key == "autopassCloth" and equipLoc == "INVTYPE_CLOAK")
-            and R.GetArmorAutopass(armorSpec.key) then
-            return armorSpec.label
-        end
+    -- 2. Armor Type x Rarity & Weapon Type x Rarity (per-character; overrides rarity OFF; excludes Cloaks)
+    local gearKind, gearSpec = R.ClassifyGear(entry)
+    if (gearKind == "armor" or gearKind == "weapon") and gearSpec and Number(entry.quality)
+        and R.GetGearAutopass(gearKind, gearSpec.key, entry.quality) then
+        local qLabel = RARITY_RULE[entry.quality] and RARITY_RULE[entry.quality].label or tostring(entry.quality)
+        return gearSpec.label .. " (" .. qLabel .. ")"
     end
 
     -- 3. Category rules: Junk, Crafting, Food, Water
@@ -1266,10 +1386,10 @@ end
 
 -- Simulated Test Roll Engine (tagged isTest = true, never pollutes real RollManagerDB.history)
 local TEST_ITEMS = {
-    { name = "Blade of Eternal Darkness", quality = 4, bop = true, canDE = true, icon = 135349, id = 17780 },
+    { name = "Blade of Eternal Darkness", quality = 4, bop = true, canDE = true, icon = 135349, id = 17780, typeTag = "Dagger" },
     { name = "Hand of Justice", quality = 3, bop = true, canDE = true, icon = 134914, id = 11815 },
     { name = "Righteous Orb", quality = 2, bop = false, canDE = false, icon = 135224, id = 12811 },
-    { name = "Savage Gladiator Chain", quality = 4, bop = true, canDE = true, icon = 132631, id = 11726 },
+    { name = "Savage Gladiator Chain", quality = 4, bop = true, canDE = true, icon = 132631, id = 11726, typeTag = "Mail" },
     { name = "Small Radiant Shard", quality = 3, bop = false, canDE = false, icon = 132875, id = 11177 },
 }
 local TEST_MATES = {
@@ -1402,6 +1522,7 @@ function R.SimulateRoll(count, instant, forceMini, durationOverride)
             allPassed = false,
             archived = false,
             isTest = true,
+            testTypeTag = spec.typeTag,
         }
         R.currentRolls[#R.currentRolls + 1] = entry
         if i == 1 or (R.db and R.db.autoSelectNewest) then
@@ -1702,13 +1823,6 @@ function R.SetOption(key, value)
         local flag = value == true
         R.db.showDisenchantByChar[CharKey()] = flag
         R.db.showDisenchant = flag
-    elseif AUTOPASS_ARMOR_KEYS[key] then
-        if not Table(R.db.autopassArmorByChar) then R.db.autopassArmorByChar = {} end
-        local ck = CharKey()
-        if not Table(R.db.autopassArmorByChar[ck]) then R.db.autopassArmorByChar[ck] = {} end
-        local flag = value == true
-        R.db.autopassArmorByChar[ck][key] = flag
-        R.db[key] = flag
     elseif type(DEFAULTS[key]) == "boolean" then
         R.db[key] = value == true
     elseif (key == "fullScale" or key == "miniScale" or key == "settingsScale") and Number(value) then
@@ -1900,7 +2014,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     elseif event == "PLAYER_ENTERING_WORLD" then
         if R.db then
             R.db.showDisenchant = R.IsDisenchantShown()
-            SyncArmorAutopass()
+            MigrateLegacyArmorAutopass()
         end
         R.ApplyBlizzardFrameVisibility()
         if R.SyncTheme then R.SyncTheme() elseif R.RefreshTheme then R.RefreshTheme() end

@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.14] - 2026-12-10
+
+### Roll Manager (`0.1.7`)
+- **`[Armor / Weapon Type]` Tags on Roll Cards:** Added a grey `[Type]` tag (matching the roll-tally text color, e.g. `[Leather]`, `[Cloth]`, `[Plate]`, `[Cloak]`, `[Shield]`, `[1H Sword]`, `[2H Axe]`, `[Dagger]`) right next to the item name on both the **Mini Roller** and **Full Roll View**, automatically clamping long item names so the tag and countdown timer never collide.
+- **Per-Character Armor Type × Rarity & Weapon Type × Rarity Autopass Matrices:** Upgraded `/rm autopass` to a zero-scroll 2-column Flight Deck console featuring per-character **Common / Uncommon / Rare / Epic / Legendary** rarity toggles for every Armor type (**Cloth**, **Leather**, **Mail**, **Plate**, **Shields**) and all 15 Classic Weapon types (**1H/2H Axes**, **1H/2H Maces**, **1H/2H Swords**, **Daggers**, **Fist Weapons**, **Polearms**, **Staves**, **Bows**, **Crossbows**, **Guns**, **Wands**, **Thrown**).
+  - Click any armor or weapon type label to toggle all 5 rarities on or off at once.
+  - Existing `v2.2.13` per-character armor auto-pass selections migrate cleanly; Cloaks remain excluded from Cloth auto-pass and crafting Trade Goods are never affected.
+
 ## [2.2.13] - 2026-12-10
 
 ### Roll Manager (`0.1.6`)
