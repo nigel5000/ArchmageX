@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.15] - 2026-12-10
+
+### Roll Manager (`0.1.8`)
+- **Loud Auto-Pass Chat Alerts with Item Link:** Whenever Autopass automatically passes on a loot roll, Roll Manager now prints a high-visibility `[Roll Manager AUTO-PASS]` message to your chat box with the clickable item hyperlink (so you can inspect exactly what was passed), its `[Armor / Weapon Type]` tag, and the rule that triggered it (e.g. `(Rule: 1H Swords (Uncommon))`).
+
 ## [2.2.14] - 2026-12-10
 
 ### Roll Manager (`0.1.7`)

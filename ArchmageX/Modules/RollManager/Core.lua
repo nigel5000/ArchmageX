@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.7"
+R.version = "0.1.8"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -943,6 +943,28 @@ function R.GetAutopassReason(entry)
     return nil
 end
 
+local QUALITY_HEX = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
+R.QUALITY_HEX = QUALITY_HEX
+
+local function AnnounceAutopass(entry, reason)
+    if not entry or not DEFAULT_CHAT_FRAME or type(DEFAULT_CHAT_FRAME.AddMessage) ~= "function" then return end
+    local itemText = Text(entry.link) and entry.link
+        or string.format("|cff%s[%s]|r", QUALITY_HEX[entry.quality] or "ffffff", Text(entry.name) and entry.name or "Unknown Item")
+    if Number(entry.count) and entry.count > 1 then
+        itemText = itemText .. " x" .. floor(entry.count)
+    end
+    local tag = R.GetItemTypeTag and R.GetItemTypeTag(entry) or nil
+    local tagText = Text(tag) and (" |cff9aa3b2[" .. tag .. "]|r") or ""
+    local testPrefix = entry.isTest and "|cff9aa3b2[TEST]|r " or ""
+    local ruleText = Text(reason) and (" |cffffd166(Rule: " .. reason .. ")|r") or ""
+    pcall(
+        DEFAULT_CHAT_FRAME.AddMessage,
+        DEFAULT_CHAT_FRAME,
+        "|cffff4444[Roll Manager AUTO-PASS]|r " .. testPrefix .. "Passed on " .. itemText .. tagText .. ruleText
+    )
+end
+R.AnnounceAutopass = AnnounceAutopass
+
 local function OnStartLootRoll(rollID, rollTime, lootHandle)
     if not R.db or not R.db.enabled then return end
     if not Number(rollID) then return end
@@ -1017,6 +1039,7 @@ local function OnStartLootRoll(rollID, rollTime, lootHandle)
         entry.autoPassed = true
         entry.autopassReason = autoReason
         R.CastRoll(entry, R.ROLL_PASS)
+        AnnounceAutopass(entry, autoReason)
         -- Never appear on Mini Roller; stays visible as PASS in Full window & History
         RefreshAll()
         return
@@ -1398,8 +1421,6 @@ local TEST_MATES = {
     { name = "Shadeblade", class = "ROGUE" },
     { name = "Thornweave", class = "DRUID" },
 }
-local QUALITY_HEX = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
-R.QUALITY_HEX = QUALITY_HEX
 
 function R.CheckTestResolution(entry)
     if not entry or not entry.isTest or entry.resolved then return end
@@ -1552,6 +1573,7 @@ function R.SimulateRoll(count, instant, forceMini, durationOverride)
             entry.autoPassed = true
             entry.autopassReason = autoReason
             R.CastRoll(entry, R.ROLL_PASS)
+            AnnounceAutopass(entry, autoReason)
             if not forceMini and R.ShowMain then R.ShowMain() else RefreshAll() end
             return
         end
