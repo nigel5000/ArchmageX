@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.16] - 2026-12-10
+
+### Roll Manager (`0.1.9`)
+- **Separate BoP & BoE Rows for Armor and Weapon Autopass:** Subdivided every Armor type (**Cloth**, **Leather**, **Mail**, **Plate**, **Shields**) and all 15 Classic Weapon types in `/rm autopass` into independent **BoP** and **BoE** rows across **Common**, **Uncommon**, **Rare**, **Epic**, and **Legendary** (saved per character)—so you can auto-pass unusable BoP drops while still rolling on valuable BoE items for the Auction House.
+  - Click a **BoP** or **BoE** mini-badge to toggle all 5 rarities on that bind row, or click the armor/weapon type name to toggle all 10 BoP + BoE rarities at once.
+  - Loud `[Roll Manager AUTO-PASS]` chat alerts now indicate whether the BoP or BoE rule fired (e.g. `(Rule: Plate BoP (Rare))`), and existing `v2.2.14` / `v2.2.13` armor and weapon settings migrate cleanly.
+
 ## [2.2.15] - 2026-12-10
 
 ### Roll Manager (`0.1.8`)

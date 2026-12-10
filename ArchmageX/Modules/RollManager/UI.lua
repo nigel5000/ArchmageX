@@ -2428,8 +2428,9 @@ end
 local autopassFrame = nil
 local gearPillControls = {}
 local gearRowControls = {}
+local gearBindControls = {}
 
-local RARITY_PILL_W = { [1] = 58, [2] = 72, [3] = 44, [4] = 44, [5] = 72 }
+local RARITY_PILL_W = { [1] = 56, [2] = 68, [3] = 42, [4] = 42, [5] = 68 }
 
 local function CreateRarityPill(parent, w, h, q, label, getFn, onClickFn)
     local btn = CreateFrame("Button", nil, parent)
@@ -2465,21 +2466,80 @@ local function CreateRarityPill(parent, w, h, q, label, getFn, onClickFn)
     return btn
 end
 
-local function CreateGearMatrixRow(parent, f, kind, spec, yOffset)
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(426, 24)
-    row:SetPoint("TOPLEFT", 14, yOffset)
+local function CreateBindBadgeBtn(parent, kind, spec, bindSpec)
+    local bKey = bindSpec.key
+    local isBoP = (bKey == "bop")
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(32, 18)
+    btn.bg = Solid(btn, 0.10, 0.11, 0.14, 1)
+    btn.bg:SetAllPoints()
+    btn.bdr = Border(btn, C.border[1], C.border[2], C.border[3], 0.85)
+    btn.txt = Label(btn, 9, C.sub[1], C.sub[2], C.sub[3], "CENTER")
+    btn.txt:SetPoint("CENTER", 0, 0)
+    btn.txt:SetText(bindSpec.label)
+    btn._hovered = false
+    function btn:Refresh()
+        local anyOn = R.HasAnyGearAutopass and R.HasAnyGearAutopass(kind, spec.key, bKey)
+        if anyOn then
+            if isBoP then
+                self.bg:SetVertexColor(C.bopBg[1], C.bopBg[2], C.bopBg[3], 1)
+                self.bdr:SetColor(C.bopBrd[1], C.bopBrd[2], C.bopBrd[3], 1)
+                self.txt:SetTextColor(C.bopTxt[1], C.bopTxt[2], C.bopTxt[3])
+            else
+                self.bg:SetVertexColor(0.09, 0.24, 0.30, 1)
+                self.bdr:SetColor(0.26, 0.72, 0.88, 1)
+                self.txt:SetTextColor(0.62, 0.92, 1.00)
+            end
+        elseif self._hovered then
+            self.bg:SetVertexColor(0.15, 0.17, 0.22, 1)
+            self.bdr:SetColor(0.45, 0.50, 0.60, 0.95)
+            self.txt:SetTextColor(0.90, 0.92, 0.96)
+        else
+            self.bg:SetVertexColor(0.08, 0.09, 0.12, 1)
+            self.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.70)
+            if isBoP then
+                self.txt:SetTextColor(0.66, 0.42, 0.44)
+            else
+                self.txt:SetTextColor(0.44, 0.62, 0.70)
+            end
+        end
+    end
+    btn:SetScript("OnEnter", function(self)
+        self._hovered = true
+        self:Refresh()
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(spec.label .. " (" .. bindSpec.label .. ")", 1, 1, 1)
+        GameTooltip:AddLine("Click to toggle all 5 " .. bindSpec.label .. " rarities for " .. spec.label .. " on this character.", 0.78, 0.82, 0.88, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self._hovered = false
+        self:Refresh()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    btn:SetScript("OnClick", function()
+        if R.ToggleGearAutopassRow then R.ToggleGearAutopassRow(kind, spec.key, bKey) end
+    end)
+    gearBindControls[#gearBindControls + 1] = btn
+    return btn
+end
 
-    local lblBtn = CreateFrame("Button", nil, row)
-    lblBtn:SetSize(96, 22)
-    lblBtn:SetPoint("LEFT", 0, 0)
+local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDivider)
+    local block = CreateFrame("Frame", nil, parent)
+    block:SetSize(420, 45)
+    block:SetPoint("TOPLEFT", leftX or 12, yOffset)
+
+    local lblBtn = CreateFrame("Button", nil, block)
+    lblBtn:SetSize(88, 39)
+    lblBtn:SetPoint("TOPLEFT", 0, 0)
     lblBtn.txt = Label(lblBtn, 11, C.text[1], C.text[2], C.text[3], "LEFT")
     lblBtn.txt:SetPoint("LEFT", 0, 0)
     lblBtn.txt:SetPoint("RIGHT", 0, 0)
     lblBtn.txt:SetText(spec.label)
     lblBtn.txt:SetWordWrap(false)
     function lblBtn:Refresh()
-        local anyOn = R.HasAnyGearAutopass and R.HasAnyGearAutopass(kind, spec.key)
+        local anyOn = R.HasAnyGearAutopass and R.HasAnyGearAutopass(kind, spec.key, nil)
         if anyOn then
             self.txt:SetTextColor(1.00, 1.00, 1.00)
         else
@@ -2487,7 +2547,7 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset)
         end
     end
     lblBtn:SetScript("OnClick", function()
-        if R.ToggleGearAutopassRow then R.ToggleGearAutopassRow(kind, spec.key) end
+        if R.ToggleGearAutopassRow then R.ToggleGearAutopassRow(kind, spec.key, nil) end
     end)
     lblBtn:SetScript("OnEnter", function(self)
         self.txt:SetTextColor(1, 1, 1)
@@ -2495,8 +2555,8 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(spec.label, 1, 1, 1)
         local extra = (kind == "armor" and spec.key == "cloth")
-            and "Click to toggle all 5 rarities on this character. Cloaks are always excluded."
-            or "Click to toggle all 5 rarities on this character."
+            and "Click to toggle all BoP & BoE rarities on this character. Cloaks are always excluded."
+            or "Click to toggle all BoP & BoE rarities on this character."
         GameTooltip:AddLine(extra, 0.78, 0.82, 0.88, true)
         GameTooltip:Show()
     end)
@@ -2508,28 +2568,45 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset)
     f.gearRowBtns[kind][spec.key] = lblBtn
 
     f.gearPills[kind][spec.key] = {}
-    local px = 104
-    for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
-        local pw = RARITY_PILL_W[rSpec.q] or 56
-        local q = rSpec.q
-        local pill = CreateRarityPill(row, pw, 21, q, rSpec.label,
-            function() return R.GetGearAutopass and R.GetGearAutopass(kind, spec.key, q) end,
-            function()
-                if R.SetGearAutopass then
-                    R.SetGearAutopass(kind, spec.key, q, not R.GetGearAutopass(kind, spec.key, q))
+    f.gearBindBtns[kind][spec.key] = {}
+    for bIdx, bSpec in ipairs(R.AUTOPASS_BINDS) do
+        local subY = (bIdx == 1) and 0 or -21
+        local bKey = bSpec.key
+        local bBtn = CreateBindBadgeBtn(block, kind, spec, bSpec)
+        bBtn:SetPoint("TOPLEFT", 92, subY)
+        f.gearBindBtns[kind][spec.key][bKey] = bBtn
+
+        f.gearPills[kind][spec.key][bKey] = {}
+        local px = 130
+        for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+            local pw = RARITY_PILL_W[rSpec.q] or 56
+            local q = rSpec.q
+            local pill = CreateRarityPill(block, pw, 18, q, rSpec.label,
+                function() return R.GetGearAutopass and R.GetGearAutopass(kind, spec.key, bKey, q) end,
+                function()
+                    if R.SetGearAutopass then
+                        R.SetGearAutopass(kind, spec.key, bKey, q, not R.GetGearAutopass(kind, spec.key, bKey, q))
+                    end
                 end
-            end
-        )
-        pill:SetPoint("LEFT", px, 0)
-        f.gearPills[kind][spec.key][q] = pill
-        px = px + pw + 4
+            )
+            pill:SetPoint("TOPLEFT", px, subY)
+            f.gearPills[kind][spec.key][bKey][q] = pill
+            px = px + pw + 3
+        end
     end
-    return row
+
+    if showDivider then
+        local sep = Solid(block, 0.18, 0.20, 0.25, 0.55, "BORDER", 1)
+        sep:SetPoint("TOPLEFT", 0, -42)
+        sep:SetPoint("TOPRIGHT", 0, -42)
+        sep:SetHeight(1)
+    end
+    return block
 end
 
 local function EnsureAutopassWindow()
     if autopassFrame then return autopassFrame end
-    local f = CreateShellWindow("ArchmageXRollManagerAutopass", 948, 604, "ROLL MANAGER — AUTOPASS", "0 active")
+    local f = CreateShellWindow("ArchmageXRollManagerAutopass", 954, 696, "ROLL MANAGER — AUTOPASS", "0 active")
     R.autopassFrame = f
     autopassFrame = f
     f.sectionCards = {}
@@ -2538,16 +2615,17 @@ local function EnsureAutopassWindow()
     f.toggles = {}
     f.gearPills = { armor = {}, weapon = {} }
     f.gearRowBtns = { armor = {}, weapon = {} }
+    f.gearBindBtns = { armor = {}, weapon = {} }
 
     local note = Label(f, 10, C.sub[1], C.sub[2], C.sub[3], "LEFT")
-    note:SetPoint("TOPLEFT", 16, -54)
-    note:SetPoint("TOPRIGHT", -16, -54)
-    note:SetText("All rules default OFF. Auto-passed items skip the Mini Roller and record as Pass in Full & History. Armor & Weapon rules save per character.")
+    note:SetPoint("TOPLEFT", 16, -52)
+    note:SetPoint("TOPRIGHT", -16, -52)
+    note:SetText("All rules default OFF. Auto-passed items skip Mini, print a loud chat alert with item link, and log Pass. Armor & Weapon BoP/BoE rules save per character.")
 
-    -- Left Column (x = 14, width = 454): Rarity (124) + 10 + Armor Type (178) + 10 + Category & Level (158) = 480 (bottom 554)
-    local c1 = CreateSectionCard(f, "AUTO-PASS BY ITEM RARITY", 124)
-    c1:SetWidth(454)
-    c1:SetPoint("TOPLEFT", 14, -74)
+    -- Left Column (x = 14, width = 450): Rarity (122) + 10 + Armor BoP/BoE (278) + 10 + Category & Level (152) = 572 (bottom 644)
+    local c1 = CreateSectionCard(f, "AUTO-PASS BY ITEM RARITY", 122)
+    c1:SetWidth(450)
+    c1:SetPoint("TOPLEFT", 14, -72)
     local rarities = {
         { label = "Poor (Grey)", key = "autopassPoor", col = QUALITY_RGB[0] },
         { label = "Common (White)", key = "autopassCommon", col = QUALITY_RGB[1] },
@@ -2559,30 +2637,30 @@ local function EnsureAutopassWindow()
     for idx, spec in ipairs(rarities) do
         local col = (idx - 1) % 2
         local r = floor((idx - 1) / 2)
-        local sw = CreateTeslaSwitch(c1, spec.label, spec.key, spec.col, 200)
-        sw:SetPoint("TOPLEFT", 14 + col * 214, -(30 + r * 30))
+        local sw = CreateTeslaSwitch(c1, spec.label, spec.key, spec.col, 198)
+        sw:SetPoint("TOPLEFT", 14 + col * 212, -(28 + r * 30))
         f.toggles[spec.key] = sw
     end
     f.sectionCards[#f.sectionCards + 1] = c1
     f.leftCards[#f.leftCards + 1] = c1
 
-    -- Card 2: Auto-Pass by Armor Type x Rarity (Cloth, Leather, Mail, Plate, Shields)
-    local cArmor = CreateSectionCard(f, "AUTO-PASS BY ARMOR TYPE", 178)
-    cArmor:SetWidth(454)
+    -- Card 2: Auto-Pass by Armor Type — BoP & BoE (Cloth, Leather, Mail, Plate, Shields)
+    local cArmor = CreateSectionCard(f, "AUTO-PASS BY ARMOR TYPE — BoP & BoE", 278)
+    cArmor:SetWidth(450)
     cArmor:SetPoint("TOPLEFT", c1, "BOTTOMLEFT", 0, -10)
     for i, spec in ipairs(R.AUTOPASS_ARMOR_TYPES) do
-        CreateGearMatrixRow(cArmor, f, "armor", spec, -(28 + (i - 1) * 26))
+        CreateGearMatrixRow(cArmor, f, "armor", spec, -(28 + (i - 1) * 45), 12, i < #R.AUTOPASS_ARMOR_TYPES)
     end
     local armorNote = Label(cArmor, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
-    armorNote:SetPoint("TOPLEFT", 14, -158)
-    armorNote:SetPoint("TOPRIGHT", -14, -158)
-    armorNote:SetText("Click a type name to toggle all 5 rarities. Cloaks are always excluded from Cloth.")
+    armorNote:SetPoint("TOPLEFT", 14, -256)
+    armorNote:SetPoint("TOPRIGHT", -14, -256)
+    armorNote:SetText("Click type for BoP+BoE, or BoP/BoE for all 5 rarities. Cloaks always excluded.")
     f.sectionCards[#f.sectionCards + 1] = cArmor
     f.leftCards[#f.leftCards + 1] = cArmor
 
     -- Card 3: Auto-Pass by Category & Level (Crafting, Junk, Food, Water + Low Level with Gap)
-    local c2 = CreateSectionCard(f, "AUTO-PASS BY CATEGORY & LEVEL", 158)
-    c2:SetWidth(454)
+    local c2 = CreateSectionCard(f, "AUTO-PASS BY CATEGORY & LEVEL", 152)
+    c2:SetWidth(450)
     c2:SetPoint("TOPLEFT", cArmor, "BOTTOMLEFT", 0, -10)
     local cats = {
         { label = "Crafting Items", key = "autopassCrafting" },
@@ -2593,41 +2671,48 @@ local function EnsureAutopassWindow()
     for idx, spec in ipairs(cats) do
         local col = (idx - 1) % 2
         local r = floor((idx - 1) / 2)
-        local sw = CreateTeslaSwitch(c2, spec.label, spec.key, nil, 200)
-        sw:SetPoint("TOPLEFT", 14 + col * 214, -(30 + r * 28))
+        local sw = CreateTeslaSwitch(c2, spec.label, spec.key, nil, 198)
+        sw:SetPoint("TOPLEFT", 14 + col * 212, -(28 + r * 27))
         f.toggles[spec.key] = sw
     end
 
     local div = Solid(c2, C.border[1], C.border[2], C.border[3], 0.70, "BORDER", 1)
-    div:SetPoint("TOPLEFT", 14, -86)
-    div:SetPoint("TOPRIGHT", -14, -86)
+    div:SetPoint("TOPLEFT", 14, -83)
+    div:SetPoint("TOPRIGHT", -14, -83)
     div:SetHeight(1)
 
     local lowSw = CreateTeslaSwitch(c2, "Low Level Items", "autopassLowLevel", nil, 196)
-    lowSw:SetPoint("TOPLEFT", 14, -95)
+    lowSw:SetPoint("TOPLEFT", 14, -91)
     f.toggles.autopassLowLevel = lowSw
 
     local gapStep = CreateAlloyStepper(c2, "Level Gap", "autopassLevelGap", 1, function(v) return tostring(v or 12) .. " lvls" end, 68)
-    gapStep:SetPoint("TOPLEFT", 228, -94)
+    gapStep:SetPoint("TOPLEFT", 226, -90)
 
     local lowNote = Label(c2, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
-    lowNote:SetPoint("TOPLEFT", 14, -128)
-    lowNote:SetPoint("TOPRIGHT", -14, -128)
+    lowNote:SetPoint("TOPLEFT", 14, -122)
+    lowNote:SetPoint("TOPRIGHT", -14, -122)
     f.lowNote = lowNote
     f.sectionCards[#f.sectionCards + 1] = c2
     f.leftCards[#f.leftCards + 1] = c2
 
-    -- Right Column (x = 480, width = 454, height = 480 -> flush bottom 554): Auto-Pass by Weapon Type x Rarity
-    local cWeapon = CreateSectionCard(f, "AUTO-PASS BY WEAPON TYPE", 480)
-    cWeapon:SetWidth(454)
-    cWeapon:SetPoint("TOPLEFT", 480, -74)
+    -- Right Column (x = 476, width = 464, height = 572 -> flush bottom 644): Auto-Pass by Weapon Type — BoP & BoE
+    local cWeapon = CreateSectionCard(f, "AUTO-PASS BY WEAPON TYPE — BoP & BoE", 572)
+    cWeapon:SetWidth(464)
+    cWeapon:SetPoint("TOPLEFT", 476, -72)
+    local weaponWell = CreateScrollWell(cWeapon)
+    weaponWell:SetPoint("TOPLEFT", 10, -28)
+    weaponWell:SetPoint("BOTTOMRIGHT", -10, 26)
     for i, spec in ipairs(R.AUTOPASS_WEAPON_TYPES) do
-        CreateGearMatrixRow(cWeapon, f, "weapon", spec, -(28 + (i - 1) * 27))
+        CreateGearMatrixRow(weaponWell.content, f, "weapon", spec, -(2 + (i - 1) * 45), 2, i < #R.AUTOPASS_WEAPON_TYPES)
     end
+    f.weaponWell = weaponWell
+    f._weaponContentH = #R.AUTOPASS_WEAPON_TYPES * 45 + 4
+    weaponWell:UpdateScroll(f._weaponContentH)
+
     local weaponNote = Label(cWeapon, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
-    weaponNote:SetPoint("TOPLEFT", 14, -446)
-    weaponNote:SetPoint("TOPRIGHT", -14, -446)
-    weaponNote:SetText("Saved per character. Click any weapon type to toggle all 5 rarities at once.")
+    weaponNote:SetPoint("BOTTOMLEFT", 14, 8)
+    weaponNote:SetPoint("BOTTOMRIGHT", -14, 8)
+    weaponNote:SetText("Scroll for all 15 weapon types. Saved per character; click type or BoP/BoE to toggle.")
     f.sectionCards[#f.sectionCards + 1] = cWeapon
     f.rightCards[#f.rightCards + 1] = cWeapon
 
@@ -2654,6 +2739,10 @@ function R.RefreshAutopass()
     for _, c in ipairs(stepperControls) do c:Refresh() end
     for _, c in ipairs(gearPillControls) do c:Refresh() end
     for _, c in ipairs(gearRowControls) do c:Refresh() end
+    for _, c in ipairs(gearBindControls) do c:Refresh() end
+    if autopassFrame.weaponWell and autopassFrame._weaponContentH then
+        autopassFrame.weaponWell:UpdateScroll(autopassFrame._weaponContentH)
+    end
 end
 
 function R.OpenAutopass()

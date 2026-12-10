@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.8"
+R.version = "0.1.9"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -19,9 +19,9 @@ local function Table(v)
 end
 local function Read(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local ok, a, b, c, d, e, f, g, h, i, j, k, l = pcall(fn, ...)
+    local ok, a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p = pcall(fn, ...)
     if not ok then return nil end
-    return a, b, c, d, e, f, g, h, i, j, k, l
+    return a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p
 end
 R.Public, R.Text, R.Number, R.Table, R.Read = Public, Text, Number, Table, Read
 
@@ -177,6 +177,10 @@ function R.IsDisenchantShown()
     return R.HasEnchanting()
 end
 
+R.AUTOPASS_BINDS = {
+    { key = "bop", label = "BoP" },
+    { key = "boe", label = "BoE" },
+}
 R.AUTOPASS_RARITIES = {
     { q = 1, label = "Common" },
     { q = 2, label = "Uncommon" },
@@ -244,66 +248,119 @@ local function GearMatrixRoot(kind, create)
     return R.db[field][ck]
 end
 
-local function MigrateLegacyArmorAutopass()
-    if not R.db or not Table(R.db.autopassArmorByChar) then return end
-    local ck = CharKey()
-    local legacy = R.db.autopassArmorByChar[ck]
-    if not Table(legacy) then return end
-    local root = nil
-    for oldKey, newKey in pairs(LEGACY_ARMOR_MAP) do
-        if legacy[oldKey] == true then
-            root = root or GearMatrixRoot("armor", true)
-            if root and not Table(root[newKey]) then
-                root[newKey] = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true }
+local function MigrateGearMatrixForChar(kind)
+    local root = GearMatrixRoot(kind, false)
+    if not Table(root) then return end
+    for _, row in pairs(root) do
+        if Table(row) and not Table(row.bop) and not Table(row.boe) then
+            local hasFlat = false
+            for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+                if row[rSpec.q] ~= nil then hasFlat = true; break end
             end
-            legacy[oldKey] = nil
+            if hasFlat then
+                local bopT, boeT = {}, {}
+                for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+                    local flag = row[rSpec.q] == true
+                    bopT[rSpec.q] = flag
+                    boeT[rSpec.q] = flag
+                    row[rSpec.q] = nil
+                end
+                row.bop = bopT
+                row.boe = boeT
+            end
         end
     end
 end
 
-function R.GetGearAutopass(kind, typeKey, quality)
-    if not Text(typeKey) or not Number(quality) then return false end
-    local root = GearMatrixRoot(kind, false)
-    local row = root and root[typeKey]
-    return Table(row) and row[quality] == true or false
+local function MigrateLegacyArmorAutopass()
+    if R.db and Table(R.db.autopassArmorByChar) then
+        local ck = CharKey()
+        local legacy = R.db.autopassArmorByChar[ck]
+        if Table(legacy) then
+            local root = nil
+            for oldKey, newKey in pairs(LEGACY_ARMOR_MAP) do
+                if legacy[oldKey] == true then
+                    root = root or GearMatrixRoot("armor", true)
+                    if root and not Table(root[newKey]) then
+                        root[newKey] = {
+                            bop = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true },
+                            boe = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true },
+                        }
+                    end
+                    legacy[oldKey] = nil
+                end
+            end
+        end
+    end
+    MigrateGearMatrixForChar("armor")
+    MigrateGearMatrixForChar("weapon")
 end
 
-function R.HasAnyGearAutopass(kind, typeKey)
+function R.GetGearAutopass(kind, typeKey, bindKey, quality)
+    if not Text(typeKey) or not Text(bindKey) or not Number(quality) then return false end
+    local root = GearMatrixRoot(kind, false)
+    local row = root and root[typeKey]
+    local bRow = Table(row) and row[bindKey]
+    return Table(bRow) and bRow[quality] == true or false
+end
+
+function R.HasAnyGearAutopass(kind, typeKey, bindKey)
     if not Text(typeKey) then return false end
     local root = GearMatrixRoot(kind, false)
     local row = root and root[typeKey]
     if not Table(row) then return false end
-    for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
-        if row[rSpec.q] == true then return true end
+    if Text(bindKey) then
+        local bRow = row[bindKey]
+        if not Table(bRow) then return false end
+        for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+            if bRow[rSpec.q] == true then return true end
+        end
+        return false
+    end
+    for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
+        local bRow = row[bSpec.key]
+        if Table(bRow) then
+            for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+                if bRow[rSpec.q] == true then return true end
+            end
+        end
     end
     return false
 end
 
-function R.SetGearAutopass(kind, typeKey, quality, value)
-    if not R.db or not Text(typeKey) or not Number(quality) then return end
+function R.SetGearAutopass(kind, typeKey, bindKey, quality, value)
+    if not R.db or not Text(typeKey) or not Text(bindKey) or not Number(quality) then return end
     local root = GearMatrixRoot(kind, true)
     if not root then return end
     if not Table(root[typeKey]) then root[typeKey] = {} end
-    root[typeKey][quality] = (value == true)
+    if not Table(root[typeKey][bindKey]) then root[typeKey][bindKey] = {} end
+    root[typeKey][bindKey][quality] = (value == true)
     if R.RefreshAutopass then R.RefreshAutopass() end
     if R.RefreshSettings then R.RefreshSettings() end
 end
 
-function R.ToggleGearAutopassRow(kind, typeKey)
+function R.ToggleGearAutopassRow(kind, typeKey, bindKey)
     if not R.db or not Text(typeKey) then return end
+    local binds = Text(bindKey) and { { key = bindKey } } or R.AUTOPASS_BINDS
     local allOn = true
-    for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
-        if not R.GetGearAutopass(kind, typeKey, rSpec.q) then
-            allOn = false
-            break
+    for _, bSpec in ipairs(binds) do
+        for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+            if not R.GetGearAutopass(kind, typeKey, bSpec.key, rSpec.q) then
+                allOn = false
+                break
+            end
         end
+        if not allOn then break end
     end
     local root = GearMatrixRoot(kind, true)
     if not root then return end
     if not Table(root[typeKey]) then root[typeKey] = {} end
     local target = not allOn
-    for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
-        root[typeKey][rSpec.q] = target
+    for _, bSpec in ipairs(binds) do
+        if not Table(root[typeKey][bSpec.key]) then root[typeKey][bSpec.key] = {} end
+        for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
+            root[typeKey][bSpec.key][rSpec.q] = target
+        end
     end
     if R.RefreshAutopass then R.RefreshAutopass() end
     if R.RefreshSettings then R.RefreshSettings() end
@@ -760,10 +817,14 @@ function R.CountActiveAutopassRules()
         if R.db[k] == true then n = n + 1 end
     end
     for _, spec in ipairs(R.AUTOPASS_ARMOR_TYPES) do
-        if R.HasAnyGearAutopass("armor", spec.key) then n = n + 1 end
+        for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
+            if R.HasAnyGearAutopass("armor", spec.key, bSpec.key) then n = n + 1 end
+        end
     end
     for _, spec in ipairs(R.AUTOPASS_WEAPON_TYPES) do
-        if R.HasAnyGearAutopass("weapon", spec.key) then n = n + 1 end
+        for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
+            if R.HasAnyGearAutopass("weapon", spec.key, bSpec.key) then n = n + 1 end
+        end
     end
     return n
 end
@@ -809,9 +870,9 @@ local function InspectItemMeta(entry)
     local itemFn = (Table(C_Item) and C_Item.GetItemInfo) or _G.GetItemInfo
     local instFn = (Table(C_Item) and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
     local query = entry.link or entry.itemID
-    local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID
+    local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID, bindType
     if query and type(itemFn) == "function" then
-        local _, _, _, iLvl, reqLvl, iType, iSub, _, eLoc, _, _, cID, scID = Read(itemFn, query)
+        local _, _, _, iLvl, reqLvl, iType, iSub, _, eLoc, _, _, cID, scID, bType = Read(itemFn, query)
         if Number(iLvl) then itemLevel = iLvl end
         if Number(reqLvl) then minLevel = reqLvl end
         if Text(iType) then itemType = iType end
@@ -819,6 +880,7 @@ local function InspectItemMeta(entry)
         if Text(eLoc) then equipLoc = eLoc end
         if Number(cID) then classID = cID end
         if Number(scID) then subClassID = scID end
+        if Number(bType) then bindType = bType end
     end
     if query and type(instFn) == "function" and (not classID or not subClassID or not equipLoc) then
         local _, iType, iSub, eLoc, _, cID, scID = Read(instFn, query)
@@ -828,7 +890,7 @@ local function InspectItemMeta(entry)
         if not classID and Number(cID) then classID = cID end
         if not subClassID and Number(scID) then subClassID = scID end
     end
-    return itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID
+    return itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID, bindType
 end
 
 function R.ClassifyGear(entry)
@@ -874,7 +936,7 @@ function R.GetAutopassReason(entry)
     local db = R.db
     if R.CountActiveAutopassRules() == 0 then return nil end
 
-    local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID = InspectItemMeta(entry)
+    local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID, bindType = InspectItemMeta(entry)
     local typeLower = Text(itemType) and itemType:lower() or ""
     local subLower = Text(itemSubType) and itemSubType:lower() or ""
     local nameLower = Text(entry.name) and entry.name:lower() or ""
@@ -895,12 +957,16 @@ function R.GetAutopassReason(entry)
         end
     end
 
-    -- 2. Armor Type x Rarity & Weapon Type x Rarity (per-character; overrides rarity OFF; excludes Cloaks)
+    -- 2. Armor Type x Bind x Rarity & Weapon Type x Bind x Rarity (per-character; overrides rarity OFF; excludes Cloaks)
     local gearKind, gearSpec = R.ClassifyGear(entry)
-    if (gearKind == "armor" or gearKind == "weapon") and gearSpec and Number(entry.quality)
-        and R.GetGearAutopass(gearKind, gearSpec.key, entry.quality) then
-        local qLabel = RARITY_RULE[entry.quality] and RARITY_RULE[entry.quality].label or tostring(entry.quality)
-        return gearSpec.label .. " (" .. qLabel .. ")"
+    if (gearKind == "armor" or gearKind == "weapon") and gearSpec and Number(entry.quality) then
+        local isBoP = (entry.bop == true) or (Number(bindType) and bindType == 1)
+        local bindKey = isBoP and "bop" or "boe"
+        local bindLabel = isBoP and "BoP" or "BoE"
+        if R.GetGearAutopass(gearKind, gearSpec.key, bindKey, entry.quality) then
+            local qLabel = RARITY_RULE[entry.quality] and RARITY_RULE[entry.quality].label or tostring(entry.quality)
+            return gearSpec.label .. " " .. bindLabel .. " (" .. qLabel .. ")"
+        end
     end
 
     -- 3. Category rules: Junk, Crafting, Food, Water
