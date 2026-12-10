@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.2.12"
+N.version="2.2.13"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={

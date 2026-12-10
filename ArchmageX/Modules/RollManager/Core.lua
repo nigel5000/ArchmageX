@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.5"
+R.version = "0.1.6"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -76,6 +76,10 @@ local DEFAULTS = {
     autopassRare = false,
     autopassEpic = false,
     autopassLegendary = false,
+    autopassCloth = false,
+    autopassLeather = false,
+    autopassMail = false,
+    autopassPlate = false,
     autopassCrafting = false,
     autopassJunk = false,
     autopassFood = false,
@@ -177,6 +181,39 @@ function R.IsDisenchantShown()
     return R.HasEnchanting()
 end
 
+local AUTOPASS_ARMOR_KEYS = {
+    autopassCloth = true,
+    autopassLeather = true,
+    autopassMail = true,
+    autopassPlate = true,
+}
+local ARMOR_SUBCLASS_RULE = {
+    [1] = { key = "autopassCloth", label = "Cloth", sub = "cloth" },
+    [2] = { key = "autopassLeather", label = "Leather", sub = "leather" },
+    [3] = { key = "autopassMail", label = "Mail", sub = "mail" },
+    [4] = { key = "autopassPlate", label = "Plate", sub = "plate" },
+}
+
+function R.IsArmorAutopassKey(key)
+    return AUTOPASS_ARMOR_KEYS[key] == true
+end
+
+function R.GetArmorAutopass(key)
+    if not AUTOPASS_ARMOR_KEYS[key] or not R.db or not Table(R.db.autopassArmorByChar) then
+        return false
+    end
+    local perChar = R.db.autopassArmorByChar[CharKey()]
+    return Table(perChar) and perChar[key] == true or false
+end
+
+local function SyncArmorAutopass()
+    if not R.db then return end
+    if not Table(R.db.autopassArmorByChar) then R.db.autopassArmorByChar = {} end
+    for k in pairs(AUTOPASS_ARMOR_KEYS) do
+        R.db[k] = R.GetArmorAutopass(k)
+    end
+end
+
 local function ClampScale(v)
     return max(0.50, min(1.50, floor((Number(v) and v or 1) * 100 + 0.5) / 100))
 end
@@ -201,9 +238,11 @@ function R.LoadSettings()
     db.autoCloseDelay = max(1, min(30, floor((db.autoCloseDelay or 5) + 0.5)))
     db.autopassLevelGap = max(1, min(60, floor((db.autopassLevelGap or 12) + 0.5)))
     if not Table(db.showDisenchantByChar) then db.showDisenchantByChar = {} end
+    if not Table(db.autopassArmorByChar) then db.autopassArmorByChar = {} end
     if not Table(db.history) then db.history = {} end
     R.db = db
     db.showDisenchant = R.IsDisenchantShown()
+    SyncArmorAutopass()
     return db
 end
 
@@ -599,6 +638,7 @@ end
 local AUTOPASS_BOOL_KEYS = {
     "autopassPoor", "autopassCommon", "autopassUncommon",
     "autopassRare", "autopassEpic", "autopassLegendary",
+    "autopassCloth", "autopassLeather", "autopassMail", "autopassPlate",
     "autopassCrafting", "autopassJunk", "autopassFood",
     "autopassWater", "autopassLowLevel",
 }
@@ -622,7 +662,8 @@ function R.CountActiveAutopassRules()
     if not R.db then return 0 end
     local n = 0
     for _, k in ipairs(AUTOPASS_BOOL_KEYS) do
-        if R.db[k] == true then n = n + 1 end
+        local on = AUTOPASS_ARMOR_KEYS[k] and R.GetArmorAutopass(k) or (R.db[k] == true)
+        if on then n = n + 1 end
     end
     return n
 end
@@ -630,6 +671,10 @@ end
 function R.ResetAutopassRules()
     if not R.db then return end
     for _, k in ipairs(AUTOPASS_BOOL_KEYS) do R.db[k] = false end
+    if Table(R.db.autopassArmorByChar) and Table(R.db.autopassArmorByChar[CharKey()]) then
+        local perChar = R.db.autopassArmorByChar[CharKey()]
+        for k in pairs(AUTOPASS_ARMOR_KEYS) do perChar[k] = false end
+    end
     R.db.autopassLevelGap = 12
     if R.RefreshAutopass then R.RefreshAutopass() end
     if R.RefreshSettings then R.RefreshSettings() end
@@ -676,7 +721,7 @@ local function InspectItemMeta(entry)
         if Number(cID) then classID = cID end
         if Number(scID) then subClassID = scID end
     end
-    if query and type(instFn) == "function" and (not classID or not equipLoc) then
+    if query and type(instFn) == "function" and (not classID or not subClassID or not equipLoc) then
         local _, iType, iSub, eLoc, _, cID, scID = Read(instFn, query)
         if not itemType and Text(iType) then itemType = iType end
         if not itemSubType and Text(iSub) then itemSubType = iSub end
@@ -692,7 +737,10 @@ function R.GetAutopassReason(entry)
     local db = R.db
     local anyOn = false
     for _, k in ipairs(AUTOPASS_BOOL_KEYS) do
-        if db[k] == true then anyOn = true; break end
+        if (AUTOPASS_ARMOR_KEYS[k] and R.GetArmorAutopass(k)) or (not AUTOPASS_ARMOR_KEYS[k] and db[k] == true) then
+            anyOn = true
+            break
+        end
     end
     if not anyOn then return nil end
 
@@ -717,7 +765,25 @@ function R.GetAutopassReason(entry)
         end
     end
 
-    -- 2. Category rules: Junk, Crafting, Food, Water
+    -- 2. Armor Type rules (per-character; overrides rarity settings; excludes Cloaks INVTYPE_CLOAK)
+    local isArmor = (classID == 4) or (classID == nil and typeLower == "armor")
+    if isArmor then
+        local armorSpec = Number(subClassID) and ARMOR_SUBCLASS_RULE[subClassID] or nil
+        if not armorSpec and subClassID == nil and subLower ~= "" then
+            for _, spec in pairs(ARMOR_SUBCLASS_RULE) do
+                if subLower == spec.sub then
+                    armorSpec = spec
+                    break
+                end
+            end
+        end
+        if armorSpec and not (armorSpec.key == "autopassCloth" and equipLoc == "INVTYPE_CLOAK")
+            and R.GetArmorAutopass(armorSpec.key) then
+            return armorSpec.label
+        end
+    end
+
+    -- 3. Category rules: Junk, Crafting, Food, Water
     if db.autopassJunk then
         if entry.quality == 0 or (classID == 15 and subClassID == 0) or subLower == "junk" then
             return "Junk"
@@ -1636,6 +1702,13 @@ function R.SetOption(key, value)
         local flag = value == true
         R.db.showDisenchantByChar[CharKey()] = flag
         R.db.showDisenchant = flag
+    elseif AUTOPASS_ARMOR_KEYS[key] then
+        if not Table(R.db.autopassArmorByChar) then R.db.autopassArmorByChar = {} end
+        local ck = CharKey()
+        if not Table(R.db.autopassArmorByChar[ck]) then R.db.autopassArmorByChar[ck] = {} end
+        local flag = value == true
+        R.db.autopassArmorByChar[ck][key] = flag
+        R.db[key] = flag
     elseif type(DEFAULTS[key]) == "boolean" then
         R.db[key] = value == true
     elseif (key == "fullScale" or key == "miniScale" or key == "settingsScale") and Number(value) then
@@ -1825,10 +1898,14 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         if R.RefreshSettings then R.RefreshSettings() end
         RefreshAll()
     elseif event == "PLAYER_ENTERING_WORLD" then
-        if R.db then R.db.showDisenchant = R.IsDisenchantShown() end
+        if R.db then
+            R.db.showDisenchant = R.IsDisenchantShown()
+            SyncArmorAutopass()
+        end
         R.ApplyBlizzardFrameVisibility()
         if R.SyncTheme then R.SyncTheme() elseif R.RefreshTheme then R.RefreshTheme() end
         if R.RefreshSettings then R.RefreshSettings() end
+        if R.RefreshAutopass then R.RefreshAutopass() end
         RefreshAll()
     end
 end)

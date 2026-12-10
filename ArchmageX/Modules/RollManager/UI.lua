@@ -2113,6 +2113,8 @@ local function CreateTeslaSwitch(parent, labelText, key, colorRGB, width, tip)
         local on
         if self._key == "showDisenchant" and R.IsDisenchantShown then
             on = R.IsDisenchantShown() == true
+        elseif R.IsArmorAutopassKey and R.IsArmorAutopassKey(self._key) and R.GetArmorAutopass then
+            on = R.GetArmorAutopass(self._key) == true
         else
             on = R.db and R.db[self._key] == true
         end
@@ -2134,6 +2136,8 @@ local function CreateTeslaSwitch(parent, labelText, key, colorRGB, width, tip)
         if not R.db then return end
         if self._key == "showDisenchant" and R.IsDisenchantShown then
             R.SetOption("showDisenchant", not R.IsDisenchantShown())
+        elseif R.IsArmorAutopassKey and R.IsArmorAutopassKey(self._key) and R.GetArmorAutopass then
+            R.SetOption(self._key, not R.GetArmorAutopass(self._key))
         else
             R.SetOption(self._key, not (R.db[self._key] == true))
         end
@@ -2378,10 +2382,11 @@ local autopassFrame = nil
 
 local function EnsureAutopassWindow()
     if autopassFrame then return autopassFrame end
-    local f = CreateShellWindow("ArchmageXRollManagerAutopass", 560, 436, "ROLL MANAGER — AUTOPASS", "0 active")
+    local f = CreateShellWindow("ArchmageXRollManagerAutopass", 560, 562, "ROLL MANAGER — AUTOPASS", "0 active")
     R.autopassFrame = f
     autopassFrame = f
     f.sectionCards = {}
+    f.toggles = {}
 
     local note = Label(f, 10, C.sub[1], C.sub[2], C.sub[3], "LEFT")
     note:SetPoint("TOPLEFT", 16, -56)
@@ -2405,13 +2410,37 @@ local function EnsureAutopassWindow()
         local r = floor((idx - 1) / 2)
         local sw = CreateTeslaSwitch(c1, spec.label, spec.key, spec.col)
         sw:SetPoint("TOPLEFT", 14 + col * 256, -(30 + r * 30))
+        f.toggles[spec.key] = sw
     end
     f.sectionCards[#f.sectionCards + 1] = c1
 
-    -- Card 2: Auto-Pass by Category & Level (Crafting, Junk, Food, Water + Low Level with Gap)
+    -- Card 2: Auto-Pass by Armor Type (Cloth, Leather, Mail, Plate — saved per character; cloaks excluded)
+    local cArmor = CreateSectionCard(f, "AUTO-PASS BY ARMOR TYPE", 114)
+    cArmor:SetPoint("TOPLEFT", c1, "BOTTOMLEFT", 0, -10)
+    cArmor:SetPoint("TOPRIGHT", c1, "BOTTOMRIGHT", 0, -10)
+    local armors = {
+        { label = "Cloth", key = "autopassCloth", tip = "Auto-pass Cloth armor on this character. Cloaks are always excluded." },
+        { label = "Leather", key = "autopassLeather", tip = "Auto-pass Leather armor on this character." },
+        { label = "Mail", key = "autopassMail", tip = "Auto-pass Mail armor on this character." },
+        { label = "Plate", key = "autopassPlate", tip = "Auto-pass Plate armor on this character." },
+    }
+    for idx, spec in ipairs(armors) do
+        local col = (idx - 1) % 2
+        local r = floor((idx - 1) / 2)
+        local sw = CreateTeslaSwitch(cArmor, spec.label, spec.key, nil, nil, spec.tip)
+        sw:SetPoint("TOPLEFT", 14 + col * 256, -(30 + r * 30))
+        f.toggles[spec.key] = sw
+    end
+    local armorNote = Label(cArmor, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
+    armorNote:SetPoint("TOPLEFT", 14, -90)
+    armorNote:SetPoint("TOPRIGHT", -14, -90)
+    armorNote:SetText("Saved per character. Cloaks are always excluded from Cloth auto-pass.")
+    f.sectionCards[#f.sectionCards + 1] = cArmor
+
+    -- Card 3: Auto-Pass by Category & Level (Crafting, Junk, Food, Water + Low Level with Gap)
     local c2 = CreateSectionCard(f, "AUTO-PASS BY CATEGORY & LEVEL", 168)
-    c2:SetPoint("TOPLEFT", c1, "BOTTOMLEFT", 0, -10)
-    c2:SetPoint("TOPRIGHT", c1, "BOTTOMRIGHT", 0, -10)
+    c2:SetPoint("TOPLEFT", cArmor, "BOTTOMLEFT", 0, -10)
+    c2:SetPoint("TOPRIGHT", cArmor, "BOTTOMRIGHT", 0, -10)
     local cats = {
         { label = "Crafting Items", key = "autopassCrafting" },
         { label = "Junk", key = "autopassJunk" },
@@ -2423,6 +2452,7 @@ local function EnsureAutopassWindow()
         local r = floor((idx - 1) / 2)
         local sw = CreateTeslaSwitch(c2, spec.label, spec.key)
         sw:SetPoint("TOPLEFT", 14 + col * 256, -(30 + r * 30))
+        f.toggles[spec.key] = sw
     end
 
     local div = Solid(c2, C.border[1], C.border[2], C.border[3], 0.70, "BORDER", 1)

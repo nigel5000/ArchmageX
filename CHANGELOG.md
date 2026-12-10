@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.13] - 2026-12-10
+
+### Roll Manager (`0.1.6`)
+- **Auto-Pass by Armor Type (Per-Character, Default OFF):** Added **Cloth**, **Leather**, **Mail**, and **Plate** toggles in `/rm autopass` under **Auto-Pass by Armor Type**.
+  - Saved per character so alts of different armor classes keep their own rules.
+  - Overrides rarity OFF settings, sends `PASS` immediately, keeps auto-passed armor off the Mini Roller, and logs `Pass` in Full view and Roll History.
+  - Always excludes Cloaks from Cloth auto-pass and never affects Shields or crafting Trade Goods (such as Runecloth or Rugged Leather).
+
 ## [2.2.12] - 2026-12-08
 
 ### Roll Manager (`0.1.5`)
