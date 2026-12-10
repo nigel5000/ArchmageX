@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.9"
+R.version = "0.1.10"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -212,6 +212,16 @@ R.AUTOPASS_WEAPON_TYPES = {
     { key = "wand",     label = "Wands",        tag = "Wand",      subClassID = 19, sub = "wands" },
     { key = "thrown",   label = "Thrown",       tag = "Thrown",    subClassID = 16, sub = "thrown" },
 }
+R.AUTOPASS_RECIPE_TYPES = {
+    { key = "alchemy",        label = "Alchemy Recipes",        tag = "Alchemy",        subClassID = 6, sub = "alchemy" },
+    { key = "blacksmithing",  label = "Blacksmithing Recipes",  tag = "Blacksmithing",  subClassID = 4, sub = "blacksmithing" },
+    { key = "cooking",        label = "Cooking Recipes",        tag = "Cooking",        subClassID = 5, sub = "cooking" },
+    { key = "enchanting",     label = "Enchanting Recipes",     tag = "Enchanting",     subClassID = 8, sub = "enchanting" },
+    { key = "engineering",    label = "Engineering Recipes",    tag = "Engineering",    subClassID = 3, sub = "engineering" },
+    { key = "firstaid",       label = "First Aid Recipes",      tag = "First Aid",      subClassID = 7, sub = "first aid" },
+    { key = "leatherworking", label = "Leatherworking Recipes", tag = "Leatherworking", subClassID = 1, sub = "leatherworking" },
+    { key = "tailoring",      label = "Tailoring Recipes",      tag = "Tailoring",      subClassID = 2, sub = "tailoring" },
+}
 
 local ARMOR_BY_SUBID, ARMOR_BY_SUB = {}, {}
 for _, spec in ipairs(R.AUTOPASS_ARMOR_TYPES) do
@@ -224,6 +234,12 @@ local WEAPON_BY_SUBID, WEAPON_BY_SUB = {}, {}
 for _, spec in ipairs(R.AUTOPASS_WEAPON_TYPES) do
     WEAPON_BY_SUBID[spec.subClassID] = spec
     WEAPON_BY_SUB[spec.sub] = spec
+end
+
+local RECIPE_BY_SUBID, RECIPE_BY_SUB = {}, {}
+for _, spec in ipairs(R.AUTOPASS_RECIPE_TYPES) do
+    RECIPE_BY_SUBID[spec.subClassID] = spec
+    RECIPE_BY_SUB[spec.sub] = spec
 end
 
 local LEGACY_ARMOR_MAP = {
@@ -366,6 +382,68 @@ function R.ToggleGearAutopassRow(kind, typeKey, bindKey)
     if R.RefreshSettings then R.RefreshSettings() end
 end
 
+local function RecipeMatrixRoot(create)
+    if not R.db then return nil end
+    if not Table(R.db.autopassRecipeMatrixByChar) then
+        if not create then return nil end
+        R.db.autopassRecipeMatrixByChar = {}
+    end
+    local ck = CharKey()
+    if not Table(R.db.autopassRecipeMatrixByChar[ck]) then
+        if not create then return nil end
+        R.db.autopassRecipeMatrixByChar[ck] = {}
+    end
+    return R.db.autopassRecipeMatrixByChar[ck]
+end
+
+function R.GetRecipeAutopass(profKey, bindKey)
+    if not Text(profKey) or not Text(bindKey) then return false end
+    local root = RecipeMatrixRoot(false)
+    local row = root and root[profKey]
+    return Table(row) and row[bindKey] == true or false
+end
+
+function R.HasAnyRecipeAutopass(profKey)
+    if not Text(profKey) then return false end
+    local root = RecipeMatrixRoot(false)
+    local row = root and root[profKey]
+    if not Table(row) then return false end
+    for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
+        if row[bSpec.key] == true then return true end
+    end
+    return false
+end
+
+function R.SetRecipeAutopass(profKey, bindKey, value)
+    if not R.db or not Text(profKey) or not Text(bindKey) then return end
+    local root = RecipeMatrixRoot(true)
+    if not root then return end
+    if not Table(root[profKey]) then root[profKey] = {} end
+    root[profKey][bindKey] = (value == true)
+    if R.RefreshAutopass then R.RefreshAutopass() end
+    if R.RefreshSettings then R.RefreshSettings() end
+end
+
+function R.ToggleRecipeAutopassRow(profKey)
+    if not R.db or not Text(profKey) then return end
+    local allOn = true
+    for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
+        if not R.GetRecipeAutopass(profKey, bSpec.key) then
+            allOn = false
+            break
+        end
+    end
+    local root = RecipeMatrixRoot(true)
+    if not root then return end
+    if not Table(root[profKey]) then root[profKey] = {} end
+    local target = not allOn
+    for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
+        root[profKey][bSpec.key] = target
+    end
+    if R.RefreshAutopass then R.RefreshAutopass() end
+    if R.RefreshSettings then R.RefreshSettings() end
+end
+
 local function ClampScale(v)
     return max(0.50, min(1.50, floor((Number(v) and v or 1) * 100 + 0.5) / 100))
 end
@@ -392,6 +470,7 @@ function R.LoadSettings()
     if not Table(db.showDisenchantByChar) then db.showDisenchantByChar = {} end
     if not Table(db.autopassArmorMatrixByChar) then db.autopassArmorMatrixByChar = {} end
     if not Table(db.autopassWeaponMatrixByChar) then db.autopassWeaponMatrixByChar = {} end
+    if not Table(db.autopassRecipeMatrixByChar) then db.autopassRecipeMatrixByChar = {} end
     if not Table(db.history) then db.history = {} end
     R.db = db
     db.showDisenchant = R.IsDisenchantShown()
@@ -826,6 +905,11 @@ function R.CountActiveAutopassRules()
             if R.HasAnyGearAutopass("weapon", spec.key, bSpec.key) then n = n + 1 end
         end
     end
+    for _, spec in ipairs(R.AUTOPASS_RECIPE_TYPES) do
+        for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
+            if R.GetRecipeAutopass(spec.key, bSpec.key) then n = n + 1 end
+        end
+    end
     return n
 end
 
@@ -835,6 +919,7 @@ function R.ResetAutopassRules()
     local ck = CharKey()
     if Table(R.db.autopassArmorMatrixByChar) then R.db.autopassArmorMatrixByChar[ck] = {} end
     if Table(R.db.autopassWeaponMatrixByChar) then R.db.autopassWeaponMatrixByChar[ck] = {} end
+    if Table(R.db.autopassRecipeMatrixByChar) then R.db.autopassRecipeMatrixByChar[ck] = {} end
     R.db.autopassLevelGap = 12
     if R.RefreshAutopass then R.RefreshAutopass() end
     if R.RefreshSettings then R.RefreshSettings() end
@@ -919,6 +1004,15 @@ function R.ClassifyGear(entry)
             return "weapon", spec, spec.tag
         end
         return nil, nil, nil
+    elseif (classID == 9) or (classID == nil and typeLower == "recipe") then
+        local spec = Number(subClassID) and RECIPE_BY_SUBID[subClassID] or nil
+        if not spec and subClassID == nil and subLower ~= "" then
+            spec = RECIPE_BY_SUB[subLower]
+        end
+        if spec then
+            return "recipe", spec, spec.tag
+        end
+        return nil, nil, nil
     end
     if entry.isTest and Text(entry.testTypeTag) then
         return nil, nil, entry.testTypeTag
@@ -957,7 +1051,7 @@ function R.GetAutopassReason(entry)
         end
     end
 
-    -- 2. Armor Type x Bind x Rarity & Weapon Type x Bind x Rarity (per-character; overrides rarity OFF; excludes Cloaks)
+    -- 2. Armor/Weapon Type x Bind x Rarity & Crafting Recipes x Bind (per-character; overrides rarity OFF; excludes Cloaks & Class Books)
     local gearKind, gearSpec = R.ClassifyGear(entry)
     if (gearKind == "armor" or gearKind == "weapon") and gearSpec and Number(entry.quality) then
         local isBoP = (entry.bop == true) or (Number(bindType) and bindType == 1)
@@ -966,6 +1060,13 @@ function R.GetAutopassReason(entry)
         if R.GetGearAutopass(gearKind, gearSpec.key, bindKey, entry.quality) then
             local qLabel = RARITY_RULE[entry.quality] and RARITY_RULE[entry.quality].label or tostring(entry.quality)
             return gearSpec.label .. " " .. bindLabel .. " (" .. qLabel .. ")"
+        end
+    elseif gearKind == "recipe" and gearSpec then
+        local isBoP = (entry.bop == true) or (Number(bindType) and bindType == 1)
+        local bindKey = isBoP and "bop" or "boe"
+        local bindLabel = isBoP and "BoP" or "BoE"
+        if R.GetRecipeAutopass(gearSpec.key, bindKey) then
+            return gearSpec.label .. " " .. bindLabel
         end
     end
 

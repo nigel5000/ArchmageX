@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.17] - 2026-12-10
+
+### Roll Manager (`0.1.10`)
+- **Auto-Pass by Crafting Recipes (BoP & BoE, Per-Character):** Added a dedicated **Auto-Pass by Crafting Recipes — BoP & BoE** section to `/rm autopass` covering all 8 Classic crafting tradeskills (**Alchemy**, **Blacksmithing**, **Cooking**, **Enchanting**, **Engineering**, **First Aid**, **Leatherworking**, and **Tailoring**) with individual `[BoP]` and `[BoE]` toggles (all default OFF).
+  - Click any tradeskill label (such as **Tailoring Recipes**) to toggle both BoP and BoE at once, or toggle `[BoP]` and `[BoE]` independently per character.
+  - Class skill books (such as *Tome of Arcane Brilliance*) are always excluded; crafting recipes also show grey `[<Tradeskill>]` bracket tags on roll cards and report the triggering recipe rule (e.g. `(Rule: Tailoring Recipes BoP)`) in loud `[Roll Manager AUTO-PASS]` chat alerts.
+
 ## [2.2.16] - 2026-12-10
 
 ### Roll Manager (`0.1.9`)

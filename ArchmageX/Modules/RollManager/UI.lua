@@ -2429,6 +2429,8 @@ local autopassFrame = nil
 local gearPillControls = {}
 local gearRowControls = {}
 local gearBindControls = {}
+local recipeBindControls = {}
+local recipeRowControls = {}
 
 local RARITY_PILL_W = { [1] = 56, [2] = 68, [3] = 42, [4] = 42, [5] = 68 }
 
@@ -2604,9 +2606,119 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDi
     return block
 end
 
+local function CreateRecipeBindBtn(parent, spec, bindSpec)
+    local bKey = bindSpec.key
+    local isBoP = (bKey == "bop")
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(34, 20)
+    btn.bg = Solid(btn, 0.10, 0.11, 0.14, 1)
+    btn.bg:SetAllPoints()
+    btn.bdr = Border(btn, C.border[1], C.border[2], C.border[3], 0.85)
+    btn.txt = Label(btn, 9, C.sub[1], C.sub[2], C.sub[3], "CENTER")
+    btn.txt:SetPoint("CENTER", 0, 0)
+    btn.txt:SetText(bindSpec.label)
+    btn._hovered = false
+    function btn:Refresh()
+        local on = R.GetRecipeAutopass and R.GetRecipeAutopass(spec.key, bKey)
+        if on then
+            if isBoP then
+                self.bg:SetVertexColor(C.bopBg[1], C.bopBg[2], C.bopBg[3], 1)
+                self.bdr:SetColor(C.bopBrd[1], C.bopBrd[2], C.bopBrd[3], 1)
+                self.txt:SetTextColor(C.bopTxt[1], C.bopTxt[2], C.bopTxt[3])
+            else
+                self.bg:SetVertexColor(0.09, 0.24, 0.30, 1)
+                self.bdr:SetColor(0.26, 0.72, 0.88, 1)
+                self.txt:SetTextColor(0.62, 0.92, 1.00)
+            end
+        elseif self._hovered then
+            self.bg:SetVertexColor(0.15, 0.17, 0.22, 1)
+            self.bdr:SetColor(0.45, 0.50, 0.60, 0.95)
+            self.txt:SetTextColor(0.90, 0.92, 0.96)
+        else
+            self.bg:SetVertexColor(0.08, 0.09, 0.12, 1)
+            self.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.70)
+            if isBoP then
+                self.txt:SetTextColor(0.66, 0.42, 0.44)
+            else
+                self.txt:SetTextColor(0.44, 0.62, 0.70)
+            end
+        end
+    end
+    btn:SetScript("OnEnter", function(self)
+        self._hovered = true
+        self:Refresh()
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(spec.label .. " (" .. bindSpec.label .. ")", 1, 1, 1)
+        GameTooltip:AddLine("Auto-pass " .. bindSpec.label .. " " .. spec.label .. " on this character.", 0.78, 0.82, 0.88, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self._hovered = false
+        self:Refresh()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    btn:SetScript("OnClick", function()
+        if R.SetRecipeAutopass and R.GetRecipeAutopass then
+            R.SetRecipeAutopass(spec.key, bKey, not R.GetRecipeAutopass(spec.key, bKey))
+        end
+    end)
+    recipeBindControls[#recipeBindControls + 1] = btn
+    return btn
+end
+
+local function CreateRecipeMatrixRow(parent, f, spec, xOffset, yOffset)
+    local cell = CreateFrame("Frame", nil, parent)
+    cell:SetSize(227, 26)
+    cell:SetPoint("TOPLEFT", xOffset, yOffset)
+
+    local lblBtn = CreateFrame("Button", nil, cell)
+    lblBtn:SetSize(146, 22)
+    lblBtn:SetPoint("TOPLEFT", 0, -2)
+    lblBtn.txt = Label(lblBtn, 11, C.text[1], C.text[2], C.text[3], "LEFT")
+    lblBtn.txt:SetPoint("LEFT", 0, 0)
+    lblBtn.txt:SetPoint("RIGHT", 0, 0)
+    lblBtn.txt:SetText(spec.label)
+    lblBtn.txt:SetWordWrap(false)
+    function lblBtn:Refresh()
+        local anyOn = R.HasAnyRecipeAutopass and R.HasAnyRecipeAutopass(spec.key)
+        if anyOn then
+            self.txt:SetTextColor(1.00, 1.00, 1.00)
+        else
+            self.txt:SetTextColor(C.text[1], C.text[2], C.text[3])
+        end
+    end
+    lblBtn:SetScript("OnClick", function()
+        if R.ToggleRecipeAutopassRow then R.ToggleRecipeAutopassRow(spec.key) end
+    end)
+    lblBtn:SetScript("OnEnter", function(self)
+        self.txt:SetTextColor(1, 1, 1)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(spec.label, 1, 1, 1)
+        GameTooltip:AddLine("Click to toggle both BoP and BoE " .. spec.label .. " on this character.", 0.78, 0.82, 0.88, true)
+        GameTooltip:Show()
+    end)
+    lblBtn:SetScript("OnLeave", function(self)
+        self:Refresh()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    recipeRowControls[#recipeRowControls + 1] = lblBtn
+    f.recipeRowBtns[spec.key] = lblBtn
+
+    f.recipeBindBtns[spec.key] = {}
+    for bIdx, bSpec in ipairs(R.AUTOPASS_BINDS) do
+        local bx = (bIdx == 1) and 150 or 188
+        local bBtn = CreateRecipeBindBtn(cell, spec, bSpec)
+        bBtn:SetPoint("TOPLEFT", bx, -3)
+        f.recipeBindBtns[spec.key][bSpec.key] = bBtn
+    end
+    return cell
+end
+
 local function EnsureAutopassWindow()
     if autopassFrame then return autopassFrame end
-    local f = CreateShellWindow("ArchmageXRollManagerAutopass", 954, 696, "ROLL MANAGER — AUTOPASS", "0 active")
+    local f = CreateShellWindow("ArchmageXRollManagerAutopass", 980, 696, "ROLL MANAGER — AUTOPASS", "0 active")
     R.autopassFrame = f
     autopassFrame = f
     f.sectionCards = {}
@@ -2616,11 +2728,13 @@ local function EnsureAutopassWindow()
     f.gearPills = { armor = {}, weapon = {} }
     f.gearRowBtns = { armor = {}, weapon = {} }
     f.gearBindBtns = { armor = {}, weapon = {} }
+    f.recipeRowBtns = {}
+    f.recipeBindBtns = {}
 
     local note = Label(f, 10, C.sub[1], C.sub[2], C.sub[3], "LEFT")
     note:SetPoint("TOPLEFT", 16, -52)
     note:SetPoint("TOPRIGHT", -16, -52)
-    note:SetText("All rules default OFF. Auto-passed items skip Mini, print a loud chat alert with item link, and log Pass. Armor & Weapon BoP/BoE rules save per character.")
+    note:SetText("All rules default OFF. Auto-passed items skip Mini, print a loud chat alert with item link, and log Pass. Armor, Weapon & Recipe BoP/BoE rules save per character.")
 
     -- Left Column (x = 14, width = 450): Rarity (122) + 10 + Armor BoP/BoE (278) + 10 + Category & Level (152) = 572 (bottom 644)
     local c1 = CreateSectionCard(f, "AUTO-PASS BY ITEM RARITY", 122)
@@ -2695,9 +2809,9 @@ local function EnsureAutopassWindow()
     f.sectionCards[#f.sectionCards + 1] = c2
     f.leftCards[#f.leftCards + 1] = c2
 
-    -- Right Column (x = 476, width = 464, height = 572 -> flush bottom 644): Auto-Pass by Weapon Type — BoP & BoE
-    local cWeapon = CreateSectionCard(f, "AUTO-PASS BY WEAPON TYPE — BoP & BoE", 572)
-    cWeapon:SetWidth(464)
+    -- Right Column (x = 476, width = 490): Weapon BoP/BoE (376) + 10 + Crafting Recipes BoP/BoE (186) = 572 (flush bottom 644)
+    local cWeapon = CreateSectionCard(f, "AUTO-PASS BY WEAPON TYPE — BoP & BoE", 376)
+    cWeapon:SetWidth(490)
     cWeapon:SetPoint("TOPLEFT", 476, -72)
     local weaponWell = CreateScrollWell(cWeapon)
     weaponWell:SetPoint("TOPLEFT", 10, -28)
@@ -2715,6 +2829,21 @@ local function EnsureAutopassWindow()
     weaponNote:SetText("Scroll for all 15 weapon types. Saved per character; click type or BoP/BoE to toggle.")
     f.sectionCards[#f.sectionCards + 1] = cWeapon
     f.rightCards[#f.rightCards + 1] = cWeapon
+
+    local cRecipe = CreateSectionCard(f, "AUTO-PASS BY CRAFTING RECIPES — BoP & BoE", 186)
+    cRecipe:SetWidth(490)
+    cRecipe:SetPoint("TOPLEFT", cWeapon, "BOTTOMLEFT", 0, -10)
+    for i, spec in ipairs(R.AUTOPASS_RECIPE_TYPES) do
+        local col = (i <= 4) and 0 or 1
+        local r = (i - 1) % 4
+        CreateRecipeMatrixRow(cRecipe, f, spec, 12 + col * 239, -(28 + r * 30))
+    end
+    local recipeNote = Label(cRecipe, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
+    recipeNote:SetPoint("TOPLEFT", 14, -158)
+    recipeNote:SetPoint("TOPRIGHT", -14, -158)
+    recipeNote:SetText("Saved per character. Click tradeskill for BoP+BoE, or toggle BoP/BoE individually. Class books excluded.")
+    f.sectionCards[#f.sectionCards + 1] = cRecipe
+    f.rightCards[#f.rightCards + 1] = cRecipe
 
     local resetBtn = FlatButton(f, 118, 28, "Reset All Off", function()
         if R.ResetAutopassRules then R.ResetAutopassRules() end
@@ -2740,6 +2869,8 @@ function R.RefreshAutopass()
     for _, c in ipairs(gearPillControls) do c:Refresh() end
     for _, c in ipairs(gearRowControls) do c:Refresh() end
     for _, c in ipairs(gearBindControls) do c:Refresh() end
+    for _, c in ipairs(recipeBindControls) do c:Refresh() end
+    for _, c in ipairs(recipeRowControls) do c:Refresh() end
     if autopassFrame.weaponWell and autopassFrame._weaponContentH then
         autopassFrame.weaponWell:UpdateScroll(autopassFrame._weaponContentH)
     end
