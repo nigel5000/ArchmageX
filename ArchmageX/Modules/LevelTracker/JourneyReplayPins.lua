@@ -45,7 +45,7 @@ end
 
 function PCS.SetJourneyEventIcon(icon,kind,name,portrait,sublevel)
     local def=PCS.levelMilestoneTypes[kind]
-    if def.key=="killXP" or def.key=="rare" or def.key=="dungeon" or def.key=="raid" or def.key=="worldBoss" then
+    if def.key=="killXP" or def.key=="killNoXP" or def.key=="rare" or def.key=="dungeon" or def.key=="raid" or def.key=="worldBoss" then
         if PCS.SetKillPortraitTexture(icon,portrait) then
             SetKillBadge(icon,true,sublevel)
             return
@@ -53,8 +53,8 @@ function PCS.SetJourneyEventIcon(icon,kind,name,portrait,sublevel)
     end
     SetKillBadge(icon,false)
     if PCS.SetLevelMilestoneTexture(icon,kind,name) then return end
-    local cell=def.newIcon or (def.xp and kind-PCS.levelFirstMinor or kind-1)
-    local texture=def.newIcon and "LevelEndgameIcons.tga" or def.xp and "XPMarkerIcons.tga" or "LevelMilestoneIcons.tga"
+    local cell=def.newIcon or def.xpIcon or (def.xp and kind-PCS.levelFirstMinor or kind-1)
+    local texture=def.newIcon and "LevelEndgameIcons.tga" or (def.xp or def.xpIcon) and "XPMarkerIcons.tga" or "LevelMilestoneIcons.tga"
     icon:SetTexture(art..texture)
     icon:SetTexCoord(cell/8,(cell+1)/8,0,1)
     icon:SetVertexColor(unpack(def.color))

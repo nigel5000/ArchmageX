@@ -1,7 +1,7 @@
 local _, _AMX = ...; local PCS = _AMX and _AMX.Module and _AMX.Module("LevelTracker") or _AMX
 -- Recovery is a replay-only view of the existing archive. No historical
 -- XP/milestone records or timestamps are rewritten.
-local cached,portraitCache,questieCache={},{},{}
+local cached,portraitCache,questieCache,archivedKillsCache={},{},{},{}
 local models,modelUnavailable={},false
 local maxModels,modelWait=4,1.25
 local function Table(value) return PCS.Public(value) and type(value)=="table" end
@@ -243,17 +243,68 @@ end
 
 local function IsNPCEvent(event)
     local key=PCS.levelMilestoneTypes[event[2]].key
-    return key=="killXP" or key=="rare" or key=="dungeon" or key=="raid" or key=="worldBoss"
+    return key=="killXP" or key=="killNoXP" or key=="rare" or key=="dungeon" or key=="raid" or key=="worldBoss"
+end
+
+function PCS.JourneyArchivedNPCKills()
+    local archive=PCS.db and PCS.db.eventHistory
+    if not Table(archive) or archive.schema~=1 or not Table(archive.blocks) then return {} end
+    local blocks=archive.blocks
+    local count=#blocks
+    local last=blocks[count]
+    local stamp=Table(last) and (type(last.data)=="string" and #last.data or Table(last.pending) and #last.pending or 0) or 0
+    if archivedKillsCache.archive==archive and archivedKillsCache.count==count and
+        archivedKillsCache.last==last and archivedKillsCache.stamp==stamp then
+        return archivedKillsCache.byLevel
+    end
+    local byLevel={}
+    local function ScanRow(block,killKindID,row)
+        if not PCS.Public(row) or type(row)~="string" then return end
+        local lvlStr,msStr,kindStr=row:match("^[^,]*,[^,]*,([^,]*),([^,]*),[^,]*,([^,]+),")
+        if tonumber(kindStr)~=killKindID then return end
+        local lvl=Number(tonumber(lvlStr))
+        local ms=Number(tonumber(msStr))
+        if not lvl or not ms or ms<0 then return end
+        local fields={}
+        for field in (row..","):gmatch("([^,]*),") do fields[#fields+1]=field end
+        local npcID=ID(Value(block,fields[8]))
+        local name=Name(Value(block,fields[9]))
+        local rank=Value(block,fields[11])
+        local family=Value(block,fields[12])
+        if not name or family=="Critter" then return end
+        local list=byLevel[lvl]
+        if not list then list={};byLevel[lvl]=list end
+        list[#list+1]={at=ms/1000,id=npcID,name=name,rank=rank}
+    end
+    for i=1,count do
+        local block=blocks[i]
+        if Table(block) and Table(block.text) then
+            local killKindID
+            for idx,value in ipairs(block.text) do
+                if value=="npc_kill" then killKindID=idx;break end
+            end
+            if killKindID then
+                if PCS.Public(block.data) and type(block.data)=="string" then
+                    for row in block.data:gmatch("[^\n]+") do ScanRow(block,killKindID,row) end
+                elseif Table(block.pending) then
+                    for _,row in ipairs(block.pending) do ScanRow(block,killKindID,row) end
+                end
+            end
+        end
+    end
+    archivedKillsCache={archive=archive,count=count,last=last,stamp=stamp,byLevel=byLevel}
+    return byLevel
 end
 
 function PCS.StartJourneyKillRecovery(frame)
     PCS.StopJourneyKillModels()
     frame.killRecovery,frame.killRecoveryReport=nil,nil
-    local needsRecovery=false
+    local needsRecovery,hasDirectID=false,false
     local observed,alternates={},{}
     for _,event in ipairs(frame.data.events) do
         if IsNPCEvent(event) then
             if not event.portrait or not event[4] then needsRecovery=true end
+            if ID(event.recoveryNPC) then hasDirectID=true end
             Observe(observed,Name(event[4]),ID(event.portrait))
             if event.killKey then
                 local bucket=Bucket(alternates,event.killKey,true)
@@ -267,7 +318,7 @@ function PCS.StartJourneyKillRecovery(frame)
     if not Table(archive) or archive.schema~=1 or not Table(archive.blocks) then archive=nil end
     local blocks=archive and archive.blocks or {}
     local last=blocks[#blocks]
-    if #blocks==0 and not next(rareNames) and not next(observed) and not Table(LibQuestieDB) then
+    if #blocks==0 and not next(rareNames) and not next(observed) and not Table(LibQuestieDB) and not hasDirectID then
         frame.killRecoveryReport={phase="Complete",reason="No historical archive, legacy rare catalog or recorded portraits"}
         return
     end
@@ -366,7 +417,7 @@ function PCS.PumpJourneyKillRecovery(frame,dt)
                 end
                 if not event.portrait then
                     local name=Name(event[4])
-                    local id=ResolveNPC(job.index,event,name,job.rareNames)
+                    local id=ID(event.recoveryNPC) or ResolveNPC(job.index,event,name,job.rareNames)
                     event.recoveryNPC=id
                     if id then job.identity=job.identity+1 end
                     local recorded=name and job.observed[name]

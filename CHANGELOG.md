@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.18] - 2026-12-14
+
+### Level Tracker & Journey Replay (`1.0.49`)
+- **Non-XP, Grey & Level-60 Mob Kills in Journey Replay:** Added **Regular Mob Kill (No XP)** so grey/trivial mobs and level-60 regular mob kills now appear in Journey Replay (with their 3D creature portraits and kill badges), **Map Pin Events**, **Milestone Settings**, and **Level 60 Endgame** tracks.
+  - **Retroactive Recovery:** Automatically recovers past non-XP kills already saved in your character's `eventHistory` archive (such as grey questing mobs or level-60 dungeon trash) without modifying saved data or duplicating XP/rare/boss kills.
+  - **Live Recording Going Forward:** Records solo, pet, and party-assisted non-XP regular mob kills directly via `PARTY_KILL` (excluding critters and keeping XP charts strictly XP-only).
+
 ## [2.2.17] - 2026-12-10
 
 ### Roll Manager (`0.1.10`)

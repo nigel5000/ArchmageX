@@ -67,8 +67,17 @@ function PCS.ObserveKillPortrait(guid,name,unit,eager)
         entry={guid=guid};observed[guid]=entry
     end
     entry.name,entry.unit,entry.at=name,unit,now
+    if type(UnitCreatureType)=="function" then
+        local ctype=PCS.Read(UnitCreatureType,unit)
+        if PCS.Public(ctype) and type(ctype)=="string" then entry.critter=(ctype=="Critter") end
+    end
     if eager or unit=="target" or unit=="mouseover" or unit=="focus" then ReadDisplay(entry) end
     return entry
+end
+
+function PCS.KillPortraitRecord(guid)
+    if not NPC(guid) then return end
+    return observed[guid]
 end
 
 function PCS.KillPortraitForGUID(guid,credit)

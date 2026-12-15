@@ -146,12 +146,14 @@ function PCS.PollHistory()
         RecordLogin(rec)
         PCS.UpdateLevelActivity(clockAt,nil,rec);PCS.PollZoneTime(clockAt)
         PCS.UpdateJourneyDotState(clockAt);PCS.PollJourneyRoute(rec,clockAt)
+        PCS.PollLevelXPAwards()
         PCS.PollLevelMilestoneKills();PCS.PollLevelSetMilestones()
         local xp,maximum=PCS.LevelProgressXP(activeLevel)
         if rec and xp~=nil then PCS.ObserveLevelProgress(history,activeLevel,rec.elapsed,xp,maximum) end
         PCS.PollLevelForecasts()
+    else
+        PCS.PollLevelXPAwards()
     end
-    PCS.PollLevelXPAwards()
     if requestPending and online and not loading and type(RequestTimePlayed)=="function" and
         (activeLevel~=PCS.levelTripCap or observedLevel==activeLevel) then
         local now=GetTime()
@@ -342,7 +344,7 @@ f:SetScript("OnEvent",function(self,event,first,...)
         CheckLevel();Clock();pendingXP=pendingXP or GetTime();ReadXPUpdate()
     elseif event=="TIME_PLAYED_MSG" then PCS.HistoryTimePlayed(first,...)
     elseif event=="PLAYER_LOGOUT" then
-        PCS.PollHistory();PCS.PollLevelXPAwards(true);Clock()
+        PCS.PollHistory();PCS.PollLevelXPAwards(true);PCS.PollLevelMilestoneKills(true);Clock()
         if online then PCS.PollLevelSpecSwitch(CaptureLocatedMilestone,true) end
         PCS.ArchiveGameEvent("world",nil,nil,event);PCS.FlushEventHistory()
         online=false;clockAt=nil

@@ -69,6 +69,7 @@ function PCS.BuildJourneyReplay(history,filterPopups)
     local historical=PCS.Public(history.journeyRecoveryEnabled) and history.journeyRecoveryEnabled==true and PCS.JourneyHistoricalWorldMaps() or nil
     local reachedMeasured=false
     local stride,minor=PCS.levelXPStride,PCS.levelFirstMinor
+    local kinds=PCS.levelMilestoneKind
     local visible={}
     for kind=1,#PCS.levelMilestoneTypes do visible[kind]=true end
     if filterPopups then
@@ -77,6 +78,7 @@ function PCS.BuildJourneyReplay(history,filterPopups)
             for kind,def in ipairs(PCS.levelMilestoneTypes) do if def.skillEvent then visible[kind]=false end end
         end
     end
+    local archivedKills=visible[kinds.killNoXP] and PCS.JourneyArchivedNPCKills and PCS.JourneyArchivedNPCKills() or nil
     for level=1,cap do
         local record=history.levels[level]
         if record and Seconds(record.elapsed) then
@@ -118,7 +120,7 @@ function PCS.BuildJourneyReplay(history,filterPopups)
                 spans[#spans+1]=span
                 entries[s]=span
             end
-            local function Add(at,kind,name,amount,portrait,killKey)
+            local function Add(at,kind,name,amount,portrait,killKey,recoveryNPC)
                 local span=entries[SpanAt(localSpans,math.floor(at*100+.5)/100)]
                 if not span and anchors then
                     local estimate=kind==1 and PCS.JourneyRecoveredDeath(historical,name,at,record)
@@ -126,7 +128,7 @@ function PCS.BuildJourneyReplay(history,filterPopups)
                     if estimate then span=MakeSpan(estimate) end
                 end
                 if not span then missing=missing+1 end
-                events[#events+1]={base+math.min(at,record.elapsed),kind,level,name,amount,#events+1,span,portrait=portrait,localAt=at,killKey=killKey}
+                events[#events+1]={base+math.min(at,record.elapsed),kind,level,name,amount,#events+1,span,portrait=portrait,localAt=at,killKey=killKey,recoveryNPC=recoveryNPC}
             end
             PCS.VisitLevelRecordedMilestones(record,visible,function(at,_,kind,name,portrait) Add(at,kind,name,nil,portrait) end)
             if Seconds(record.levelUpAt) and level<cap then
@@ -141,6 +143,85 @@ function PCS.BuildJourneyReplay(history,filterPopups)
                     local killKey=awards[i+2]==1 and PCS.JourneyKillAwardKey(level,awards[i],awards[i+1],awards[i+3],awards[i+4])
                     Add(awards[i],minor+awards[i+2]-1,kill and kill.name or nil,awards[i+3],kill and kill.display or nil,killKey)
                     AddProgress(awards[i],level,awards[i+1])
+                end
+            end
+            local levelArchived=archivedKills and archivedKills[level]
+            if levelArchived and #levelArchived>0 then
+                local bossMs,recordedNoXP,xpKills,prevXPTail={},{},{},{}
+                local lev=record.levelEvents
+                if Table(lev) then
+                    for _,bk in ipairs({kinds.rare,kinds.dungeon,kinds.raid,kinds.worldBoss}) do
+                        local log=lev[bk]
+                        if Table(log) then
+                            for i=1,#log-2,3 do bossMs[#bossMs+1]={at=log[i],name=log[i+2]} end
+                        end
+                    end
+                    local noXPLog=lev[kinds.killNoXP]
+                    if Table(noXPLog) then
+                        for i=1,#noXPLog-2,3 do recordedNoXP[#recordedNoXP+1]={at=noXPLog[i],name=noXPLog[i+2],used=false} end
+                    end
+                end
+                if awards then
+                    for i=1,#awards-stride+1,stride do
+                        if awards[i+2]==1 then
+                            local kill=record.levelXPKills and record.levelXPKills[i]
+                            xpKills[#xpKills+1]={at=awards[i],name=kill and kill.name or nil,used=false}
+                        end
+                    end
+                end
+                local prevRec=level>1 and history.levels[level-1]
+                if prevRec and Seconds(prevRec.elapsed) and Table(prevRec.levelXPAwards) then
+                    local paw=prevRec.levelXPAwards
+                    local pkl=prevRec.levelXPKills
+                    for i=1,#paw-stride+1,stride do
+                        if paw[i+2]==1 and prevRec.elapsed-paw[i]<=3.0 then
+                            local pk=pkl and pkl[i]
+                            prevXPTail[#prevXPTail+1]={at=paw[i]-prevRec.elapsed,name=pk and pk.name or nil,used=false}
+                        end
+                    end
+                end
+                for _,entry in ipairs(levelArchived) do
+                    if entry.at<=record.elapsed+.5 then
+                        local skip=false
+                        local isSpecial=entry.rank=="rare" or entry.rank=="rareelite" or entry.rank=="worldboss"
+                        for _,m in ipairs(bossMs) do
+                            local d=math.abs(m.at-entry.at)
+                            if (m.name==entry.name and d<=2.5) or (isSpecial and d<=5.0) then skip=true;break end
+                        end
+                        if not skip then
+                            local best,bestD
+                            for idx,m in ipairs(recordedNoXP) do
+                                local d=math.abs(m.at-entry.at)
+                                if not m.used and m.name==entry.name and d<=2.0 and (not bestD or d<bestD) then best,bestD=idx,d end
+                            end
+                            if best then recordedNoXP[best].used=true;skip=true end
+                        end
+                        if not skip then
+                            local best,bestD
+                            for idx,a in ipairs(xpKills) do
+                                local d=math.abs(a.at-entry.at)
+                                if not a.used and a.name==entry.name and d<=2.0 and (not bestD or d<bestD) then best,bestD=idx,d end
+                            end
+                            if not best then
+                                for idx,a in ipairs(xpKills) do
+                                    local d=math.abs(a.at-entry.at)
+                                    if not a.used and a.name==nil and d<=1.5 and (not bestD or d<bestD) then best,bestD=idx,d end
+                                end
+                            end
+                            if best then xpKills[best].used=true;skip=true end
+                        end
+                        if not skip and entry.at<=2.0 then
+                            local best,bestD
+                            for idx,p in ipairs(prevXPTail) do
+                                local d=math.abs(p.at-entry.at)
+                                if not p.used and (p.name==entry.name or p.name==nil) and d<=2.5 and (not bestD or d<bestD) then best,bestD=idx,d end
+                            end
+                            if best then prevXPTail[best].used=true;skip=true end
+                        end
+                        if not skip then
+                            Add(math.min(entry.at,record.elapsed),kinds.killNoXP,entry.name,nil,nil,nil,entry.id)
+                        end
+                    end
                 end
             end
             if record[key] or record.journeyRouteV1 then reachedMeasured=true end
@@ -959,7 +1040,8 @@ local function RenderTicks(frame)
         if event[2]==login then
             loginBins[slot]=event
         elseif duration>0 then
-            if not bins[slot] or not PCS.levelMilestoneTypes[event[2]].xp then bins[slot]=event end
+            local def=PCS.levelMilestoneTypes[event[2]]
+            if not bins[slot] or not (def.xp or def.noXPKill) then bins[slot]=event end
         end
     end
     if duration>0 then

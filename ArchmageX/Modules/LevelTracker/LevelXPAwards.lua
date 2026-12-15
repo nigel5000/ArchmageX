@@ -73,8 +73,11 @@ local function SaveAward(gain,offset,amount,kind,hint)
             else PCS.ArchiveGameEvent("xp_award",gain.event,nil,kind,amount,carry,record.level,at,progress,hint and hint.name) end
         end
     end
-    if record and hint and kind==sources.xpKills and PCS.RecordConfirmedXPKill then
-        PCS.RecordConfirmedXPKill(hint.name,hint.at,gain.at,gain.session,record.level,gain.party)
+    if record and kind==sources.xpKills then
+        if PCS.ConsumePendingRegularKill then PCS.ConsumePendingRegularKill(hint and hint.name,gain.at) end
+        if hint and PCS.RecordConfirmedXPKill then
+            PCS.RecordConfirmedXPKill(hint.name,hint.at,gain.at,gain.session,record.level,gain.party)
+        end
     end
 end
 

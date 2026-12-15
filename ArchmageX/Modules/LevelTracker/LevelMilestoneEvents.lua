@@ -3,6 +3,8 @@ local kind=PCS.levelMilestoneKind
 local identities,identityRing,byName={},{},{}
 local recent,recentRing={},{}
 local pending,pendingRing,watched={},{},{}
+local pendingRegular,recentXPCommits={},{}
+local regularKillDelay=2.2
 local identityNext,recentNext=1,1
 local encounter
 local pendingNext,nextCheck=1,0
@@ -173,8 +175,94 @@ local function RecordWorldBoss(name,entry,source)
     if entry then entry.recorded=PCS.Read(GetTime) end
 end
 
+local function CancelPendingRegular(victim,name,at)
+    if #pendingRegular==0 then return end
+    if victim then
+        for i=#pendingRegular,1,-1 do
+            if pendingRegular[i].guid==victim then table.remove(pendingRegular,i) end
+        end
+        return
+    end
+    name=name and PCS.KillPortraitName(name) or nil
+    if not name or not PCS.Number(at) then return end
+    local bestIdx,bestDist
+    for i=1,#pendingRegular do
+        local item=pendingRegular[i]
+        local d=math.abs(item.at-at)
+        if item.name==name and d<=2.5 and (not bestDist or d<bestDist) then bestIdx,bestDist=i,d end
+    end
+    if bestIdx then table.remove(pendingRegular,bestIdx) end
+end
+
+function PCS.ConsumePendingRegularKill(name,at)
+    name=name and PCS.KillPortraitName(name) or nil
+    at=PCS.Number(at) and at or PCS.Read(GetTime)
+    if not PCS.Number(at) then return end
+    local bestIdx,bestDist
+    for i=1,#pendingRegular do
+        local item=pendingRegular[i]
+        local d=math.abs(item.at-at)
+        local match=name and (item.name==name and d<=2.5) or (not name and d<=2.0)
+        if match and (not bestDist or d<bestDist) then bestIdx,bestDist=i,d end
+    end
+    if bestIdx then table.remove(pendingRegular,bestIdx);return end
+    for i=#recentXPCommits,1,-1 do
+        if at-recentXPCommits[i].at>3.0 then table.remove(recentXPCommits,i) end
+    end
+    if #recentXPCommits>=32 then table.remove(recentXPCommits,1) end
+    recentXPCommits[#recentXPCommits+1]={name=name,at=at}
+end
+
+local function RegularCreatureInfo(victim)
+    PCS.KillPortraitForGUID(victim,true)
+    local info=PCS.KillPortraitRecord and PCS.KillPortraitRecord(victim)
+    if info then return info end
+    local function Check(unit)
+        if PCS.Read(UnitGUID,unit)==victim then
+            PCS.ObserveKillPortrait(victim,PCS.Read(UnitName,unit),unit,false)
+            return PCS.KillPortraitRecord and PCS.KillPortraitRecord(victim)
+        end
+    end
+    for _,unit in ipairs(nearby) do
+        info=Check(unit)
+        if info then return info end
+    end
+    VisitGroup(function(member,pet)
+        info=Check(member.."target") or Check(pet.."target")
+        return info~=nil
+    end)
+    return info
+end
+
+local function QueueRegularKill(victim)
+    if not IsCreature(victim) or not First("reg:"..victim,5) then return end
+    local info=RegularCreatureInfo(victim)
+    if not info or not info.name or info.critter==true then return end
+    local now=PCS.Read(GetTime)
+    if not PCS.Number(now) then return end
+    local matchedIdx,bestDist
+    for i=#recentXPCommits,1,-1 do
+        local c=recentXPCommits[i]
+        if now-c.at>3.0 then
+            table.remove(recentXPCommits,i)
+        else
+            local d=math.abs(c.at-now)
+            local match=(c.name==info.name and d<=2.5) or (c.name==nil and d<=2.0)
+            if match and (not bestDist or d<bestDist) then matchedIdx,bestDist=i,d end
+        end
+    end
+    if matchedIdx then table.remove(recentXPCommits,matchedIdx);return end
+    local context=PCS.HistoryContext()
+    local rec=context and PCS.history and PCS.history.levels[context.level]
+    local stamp=rec and PCS.LevelMilestoneStamp(rec)
+    if not stamp then return end
+    if #pendingRegular>=128 then table.remove(pendingRegular,1) end
+    pendingRegular[#pendingRegular+1]={guid=victim,name=info.name,portrait=info.display,at=now,stamp=stamp}
+end
+
 RecordKnownNPC=function(victim,entry,source)
     if not entry or entry.recorded then return end
+    CancelPendingRegular(victim,entry.name,PCS.Read(GetTime) or 0)
     if entry.kind==kind.worldBoss then RecordWorldBoss(entry.name,entry,source)
     elseif entry.kind==kind.rare then
         if First("rare:"..victim,30) then Write(kind.rare,entry.name,source,entry) end
@@ -214,13 +302,28 @@ CheckWatched=function(unit,entry,guid,now)
     return not entry.recorded and (dead~=true or entry.engaged and not entry.encounter)
 end
 
-function PCS.PollLevelMilestoneKills()
-    if not next(watched) then return end
+function PCS.PollLevelMilestoneKills(force)
+    if not next(watched) and #pendingRegular==0 then return end
     local now=PCS.Read(GetTime)
-    if not PCS.Number(now) or now<nextCheck then return end
-    nextCheck=now+.25
+    if not force and (not PCS.Number(now) or now<nextCheck) then return end
+    if PCS.Number(now) then nextCheck=now+.25 end
     for unit,entry in pairs(watched) do
         if not CheckWatched(unit,entry,nil,now) then watched[unit]=nil end
+    end
+    if #pendingRegular>0 then
+        local write=1
+        for i=1,#pendingRegular do
+            local item=pendingRegular[i]
+            if force or (PCS.Number(now) and now-item.at>=regularKillDelay) then
+                local display=item.portrait or PCS.KillPortraitForGUID(item.guid)
+                if PCS.RecordLevelMilestone(kind.killNoXP,item.name,item.stamp,display) then
+                    PCS.Trace("MILESTONE_KILL",PCS.levelMilestoneTypes[kind.killNoXP].key,item.name,"no-xp kill")
+                end
+            else
+                pendingRegular[write]=item;write=write+1
+            end
+        end
+        for i=#pendingRegular,write,-1 do pendingRegular[i]=nil end
     end
 end
 
@@ -242,6 +345,7 @@ function PCS.RecordMilestoneKill(attacker,victim,player)
         if name and First("pvp:"..victim,2) then Write(kind.pvp,name,"killing blow") end
     elseif entry then RecordKnownNPC(victim,entry,"killing blow")
     elseif IsCreature(victim) then
+        QueueRegularKill(victim)
         -- The credit can beat the name or classification update. Only the
         -- exact GUID may consume it, for a short, bounded interval.
         local at=PCS.Read(GetTime)
@@ -327,6 +431,7 @@ local function EncounterEvent(_,event,id,name,difficulty,groupSize,success)
     local bossKind=start and start.kind or BossKind()
     name=PCS.LevelMilestoneName(name) or start and start.name
     if bossKind and name and First(key,20) then
+        CancelPendingRegular(nil,name,PCS.Read(GetTime) or 0)
         if bossKind==kind.worldBoss then RecordWorldBoss(name,nil,event)
         else
             local _,entry=RecentIdentity(name,bossKind)
@@ -371,6 +476,7 @@ function PCS.InitializeLevelMilestoneEvents()
             if event=="PLAYER_ENTERING_WORLD" then
                 PCS.ResetKillPortraits()
                 encounter,pending,pendingRing,watched=nil,{},{},{}
+                pendingRegular,recentXPCommits={},{}
                 identities,identityRing,byName={},{},{}
                 recent,recentRing={},{}
                 identityNext,pendingNext,recentNext,nextCheck=1,1,1,0

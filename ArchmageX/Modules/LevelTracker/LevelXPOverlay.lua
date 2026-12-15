@@ -381,9 +381,9 @@ end
 local function SetIcon(icon,kind,name)
     if PCS.SetLevelMilestoneTexture(icon,kind,name) then return end
     local def=types[kind]
-    local cell=def.newIcon or (def.xp and kind-firstMinor or kind-1)
+    local cell=def.newIcon or def.xpIcon or (def.xp and kind-firstMinor or kind-1)
     local cells=8
-    icon:SetTexture(def.newIcon and endgameArt or def.xp and art or milestoneArt)
+    icon:SetTexture(def.newIcon and endgameArt or (def.xp or def.xpIcon) and art or milestoneArt)
     icon:SetTexCoord(cell/cells,(cell+1)/cells,0,1)
     icon:SetVertexColor(unpack(def.color))
 end

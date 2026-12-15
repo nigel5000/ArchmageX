@@ -69,6 +69,20 @@ for _,entry in ipairs({
     insertAfter[id]=previous
     previous=id
 end
+local noXPID=#PCS.levelMilestoneTypes+1
+PCS.levelMilestoneTypes[noXPID]={
+    key="killNoXP",
+    label="Regular Mob Kill (No XP)",
+    short="Kill",
+    color={.76,.62,.54},
+    defaultMinor=true,
+    noXPKill=true,
+    xpIcon=0,
+}
+kinds.killNoXP=noXPID
+namedKinds[#namedKinds+1]=noXPID
+defaultOrder[#defaultOrder+1]=noXPID
+insertAfter[noXPID]=PCS.levelFirstMinor
 
 local function SkillDetail(payload)
     if not payload then return end
@@ -211,7 +225,7 @@ end
 -- existing per-level budget. The visible window never controls retention.
 local function Limit(record,kind)
     if PCS.levelMilestoneTypes[kind] and PCS.levelMilestoneTypes[kind].skillEvent then return nil end
-    if kind==kinds.vendorSales or kind==kinds.repairs or kind==kinds.specSwitch then return nil end
+    if kind==kinds.vendorSales or kind==kinds.repairs or kind==kinds.specSwitch or kind==kinds.killNoXP then return nil end
     return record.level~=PCS.levelTripCap and kind~=kinds.flight and kind~=kinds.flightEnded and kind~=kinds.login and eventLimit or nil
 end
 
@@ -337,7 +351,7 @@ function PCS.RecordLevelMilestone(kind,name,stamp,portrait)
     local log=record.levelEvents[kind]
     if not log then log={};record.levelEvents[kind]=log end
     portrait=PCS.ValidKillPortrait(portrait)
-    if kind~=kinds.rare and kind~=kinds.dungeon and kind~=kinds.raid and kind~=kinds.worldBoss then portrait=nil end
+    if kind~=kinds.rare and kind~=kinds.dungeon and kind~=kinds.raid and kind~=kinds.worldBoss and kind~=kinds.killNoXP then portrait=nil end
     if portrait and not record.levelEventPortraits then record.levelEventPortraits={} end
     local portraits=record.levelEventPortraits
     if portrait and not portraits[kind] then portraits[kind]={} end
