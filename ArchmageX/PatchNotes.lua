@@ -1,0 +1,392 @@
+local _, N = ...
+-- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
+N.PATCH_NOTES = {
+    {
+        version = "2.2.19",
+        date = "2026-12-14",
+        sections = {
+            {
+                title = "ArchmageX Hub",
+                items = {
+                    { indent = 0, text = "|cffffffffTop-Right Patch Notes Button & Viewer (/amx notes):|r Added a square |cffffffffPatch Notes|r icon button directly to the left of the module count badge in the top-right header of /amx (also accessible via /amx notes, /amx patchnotes, or /amx changelog)." },
+                    { indent = 1, text = "Displays every ArchmageX release from |cffffffffv2.0.0|r through the latest version in a two-pane Flight Deck viewer with an |cffffffffAll Releases|r feed on the right, a clickable version rail on the left to jump to any single release, live |cffffffffSpec Theme|r sync, and Escape-to-close support." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.18",
+        date = "2026-12-14",
+        sections = {
+            {
+                title = "Level Tracker & Journey Replay (1.0.49)",
+                items = {
+                    { indent = 0, text = "|cffffffffNon-XP, Grey & Level-60 Mob Kills in Journey Replay:|r Added |cffffffffRegular Mob Kill (No XP)|r so grey/trivial mobs and level-60 regular mob kills now appear in Journey Replay (with their 3D creature portraits and kill badges), |cffffffffMap Pin Events|r, |cffffffffMilestone Settings|r, and |cffffffffLevel 60 Endgame|r tracks." },
+                    { indent = 1, text = "|cffffffffRetroactive Recovery:|r Automatically recovers past non-XP kills already saved in your character's eventHistory archive (such as grey questing mobs or level-60 dungeon trash) without modifying saved data or duplicating XP/rare/boss kills." },
+                    { indent = 1, text = "|cffffffffLive Recording Going Forward:|r Records solo, pet, and party-assisted non-XP regular mob kills directly via PARTY_KILL (excluding critters and keeping XP charts strictly XP-only)." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.17",
+        date = "2026-12-10",
+        sections = {
+            {
+                title = "Roll Manager (0.1.10)",
+                items = {
+                    { indent = 0, text = "|cffffffffAuto-Pass by Crafting Recipes (BoP & BoE, Per-Character):|r Added a dedicated |cffffffffAuto-Pass by Crafting Recipes - BoP & BoE|r section to /rm autopass covering all 8 Classic crafting tradeskills (|cffffffffAlchemy|r, |cffffffffBlacksmithing|r, |cffffffffCooking|r, |cffffffffEnchanting|r, |cffffffffEngineering|r, |cffffffffFirst Aid|r, |cffffffffLeatherworking|r, and |cffffffffTailoring|r) with individual [BoP] and [BoE] toggles (all default OFF)." },
+                    { indent = 1, text = "Click any tradeskill label (such as |cffffffffTailoring Recipes|r) to toggle both BoP and BoE at once, or toggle [BoP] and [BoE] independently per character." },
+                    { indent = 1, text = "Class skill books (such as Tome of Arcane Brilliance) are always excluded; crafting recipes also show grey [<Tradeskill>] bracket tags on roll cards and report the triggering recipe rule (e.g. (Rule: Tailoring Recipes BoP)) in loud [Roll Manager AUTO-PASS] chat alerts." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.16",
+        date = "2026-12-10",
+        sections = {
+            {
+                title = "Roll Manager (0.1.9)",
+                items = {
+                    { indent = 0, text = "|cffffffffSeparate BoP & BoE Rows for Armor and Weapon Autopass:|r Subdivided every Armor type (|cffffffffCloth|r, |cffffffffLeather|r, |cffffffffMail|r, |cffffffffPlate|r, |cffffffffShields|r) and all 15 Classic Weapon types in /rm autopass into independent |cffffffffBoP|r and |cffffffffBoE|r rows across |cffffffffCommon|r, |cffffffffUncommon|r, |cffffffffRare|r, |cffffffffEpic|r, and |cffffffffLegendary|r (saved per character) - so you can auto-pass unusable BoP drops while still rolling on valuable BoE items for the Auction House." },
+                    { indent = 1, text = "Click a |cffffffffBoP|r or |cffffffffBoE|r mini-badge to toggle all 5 rarities on that bind row, or click the armor/weapon type name to toggle all 10 BoP + BoE rarities at once." },
+                    { indent = 1, text = "Loud [Roll Manager AUTO-PASS] chat alerts now indicate whether the BoP or BoE rule fired (e.g. (Rule: Plate BoP (Rare))), and existing v2.2.14 / v2.2.13 armor and weapon settings migrate cleanly." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.15",
+        date = "2026-12-10",
+        sections = {
+            {
+                title = "Roll Manager (0.1.8)",
+                items = {
+                    { indent = 0, text = "|cffffffffLoud Auto-Pass Chat Alerts with Item Link:|r Whenever Autopass automatically passes on a loot roll, Roll Manager now prints a high-visibility [Roll Manager AUTO-PASS] message to your chat box with the clickable item hyperlink (so you can inspect exactly what was passed), its [Armor / Weapon Type] tag, and the rule that triggered it (e.g. (Rule: 1H Swords (Uncommon)))." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.14",
+        date = "2026-12-10",
+        sections = {
+            {
+                title = "Roll Manager (0.1.7)",
+                items = {
+                    { indent = 0, text = "|cffffffff[Armor / Weapon Type] Tags on Roll Cards:|r Added a grey [Type] tag (matching the roll-tally text color, e.g. [Leather], [Cloth], [Plate], [Cloak], [Shield], [1H Sword], [2H Axe], [Dagger]) right next to the item name on both the |cffffffffMini Roller|r and |cffffffffFull Roll View|r, automatically clamping long item names so the tag and countdown timer never collide." },
+                    { indent = 0, text = "|cffffffffPer-Character Armor Type x Rarity & Weapon Type x Rarity Autopass Matrices:|r Upgraded /rm autopass to a zero-scroll 2-column Flight Deck console featuring per-character |cffffffffCommon / Uncommon / Rare / Epic / Legendary|r rarity toggles for every Armor type (|cffffffffCloth|r, |cffffffffLeather|r, |cffffffffMail|r, |cffffffffPlate|r, |cffffffffShields|r) and all 15 Classic Weapon types (|cffffffff1H/2H Axes|r, |cffffffff1H/2H Maces|r, |cffffffff1H/2H Swords|r, |cffffffffDaggers|r, |cffffffffFist Weapons|r, |cffffffffPolearms|r, |cffffffffStaves|r, |cffffffffBows|r, |cffffffffCrossbows|r, |cffffffffGuns|r, |cffffffffWands|r, |cffffffffThrown|r)." },
+                    { indent = 1, text = "Click any armor or weapon type label to toggle all 5 rarities on or off at once." },
+                    { indent = 1, text = "Existing v2.2.13 per-character armor auto-pass selections migrate cleanly; Cloaks remain excluded from Cloth auto-pass and crafting Trade Goods are never affected." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.13",
+        date = "2026-12-10",
+        sections = {
+            {
+                title = "Roll Manager (0.1.6)",
+                items = {
+                    { indent = 0, text = "|cffffffffAuto-Pass by Armor Type (Per-Character, Default OFF):|r Added |cffffffffCloth|r, |cffffffffLeather|r, |cffffffffMail|r, and |cffffffffPlate|r toggles in /rm autopass under |cffffffffAuto-Pass by Armor Type|r." },
+                    { indent = 1, text = "Saved per character so alts of different armor classes keep their own rules." },
+                    { indent = 1, text = "Overrides rarity OFF settings, sends PASS immediately, keeps auto-passed armor off the Mini Roller, and logs Pass in Full view and Roll History." },
+                    { indent = 1, text = "Always excludes Cloaks from Cloth auto-pass and never affects Shields or crafting Trade Goods (such as Runecloth or Rugged Leather)." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.12",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Roll Manager (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffSkip BoP Confirmation Prompts (Default OFF):|r Added a clear |cffffffffSkip BoP Confirmation Prompts|r toggle in /rm settings (under |cffffffffPopup & Automation|r, off by default) that automatically confirms Bind on Pickup loot rolls, disenchant rolls, and direct BoP loot pickups while dismissing Blizzard's confirmation popup without affecting unrelated dialogs or BoE equip prompts." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.11",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.70)",
+                items = {
+                    { indent = 0, text = "|cffffffffProper Icons for Crafting, Professions, Interact Prompts & Spec Switching:|r Fixed non-spell casts displaying generic placeholder icons (such as the blue-purple 136243 tradeskill icon on recipes like |cffffffffHeavy Linen Bandage|r, Temp, or ?) on both the live cast bar and |cffffffffCast Layout History|r:" },
+                    { indent = 1, text = "|cffffffffTrade Skills & Crafting:|r Automatically resolves the crafted item or recipe icon (with Smelting, Enchanting, and profession icon fallbacks even when the crafting window is closed)." },
+                    { indent = 1, text = "|cffffffffDual Spec Switching:|r Displays the icon of the talent specialization you are switching into." },
+                    { indent = 1, text = "|cffffffffProfessions, Gathering, Mounts, Items & World Interactions:|r Displays matching native WoW icons for Mining, Herbalism, Skinning, Fishing, Pick Lock, Disenchant, Opening, Reading, Digging, Breaking, Repairing, mounts, and usable items, while leaving all regular spells untouched." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.10",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.69)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Floating Red Interrupt Glow on Cancelled Spells:|r Fixed Blizzard's stock PlayerCastingBarFrame red interrupt failure glow bleeding through above Power Cast Bar when a spell is cancelled or interrupted. Stock castbar suppression now recursively mutes nested regions, clears ignoreParentAlpha while suppressed (restoring it cleanly in Edit Mode or when disabled), hides transient stock glow/flash textures, and stops visual-only stock glow animations - keeping Edit Mode and combat action bars completely taint-free." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.9",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.68)",
+                items = {
+                    { indent = 0, text = "|cffffffffBlizzard Bar Texture Toggle:|r Added an optional |cffffffffBlizzard bar texture|r toggle (default |cffffffffOFF|r) in /pcb Settings that applies Blizzard's default swirling cast bar fill texture (ui-castingbar-filling-standard), desaturated and tinted cleanly by your active Power Cast Bar color rules (Custom Color, Match specialization color, Match spell color, Match global color on centered spells, and fail/interrupt flash)." },
+                    { indent = 0, text = "|cffffffffBlizzard End Glow Toggle:|r Added an independent |cffffffffBlizzard end glow|r toggle (default |cffffffffOFF|r) in /pcb Settings that adds a luminous additive trailing bloom and Blizzard UI-CastingBar-Spark flare along the leading edge of the cast bar across timed casts, preview, completed cast linger, and restricted combat timer bars. Both toggles sync across characters via Settings Sync." },
+                },
+            },
+            {
+                title = "Rogue Plate Points (0.1.13)",
+                items = {
+                    { indent = 0, text = "|cffffffffBlizzard Bar Texture & End Glow on Energy Bar:|r Added independent |cffffffffBlizzard Bar Texture|r (/rpp energytexture) and |cffffffffBlizzard End Glow|r (/rpp energyglow) toggles (both default |cffffffffOFF|r) in /amx -> |cffffffffRogue Plate Points|r -> |cffffffffEnergy Bar Settings|r." },
+                    { indent = 0, text = "|cffffffffColor-Accurate & Rounded/Square Safe:|r When |cffffffffEnergy Yellow|r is selected, Blizzard's cast bar texture keeps its authentic golden-yellow look; when |cffffffffRed|r or |cffffffffGunmetal|r is selected, it desaturates and tints cleanly. Both the texture and additive end glow work across |cffffffffRounded|r (circle-masked stadium ends) and |cffffffffSquare|r bar shapes, stay 100% secret-value safe in combat and instances, and sync via Settings Sync." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.8",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Rogue Plate Points (0.1.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffOptional Energy Bar Underneath Combo Points:|r Added a toggleable Energy Bar (default |cffffffffOFF|r) beneath your target nameplate combo points, accessible via /amx -> |cffffffffRogue Plate Points|r -> |cffffffffEnergy Bar Settings|r (or /rpp energybar / /rpp energy on|off)." },
+                    { indent = 0, text = "|cffffffffAutomatic Upward Offset, Gap & Vertical Position:|r Enabling the Energy Bar automatically shifts your combo points upward by the bar's height plus gap. Customize |cffffffffGap to Combo Points|r (0-60, default 4) and |cffffffffVertical Position / Offset|r (-150 to 300, default 0) to move the energy bar up or down while pushing the combo points along with it obeying the gap." },
+                    { indent = 0, text = "|cffffffffRounded or Squared Shape & Dynamic Width Matching:|r Toggle between |cffffffffRounded|r pill (default) and |cffffffffSquare|r shapes, keep |cffffffffMatch Combo Points Width|r (default |cffffffffON|r) so both ends align flush with the outermost combo points as pip size or gap changes, or turn it off to set a |cffffffffManual Bar Width|r (20-400). Includes customizable |cffffffffBar Height|r (2-30, default 10) and |cffffffffEnergy Yellow|r (default), |cffffffffRed|r, or |cffffffffGunmetal|r colors." },
+                    { indent = 0, text = "|cffffffffCombat & Plater Safe:|r Uses native StatusBar rendering compatible with restricted combat values, shares Border Thickness and Inactive Fill with combo points, inherits Plater and Blizzard nameplate scaling/visibility, previews at 75% energy during /rpp test, and syncs across characters via Settings Sync." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.7",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Owned Items (0.9.19)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Wide-Thumb Scrollbar Dragging:|r Replaced WoW's native Slider widget in Owned Items' horizontal and vertical scrollbars with a custom procedural relative-drag scrollbar (Frame track + draggable Button thumb). Grabbing anywhere on the horizontal or vertical scrollbar thumb now tracks 1:1 with your mouse cursor without jumping or moving in the opposite direction." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.6",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Owned Items (0.9.18)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Inverted Horizontal Scrollbar:|r Fixed the bottom horizontal scrollbar in the Owned Items inventory window moving in the opposite direction - dragging the thumb right now scrolls right to reveal additional character columns, and dragging left scrolls left. Also added horizontal mouse-wheel scrolling over the bottom scrollbar (and Shift + mouse wheel over the item table)." },
+                    { indent = 0, text = "|cffffffffManage Characters & Delete Confirmation Dialog:|r Added a |cffffffffCharacters|r button in the Owned Items toolbar (and |cffffffffManage Characters|r in /amx Settings) to view all saved character snapshots and delete snapshots for characters you have deleted in WoW, complete with a |cffffffffConfirm Removal|r dialog. The currently logged-in character is always protected from deletion." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.5",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "ArchmageX Hub & Owned Items (0.9.17)",
+                items = {
+                    { indent = 0, text = "|cffffffffDirect Inventory Open from Hub Card:|r Clicking the |cffffffffOwned Items|r card in /amx now opens the |cffffffffOwned Items|r inventory browser window directly (bringing it to the front if already open), while the |cffffffffSettings|r button on the card opens Owned Items Settings." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.4",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Profession Tooltip Info (0.1.2)",
+                items = {
+                    { indent = 0, text = "|cffffffffArchmageX Suite Icon & Palette Match:|r Regenerated the |cffffffffProfession Tooltip Info|r module icon (Icon.tga) to match the unified ArchmageX palette - matte obsidian background, flush beveled gunmetal-silver square border, dark forged carbon-steel pickaxe & crafting gear with Roadster crimson red rune seams, and a luminous arcane magenta-violet crystal herb leaf - and aligned the /pti chat prefix color with the suite." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.3",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Profession Tooltip Info (0.1.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffShow Current Skill Level ((10/65)):|r Added a new default-ON |cffffffffShow current skill level|r toggle in /amx -> |cffffffffProfession Tooltip Info|r (/pti) so red trade skill lines display your current effective skill alongside the minimum requirement (e.g., Mining (10/65), Herbalism (65/70) including positive gear/enchant/racial bonuses, Locked (25/70))." },
+                    { indent = 0, text = "|cffffffffLive Updates & Clean Fallbacks:|r Refreshes automatically on skill-ups and equipment changes, falls back cleanly to (required) when toggled off or when your skill already meets the minimum (such as a wrong profession specialization), and syncs across characters via Settings Sync." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.2",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.67)",
+                items = {
+                    { indent = 0, text = "|cffffffffMatch Global Color on Centered Spells:|r Updated the centered-spell color toggle in /pcb Settings to |cffffffffMatch global color on centered spells|r so centered utility casts (Hearthstone, mounting, gathering, crafting, opening) follow ArchmageX's global theme color - using your active Spec Theme color when Spec Theme is enabled, and default Roadster Red when Spec Theme is disabled. Works alongside both |cffffffffMatch spell color|r and |cffffffffMatch specialization color|r, repaints live when toggling Spec Theme in /amx, and carries over any saved 2.2.1 toggle cleanly." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.1",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.66)",
+                items = {
+                    { indent = 0, text = "|cffffffffMatch Spec Color on Centered Spells:|r Added a new |cffffffffMatch spec color on centered spells|r toggle in /pcb Settings directly under |cffffffffMatch specialization color|r. It can be turned on alongside |cffffffffMatch spell color|r (or Custom Color) so regular spells keep their spell school colors while centered utility casts (Hearthstone, mounting, gathering, crafting, opening, etc.) use your active specialization or class color." },
+                    { indent = 0, text = "|cffffffffSettings Sync & Live Layout Updates:|r Synced via Settings Sync, automatically dimmed without losing its saved value when full |cffffffffMatch specialization color|r is already enabled, and repaints live if you toggle an active cast between normal and centered layout in Cast Layout History." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.2.0",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "New Module: Profession Tooltip Info (0.1.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffMinimum Skill Suffix on Red Trade Skills (/pti):|r Whenever a tooltip displays a |cffffffffred|r trade skill line without a skill number, |cffffffffProfession Tooltip Info|r appends the minimum required skill level before it turns orange/usable (e.g., Mining -> Mining (65), Herbalism -> Herbalism (70), Skinnable -> Skinnable (50), Locked -> Locked (175)). Non-red lines (orange, yellow, green, grey, white) and lines that already include a (<number>) suffix are left untouched." },
+                    { indent = 0, text = "|cffffffffFull Classic Era + WoW Forever Coverage:|r Covers all Classic Era and WoW Forever Mount Hyjal |cffffffffMining|r veins/deposits/lodes (Copper Vein 1 through Heavy Thorium Lode 300 and Obsidian Chunk 305), |cffffffffHerbalism|r nodes (Peacebloom 1 through Black Lotus / Demonsage / Marefoil 300), |cffffffffCorpse Gathering|r (Skinnable, Mining, Herbalism, Engineering via the Classic mob-level formula), |cffffffffLockpicking|r (fixed-level footlockers, lockboxes, junkboxes, and fished locked chests), and |cffffffffEquippable / Usable Item|r profession & specialization requirements (Gnomish/Goblin Engineering 200, Armorsmith/Weaponsmith 200, Master Weapon Smiths 250, Leatherworking specializations 225, and base trade skill requirements at 1)." },
+                    { indent = 0, text = "|cffffffffHub Integration:|r Registered in /amx under |cffffffffTools & UI|r with a custom icon and individual category toggles for nodes, corpses, items, and lockpicking." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.1.5",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Forever Talent Planner (0.2.14)",
+                items = {
+                    { indent = 0, text = "|cffffffffCentered Calculator / Live Talents Toggle:|r Moved the |cffffffffCalculator|r / |cffffffffLive Talents|r toggle button to the horizontal center of the top bar so it sits cleanly between the Primary/Secondary tabs and Search box on Live Talents and centered in the Calculator header bar." },
+                    { indent = 0, text = "|cffffffffSeparate Level Mode Buttons:|r Replaced the |cffffffffUse Max Level|r checkbox on the Calculator header with two separate buttons - |cffffffffUse Current Level|r and |cffffffffUse Max Level|r - matching the |cffffffffCalculator|r / |cffffffffLive Talents|r active/inactive Flight Deck button style and live Spec Theme sync." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.1.4",
+        date = "2026-12-08",
+        sections = {
+            {
+                title = "Roll Manager (0.1.4)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Edit Mode & Action Bar Combat Taint:|r Removed all :Hide() calls on Blizzard's bottom-managed GroupLootContainer and GroupLootFrame1-GroupLootFrame4 frames, eliminating ADDON_ACTION_BLOCKED errors on MainActionBar:SetPointBase(), MultiBarBottomLeft:ClearAllPointsBase()/SetPointBase(), and MultiBarBottomRight:ClearAllPointsBase()/SetPointBase() that could cause action bars to disappear in combat. Blizzard roll frames are now suppressed with pure C-side SetAlpha(0) (including direct sub-parts) plus EnableMouse(false) and SetMouseMotionEnabled(false) on roll frames and buttons, restoring cleanly when toggled off." },
+                },
+            },
+            {
+                title = "Power Cast Bar (0.1.65)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Edit Mode & Action Bar Combat Taint:|r Removed :Hide(), :Show(), :UpdateShownState(), and :StopInterruptAnims() calls on Blizzard's bottom-managed PlayerCastingBarFrame and OverlayPlayerCastingBarFrame. Stock castbar suppression now uses pure C-side SetAlpha(0) across the frame, its StatusBarTexture, and all direct child regions/frames so native fade/flash animations remain invisible without tainting UIParentBottomManagedFrameContainer or Edit Mode action bar layout, and restores original alphas cleanly when disabled or in Edit Mode." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.1.3",
+        date = "2026-12-07",
+        sections = {
+            {
+                title = "Roll Manager (0.1.3)",
+                items = {
+                    { indent = 0, text = "|cffffffffNewest-on-Top Full Roll View:|r Updated the Full Roll View item list so newest rolls appear at the top and older items populate downward by default (matching Roll History, while the Mini Roller continues presenting oldest/soonest-expiring rolls first)." },
+                    { indent = 0, text = "|cffffffffClean Winner Banner Text:|r Removed the unsupported star glyph from resolved WON BY item card banners so they render cleanly in WoW's default font, and updated |cffffffffClear Completed|r to select the newest remaining roll when the selected item is cleared." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.1.2",
+        date = "2026-12-07",
+        sections = {
+            {
+                title = "Roll Manager (0.1.2)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Party Roll Tracking & Winner Resolution:|r Stripped Blizzard's [Loot]: / |HlootHistory:...|h[Loot]|h: hyperlink prefixes from CHAT_MSG_LOOT messages and GlobalStrings templates so party Need/Greed/Disenchant selections, numeric roll values, winners, and receives loot fallbacks are recorded live whether the Full window is open or closed." },
+                    { indent = 0, text = "|cffffffffWoW Forever Two-Word Character Name Support:|r Reconciled two-word names (such as Tot Nak or Astrid Voss) against first-word UnitName party roster entries with zero duplicate rows, upgraded display labels cleanly, and finalized remaining pending members as Passed once a winner is crowned." },
+                    { indent = 0, text = "|cffffffffExpanded C_LootHistory Sync & Diagnostics:|r Added LOOT_HISTORY_UPDATE_ENCOUNTER, GetAllEncounterInfos / GetSortedDropsForEncounter, and Enum.EncounterLootDropRollState mapping, plus a read-only /rm debug diagnostic command." },
+                    { indent = 0, text = "|cffffffffFixed Status Badge Glyphs:|r Replaced unsupported Unicode glyphs (✓, ★, ✦) in Party Roll Status rows with crisp FRIZQT__.TTF-native W / N / G / D / X / ? badges." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.1.1",
+        date = "2026-12-07",
+        sections = {
+            {
+                title = "Roll Manager (0.1.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Hide Blizzard Roll Frames:|r Rebuilt Blizzard roll frame suppression to hook GroupLootContainer, GroupLootFrame1-GroupLootFrame4 (OnShow, Show, and SetAlpha), and Blizzard's GroupLootFrame_OpenNewFrame / GroupLootContainer_AddFrame / GroupLootContainer_Update directly - keeping native Blizzard roll popups hidden and click-through both out of combat and during combat lockdown without tainting UIParent." },
+                    { indent = 0, text = "|cffffffffDefault ON:|r Confirmed |cffffffffHide Blizzard Roll Frames|r defaults to |cffffffffON|r on new installs while restoring native Blizzard frames immediately if toggled off in /rm settings." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.1.0",
+        date = "2026-12-07",
+        sections = {
+            {
+                title = "New Module: Roll Manager (0.1.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffPortrait 9:16 Loot Roll HUD (/rm):|r Automatically pops up during active loot rolls in a |cffffffffparty or raid|r (default ON) with an optional toggle for |cffffffffsolo|r play (default OFF), stacked cleanly with normal or compact Active Rolls on top (BoP tucked right beside the item name), Ready-Check Party Roll Status below, a clean History / Clear Completed / Settings bar, and a bottom-right 6-dot corner drag-to-scale grip. |cffffffffHide Completed Items|r and |cffffffffHide Blizzard Roll Frames|r default ON." },
+                    { indent = 0, text = "|cffffffffAlways Show Mini Roller (/rm mini):|r |cffffffffAlways Show Mini Roller|r (default ON) and |cffffffffFull Window Out of Combat Only|r (default ON) display a non-stacking single-card Mini Roller in Blizzard's default roll zone with a high-visibility queue badge (1 OF N (+K MORE)), clickable quality pips, optional |cffffffffUse Compact Mini|r (default OFF), separate |cffffffffLock Mini Roller Position|r (default ON), and |cffffffffClose Mini When Full Opens|r (default OFF). Voting or timer expiration immediately advances to the next pending roll and auto-hides when done." },
+                    { indent = 0, text = "|cffffffffMis-Click-Proof Action Buttons:|r Generously padded |cffffffffNEED|r, |cffffffffGREED|r, and |cffffffffDisenchant|r buttons on the left with |cffffffffPASS|r isolated on the far right, plus automatic |cffffffffPASS|r on roll timer expiration. |cffffffffDisenchant|r defaults OFF unless the character has Enchanting trained (skill >= 1) while honoring explicit per-character ON/OFF overrides." },
+                    { indent = 0, text = "|cffffffffDedicated Autopass Rules (/rm autopass or Autopass... in /rm settings):|r Optional per-rarity auto-pass toggles (Poor through Legendary, all default OFF) plus category/level rules (|cffffffffCrafting Items|r, |cffffffffJunk|r, |cffffffffFood|r, |cffffffffWater|r, and |cffffffffLow Level Equippable Items|r with configurable level gap defaulting to 12 that overrides rarity rules). Auto-passed items skip the Mini Roller and record as |cffffffffPass|r in the Full window and Roll History." },
+                    { indent = 0, text = "|cffffffffSession Reset, Unlimited Roll History & Flight Deck Settings (/rm history, /rm settings):|r Current view resets on each new party/raid while completed real rolls archive permanently with search/filter controls and a Clear History confirmation modal; includes 3 independent |cffffffff50%-150%|r scales (Full Window, Mini Roller, Settings & History), live |cffffffffSpec Theme|r sync across all 6 Roll Manager windows, and built-in simulators (/rm test, /rm testmini) that never pollute real history." },
+                },
+            },
+            {
+                title = "ArchmageX Hub & Suite Organization",
+                items = {
+                    { indent = 0, text = "|cffffffffShow Experimental Modules Toggle:|r Added a |cffffffffShow Experimental Modules|r switch (default |cffffffffOFF|r) next to |cffffffffSpec Theme|r in the /amx hub footer; when off, experimental modules and any resulting empty categories (such as |cffffffffUnit Frames & Shields|r) are hidden cleanly from both the left category rail and the main deck." },
+                    { indent = 0, text = "|cffffffffCategory, Experimental & Theme Polish:|r Marked |cffffffffBag Upgrade Highlight|r (0.1.11) as Experimental (default OFF for new installs), moved |cffffffffClass Reagents|r into |cffffffffBags & Inventory|r, renamed |cffffffffReagents & Vendors|r to |cffffffffVendors|r, and synced the minimap button tooltip title color to the active |cffffffffSpec Theme|r." },
+                },
+            },
+            {
+                title = "Level Tracker (1.0.48)",
+                items = {
+                    { indent = 0, text = "Unified the Live Popout and Journey Replay corner resize grip glyph to the same 6-dot diagonal pixel staircase used by |cffffffffAngryMobs|r and |cffffffffRoll Manager|r." },
+                },
+            },
+        },
+    },
+    {
+        version = "2.0.0",
+        date = "2026-12-07",
+        sections = {
+            {
+                title = "Unified Single-Addon Packaging (ArchmageX 2.0.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffSingle AddOn List Checkbox:|r Consolidated all 27 ArchmageX suite folders into one unified Interface/AddOns/ArchmageX/ addon so the entire suite is enabled or disabled with a single |cffffffffArchmageX|r checkbox in WoW's AddOn List." },
+                    { indent = 0, text = "|cffffffffCleaner AddOn List Presentation:|r Removed the \"ArchmageX Suite\" category dropdown, sub-addon breakout rows, and the [Core] title suffix - ArchmageX now appears cleanly as |cffffffffArchmageX|r with its custom hooded archmage emblem." },
+                    { indent = 0, text = "|cffffffffFull Modular Control in /amx:|r All 26 modules retain their isolated namespaces, custom icons, and individual ON/OFF switches inside the /amx hub." },
+                    { indent = 0, text = "|cffffffffUpgrade Note (1.0.x -> 2.0.0):|r Because WoW stores SavedVariables by addon folder name, all suite settings and character histories now save in WTF/.../SavedVariables/ArchmageX.lua. If upgrading manually from 1.0.x, remove the 26 legacy sub-addon folders from Interface/AddOns/ before launching WoW." },
+                },
+            },
+        },
+    },
+}

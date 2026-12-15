@@ -246,6 +246,7 @@ function N:RefreshTheme()
     for _, fn in ipairs(themeHooks) do pcall(fn) end
     if self.window and self.window:IsShown() then self:RefreshList() end
     if self.settingsWindow and self.settingsWindow:IsShown() then self:RefreshOptions() end
+    if self.patchNotesWindow and self.patchNotesWindow:IsShown() and self.RefreshPatchNotes then self:RefreshPatchNotes() end
 end
 
 ApplyPalette(DEFAULT_THEME)
@@ -467,6 +468,19 @@ local function IconButton(parent, kind, size, callback, style, tipTitle, tipBody
         Piece(2, 2, -2,  3, true)
         Piece(2, 2,  2,  0, true)
         Piece(2, 2, -1, -3, true)
+    elseif kind == "notes" then
+        -- Procedural changelog / document page with dog-ear fold and text lines (tailored for 24x24).
+        Piece(1, 13, -5,    0,   false)
+        Piece(11, 1,  0,   -6,   false)
+        Piece(8,  1, -1.5,  6,   false)
+        Piece(1, 10,  5,   -1.5, false)
+        Piece(1,  3,  2,    5,   true)
+        Piece(3,  1,  3.5,  3.5, true)
+        Piece(1,  1,  3,    5,   true)
+        Piece(1,  1,  4,    4,   true)
+        Piece(4,  1, -1.5,  2.5, true)
+        Piece(6,  1, -0.5, -0.5, false)
+        Piece(5,  1, -1,   -3.5, false)
     else
         -- Compact pop-out / launch window glyph tailored for 14x14.
         Piece(1, 6, -3, -0.5, false)
@@ -490,10 +504,18 @@ local function IconButton(parent, kind, size, callback, style, tipTitle, tipBody
         button.bg:SetColorTexture(unpack(pressed and downBg or (hovered and hovBg or restBg)))
         button.border:SetColor(hovered and hovBd or restBd)
         local pCol = hovered and C.text or (style == "primary" and C.glyphOpen or C.glyph)
-        local aCol = hovered and (kind == "settings" and C.accentBright or C.text) or (kind == "settings" and C.text or C.glyphOpen)
+        local aCol
+        if kind == "notes" then
+            aCol = hovered and C.accentBright or C.accent
+        elseif kind == "settings" then
+            aCol = hovered and C.accentBright or C.text
+        else
+            aCol = hovered and C.text or C.glyphOpen
+        end
         for _, tex in ipairs(primaryParts) do tex:SetColorTexture(unpack(pCol)) end
         for _, tex in ipairs(accentParts) do tex:SetColorTexture(unpack(aCol)) end
     end
+    Paint(false, false)
 
     button:SetScript("OnEnter", function(self)
         self.hovered = true
@@ -774,7 +796,8 @@ Tooltip = function(owner, title, text)
     if not GameTooltip or N.Read(GameTooltip.IsForbidden, GameTooltip) ~= false then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(title, C.tooltipRGB[1], C.tooltipRGB[2], C.tooltipRGB[3])
-    if text then GameTooltip:AddLine(text, 0.88, 0.90, 0.93, true) end
+    local body = type(text) == "function" and text() or text
+    if body then GameTooltip:AddLine(body, 0.88, 0.90, 0.93, true) end
     GameTooltip:Show()
 end
 
@@ -814,6 +837,19 @@ local function CreateLauncher()
     frame.countBadge = Badge(frame.header, "text", "card", "border", 9.5, 8, 20)
     frame.countBadge:SetPoint("RIGHT", frame.close, "LEFT", -8, 0)
     frame.countBadge:SetLabel("0 MODULES")
+
+    frame.patchNotesButton = IconButton(frame.header, "notes", 24, function()
+        N:ShowPatchNotes()
+    end, nil, "Patch Notes", function()
+        local count = N.PATCH_NOTES and #N.PATCH_NOTES or 0
+        return "View ArchmageX release notes from v2.0.0 to v" .. N.version .. " (" .. count .. " releases)."
+    end)
+    frame.patchNotesButton:SetPoint("RIGHT", frame.countBadge, "LEFT", -8, 0)
+    local dragLevel = N.Read(frame.drag.GetFrameLevel, frame.drag) or 1
+    if frame.patchNotesButton.SetFrameLevel then frame.patchNotesButton:SetFrameLevel(dragLevel + 3) end
+    frame.drag:ClearAllPoints()
+    frame.drag:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 0, 0)
+    frame.drag:SetPoint("BOTTOMRIGHT", frame.patchNotesButton, "BOTTOMLEFT", -8, 0)
 
     frame.subtitle = Font(frame.header, 9.5, C.muted)
     frame.subtitle:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 68, -36)
@@ -1478,6 +1514,7 @@ end
 function N:Show()
     if not self.db then return end
     if self.settingsWindow then self.settingsWindow:Hide() end
+    if self.patchNotesWindow then self.patchNotesWindow:Hide() end
     local frame = self.window or CreateLauncher()
     self:RefreshTheme()
     frame:Show()
@@ -1863,4 +1900,378 @@ function N:ShowModuleOptions(module)
     frame:Show()
     frame.scroll:UpdateBar(cached.height)
     self:RefreshOptions()
+end
+
+-- ============================================================================
+-- PATCH NOTES VIEWER (v2.0.0 ONWARD)
+-- ============================================================================
+local BODY_SILVER = { 0.831, 0.859, 0.902, 1.00 }
+
+local function MeasureWrapped(fs, text, width, fontSize, spacing)
+    fs:SetWidth(width)
+    fs:SetText(text or "")
+    local h = N.Read(fs.GetStringHeight, fs)
+    if N.Number(h) and h > fontSize then
+        return math.ceil(h) + 2
+    end
+    local plain = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local charsPerLine = math.max(18, math.floor(width / (fontSize * 0.52)))
+    local lines = math.max(1, math.ceil(#plain / charsPerLine))
+    return lines * (fontSize + (spacing or 2) + 2)
+end
+
+local function CreateNotesNavButton(frame, parent)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetHeight(28)
+    btn:EnableMouse(true)
+    btn:RegisterForClicks("LeftButtonUp")
+
+    btn.bg = Fill(btn, "BACKGROUND", C.chrome)
+    btn.bg:SetAllPoints()
+    btn.border = Border(btn, C.chrome, 1, "BORDER", 0)
+
+    btn.bar = Fill(btn, "ARTWORK", C.accent)
+    btn.bar:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    btn.bar:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 1, 1)
+    btn.bar:SetWidth(3)
+    btn.bar:Hide()
+
+    btn.label = Font(btn, 10, C.muted)
+    btn.label:SetPoint("LEFT", btn, "LEFT", 10, 0)
+    btn.label:SetPoint("RIGHT", btn, "RIGHT", -46, 0)
+    btn.label:SetWordWrap(false)
+
+    btn.meta = Font(btn, 8.5, C.dim, "RIGHT")
+    btn.meta:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
+    btn.meta:SetWordWrap(false)
+
+    local function Paint()
+        local active = btn.active == true
+        local hov = btn.hovered == true
+        btn.bg:SetColorTexture(unpack(active and C.accentPill or (hov and C.cardHover or C.chrome)))
+        btn.border:SetColor(active and C.accentDim or (hov and C.borderHover or C.chrome))
+        btn.bar:SetColorTexture(unpack(C.accent))
+        btn.bar:SetShown(active)
+        local lc = (active or hov) and C.text or C.muted
+        btn.label:SetTextColor(lc[1], lc[2], lc[3])
+        local mc = active and C.accentBright or (hov and C.text or C.dim)
+        btn.meta:SetTextColor(mc[1], mc[2], mc[3])
+    end
+    btn.Paint = Paint
+
+    btn:SetScript("OnEnter", function(self) self.hovered = true; Paint() end)
+    btn:SetScript("OnLeave", function(self) self.hovered = false; Paint() end)
+    btn:SetScript("OnClick", function(self)
+        if not self.relKey then return end
+        frame.selectedVersion = self.relKey
+        if frame.scroll and frame.scroll.SetVerticalScroll then frame.scroll:SetVerticalScroll(0) end
+        N:RefreshPatchNotes()
+    end)
+    OnTheme(Paint)
+    return btn
+end
+
+local function BuildReleaseCard(parent, rel, cardW, isLatest)
+    local card = CreateFrame("Frame", nil, parent)
+    card.version = rel.version
+    card.bg = Fill(card, "BACKGROUND", C.card)
+    card.bg:SetAllPoints()
+    card.border = Border(card, isLatest and C.accentDim or C.hairline, 1, "BORDER", 0)
+
+    if isLatest then
+        card.topStripe = Fill(card, "OVERLAY", C.accent)
+        card.topStripe:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1)
+        card.topStripe:SetPoint("TOPRIGHT", card, "TOPRIGHT", -1, -1)
+        card.topStripe:SetHeight(2)
+    end
+
+    card.verBadge = Badge(card, "accentBright", "accentPill", "accentEdge", 9.5, 7, 18)
+    card.verBadge:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -7)
+    card.verBadge:SetLabel("v" .. tostring(rel.version or "?"))
+
+    card.dateLabel = Font(card, 9, C.muted, "RIGHT")
+    card.dateLabel:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+    card.dateLabel:SetWordWrap(false)
+    card.dateLabel:SetText(rel.date or "")
+
+    card.divider = Fill(card, "BORDER", C.hairline)
+    card.divider:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -31)
+    card.divider:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -31)
+    card.divider:SetHeight(1)
+
+    local themedTicks, themedHeaders, themedBullets = {}, {}, {}
+    local y = -40
+    for sIdx, sec in ipairs(rel.sections or {}) do
+        if sIdx > 1 then y = y - 6 end
+        local tick = Fill(card, "ARTWORK", C.accent)
+        tick:SetSize(2, 10)
+        tick:SetPoint("TOPLEFT", card, "TOPLEFT", 12, y - 2)
+        themedTicks[#themedTicks + 1] = tick
+
+        local hdr = Font(card, 11, C.accentBright)
+        hdr:SetPoint("TOPLEFT", card, "TOPLEFT", 20, y)
+        hdr:SetWidth(math.max(120, cardW - 32))
+        hdr:SetWordWrap(true)
+        if hdr.SetJustifyV then hdr:SetJustifyV("TOP") end
+        local hdrH = MeasureWrapped(hdr, sec.title or "", math.max(120, cardW - 32), 11, 2)
+        hdr:SetHeight(hdrH)
+        themedHeaders[#themedHeaders + 1] = hdr
+        y = y - hdrH - 6
+
+        for _, item in ipairs(sec.items or {}) do
+            local isSub = item.indent == 1
+            local leftX = isSub and 36 or 22
+            local pip = Fill(card, "ARTWORK", isSub and C.muted or C.accent)
+            if isSub then
+                pip:SetSize(4, 1)
+                pip:SetPoint("TOPLEFT", card, "TOPLEFT", leftX - 10, y - 6)
+            else
+                pip:SetSize(3, 3)
+                pip:SetPoint("TOPLEFT", card, "TOPLEFT", leftX - 9, y - 5)
+                themedBullets[#themedBullets + 1] = pip
+            end
+
+            local bodyText = item.text or ""
+            if item.lead and item.lead ~= "" then
+                bodyText = "|cffffffff" .. item.lead .. "|r " .. bodyText
+            end
+            local fs = Font(card, 10, BODY_SILVER)
+            fs:SetPoint("TOPLEFT", card, "TOPLEFT", leftX, y)
+            if fs.SetJustifyV then fs:SetJustifyV("TOP") end
+            if fs.SetSpacing then fs:SetSpacing(2) end
+            fs:SetWordWrap(true)
+            local textW = math.max(120, cardW - leftX - 14)
+            local textH = MeasureWrapped(fs, bodyText, textW, 10, 2)
+            fs:SetHeight(textH)
+            y = y - textH - 5
+        end
+    end
+
+    local totalH = math.max(54, -y + 8)
+    card:SetSize(cardW, totalH)
+
+    OnTheme(function()
+        if isLatest then
+            card.border:SetColor(C.accentDim)
+            if card.topStripe then card.topStripe:SetColorTexture(unpack(C.accent)) end
+        end
+        for _, t in ipairs(themedTicks) do t:SetColorTexture(unpack(C.accent)) end
+        for _, h in ipairs(themedHeaders) do h:SetTextColor(C.accentBright[1], C.accentBright[2], C.accentBright[3]) end
+        for _, b in ipairs(themedBullets) do b:SetColorTexture(unpack(C.accent)) end
+    end)
+    return card, totalH
+end
+
+local function CreatePatchNotesWindow()
+    local width, height = ViewportSize(880, 580, 520, 360)
+    local frame = Panel("ArchmageXPatchNotes", "ARCHMAGEX PATCH NOTES", width, height, 50, 38)
+    N.patchNotesWindow = frame
+
+    local logoSocket = CreateFrame("Frame", nil, frame.header)
+    logoSocket:SetSize(32, 32)
+    logoSocket:SetPoint("LEFT", frame.header, "LEFT", 12, 0)
+    logoSocket.bg = Fill(logoSocket, "BACKGROUND", C.black)
+    logoSocket.bg:SetAllPoints()
+    logoSocket.border = Border(logoSocket, C.accentDim, 1, "BORDER", 0)
+    local logo = logoSocket:CreateTexture(nil, "ARTWORK")
+    logo:SetPoint("TOPLEFT", logoSocket, "TOPLEFT", 1, -1)
+    logo:SetPoint("BOTTOMRIGHT", logoSocket, "BOTTOMRIGHT", -1, 1)
+    logo:SetTexture("Interface\\AddOns\\ArchmageX\\Logo")
+    logo:SetTexCoord(0.03, 0.97, 0.03, 0.97)
+    OnTheme(function() logoSocket.border:SetColor(C.accentDim) end)
+    frame.logoSocket, frame.logo = logoSocket, logo
+
+    frame.title:ClearAllPoints()
+    frame.title:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 52, -9)
+    frame.subtitle = Font(frame.header, 9.5, C.muted)
+    frame.subtitle:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 52, -29)
+    frame.subtitle:SetWordWrap(false)
+
+    frame.versionBadge = Badge(frame.header, "accentBright", "accentPill", "accentEdge", 9.5, 7, 19)
+    frame.versionBadge:SetPoint("RIGHT", frame.close, "LEFT", -8, 0)
+    frame.versionBadge:SetLabel("v" .. N.version)
+
+    -- Left Releases navigation rail
+    local railW = 172
+    local rail = CreateFrame("Frame", nil, frame)
+    rail:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD_X, -60)
+    rail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD_X, 46)
+    rail:SetWidth(railW)
+    rail.bg = Fill(rail, "BACKGROUND", C.chrome, 0)
+    rail.bg:SetAllPoints()
+    rail.border = Border(rail, C.hairline, 1, "BORDER", 0)
+    rail.tick = Fill(rail, "ARTWORK", C.accent)
+    rail.tick:SetSize(2, 11)
+    rail.tick:SetPoint("TOPLEFT", rail, "TOPLEFT", 7, -10)
+    rail.title = Font(rail, 9.5, C.muted)
+    rail.title:SetPoint("TOPLEFT", rail, "TOPLEFT", 14, -10)
+    rail.title:SetWordWrap(false)
+    rail.title:SetText("RELEASES")
+    rail.divider = Fill(rail, "BORDER", C.hairline)
+    rail.divider:SetPoint("TOPLEFT", rail, "TOPLEFT", 6, -26)
+    rail.divider:SetPoint("TOPRIGHT", rail, "TOPRIGHT", -6, -26)
+    rail.divider:SetHeight(1)
+    OnTheme(function() rail.tick:SetColorTexture(unpack(C.accent)) end)
+
+    local railScroll = CreateFrame("ScrollFrame", nil, rail)
+    railScroll:SetPoint("TOPLEFT", rail, "TOPLEFT", 4, -30)
+    railScroll:SetPoint("BOTTOMRIGHT", rail, "BOTTOMRIGHT", -4, 4)
+    if railScroll.SetClipsChildren then railScroll:SetClipsChildren(true) end
+    local railContent = CreateFrame("Frame", nil, railScroll)
+    railContent:SetSize(railW - 8, 1)
+    railScroll:SetScrollChild(railContent)
+    railScroll:EnableMouseWheel(true)
+    railScroll:SetScript("OnMouseWheel", function(self, delta)
+        if not N.Number(delta) then return end
+        local viewH = N.Read(self.GetHeight, self) or 420
+        local ch = N.Read(railContent.GetHeight, railContent) or 1
+        local range = math.max(0, ch - viewH)
+        if range <= 0.5 then return end
+        local cur = N.Read(self.GetVerticalScroll, self) or 0
+        self:SetVerticalScroll(math.max(0, math.min(range, cur - delta * 34)))
+    end)
+    frame.rail, frame.railScroll, frame.railContent = rail, railScroll, railContent
+    frame.navButtons = {}
+    frame.navDivider = Fill(railContent, "BORDER", C.hairline)
+    frame.navDivider:SetHeight(1)
+    frame.selectedVersion = "all"
+
+    local rightLeft = PAD_X + railW + 10
+    local rightW = math.max(240, width - rightLeft - PAD_X - 8)
+    frame.scroll, frame.content, frame.scrollbar = Scroll(frame, 60, 46, rightW)
+    frame.scroll:SetBounds(rightLeft, 60, PAD_X + 8, 46, 5)
+    frame.cards = {}
+    frame.cardCache = {}
+
+    frame.backButton = Button(frame.footer, "<  Back to Hub", 126, 24, function()
+        frame:Hide()
+        N:Show()
+    end, nil, 10)
+    frame.backButton:SetPoint("LEFT", frame.footer, "LEFT", 14, 0)
+
+    frame.closeButton = Button(frame.footer, "Close", 78, 24, function() frame:Hide() end, nil, 10)
+    frame.closeButton:SetPoint("RIGHT", frame.footer, "RIGHT", -14, 0)
+
+    frame.statusLabel = Font(frame.footer, 9.5, C.muted, "RIGHT")
+    frame.statusLabel:SetPoint("RIGHT", frame.closeButton, "LEFT", -12, 0)
+    frame.statusLabel:SetPoint("LEFT", frame.backButton, "RIGHT", 12, 0)
+    frame.statusLabel:SetWordWrap(false)
+
+    return frame
+end
+
+function N:RefreshPatchNotes()
+    local frame = self.patchNotesWindow
+    if not frame then return end
+    local notes = N.PATCH_NOTES or {}
+    local width = N.Read(frame.GetWidth, frame) or 880
+    local railW = 172
+    local rightLeft = PAD_X + railW + 10
+    local rightW = math.max(240, width - rightLeft - PAD_X - 8)
+    frame.scroll:SetBounds(rightLeft, 60, PAD_X + 8, 46, 5)
+    frame.content:SetWidth(rightW)
+
+    local latestVer = notes[1] and notes[1].version or N.version
+    local oldestVer = notes[#notes] and notes[#notes].version or "2.0.0"
+    frame.versionBadge:SetLabel("v" .. N.version)
+    frame.subtitle:SetText("All releases from v" .. oldestVer .. " to v" .. latestVer .. "  ·  " .. #notes .. " releases")
+
+    -- Populate left release rail
+    local sel = frame.selectedVersion or "all"
+    local navW = railW - 8
+    local navY = 0
+    local function PlaceNav(idx, key, label, meta)
+        local btn = frame.navButtons[idx] or CreateNotesNavButton(frame, frame.railContent)
+        frame.navButtons[idx] = btn
+        btn.relKey = key
+        btn.active = (sel == key)
+        btn:SetSize(navW, 28)
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT", frame.railContent, "TOPLEFT", 0, -navY)
+        btn.label:SetText(label)
+        btn.meta:SetText(meta)
+        btn.Paint()
+        btn:Show()
+        navY = navY + 30
+    end
+    PlaceNav(1, "all", "All Releases", tostring(#notes))
+    frame.navDivider:ClearAllPoints()
+    frame.navDivider:SetPoint("TOPLEFT", frame.railContent, "TOPLEFT", 6, -(navY + 2))
+    frame.navDivider:SetPoint("TOPRIGHT", frame.railContent, "TOPRIGHT", -6, -(navY + 2))
+    frame.navDivider:Show()
+    navY = navY + 7
+
+    for i, rel in ipairs(notes) do
+        local shortDate = (type(rel.date) == "string" and #rel.date >= 10) and rel.date:sub(6, 10) or (rel.date or "")
+        PlaceNav(i + 1, rel.version, "v" .. rel.version, shortDate)
+    end
+    for i = #notes + 2, #frame.navButtons do frame.navButtons[i]:Hide() end
+    frame.railContent:SetHeight(math.max(1, navY))
+
+    -- Hide previously displayed cards and render cached cards for current selection
+    for _, card in ipairs(frame.cards) do card:Hide() end
+    frame.cards = {}
+
+    local list = {}
+    if sel == "all" then
+        list = notes
+    else
+        for _, rel in ipairs(notes) do
+            if rel.version == sel then list = { rel }; break end
+        end
+        if #list == 0 then
+            frame.selectedVersion = "all"
+            list = notes
+        end
+    end
+
+    local cacheKey = tostring(frame.selectedVersion) .. ":" .. tostring(rightW)
+    local cached = frame.cardCache[cacheKey]
+    if cached then
+        frame.cards = cached.cards
+        for _, card in ipairs(frame.cards) do card:Show() end
+        frame.content:SetHeight(cached.height)
+        frame.scroll:UpdateBar(cached.height)
+    else
+        local built, y = {}, 0
+        for idx, rel in ipairs(list) do
+            local isLatest = (rel.version == latestVer)
+            local card, h = BuildReleaseCard(frame.content, rel, rightW, isLatest)
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -y)
+            card:Show()
+            built[#built + 1] = card
+            y = y + h + 10
+        end
+        local totalH = math.max(1, y > 0 and (y - 10) or 1)
+        frame.cardCache[cacheKey] = { cards = built, height = totalH }
+        frame.cards = built
+        frame.content:SetHeight(totalH)
+        frame.scroll:UpdateBar(totalH)
+    end
+
+    if frame.selectedVersion == "all" then
+        frame.statusLabel:SetText("Showing " .. #list .. " releases (v" .. oldestVer .. " - v" .. latestVer .. ")")
+    elseif list[1] then
+        frame.statusLabel:SetText("Showing v" .. list[1].version .. (list[1].date and list[1].date ~= "" and ("  (" .. list[1].date .. ")") or ""))
+    else
+        frame.statusLabel:SetText("No patch notes available.")
+    end
+end
+
+function N:ShowPatchNotes(ver)
+    if not self.db then return end
+    if self.window then self.window:Hide() end
+    if self.settingsWindow then self.settingsWindow:Hide() end
+    local frame = self.patchNotesWindow or CreatePatchNotesWindow()
+    local width, height = ViewportSize(880, 580, 520, 360)
+    if width ~= N.Read(frame.GetWidth, frame) or height ~= N.Read(frame.GetHeight, frame) then
+        frame:SetSize(width, height)
+    end
+    frame.selectedVersion = ver or "all"
+    self:RefreshTheme()
+    self:RefreshPatchNotes()
+    if frame.scroll and frame.scroll.SetVerticalScroll then frame.scroll:SetVerticalScroll(0) end
+    frame:Show()
+    if frame.Raise then frame:Raise() end
 end

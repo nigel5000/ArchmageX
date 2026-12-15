@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.2.18"
+N.version="2.2.19"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={
@@ -104,6 +104,7 @@ function N:Open(id,kind)
     if not module then self.Say("That addon is not loaded.");return false end
     if self.window then self.window:Hide() end
     if self.settingsWindow then self.settingsWindow:Hide() end
+    if self.patchNotesWindow then self.patchNotesWindow:Hide() end
     if kind=="open" and type(module.open)=="function" then return self:Run(module.open) end
     if type(module.settings)=="function" then return self:Run(module.settings) end
     self:ShowModuleOptions(module);return true
@@ -130,7 +131,11 @@ function N:Command(message)
     local cmd,arg=(message or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
     if cmd=="" or cmd=="toggle" then self:Toggle()
     elseif cmd=="show" or cmd=="settings" then self:Show()
-    elseif cmd=="hide" then if self.window then self.window:Hide() end
+    elseif cmd=="notes" or cmd=="patchnotes" or cmd=="changelog" then
+        if self.ShowPatchNotes then self:ShowPatchNotes() end
+    elseif cmd=="hide" then
+        if self.window then self.window:Hide() end
+        if self.patchNotesWindow then self.patchNotesWindow:Hide() end
     elseif cmd=="minimap" then
         if arg=="show" or arg=="on" then self:SetMinimapVisible(true)
         elseif arg=="hide" or arg=="off" then self:SetMinimapVisible(false)
@@ -147,7 +152,7 @@ function N:Command(message)
         for _,id in ipairs(self.ordered) do
             if id:lower()==cmd or (self.modules[id].alias or ""):lower()==cmd then self:Open(id,arg=="open" and "open" or "settings");return end
         end
-        self.Say("/amx: open hub. /amx minimap [show|hide] | /amx position | /amx list")
+        self.Say("/amx: open hub. /amx notes | /amx minimap [show|hide] | /amx position | /amx list")
     end
 end
 SLASH_ARCHMAGEX1="/amx"

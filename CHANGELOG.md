@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.2.19] - 2026-12-14
+
+### ArchmageX Hub
+- **Top-Right Patch Notes Button & Viewer (`/amx notes`):** Added a square **Patch Notes** icon button directly to the left of the module count badge in the top-right header of `/amx` (also accessible via `/amx notes`, `/amx patchnotes`, or `/amx changelog`).
+  - Displays every ArchmageX release from **`v2.0.0`** through the latest version in a two-pane Flight Deck viewer with an **All Releases** feed on the right, a clickable version rail on the left to jump to any single release, live **Spec Theme** sync, and Escape-to-close support.
+
 ## [2.2.18] - 2026-12-14
 
 ### Level Tracker & Journey Replay (`1.0.49`)
