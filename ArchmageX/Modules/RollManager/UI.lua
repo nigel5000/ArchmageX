@@ -396,7 +396,7 @@ end
 
 local function SyncEscapeState()
     if type(UISpecialFrames) ~= "table" then return end
-    local names = { "ArchmageXRollManager", "ArchmageXRollManagerHistory", "ArchmageXRollManagerSettings", "ArchmageXRollManagerAutopass", "ArchmageXRollManagerClearConfirm" }
+    local names = { "ArchmageXRollManager", "ArchmageXRollManagerHistory", "ArchmageXRollManagerSettings", "ArchmageXRollManagerAutopass", "ArchmageXRollManagerAutogreed", "ArchmageXRollManagerClearConfirm" }
     local allow = not R.db or R.db.escapeCloses ~= false
     for _, target in ipairs(names) do
         local idx = nil
@@ -1236,7 +1236,9 @@ function R.RefreshMain()
                     local st = entry.myStatus or R.RollTypeToStatus(entry.myVote)
                     local _, gr, gg, gb, bbg = StatusBadgeStyle(st, false)
                     local myTxt
-                    if entry.autoPassed then
+                    if entry.autoGreeded then
+                        myTxt = string.format("AUTO-GREEDED (%s) — waiting on party...", entry.autogreedReason or "Rule")
+                    elseif entry.autoPassed then
                         myTxt = string.format("AUTO-PASSED (%s) — waiting on party...", entry.autopassReason or "Rule")
                     elseif st == "PASS" then
                         myTxt = "YOU PASSED — waiting on party..."
@@ -2293,6 +2295,10 @@ local function EnsureSettingsWindow()
     autopassBtn:SetPoint("RIGHT", f.closeBtn, "LEFT", -8, 0)
     f.autopassBtn = autopassBtn
 
+    local autogreedBtn = FlatButton(f.header, 112, 24, "AutoGreed...", function() R.OpenAutogreed() end)
+    autogreedBtn:SetPoint("RIGHT", autopassBtn, "LEFT", -8, 0)
+    f.autogreedBtn = autogreedBtn
+
     local function placePair(card, items, startY)
         for idx, spec in ipairs(items) do
             local col = (idx - 1) % 2
@@ -2411,6 +2417,11 @@ function R.RefreshSettings()
         settingsFrame.autopassBtn.txt:SetText(activeN > 0 and ("Autopass (" .. activeN .. ")") or "Autopass...")
         settingsFrame.autopassBtn:SetActive(activeN > 0)
     end
+    if settingsFrame.autogreedBtn and R.CountActiveAutogreedRules then
+        local activeG = R.CountActiveAutogreedRules()
+        settingsFrame.autogreedBtn.txt:SetText(activeG > 0 and ("AutoGreed (" .. activeG .. ")") or "AutoGreed...")
+        settingsFrame.autogreedBtn:SetActive(activeG > 0)
+    end
     for _, c in ipairs(toggleControls) do c:Refresh() end
     for _, c in ipairs(stepperControls) do c:Refresh() end
 end
@@ -2423,18 +2434,14 @@ function R.OpenSettings()
 end
 
 -- ============================================================================
--- 4. AUTOPASS SUB-SETTINGS WINDOW (ALL RULES DEFAULT OFF)
+-- 4. AUTOPASS & AUTOGREED SUB-SETTINGS WINDOWS (ALL RULES DEFAULT OFF)
 -- ============================================================================
 local autopassFrame = nil
-local gearPillControls = {}
-local gearRowControls = {}
-local gearBindControls = {}
-local recipeBindControls = {}
-local recipeRowControls = {}
+local autogreedFrame = nil
 
 local RARITY_PILL_W = { [1] = 56, [2] = 68, [3] = 42, [4] = 42, [5] = 68 }
 
-local function CreateRarityPill(parent, w, h, q, label, getFn, onClickFn)
+local function CreateRarityPill(parent, f, w, h, q, label, getFn, onClickFn)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(w, h)
     btn.bg = Solid(btn, 0.09, 0.10, 0.13, 1)
@@ -2464,11 +2471,11 @@ local function CreateRarityPill(parent, w, h, q, label, getFn, onClickFn)
     btn:SetScript("OnEnter", function(self) self._hovered = true; self:Refresh() end)
     btn:SetScript("OnLeave", function(self) self._hovered = false; self:Refresh() end)
     btn:SetScript("OnClick", function() onClickFn() end)
-    gearPillControls[#gearPillControls + 1] = btn
+    f._pillControls[#f._pillControls + 1] = btn
     return btn
 end
 
-local function CreateBindBadgeBtn(parent, kind, spec, bindSpec)
+local function CreateBindBadgeBtn(parent, f, cfg, kind, spec, bindSpec)
     local bKey = bindSpec.key
     local isBoP = (bKey == "bop")
     local btn = CreateFrame("Button", nil, parent)
@@ -2481,7 +2488,7 @@ local function CreateBindBadgeBtn(parent, kind, spec, bindSpec)
     btn.txt:SetText(bindSpec.label)
     btn._hovered = false
     function btn:Refresh()
-        local anyOn = R.HasAnyGearAutopass and R.HasAnyGearAutopass(kind, spec.key, bKey)
+        local anyOn = cfg.hasAnyGear(kind, spec.key, bKey)
         if anyOn then
             if isBoP then
                 self.bg:SetVertexColor(C.bopBg[1], C.bopBg[2], C.bopBg[3], 1)
@@ -2521,13 +2528,13 @@ local function CreateBindBadgeBtn(parent, kind, spec, bindSpec)
         if GameTooltip then GameTooltip:Hide() end
     end)
     btn:SetScript("OnClick", function()
-        if R.ToggleGearAutopassRow then R.ToggleGearAutopassRow(kind, spec.key, bKey) end
+        cfg.toggleGearRow(kind, spec.key, bKey)
     end)
-    gearBindControls[#gearBindControls + 1] = btn
+    f._bindControls[#f._bindControls + 1] = btn
     return btn
 end
 
-local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDivider)
+local function CreateGearMatrixRow(parent, f, cfg, kind, spec, yOffset, leftX, showDivider)
     local block = CreateFrame("Frame", nil, parent)
     block:SetSize(420, 45)
     block:SetPoint("TOPLEFT", leftX or 12, yOffset)
@@ -2541,7 +2548,7 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDi
     lblBtn.txt:SetText(spec.label)
     lblBtn.txt:SetWordWrap(false)
     function lblBtn:Refresh()
-        local anyOn = R.HasAnyGearAutopass and R.HasAnyGearAutopass(kind, spec.key, nil)
+        local anyOn = cfg.hasAnyGear(kind, spec.key, nil)
         if anyOn then
             self.txt:SetTextColor(1.00, 1.00, 1.00)
         else
@@ -2549,7 +2556,7 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDi
         end
     end
     lblBtn:SetScript("OnClick", function()
-        if R.ToggleGearAutopassRow then R.ToggleGearAutopassRow(kind, spec.key, nil) end
+        cfg.toggleGearRow(kind, spec.key, nil)
     end)
     lblBtn:SetScript("OnEnter", function(self)
         self.txt:SetTextColor(1, 1, 1)
@@ -2566,7 +2573,7 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDi
         self:Refresh()
         if GameTooltip then GameTooltip:Hide() end
     end)
-    gearRowControls[#gearRowControls + 1] = lblBtn
+    f._rowControls[#f._rowControls + 1] = lblBtn
     f.gearRowBtns[kind][spec.key] = lblBtn
 
     f.gearPills[kind][spec.key] = {}
@@ -2574,7 +2581,7 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDi
     for bIdx, bSpec in ipairs(R.AUTOPASS_BINDS) do
         local subY = (bIdx == 1) and 0 or -21
         local bKey = bSpec.key
-        local bBtn = CreateBindBadgeBtn(block, kind, spec, bSpec)
+        local bBtn = CreateBindBadgeBtn(block, f, cfg, kind, spec, bSpec)
         bBtn:SetPoint("TOPLEFT", 92, subY)
         f.gearBindBtns[kind][spec.key][bKey] = bBtn
 
@@ -2583,12 +2590,10 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDi
         for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
             local pw = RARITY_PILL_W[rSpec.q] or 56
             local q = rSpec.q
-            local pill = CreateRarityPill(block, pw, 18, q, rSpec.label,
-                function() return R.GetGearAutopass and R.GetGearAutopass(kind, spec.key, bKey, q) end,
+            local pill = CreateRarityPill(block, f, pw, 18, q, rSpec.label,
+                function() return cfg.getGear(kind, spec.key, bKey, q) end,
                 function()
-                    if R.SetGearAutopass then
-                        R.SetGearAutopass(kind, spec.key, bKey, q, not R.GetGearAutopass(kind, spec.key, bKey, q))
-                    end
+                    cfg.setGear(kind, spec.key, bKey, q, not cfg.getGear(kind, spec.key, bKey, q))
                 end
             )
             pill:SetPoint("TOPLEFT", px, subY)
@@ -2606,7 +2611,7 @@ local function CreateGearMatrixRow(parent, f, kind, spec, yOffset, leftX, showDi
     return block
 end
 
-local function CreateRecipeBindBtn(parent, spec, bindSpec)
+local function CreateRecipeBindBtn(parent, f, cfg, spec, bindSpec)
     local bKey = bindSpec.key
     local isBoP = (bKey == "bop")
     local btn = CreateFrame("Button", nil, parent)
@@ -2619,7 +2624,7 @@ local function CreateRecipeBindBtn(parent, spec, bindSpec)
     btn.txt:SetText(bindSpec.label)
     btn._hovered = false
     function btn:Refresh()
-        local on = R.GetRecipeAutopass and R.GetRecipeAutopass(spec.key, bKey)
+        local on = cfg.getRecipe(spec.key, bKey)
         if on then
             if isBoP then
                 self.bg:SetVertexColor(C.bopBg[1], C.bopBg[2], C.bopBg[3], 1)
@@ -2650,7 +2655,7 @@ local function CreateRecipeBindBtn(parent, spec, bindSpec)
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(spec.label .. " (" .. bindSpec.label .. ")", 1, 1, 1)
-        GameTooltip:AddLine("Auto-pass " .. bindSpec.label .. " " .. spec.label .. " on this character.", 0.78, 0.82, 0.88, true)
+        GameTooltip:AddLine(cfg.actionVerb .. " " .. bindSpec.label .. " " .. spec.label .. " on this character.", 0.78, 0.82, 0.88, true)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
@@ -2659,15 +2664,13 @@ local function CreateRecipeBindBtn(parent, spec, bindSpec)
         if GameTooltip then GameTooltip:Hide() end
     end)
     btn:SetScript("OnClick", function()
-        if R.SetRecipeAutopass and R.GetRecipeAutopass then
-            R.SetRecipeAutopass(spec.key, bKey, not R.GetRecipeAutopass(spec.key, bKey))
-        end
+        cfg.setRecipe(spec.key, bKey, not cfg.getRecipe(spec.key, bKey))
     end)
-    recipeBindControls[#recipeBindControls + 1] = btn
+    f._recipeBindControls[#f._recipeBindControls + 1] = btn
     return btn
 end
 
-local function CreateRecipeMatrixRow(parent, f, spec, xOffset, yOffset)
+local function CreateRecipeMatrixRow(parent, f, cfg, spec, xOffset, yOffset)
     local cell = CreateFrame("Frame", nil, parent)
     cell:SetSize(227, 26)
     cell:SetPoint("TOPLEFT", xOffset, yOffset)
@@ -2681,7 +2684,7 @@ local function CreateRecipeMatrixRow(parent, f, spec, xOffset, yOffset)
     lblBtn.txt:SetText(spec.label)
     lblBtn.txt:SetWordWrap(false)
     function lblBtn:Refresh()
-        local anyOn = R.HasAnyRecipeAutopass and R.HasAnyRecipeAutopass(spec.key)
+        local anyOn = cfg.hasAnyRecipe(spec.key)
         if anyOn then
             self.txt:SetTextColor(1.00, 1.00, 1.00)
         else
@@ -2689,7 +2692,7 @@ local function CreateRecipeMatrixRow(parent, f, spec, xOffset, yOffset)
         end
     end
     lblBtn:SetScript("OnClick", function()
-        if R.ToggleRecipeAutopassRow then R.ToggleRecipeAutopassRow(spec.key) end
+        cfg.toggleRecipeRow(spec.key)
     end)
     lblBtn:SetScript("OnEnter", function(self)
         self.txt:SetTextColor(1, 1, 1)
@@ -2703,24 +2706,22 @@ local function CreateRecipeMatrixRow(parent, f, spec, xOffset, yOffset)
         self:Refresh()
         if GameTooltip then GameTooltip:Hide() end
     end)
-    recipeRowControls[#recipeRowControls + 1] = lblBtn
+    f._recipeRowControls[#f._recipeRowControls + 1] = lblBtn
     f.recipeRowBtns[spec.key] = lblBtn
 
     f.recipeBindBtns[spec.key] = {}
     for bIdx, bSpec in ipairs(R.AUTOPASS_BINDS) do
         local bx = (bIdx == 1) and 150 or 188
-        local bBtn = CreateRecipeBindBtn(cell, spec, bSpec)
+        local bBtn = CreateRecipeBindBtn(cell, f, cfg, spec, bSpec)
         bBtn:SetPoint("TOPLEFT", bx, -3)
         f.recipeBindBtns[spec.key][bSpec.key] = bBtn
     end
     return cell
 end
 
-local function EnsureAutopassWindow()
-    if autopassFrame then return autopassFrame end
-    local f = CreateShellWindow("ArchmageXRollManagerAutopass", 980, 696, "ROLL MANAGER — AUTOPASS", "0 active")
-    R.autopassFrame = f
-    autopassFrame = f
+local function BuildAutoRuleWindow(cfg)
+    local f = CreateShellWindow(cfg.globalName, 980, 696, cfg.windowTitle, "0 active")
+    f._cfg = cfg
     f.sectionCards = {}
     f.leftCards = {}
     f.rightCards = {}
@@ -2730,23 +2731,28 @@ local function EnsureAutopassWindow()
     f.gearBindBtns = { armor = {}, weapon = {} }
     f.recipeRowBtns = {}
     f.recipeBindBtns = {}
+    f._pillControls = {}
+    f._rowControls = {}
+    f._bindControls = {}
+    f._recipeBindControls = {}
+    f._recipeRowControls = {}
 
     local note = Label(f, 10, C.sub[1], C.sub[2], C.sub[3], "LEFT")
     note:SetPoint("TOPLEFT", 16, -52)
     note:SetPoint("TOPRIGHT", -16, -52)
-    note:SetText("All rules default OFF. Auto-passed items skip Mini, print a loud chat alert with item link, and log Pass. Armor, Weapon & Recipe BoP/BoE rules save per character.")
+    note:SetText(cfg.topNote)
 
     -- Left Column (x = 14, width = 450): Rarity (122) + 10 + Armor BoP/BoE (278) + 10 + Category & Level (152) = 572 (bottom 644)
-    local c1 = CreateSectionCard(f, "AUTO-PASS BY ITEM RARITY", 122)
+    local c1 = CreateSectionCard(f, cfg.headingPrefix .. " BY ITEM RARITY", 122)
     c1:SetWidth(450)
     c1:SetPoint("TOPLEFT", 14, -72)
     local rarities = {
-        { label = "Poor (Grey)", key = "autopassPoor", col = QUALITY_RGB[0] },
-        { label = "Common (White)", key = "autopassCommon", col = QUALITY_RGB[1] },
-        { label = "Uncommon (Green)", key = "autopassUncommon", col = QUALITY_RGB[2] },
-        { label = "Rare (Blue)", key = "autopassRare", col = QUALITY_RGB[3] },
-        { label = "Epic (Purple)", key = "autopassEpic", col = QUALITY_RGB[4] },
-        { label = "Legendary (Orange)", key = "autopassLegendary", col = QUALITY_RGB[5] },
+        { label = "Poor (Grey)", key = cfg.prefix .. "Poor", col = QUALITY_RGB[0] },
+        { label = "Common (White)", key = cfg.prefix .. "Common", col = QUALITY_RGB[1] },
+        { label = "Uncommon (Green)", key = cfg.prefix .. "Uncommon", col = QUALITY_RGB[2] },
+        { label = "Rare (Blue)", key = cfg.prefix .. "Rare", col = QUALITY_RGB[3] },
+        { label = "Epic (Purple)", key = cfg.prefix .. "Epic", col = QUALITY_RGB[4] },
+        { label = "Legendary (Orange)", key = cfg.prefix .. "Legendary", col = QUALITY_RGB[5] },
     }
     for idx, spec in ipairs(rarities) do
         local col = (idx - 1) % 2
@@ -2758,12 +2764,12 @@ local function EnsureAutopassWindow()
     f.sectionCards[#f.sectionCards + 1] = c1
     f.leftCards[#f.leftCards + 1] = c1
 
-    -- Card 2: Auto-Pass by Armor Type — BoP & BoE (Cloth, Leather, Mail, Plate, Shields)
-    local cArmor = CreateSectionCard(f, "AUTO-PASS BY ARMOR TYPE — BoP & BoE", 278)
+    -- Card 2: Armor Type — BoP & BoE (Cloth, Leather, Mail, Plate, Shields)
+    local cArmor = CreateSectionCard(f, cfg.headingPrefix .. " BY ARMOR TYPE — BoP & BoE", 278)
     cArmor:SetWidth(450)
     cArmor:SetPoint("TOPLEFT", c1, "BOTTOMLEFT", 0, -10)
     for i, spec in ipairs(R.AUTOPASS_ARMOR_TYPES) do
-        CreateGearMatrixRow(cArmor, f, "armor", spec, -(28 + (i - 1) * 45), 12, i < #R.AUTOPASS_ARMOR_TYPES)
+        CreateGearMatrixRow(cArmor, f, cfg, "armor", spec, -(28 + (i - 1) * 45), 12, i < #R.AUTOPASS_ARMOR_TYPES)
     end
     local armorNote = Label(cArmor, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
     armorNote:SetPoint("TOPLEFT", 14, -256)
@@ -2772,15 +2778,15 @@ local function EnsureAutopassWindow()
     f.sectionCards[#f.sectionCards + 1] = cArmor
     f.leftCards[#f.leftCards + 1] = cArmor
 
-    -- Card 3: Auto-Pass by Category & Level (Crafting, Junk, Food, Water + Low Level with Gap)
-    local c2 = CreateSectionCard(f, "AUTO-PASS BY CATEGORY & LEVEL", 152)
+    -- Card 3: Category & Level (Crafting, Junk, Food, Water + Low Level with Gap)
+    local c2 = CreateSectionCard(f, cfg.headingPrefix .. " BY CATEGORY & LEVEL", 152)
     c2:SetWidth(450)
     c2:SetPoint("TOPLEFT", cArmor, "BOTTOMLEFT", 0, -10)
     local cats = {
-        { label = "Crafting Items", key = "autopassCrafting" },
-        { label = "Junk", key = "autopassJunk" },
-        { label = "Food", key = "autopassFood" },
-        { label = "Water", key = "autopassWater" },
+        { label = "Crafting Items", key = cfg.prefix .. "Crafting" },
+        { label = "Junk", key = cfg.prefix .. "Junk" },
+        { label = "Food", key = cfg.prefix .. "Food" },
+        { label = "Water", key = cfg.prefix .. "Water" },
     }
     for idx, spec in ipairs(cats) do
         local col = (idx - 1) % 2
@@ -2795,11 +2801,12 @@ local function EnsureAutopassWindow()
     div:SetPoint("TOPRIGHT", -14, -83)
     div:SetHeight(1)
 
-    local lowSw = CreateTeslaSwitch(c2, "Low Level Items", "autopassLowLevel", nil, 196)
+    local lowKey = cfg.prefix .. "LowLevel"
+    local lowSw = CreateTeslaSwitch(c2, "Low Level Items", lowKey, nil, 196)
     lowSw:SetPoint("TOPLEFT", 14, -91)
-    f.toggles.autopassLowLevel = lowSw
+    f.toggles[lowKey] = lowSw
 
-    local gapStep = CreateAlloyStepper(c2, "Level Gap", "autopassLevelGap", 1, function(v) return tostring(v or 12) .. " lvls" end, 68)
+    local gapStep = CreateAlloyStepper(c2, "Level Gap", cfg.levelGapKey, 1, function(v) return tostring(v or 12) .. " lvls" end, 68)
     gapStep:SetPoint("TOPLEFT", 226, -90)
 
     local lowNote = Label(c2, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
@@ -2810,14 +2817,14 @@ local function EnsureAutopassWindow()
     f.leftCards[#f.leftCards + 1] = c2
 
     -- Right Column (x = 476, width = 490): Weapon BoP/BoE (376) + 10 + Crafting Recipes BoP/BoE (186) = 572 (flush bottom 644)
-    local cWeapon = CreateSectionCard(f, "AUTO-PASS BY WEAPON TYPE — BoP & BoE", 376)
+    local cWeapon = CreateSectionCard(f, cfg.headingPrefix .. " BY WEAPON TYPE — BoP & BoE", 376)
     cWeapon:SetWidth(490)
     cWeapon:SetPoint("TOPLEFT", 476, -72)
     local weaponWell = CreateScrollWell(cWeapon)
     weaponWell:SetPoint("TOPLEFT", 10, -28)
     weaponWell:SetPoint("BOTTOMRIGHT", -10, 26)
     for i, spec in ipairs(R.AUTOPASS_WEAPON_TYPES) do
-        CreateGearMatrixRow(weaponWell.content, f, "weapon", spec, -(2 + (i - 1) * 45), 2, i < #R.AUTOPASS_WEAPON_TYPES)
+        CreateGearMatrixRow(weaponWell.content, f, cfg, "weapon", spec, -(2 + (i - 1) * 45), 2, i < #R.AUTOPASS_WEAPON_TYPES)
     end
     f.weaponWell = weaponWell
     f._weaponContentH = #R.AUTOPASS_WEAPON_TYPES * 45 + 4
@@ -2830,13 +2837,13 @@ local function EnsureAutopassWindow()
     f.sectionCards[#f.sectionCards + 1] = cWeapon
     f.rightCards[#f.rightCards + 1] = cWeapon
 
-    local cRecipe = CreateSectionCard(f, "AUTO-PASS BY CRAFTING RECIPES — BoP & BoE", 186)
+    local cRecipe = CreateSectionCard(f, cfg.headingPrefix .. " BY CRAFTING RECIPES — BoP & BoE", 186)
     cRecipe:SetWidth(490)
     cRecipe:SetPoint("TOPLEFT", cWeapon, "BOTTOMLEFT", 0, -10)
     for i, spec in ipairs(R.AUTOPASS_RECIPE_TYPES) do
         local col = (i <= 4) and 0 or 1
         local r = (i - 1) % 4
-        CreateRecipeMatrixRow(cRecipe, f, spec, 12 + col * 239, -(28 + r * 30))
+        CreateRecipeMatrixRow(cRecipe, f, cfg, spec, 12 + col * 239, -(28 + r * 30))
     end
     local recipeNote = Label(cRecipe, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
     recipeNote:SetPoint("TOPLEFT", 14, -158)
@@ -2846,34 +2853,92 @@ local function EnsureAutopassWindow()
     f.rightCards[#f.rightCards + 1] = cRecipe
 
     local resetBtn = FlatButton(f, 118, 28, "Reset All Off", function()
-        if R.ResetAutopassRules then R.ResetAutopassRules() end
+        cfg.resetFn()
     end)
     resetBtn:SetPoint("BOTTOMLEFT", 14, 12)
+    f.resetBtn = resetBtn
     local doneBtn = FlatButton(f, 92, 28, "Done", function() f:Hide() end)
     doneBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+    f.doneBtn = doneBtn
+    return f
+end
+
+local function RefreshAutoRuleWindow(f)
+    SyncEscapeState()
+    if not f then return end
+    local cfg = f._cfg
+    local activeN = cfg.countFn()
+    f.versionPill.txt:SetText(activeN .. " active")
+    local gap = (R.db and R.db[cfg.levelGapKey]) or 12
+    f.lowNote:SetText(string.format(cfg.lowNoteFmt, gap))
+    for _, c in ipairs(toggleControls) do c:Refresh() end
+    for _, c in ipairs(stepperControls) do c:Refresh() end
+    for _, c in ipairs(f._pillControls) do c:Refresh() end
+    for _, c in ipairs(f._rowControls) do c:Refresh() end
+    for _, c in ipairs(f._bindControls) do c:Refresh() end
+    for _, c in ipairs(f._recipeBindControls) do c:Refresh() end
+    for _, c in ipairs(f._recipeRowControls) do c:Refresh() end
+    if f.weaponWell and f._weaponContentH then
+        f.weaponWell:UpdateScroll(f._weaponContentH)
+    end
+end
+
+local function EnsureAutopassWindow()
+    if autopassFrame then return autopassFrame end
+    local f = BuildAutoRuleWindow({
+        globalName = "ArchmageXRollManagerAutopass",
+        windowTitle = "ROLL MANAGER — AUTOPASS",
+        headingPrefix = "AUTO-PASS",
+        prefix = "autopass",
+        levelGapKey = "autopassLevelGap",
+        actionVerb = "Auto-pass",
+        topNote = "All rules default OFF. Auto-passed items skip Mini, print a loud chat alert with item link, and log Pass. Armor, Weapon & Recipe BoP/BoE rules save per character.",
+        lowNoteFmt = "Auto-passes equippable gear at least %d levels below your level (overrides rarity rules).",
+        countFn = function() return R.CountActiveAutopassRules and R.CountActiveAutopassRules() or 0 end,
+        resetFn = function() if R.ResetAutopassRules then R.ResetAutopassRules() end end,
+        getGear = function(k, t, b, q) return R.GetGearAutopass and R.GetGearAutopass(k, t, b, q) end,
+        hasAnyGear = function(k, t, b) return R.HasAnyGearAutopass and R.HasAnyGearAutopass(k, t, b) end,
+        setGear = function(k, t, b, q, v) if R.SetGearAutopass then R.SetGearAutopass(k, t, b, q, v) end end,
+        toggleGearRow = function(k, t, b) if R.ToggleGearAutopassRow then R.ToggleGearAutopassRow(k, t, b) end end,
+        getRecipe = function(p, b) return R.GetRecipeAutopass and R.GetRecipeAutopass(p, b) end,
+        hasAnyRecipe = function(p) return R.HasAnyRecipeAutopass and R.HasAnyRecipeAutopass(p) end,
+        setRecipe = function(p, b, v) if R.SetRecipeAutopass then R.SetRecipeAutopass(p, b, v) end end,
+        toggleRecipeRow = function(p) if R.ToggleRecipeAutopassRow then R.ToggleRecipeAutopassRow(p) end end,
+    })
+    R.autopassFrame = f
+    autopassFrame = f
+    return f
+end
+
+local function EnsureAutogreedWindow()
+    if autogreedFrame then return autogreedFrame end
+    local f = BuildAutoRuleWindow({
+        globalName = "ArchmageXRollManagerAutogreed",
+        windowTitle = "ROLL MANAGER — AUTOGREED",
+        headingPrefix = "AUTO-GREED",
+        prefix = "autogreed",
+        levelGapKey = "autogreedLevelGap",
+        actionVerb = "Auto-greed",
+        topNote = "All rules default OFF. AutoGreed overrides Autopass on conflicts; auto-greeded items skip Mini, print a loud chat alert with link, and roll Greed. Gear & Recipe rules save per character.",
+        lowNoteFmt = "Auto-greeds equippable gear at least %d levels below your level (overrides rarity rules).",
+        countFn = function() return R.CountActiveAutogreedRules and R.CountActiveAutogreedRules() or 0 end,
+        resetFn = function() if R.ResetAutogreedRules then R.ResetAutogreedRules() end end,
+        getGear = function(k, t, b, q) return R.GetGearAutogreed and R.GetGearAutogreed(k, t, b, q) end,
+        hasAnyGear = function(k, t, b) return R.HasAnyGearAutogreed and R.HasAnyGearAutogreed(k, t, b) end,
+        setGear = function(k, t, b, q, v) if R.SetGearAutogreed then R.SetGearAutogreed(k, t, b, q, v) end end,
+        toggleGearRow = function(k, t, b) if R.ToggleGearAutogreedRow then R.ToggleGearAutogreedRow(k, t, b) end end,
+        getRecipe = function(p, b) return R.GetRecipeAutogreed and R.GetRecipeAutogreed(p, b) end,
+        hasAnyRecipe = function(p) return R.HasAnyRecipeAutogreed and R.HasAnyRecipeAutogreed(p) end,
+        setRecipe = function(p, b, v) if R.SetRecipeAutogreed then R.SetRecipeAutogreed(p, b, v) end end,
+        toggleRecipeRow = function(p) if R.ToggleRecipeAutogreedRow then R.ToggleRecipeAutogreedRow(p) end end,
+    })
+    R.autogreedFrame = f
+    autogreedFrame = f
     return f
 end
 
 function R.RefreshAutopass()
-    SyncEscapeState()
-    if not autopassFrame then return end
-    local activeN = R.CountActiveAutopassRules and R.CountActiveAutopassRules() or 0
-    autopassFrame.versionPill.txt:SetText(activeN .. " active")
-    local gap = (R.db and R.db.autopassLevelGap) or 12
-    autopassFrame.lowNote:SetText(string.format(
-        "Auto-passes equippable gear at least %d levels below your level (overrides rarity rules).",
-        gap
-    ))
-    for _, c in ipairs(toggleControls) do c:Refresh() end
-    for _, c in ipairs(stepperControls) do c:Refresh() end
-    for _, c in ipairs(gearPillControls) do c:Refresh() end
-    for _, c in ipairs(gearRowControls) do c:Refresh() end
-    for _, c in ipairs(gearBindControls) do c:Refresh() end
-    for _, c in ipairs(recipeBindControls) do c:Refresh() end
-    for _, c in ipairs(recipeRowControls) do c:Refresh() end
-    if autopassFrame.weaponWell and autopassFrame._weaponContentH then
-        autopassFrame.weaponWell:UpdateScroll(autopassFrame._weaponContentH)
-    end
+    RefreshAutoRuleWindow(autopassFrame)
 end
 
 function R.OpenAutopass()
@@ -2881,6 +2946,17 @@ function R.OpenAutopass()
     R.ApplyWindowScale()
     f:Show()
     R.RefreshAutopass()
+end
+
+function R.RefreshAutogreed()
+    RefreshAutoRuleWindow(autogreedFrame)
+end
+
+function R.OpenAutogreed()
+    local f = EnsureAutogreedWindow()
+    R.ApplyWindowScale()
+    f:Show()
+    R.RefreshAutogreed()
 end
 
 function R.ApplyWindowScale()
@@ -2892,13 +2968,16 @@ function R.ApplyWindowScale()
     if histFrame then histFrame:SetScale(ss) end
     if settingsFrame then settingsFrame:SetScale(ss) end
     if autopassFrame then autopassFrame:SetScale(ss) end
+    if autogreedFrame then autogreedFrame:SetScale(ss) end
     if clearConfirmFrame then clearConfirmFrame:SetScale(ss) end
     SyncEscapeState()
 end
 
 function R.RefreshTheme()
     local t = Theme()
-    for _, win in ipairs({ mainFrame, histFrame, settingsFrame, autopassFrame, clearConfirmFrame }) do
+    local wins = { mainFrame, histFrame, settingsFrame, autopassFrame, autogreedFrame, clearConfirmFrame }
+    for i = 1, 6 do
+        local win = wins[i]
         if win then
             win.topRail:SetVertexColor(t.accent[1], t.accent[2], t.accent[3], 1)
             win.iconBox.bdr:SetColor(t.accent[1], t.accent[2], t.accent[3], 0.9)
@@ -2924,6 +3003,10 @@ function R.RefreshTheme()
         local activeN = R.CountActiveAutopassRules()
         settingsFrame.autopassBtn:SetActive(activeN > 0)
     end
+    if settingsFrame and settingsFrame.autogreedBtn and R.CountActiveAutogreedRules then
+        local activeG = R.CountActiveAutogreedRules()
+        settingsFrame.autogreedBtn:SetActive(activeG > 0)
+    end
     if histFrame then
         for _, b in ipairs(histFrame.qualBtns or {}) do b:SetActive(b._q == histState.minQuality) end
         for _, b in ipairs(histFrame.outBtns or {}) do b:SetActive(b._o == histState.outcome) end
@@ -2933,6 +3016,7 @@ function R.RefreshTheme()
     R.RefreshHistory()
     R.RefreshSettings()
     R.RefreshAutopass()
+    R.RefreshAutogreed()
 end
 
 local syncedTheme = false

@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.5",
+        date = "2026-12-17",
+        sections = {
+            {
+                title = "Roll Manager (0.1.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffAutoGreed Rules (/rm autogreed / /rm ag):|r Added an |cffffffffAutoGreed...|r button in Roll Manager Settings opening an identical 980x696 Flight Deck sub-settings window mirroring |cffffffffAutopass|r - with every rule defaulting |cffffffffOFF|r (per-rarity toggles, per-character BoP & BoE Armor Type, Weapon Type, and Crafting Recipe matrices, plus Crafting Items, Junk, Food, Water, and Low Level Equippable Items)." },
+                    { indent = 1, text = "|cffffffffOverrides Autopass on Conflict:|r Whenever an item matches both an enabled AutoGreed rule and an enabled Autopass rule, |cffffffffAutoGreed wins|r and rolls |cffffffffGreed|r immediately (printing a loud [Roll Manager AUTO-GREED] chat alert with the clickable item link and triggering rule, skipping the Mini Roller, and logging Greed in the Full window and Roll History). Non-conflicting items or disabled AutoGreed rules continue falling through to Autopass or normal manual rolling." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.4",
         date = "2026-12-17",
         sections = {

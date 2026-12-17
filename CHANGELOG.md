@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.5] - 2026-12-17
+
+### Roll Manager (`0.1.11`)
+- **AutoGreed Rules (`/rm autogreed` / `/rm ag`):** Added an **AutoGreed...** button in Roll Manager Settings opening an identical `980×696` Flight Deck sub-settings window mirroring **Autopass** — with every rule defaulting **OFF** (per-rarity toggles, per-character BoP & BoE Armor Type, Weapon Type, and Crafting Recipe matrices, plus Crafting Items, Junk, Food, Water, and Low Level Equippable Items).
+  - **Overrides Autopass on Conflict:** Whenever an item matches both an enabled AutoGreed rule and an enabled Autopass rule, **AutoGreed wins** and rolls **Greed** immediately (printing a loud `[Roll Manager AUTO-GREED]` chat alert with the clickable item link and triggering rule, skipping the Mini Roller, and logging Greed in the Full window and Roll History). Non-conflicting items or disabled AutoGreed rules continue falling through to Autopass or normal manual rolling.
+
 ## [2.3.4] - 2026-12-17
 
 ### Paladin HUD (`0.1.4`)

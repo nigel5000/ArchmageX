@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.10"
+R.version = "0.1.11"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -82,6 +82,19 @@ local DEFAULTS = {
     autopassWater = false,
     autopassLowLevel = false,
     autopassLevelGap = 12,
+    -- AutoGreed rules (ALL default OFF; overrides Autopass on conflict)
+    autogreedPoor = false,
+    autogreedCommon = false,
+    autogreedUncommon = false,
+    autogreedRare = false,
+    autogreedEpic = false,
+    autogreedLegendary = false,
+    autogreedCrafting = false,
+    autogreedJunk = false,
+    autogreedFood = false,
+    autogreedWater = false,
+    autogreedLowLevel = false,
+    autogreedLevelGap = 12,
 }
 R.DEFAULTS = DEFAULTS
 
@@ -249,9 +262,14 @@ local LEGACY_ARMOR_MAP = {
     autopassPlate = "plate",
 }
 
-local function GearMatrixRoot(kind, create)
+local function GearMatrixRoot(mode, kind, create)
     if not R.db then return nil end
-    local field = (kind == "weapon") and "autopassWeaponMatrixByChar" or "autopassArmorMatrixByChar"
+    local field
+    if mode == "autogreed" then
+        field = (kind == "weapon") and "autogreedWeaponMatrixByChar" or "autogreedArmorMatrixByChar"
+    else
+        field = (kind == "weapon") and "autopassWeaponMatrixByChar" or "autopassArmorMatrixByChar"
+    end
     if not Table(R.db[field]) then
         if not create then return nil end
         R.db[field] = {}
@@ -265,7 +283,7 @@ local function GearMatrixRoot(kind, create)
 end
 
 local function MigrateGearMatrixForChar(kind)
-    local root = GearMatrixRoot(kind, false)
+    local root = GearMatrixRoot("autopass", kind, false)
     if not Table(root) then return end
     for _, row in pairs(root) do
         if Table(row) and not Table(row.bop) and not Table(row.boe) then
@@ -296,7 +314,7 @@ local function MigrateLegacyArmorAutopass()
             local root = nil
             for oldKey, newKey in pairs(LEGACY_ARMOR_MAP) do
                 if legacy[oldKey] == true then
-                    root = root or GearMatrixRoot("armor", true)
+                    root = root or GearMatrixRoot("autopass", "armor", true)
                     if root and not Table(root[newKey]) then
                         root[newKey] = {
                             bop = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true },
@@ -312,17 +330,17 @@ local function MigrateLegacyArmorAutopass()
     MigrateGearMatrixForChar("weapon")
 end
 
-function R.GetGearAutopass(kind, typeKey, bindKey, quality)
+local function GetGearRule(mode, kind, typeKey, bindKey, quality)
     if not Text(typeKey) or not Text(bindKey) or not Number(quality) then return false end
-    local root = GearMatrixRoot(kind, false)
+    local root = GearMatrixRoot(mode, kind, false)
     local row = root and root[typeKey]
     local bRow = Table(row) and row[bindKey]
     return Table(bRow) and bRow[quality] == true or false
 end
 
-function R.HasAnyGearAutopass(kind, typeKey, bindKey)
+local function HasAnyGearRule(mode, kind, typeKey, bindKey)
     if not Text(typeKey) then return false end
-    local root = GearMatrixRoot(kind, false)
+    local root = GearMatrixRoot(mode, kind, false)
     local row = root and root[typeKey]
     if not Table(row) then return false end
     if Text(bindKey) then
@@ -344,31 +362,39 @@ function R.HasAnyGearAutopass(kind, typeKey, bindKey)
     return false
 end
 
-function R.SetGearAutopass(kind, typeKey, bindKey, quality, value)
+local function RefreshRuleMode(mode)
+    if mode == "autogreed" then
+        if R.RefreshAutogreed then R.RefreshAutogreed() end
+    else
+        if R.RefreshAutopass then R.RefreshAutopass() end
+    end
+    if R.RefreshSettings then R.RefreshSettings() end
+end
+
+local function SetGearRule(mode, kind, typeKey, bindKey, quality, value)
     if not R.db or not Text(typeKey) or not Text(bindKey) or not Number(quality) then return end
-    local root = GearMatrixRoot(kind, true)
+    local root = GearMatrixRoot(mode, kind, true)
     if not root then return end
     if not Table(root[typeKey]) then root[typeKey] = {} end
     if not Table(root[typeKey][bindKey]) then root[typeKey][bindKey] = {} end
     root[typeKey][bindKey][quality] = (value == true)
-    if R.RefreshAutopass then R.RefreshAutopass() end
-    if R.RefreshSettings then R.RefreshSettings() end
+    RefreshRuleMode(mode)
 end
 
-function R.ToggleGearAutopassRow(kind, typeKey, bindKey)
+local function ToggleGearRuleRow(mode, kind, typeKey, bindKey)
     if not R.db or not Text(typeKey) then return end
     local binds = Text(bindKey) and { { key = bindKey } } or R.AUTOPASS_BINDS
     local allOn = true
     for _, bSpec in ipairs(binds) do
         for _, rSpec in ipairs(R.AUTOPASS_RARITIES) do
-            if not R.GetGearAutopass(kind, typeKey, bSpec.key, rSpec.q) then
+            if not GetGearRule(mode, kind, typeKey, bSpec.key, rSpec.q) then
                 allOn = false
                 break
             end
         end
         if not allOn then break end
     end
-    local root = GearMatrixRoot(kind, true)
+    local root = GearMatrixRoot(mode, kind, true)
     if not root then return end
     if not Table(root[typeKey]) then root[typeKey] = {} end
     local target = not allOn
@@ -378,34 +404,60 @@ function R.ToggleGearAutopassRow(kind, typeKey, bindKey)
             root[typeKey][bSpec.key][rSpec.q] = target
         end
     end
-    if R.RefreshAutopass then R.RefreshAutopass() end
-    if R.RefreshSettings then R.RefreshSettings() end
+    RefreshRuleMode(mode)
 end
 
-local function RecipeMatrixRoot(create)
+function R.GetGearAutopass(kind, typeKey, bindKey, quality)
+    return GetGearRule("autopass", kind, typeKey, bindKey, quality)
+end
+function R.HasAnyGearAutopass(kind, typeKey, bindKey)
+    return HasAnyGearRule("autopass", kind, typeKey, bindKey)
+end
+function R.SetGearAutopass(kind, typeKey, bindKey, quality, value)
+    SetGearRule("autopass", kind, typeKey, bindKey, quality, value)
+end
+function R.ToggleGearAutopassRow(kind, typeKey, bindKey)
+    ToggleGearRuleRow("autopass", kind, typeKey, bindKey)
+end
+
+function R.GetGearAutogreed(kind, typeKey, bindKey, quality)
+    return GetGearRule("autogreed", kind, typeKey, bindKey, quality)
+end
+function R.HasAnyGearAutogreed(kind, typeKey, bindKey)
+    return HasAnyGearRule("autogreed", kind, typeKey, bindKey)
+end
+function R.SetGearAutogreed(kind, typeKey, bindKey, quality, value)
+    SetGearRule("autogreed", kind, typeKey, bindKey, quality, value)
+end
+function R.ToggleGearAutogreedRow(kind, typeKey, bindKey)
+    ToggleGearRuleRow("autogreed", kind, typeKey, bindKey)
+end
+
+local function RecipeMatrixRoot(mode, create)
     if not R.db then return nil end
-    if not Table(R.db.autopassRecipeMatrixByChar) then
+    local field = (mode == "autogreed") and "autogreedRecipeMatrixByChar" or "autopassRecipeMatrixByChar"
+    if not Table(R.db[field]) then
         if not create then return nil end
-        R.db.autopassRecipeMatrixByChar = {}
+        R.db[field] = {}
     end
     local ck = CharKey()
-    if not Table(R.db.autopassRecipeMatrixByChar[ck]) then
+    if not Table(R.db[field][ck]) then
         if not create then return nil end
-        R.db.autopassRecipeMatrixByChar[ck] = {}
+        R.db[field][ck] = {}
     end
-    return R.db.autopassRecipeMatrixByChar[ck]
+    return R.db[field][ck]
 end
 
-function R.GetRecipeAutopass(profKey, bindKey)
+local function GetRecipeRule(mode, profKey, bindKey)
     if not Text(profKey) or not Text(bindKey) then return false end
-    local root = RecipeMatrixRoot(false)
+    local root = RecipeMatrixRoot(mode, false)
     local row = root and root[profKey]
     return Table(row) and row[bindKey] == true or false
 end
 
-function R.HasAnyRecipeAutopass(profKey)
+local function HasAnyRecipeRule(mode, profKey)
     if not Text(profKey) then return false end
-    local root = RecipeMatrixRoot(false)
+    local root = RecipeMatrixRoot(mode, false)
     local row = root and root[profKey]
     if not Table(row) then return false end
     for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
@@ -414,34 +466,58 @@ function R.HasAnyRecipeAutopass(profKey)
     return false
 end
 
-function R.SetRecipeAutopass(profKey, bindKey, value)
+local function SetRecipeRule(mode, profKey, bindKey, value)
     if not R.db or not Text(profKey) or not Text(bindKey) then return end
-    local root = RecipeMatrixRoot(true)
+    local root = RecipeMatrixRoot(mode, true)
     if not root then return end
     if not Table(root[profKey]) then root[profKey] = {} end
     root[profKey][bindKey] = (value == true)
-    if R.RefreshAutopass then R.RefreshAutopass() end
-    if R.RefreshSettings then R.RefreshSettings() end
+    RefreshRuleMode(mode)
 end
 
-function R.ToggleRecipeAutopassRow(profKey)
+local function ToggleRecipeRuleRow(mode, profKey)
     if not R.db or not Text(profKey) then return end
     local allOn = true
     for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
-        if not R.GetRecipeAutopass(profKey, bSpec.key) then
+        if not GetRecipeRule(mode, profKey, bSpec.key) then
             allOn = false
             break
         end
     end
-    local root = RecipeMatrixRoot(true)
+    local root = RecipeMatrixRoot(mode, true)
     if not root then return end
     if not Table(root[profKey]) then root[profKey] = {} end
     local target = not allOn
     for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
         root[profKey][bSpec.key] = target
     end
-    if R.RefreshAutopass then R.RefreshAutopass() end
-    if R.RefreshSettings then R.RefreshSettings() end
+    RefreshRuleMode(mode)
+end
+
+function R.GetRecipeAutopass(profKey, bindKey)
+    return GetRecipeRule("autopass", profKey, bindKey)
+end
+function R.HasAnyRecipeAutopass(profKey)
+    return HasAnyRecipeRule("autopass", profKey)
+end
+function R.SetRecipeAutopass(profKey, bindKey, value)
+    SetRecipeRule("autopass", profKey, bindKey, value)
+end
+function R.ToggleRecipeAutopassRow(profKey)
+    ToggleRecipeRuleRow("autopass", profKey)
+end
+
+function R.GetRecipeAutogreed(profKey, bindKey)
+    return GetRecipeRule("autogreed", profKey, bindKey)
+end
+function R.HasAnyRecipeAutogreed(profKey)
+    return HasAnyRecipeRule("autogreed", profKey)
+end
+function R.SetRecipeAutogreed(profKey, bindKey, value)
+    SetRecipeRule("autogreed", profKey, bindKey, value)
+end
+function R.ToggleRecipeAutogreedRow(profKey)
+    ToggleRecipeRuleRow("autogreed", profKey)
 end
 
 local function ClampScale(v)
@@ -467,10 +543,14 @@ function R.LoadSettings()
     db.settingsScale = ClampScale(db.settingsScale)
     db.autoCloseDelay = max(1, min(30, floor((db.autoCloseDelay or 5) + 0.5)))
     db.autopassLevelGap = max(1, min(60, floor((db.autopassLevelGap or 12) + 0.5)))
+    db.autogreedLevelGap = max(1, min(60, floor((db.autogreedLevelGap or 12) + 0.5)))
     if not Table(db.showDisenchantByChar) then db.showDisenchantByChar = {} end
     if not Table(db.autopassArmorMatrixByChar) then db.autopassArmorMatrixByChar = {} end
     if not Table(db.autopassWeaponMatrixByChar) then db.autopassWeaponMatrixByChar = {} end
     if not Table(db.autopassRecipeMatrixByChar) then db.autopassRecipeMatrixByChar = {} end
+    if not Table(db.autogreedArmorMatrixByChar) then db.autogreedArmorMatrixByChar = {} end
+    if not Table(db.autogreedWeaponMatrixByChar) then db.autogreedWeaponMatrixByChar = {} end
+    if not Table(db.autogreedRecipeMatrixByChar) then db.autogreedRecipeMatrixByChar = {} end
     if not Table(db.history) then db.history = {} end
     R.db = db
     db.showDisenchant = R.IsDisenchantShown()
@@ -620,6 +700,8 @@ local function ArchiveEntry(entry)
         myRoll = entry.myRoll,
         autoPassed = entry.autoPassed == true,
         autopassReason = entry.autopassReason,
+        autoGreeded = entry.autoGreeded == true,
+        autogreedReason = entry.autogreedReason,
         members = membersSnap,
     }
     table.insert(R.db.history, 1, rec)
@@ -866,12 +948,18 @@ local function MarkAllPassed(entry)
     ScheduleAutoClose()
 end
 
--- Autopass Engine (all rules default OFF; Low Level Equippable overrides rarity rules)
+-- Autopass & AutoGreed Engine (all rules default OFF; AutoGreed overrides Autopass on conflict)
 local AUTOPASS_BOOL_KEYS = {
     "autopassPoor", "autopassCommon", "autopassUncommon",
     "autopassRare", "autopassEpic", "autopassLegendary",
     "autopassCrafting", "autopassJunk", "autopassFood",
     "autopassWater", "autopassLowLevel",
+}
+local AUTOGREED_BOOL_KEYS = {
+    "autogreedPoor", "autogreedCommon", "autogreedUncommon",
+    "autogreedRare", "autogreedEpic", "autogreedLegendary",
+    "autogreedCrafting", "autogreedJunk", "autogreedFood",
+    "autogreedWater", "autogreedLowLevel",
 }
 local RARITY_RULE = {
     [0] = { key = "autopassPoor", label = "Poor" },
@@ -881,6 +969,42 @@ local RARITY_RULE = {
     [4] = { key = "autopassEpic", label = "Epic" },
     [5] = { key = "autopassLegendary", label = "Legendary" },
 }
+local GREED_RARITY_RULE = {
+    [0] = { key = "autogreedPoor", label = "Poor" },
+    [1] = { key = "autogreedCommon", label = "Common" },
+    [2] = { key = "autogreedUncommon", label = "Uncommon" },
+    [3] = { key = "autogreedRare", label = "Rare" },
+    [4] = { key = "autogreedEpic", label = "Epic" },
+    [5] = { key = "autogreedLegendary", label = "Legendary" },
+}
+local RULE_MODE_CFG = {
+    autopass = {
+        boolKeys = AUTOPASS_BOOL_KEYS,
+        rarityRule = RARITY_RULE,
+        lowLevelKey = "autopassLowLevel",
+        levelGapKey = "autopassLevelGap",
+        junkKey = "autopassJunk",
+        craftingKey = "autopassCrafting",
+        foodKey = "autopassFood",
+        waterKey = "autopassWater",
+        armorField = "autopassArmorMatrixByChar",
+        weaponField = "autopassWeaponMatrixByChar",
+        recipeField = "autopassRecipeMatrixByChar",
+    },
+    autogreed = {
+        boolKeys = AUTOGREED_BOOL_KEYS,
+        rarityRule = GREED_RARITY_RULE,
+        lowLevelKey = "autogreedLowLevel",
+        levelGapKey = "autogreedLevelGap",
+        junkKey = "autogreedJunk",
+        craftingKey = "autogreedCrafting",
+        foodKey = "autogreedFood",
+        waterKey = "autogreedWater",
+        armorField = "autogreedArmorMatrixByChar",
+        weaponField = "autogreedWeaponMatrixByChar",
+        recipeField = "autogreedRecipeMatrixByChar",
+    },
+}
 local WATER_WORDS = { "water", "juice", "milk", "nectar", "tea", "spring", "dew", "ale", "wine", "drink", "mana" }
 local FOOD_WORDS = {
     "bread", "meat", "cheese", "fish", "jerky", "pie", "stew", "cake", "chop", "rib", "haunch",
@@ -889,40 +1013,57 @@ local FOOD_WORDS = {
     "pork", "snapper", "trout", "catfish", "cod", "lobster", "salmon", "banana", "ham", "bacon",
 }
 
-function R.CountActiveAutopassRules()
+local function CountActiveRules(mode)
     if not R.db then return 0 end
+    local cfg = RULE_MODE_CFG[mode]
     local n = 0
-    for _, k in ipairs(AUTOPASS_BOOL_KEYS) do
+    for _, k in ipairs(cfg.boolKeys) do
         if R.db[k] == true then n = n + 1 end
     end
     for _, spec in ipairs(R.AUTOPASS_ARMOR_TYPES) do
         for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
-            if R.HasAnyGearAutopass("armor", spec.key, bSpec.key) then n = n + 1 end
+            if HasAnyGearRule(mode, "armor", spec.key, bSpec.key) then n = n + 1 end
         end
     end
     for _, spec in ipairs(R.AUTOPASS_WEAPON_TYPES) do
         for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
-            if R.HasAnyGearAutopass("weapon", spec.key, bSpec.key) then n = n + 1 end
+            if HasAnyGearRule(mode, "weapon", spec.key, bSpec.key) then n = n + 1 end
         end
     end
     for _, spec in ipairs(R.AUTOPASS_RECIPE_TYPES) do
         for _, bSpec in ipairs(R.AUTOPASS_BINDS) do
-            if R.GetRecipeAutopass(spec.key, bSpec.key) then n = n + 1 end
+            if GetRecipeRule(mode, spec.key, bSpec.key) then n = n + 1 end
         end
     end
     return n
 end
 
-function R.ResetAutopassRules()
+local function ResetRules(mode)
     if not R.db then return end
-    for _, k in ipairs(AUTOPASS_BOOL_KEYS) do R.db[k] = false end
+    local cfg = RULE_MODE_CFG[mode]
+    for _, k in ipairs(cfg.boolKeys) do R.db[k] = false end
     local ck = CharKey()
-    if Table(R.db.autopassArmorMatrixByChar) then R.db.autopassArmorMatrixByChar[ck] = {} end
-    if Table(R.db.autopassWeaponMatrixByChar) then R.db.autopassWeaponMatrixByChar[ck] = {} end
-    if Table(R.db.autopassRecipeMatrixByChar) then R.db.autopassRecipeMatrixByChar[ck] = {} end
-    R.db.autopassLevelGap = 12
-    if R.RefreshAutopass then R.RefreshAutopass() end
-    if R.RefreshSettings then R.RefreshSettings() end
+    if Table(R.db[cfg.armorField]) then R.db[cfg.armorField][ck] = {} end
+    if Table(R.db[cfg.weaponField]) then R.db[cfg.weaponField][ck] = {} end
+    if Table(R.db[cfg.recipeField]) then R.db[cfg.recipeField][ck] = {} end
+    R.db[cfg.levelGapKey] = 12
+    RefreshRuleMode(mode)
+end
+
+function R.CountActiveAutopassRules()
+    return CountActiveRules("autopass")
+end
+
+function R.ResetAutopassRules()
+    ResetRules("autopass")
+end
+
+function R.CountActiveAutogreedRules()
+    return CountActiveRules("autogreed")
+end
+
+function R.ResetAutogreedRules()
+    ResetRules("autogreed")
 end
 
 local function InspectTooltipFoodWater(entry)
@@ -1025,10 +1166,11 @@ function R.GetItemTypeTag(entry)
     return tag
 end
 
-function R.GetAutopassReason(entry)
+local function EvaluateAutoRule(entry, mode)
     if not entry or not R.db then return nil end
     local db = R.db
-    if R.CountActiveAutopassRules() == 0 then return nil end
+    local cfg = RULE_MODE_CFG[mode]
+    if CountActiveRules(mode) == 0 then return nil end
 
     local itemLevel, minLevel, itemType, itemSubType, equipLoc, classID, subClassID, bindType = InspectItemMeta(entry)
     local typeLower = Text(itemType) and itemType:lower() or ""
@@ -1036,7 +1178,7 @@ function R.GetAutopassReason(entry)
     local nameLower = Text(entry.name) and entry.name:lower() or ""
 
     -- 1. Low Level Equippable Items (OVERRIDES rarity settings)
-    if db.autopassLowLevel then
+    if db[cfg.lowLevelKey] then
         local isEquippable = (Text(equipLoc) and equipLoc ~= "" and equipLoc ~= "INVTYPE_BAG"
             and equipLoc ~= "INVTYPE_NON_EQUIP" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE")
             or classID == 2 or classID == 4
@@ -1044,7 +1186,7 @@ function R.GetAutopassReason(entry)
             local myLevel = Read(UnitLevel, "player")
             local effLevel = (Number(minLevel) and minLevel > 0) and minLevel
                 or (Number(itemLevel) and itemLevel > 0 and itemLevel or nil)
-            local gap = db.autopassLevelGap or 12
+            local gap = db[cfg.levelGapKey] or 12
             if Number(myLevel) and effLevel and (myLevel - effLevel) >= gap then
                 return "Low Level (Lv " .. floor(effLevel) .. ")"
             end
@@ -1057,33 +1199,33 @@ function R.GetAutopassReason(entry)
         local isBoP = (entry.bop == true) or (Number(bindType) and bindType == 1)
         local bindKey = isBoP and "bop" or "boe"
         local bindLabel = isBoP and "BoP" or "BoE"
-        if R.GetGearAutopass(gearKind, gearSpec.key, bindKey, entry.quality) then
-            local qLabel = RARITY_RULE[entry.quality] and RARITY_RULE[entry.quality].label or tostring(entry.quality)
+        if GetGearRule(mode, gearKind, gearSpec.key, bindKey, entry.quality) then
+            local qLabel = cfg.rarityRule[entry.quality] and cfg.rarityRule[entry.quality].label or tostring(entry.quality)
             return gearSpec.label .. " " .. bindLabel .. " (" .. qLabel .. ")"
         end
     elseif gearKind == "recipe" and gearSpec then
         local isBoP = (entry.bop == true) or (Number(bindType) and bindType == 1)
         local bindKey = isBoP and "bop" or "boe"
         local bindLabel = isBoP and "BoP" or "BoE"
-        if R.GetRecipeAutopass(gearSpec.key, bindKey) then
+        if GetRecipeRule(mode, gearSpec.key, bindKey) then
             return gearSpec.label .. " " .. bindLabel
         end
     end
 
     -- 3. Category rules: Junk, Crafting, Food, Water
-    if db.autopassJunk then
+    if db[cfg.junkKey] then
         if entry.quality == 0 or (classID == 15 and subClassID == 0) or subLower == "junk" then
             return "Junk"
         end
     end
-    if db.autopassCrafting then
+    if db[cfg.craftingKey] then
         if classID == 7 or classID == 9 or classID == 5 or (classID == 15 and subClassID == 1)
             or typeLower == "trade goods" or typeLower == "tradeskill"
             or typeLower == "recipe" or typeLower == "reagent" then
             return "Crafting"
         end
     end
-    if db.autopassFood or db.autopassWater then
+    if db[cfg.foodKey] or db[cfg.waterKey] then
         local isConsumable = classID == 0 or typeLower == "consumable"
             or subLower:find("food", 1, true) ~= nil or subLower:find("drink", 1, true) ~= nil
         if isConsumable then
@@ -1097,23 +1239,31 @@ function R.GetAutopassReason(entry)
                     if nameLower:find(w, 1, true) then isFood = true; break end
                 end
             end
-            if db.autopassFood and isFood then return "Food" end
-            if db.autopassWater and isWater then return "Water" end
+            if db[cfg.foodKey] and isFood then return "Food" end
+            if db[cfg.waterKey] and isWater then return "Water" end
         end
     end
 
-    -- 3. Rarity rules
-    local rSpec = RARITY_RULE[entry.quality]
+    -- 4. Rarity rules
+    local rSpec = cfg.rarityRule[entry.quality]
     if rSpec and db[rSpec.key] == true then
         return rSpec.label
     end
     return nil
 end
 
+function R.GetAutopassReason(entry)
+    return EvaluateAutoRule(entry, "autopass")
+end
+
+function R.GetAutogreedReason(entry)
+    return EvaluateAutoRule(entry, "autogreed")
+end
+
 local QUALITY_HEX = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
 R.QUALITY_HEX = QUALITY_HEX
 
-local function AnnounceAutopass(entry, reason)
+local function AnnounceAutoAction(entry, reason, banner, verb)
     if not entry or not DEFAULT_CHAT_FRAME or type(DEFAULT_CHAT_FRAME.AddMessage) ~= "function" then return end
     local itemText = Text(entry.link) and entry.link
         or string.format("|cff%s[%s]|r", QUALITY_HEX[entry.quality] or "ffffff", Text(entry.name) and entry.name or "Unknown Item")
@@ -1127,10 +1277,19 @@ local function AnnounceAutopass(entry, reason)
     pcall(
         DEFAULT_CHAT_FRAME.AddMessage,
         DEFAULT_CHAT_FRAME,
-        "|cffff4444[Roll Manager AUTO-PASS]|r " .. testPrefix .. "Passed on " .. itemText .. tagText .. ruleText
+        banner .. " " .. testPrefix .. verb .. " " .. itemText .. tagText .. ruleText
     )
 end
+
+local function AnnounceAutopass(entry, reason)
+    AnnounceAutoAction(entry, reason, "|cffff4444[Roll Manager AUTO-PASS]|r", "Passed on")
+end
 R.AnnounceAutopass = AnnounceAutopass
+
+local function AnnounceAutogreed(entry, reason)
+    AnnounceAutoAction(entry, reason, "|cff4cc3ff[Roll Manager AUTO-GREED]|r", "Rolled Greed on")
+end
+R.AnnounceAutogreed = AnnounceAutogreed
 
 local function OnStartLootRoll(rollID, rollTime, lootHandle)
     if not R.db or not R.db.enabled then return end
@@ -1199,6 +1358,17 @@ local function OnStartLootRoll(rollID, rollTime, lootHandle)
     R.ApplyBlizzardFrameVisibility()
     if C_Timer and type(C_Timer.After) == "function" then
         C_Timer.After(0, R.ApplyBlizzardFrameVisibility)
+    end
+
+    local greedReason = (entry.canGreed ~= false) and R.GetAutogreedReason(entry) or nil
+    if greedReason then
+        entry.autoGreeded = true
+        entry.autogreedReason = greedReason
+        R.CastRoll(entry, R.ROLL_GREED)
+        AnnounceAutogreed(entry, greedReason)
+        -- Never appear on Mini Roller; stays visible as GREED in Full window & History
+        RefreshAll()
+        return
     end
 
     local autoReason = R.GetAutopassReason(entry)
@@ -1735,7 +1905,17 @@ function R.SimulateRoll(count, instant, forceMini, durationOverride)
         C_Timer.After(0, R.ApplyBlizzardFrameVisibility)
     end
 
-    local autoReason = R.GetAutopassReason(entry)
+        local greedReason = (entry.canGreed ~= false) and R.GetAutogreedReason(entry) or nil
+        if greedReason then
+            entry.autoGreeded = true
+            entry.autogreedReason = greedReason
+            R.CastRoll(entry, R.ROLL_GREED)
+            AnnounceAutogreed(entry, greedReason)
+            if not forceMini and R.ShowMain then R.ShowMain() else RefreshAll() end
+            return
+        end
+
+        local autoReason = R.GetAutopassReason(entry)
         if autoReason then
             entry.autoPassed = true
             entry.autopassReason = autoReason
@@ -2018,8 +2198,8 @@ function R.SetOption(key, value)
         R.db[key] = ClampScale(value)
     elseif key == "autoCloseDelay" and Number(value) then
         R.db.autoCloseDelay = max(1, min(30, floor(value + 0.5)))
-    elseif key == "autopassLevelGap" and Number(value) then
-        R.db.autopassLevelGap = max(1, min(60, floor(value + 0.5)))
+    elseif (key == "autopassLevelGap" or key == "autogreedLevelGap") and Number(value) then
+        R.db[key] = max(1, min(60, floor(value + 0.5)))
     end
     if key == "hideBlizzardFrames" or key == "enabled" then
         R.ApplyBlizzardFrameVisibility()
@@ -2027,6 +2207,7 @@ function R.SetOption(key, value)
     if R.ApplyWindowScale then R.ApplyWindowScale() end
     if R.RefreshSettings then R.RefreshSettings() end
     if R.RefreshAutopass then R.RefreshAutopass() end
+    if R.RefreshAutogreed then R.RefreshAutogreed() end
     RefreshAll()
 end
 
@@ -2040,6 +2221,8 @@ SlashCmdList.ARCHMAGEXROLLMANAGER = function(msg)
         if R.OpenHistory then R.OpenHistory() end
     elseif cmd == "autopass" or cmd == "ap" then
         if R.OpenAutopass then R.OpenAutopass() end
+    elseif cmd == "autogreed" or cmd == "ag" then
+        if R.OpenAutogreed then R.OpenAutogreed() end
     elseif cmd == "settings" or cmd == "config" or cmd == "options" then
         if R.OpenSettings then R.OpenSettings() end
     elseif cmd == "clear" or cmd == "reset" then
@@ -2209,6 +2392,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         if R.SyncTheme then R.SyncTheme() elseif R.RefreshTheme then R.RefreshTheme() end
         if R.RefreshSettings then R.RefreshSettings() end
         if R.RefreshAutopass then R.RefreshAutopass() end
+        if R.RefreshAutogreed then R.RefreshAutogreed() end
         RefreshAll()
     end
 end)
