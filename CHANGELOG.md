@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.2] - 2026-12-17
+
+### Paladin HUD (`0.1.2`)
+- **Redesigned Module Icon:** Replaced the Paladin HUD icon with a new vertical Seal & Cooldown HUD emblem matching the unified ArchmageX obsidian, gunmetal, crimson red, and arcane violet-magenta palette.
+
 ## [2.3.1] - 2026-12-17
 
 ### Paladin HUD (`0.1.1`)

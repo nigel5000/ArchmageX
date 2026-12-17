@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.1, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.2, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical active Seal duration + customizable stacking spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.1"
+P.version = "0.1.2"
 P.spells = {}
 P.byKey = {}
 P.byID = {}

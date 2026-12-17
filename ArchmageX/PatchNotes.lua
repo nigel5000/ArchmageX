@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.2",
+        date = "2026-12-17",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.2)",
+                items = {
+                    { indent = 0, text = "|cffffffffRedesigned Module Icon:|r Replaced the Paladin HUD icon with a new vertical Seal & Cooldown HUD emblem matching the unified ArchmageX obsidian, gunmetal, crimson red, and arcane violet-magenta palette." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.1",
         date = "2026-12-17",
         sections = {
