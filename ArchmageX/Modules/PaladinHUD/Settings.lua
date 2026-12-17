@@ -310,6 +310,7 @@ function P.RefreshSettings()
 
     panel.enabledSwitch:SetChecked(db.enabled)
     panel.lockedSwitch:SetChecked(db.locked)
+    panel.autoHideOOCSwitch:SetChecked(db.autoHideOOC)
     panel.bottomSwitch:SetChecked(db.startAtBottom)
     panel.stackSwitch:SetChecked(db.stackOutward)
     panel.stackLabel:SetText(db.startAtBottom and "Stack Upward (Keep First in Place)" or "Stack Downward (Keep First in Place)")
@@ -476,21 +477,24 @@ local function CreateSettingsWindow()
     P.Fill(optCard, "BACKGROUND", C.well):SetAllPoints()
     P.Border(optCard, C.hairline, 1, "BORDER", 0)
 
-    Label(optCard, "HUD LAYOUT & STACK ORDER", 12, -12, 11, C.text)
+    Label(optCard, "HUD LAYOUT & STACK ORDER", 12, -10, 11, C.text)
 
-    panel.enabledSwitch = Switch(optCard, 12, -38, function(self) P.SetOption("enabled", self:GetChecked()) end)
-    Label(optCard, "Enable Paladin HUD", 56, -39, 11, C.text)
+    panel.enabledSwitch = Switch(optCard, 12, -34, function(self) P.SetOption("enabled", self:GetChecked()) end)
+    Label(optCard, "Enable Paladin HUD", 56, -35, 11, C.text)
 
-    panel.lockedSwitch = Switch(optCard, 12, -66, function(self) P.SetOption("locked", self:GetChecked()) end)
-    Label(optCard, "Lock Position (click-through when locked)", 56, -67, 11, C.text)
+    panel.lockedSwitch = Switch(optCard, 12, -58, function(self) P.SetOption("locked", self:GetChecked()) end)
+    Label(optCard, "Lock Position (click-through when locked)", 56, -59, 11, C.text)
 
-    panel.bottomSwitch = Switch(optCard, 12, -98, function(self) P.SetOption("startAtBottom", self:GetChecked()) end)
-    Label(optCard, "Start at Bottom (push upward)", 56, -99, 11, C.text)
+    panel.autoHideOOCSwitch = Switch(optCard, 12, -82, function(self) P.SetOption("autoHideOOC", self:GetChecked()) end)
+    Label(optCard, "Auto-Hide Out of Combat", 56, -83, 11, C.text)
 
-    panel.stackSwitch = Switch(optCard, 12, -126, function(self) P.SetOption("stackOutward", self:GetChecked()) end)
-    panel.stackLabel = Label(optCard, "Stack Downward (Keep First in Place)", 56, -127, 11, C.text)
+    panel.bottomSwitch = Switch(optCard, 12, -108, function(self) P.SetOption("startAtBottom", self:GetChecked()) end)
+    Label(optCard, "Start at Bottom (push upward)", 56, -109, 11, C.text)
 
-    panel.stackHint = Label(optCard, "", 12, -150, 9.5, C.muted)
+    panel.stackSwitch = Switch(optCard, 12, -132, function(self) P.SetOption("stackOutward", self:GetChecked()) end)
+    panel.stackLabel = Label(optCard, "Stack Downward (Keep First in Place)", 56, -133, 11, C.text)
+
+    panel.stackHint = Label(optCard, "", 12, -154, 9.5, C.muted)
     panel.stackHint:SetWidth(342)
     P.Method(panel.stackHint, "SetWordWrap", true)
 
@@ -502,24 +506,24 @@ local function CreateSettingsWindow()
     panel.maxSlotsMore = Button(optCard, "+", 324, -188, 26, 22, function() P.SetOption("maxSlots", P.db.maxSlots + 1) end)
 
     -- HUD Scale stepper
-    Label(optCard, "HUD Scale", 12, -226, 11, C.text)
-    panel.scaleLess = Button(optCard, "-", 236, -222, 26, 22, function() P.SetOption("scale", P.db.scale - 0.05) end)
-    panel.scaleVal = Label(optCard, "100%", 266, -227, 11, C.text, "CENTER")
+    Label(optCard, "HUD Scale", 12, -224, 11, C.text)
+    panel.scaleLess = Button(optCard, "-", 236, -220, 26, 22, function() P.SetOption("scale", P.db.scale - 0.05) end)
+    panel.scaleVal = Label(optCard, "100%", 266, -225, 11, C.text, "CENTER")
     panel.scaleVal:SetWidth(54)
-    panel.scaleMore = Button(optCard, "+", 324, -222, 26, 22, function() P.SetOption("scale", P.db.scale + 0.05) end)
+    panel.scaleMore = Button(optCard, "+", 324, -220, 26, 22, function() P.SetOption("scale", P.db.scale + 0.05) end)
 
     -- Action buttons row
-    panel.previewBtn = Button(optCard, "Preview Mode", 12, -264, 112, 24, function()
+    panel.previewBtn = Button(optCard, "Preview Mode", 12, -262, 112, 24, function()
         P.SetPreview(not P.preview)
     end)
-    panel.simCastBtn = Button(optCard, "Simulate Cast", 130, -264, 110, 24, function()
+    panel.simCastBtn = Button(optCard, "Simulate Cast", 130, -262, 110, 24, function()
         P.SimulatePreviewCast()
     end)
-    panel.resetPosBtn = Button(optCard, "Reset Pos", 246, -264, 104, 24, function()
+    panel.resetPosBtn = Button(optCard, "Reset Pos", 246, -262, 104, 24, function()
         P.ResetPosition()
     end)
 
-    Label(optCard, "Hides automatically behind the fullscreen World Map.", 12, -304, 9.5, C.dim)
+    Label(optCard, "Hides automatically behind the fullscreen World Map.", 12, -302, 9.5, C.dim)
 
     P.OnTheme(function()
         panel.topStripe:SetColorTexture(unpack(C.accent))

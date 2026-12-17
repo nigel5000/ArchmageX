@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.1] - 2026-12-17
+
+### Paladin HUD (`0.1.1`)
+- **Auto-Hide Out of Combat (Default Off):** Added an **Auto-Hide Out of Combat** toggle in `/phud` Settings (`HUD Layout & Stack Order`). When enabled, the vertical Paladin HUD hides cleanly out of combat and reappears immediately upon entering combat (while **Preview Mode** temporarily keeps it visible out of combat for positioning and testing).
+
 ## [2.3.0] - 2026-12-17
 
 ### New Module: Paladin HUD (`0.1.0`)

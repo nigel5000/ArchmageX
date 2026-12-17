@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.1",
+        date = "2026-12-17",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffAuto-Hide Out of Combat (Default Off):|r Added an |cffffffffAuto-Hide Out of Combat|r toggle in /phud Settings (HUD Layout & Stack Order). When enabled, the vertical Paladin HUD hides cleanly out of combat and reappears immediately upon entering combat (while |cffffffffPreview Mode|r temporarily keeps it visible out of combat for positioning and testing)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.0",
         date = "2026-12-17",
         sections = {

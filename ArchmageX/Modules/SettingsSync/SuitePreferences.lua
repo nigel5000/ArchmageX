@@ -14,7 +14,7 @@ local schema={
     {"MaxRankBars","enabled autoPlace castCheck"},
     {"MouseTooltip","enabled x y edge margin instant timing detach linger fade combat combatx combaty park"},
     {"OwnedItems","enabled showMinimapButton minimapAngle browser.x browser.y browser.characterSort browser.filters"},
-    {"PaladinHUD","enabled locked startAtBottom stackOutward maxSlots scale point relativePoint x y"},
+    {"PaladinHUD","enabled locked autoHideOOC startAtBottom stackOutward maxSlots scale point relativePoint x y"},
     {"PersonalCombatStats",[[visible locked scrollingMode feedStandardOrder feedConsolidate feedAlwaysConsolidate feedMergeWindow showSchoolLabels showDesyncColor autoResetOnDesync expandedTimeToLevel expandedDistance distanceDecimals tracking24Hour showMinimapButton minimapAngle distanceUnits alpha scale width liveMaxHeight point relativePoint x y rows feedHidden order categoryOrder expandedGold majorCooldownSpells]]},
     {"PowerCastBar",[[enabled color progressColor backgroundBar specColor globalColorCentered spellColor latency width height budgetWidth budgetHeight edgePadding budgetMatchWidth budgetBlocks budgetProgress dividerWidth locked capReagents fractional percent hideFree powerColor blizzardBorder silverBorder blizzardTexture blizzardGlow linger fade x y schoolColors scannerHead scannerGlow scannerTail scannerSeconds scannerTrailPercent scannerGlowPercent]]},
     {"PowerCastCount","enabled size x y color fractional format hideFree reagents"},

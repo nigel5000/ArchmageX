@@ -452,6 +452,7 @@ function P.SyncVisibility()
     local shouldExist = P.db.enabled == true and (P.IsPaladin() or P.preview == true)
     local mapBlocked = IsFullscreenMapOpen()
     local inCombat = P.IsInCombat()
+    local oocHidden = P.db.autoHideOOC == true and not inCombat and P.preview ~= true
 
     if not shouldExist then
         if not inCombat then hud:Hide() end
@@ -464,7 +465,7 @@ function P.SyncVisibility()
         hud:Show()
     end
 
-    if mapBlocked then
+    if mapBlocked or oocHidden then
         hud:SetAlpha(0)
         hud:EnableMouse(false)
     else

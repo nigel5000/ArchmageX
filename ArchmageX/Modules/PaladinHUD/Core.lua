@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.0, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.1, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical active Seal duration + customizable stacking spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.0"
+P.version = "0.1.1"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -17,6 +17,7 @@ local requests = {}
 local previewIdx = 0
 local previewSealStart = 0
 local previewCooldowns = {}
+local combatActive = false
 
 local function Public(v)
     return not (issecretvalue and issecretvalue(v))
@@ -71,6 +72,7 @@ local function Method(obj, name, ...)
 end
 
 local function IsInCombat()
+    if combatActive then return true end
     if type(InCombatLockdown) == "function" then
         local locked = Read(InCombatLockdown)
         if Public(locked) and locked == true then return true end
@@ -110,6 +112,7 @@ P.Say = Say
 local DEFAULTS = {
     enabled = true,
     locked = false,
+    autoHideOOC = false,
     startAtBottom = false,
     stackOutward = false,
     maxSlots = 5,
@@ -716,8 +719,8 @@ end
 
 function P.SetOption(key, value)
     if not P.db then return end
-    if key == "enabled" or key == "locked" or key == "startAtBottom"
-        or key == "stackOutward" or key == "cooldownsOnly" then
+    if key == "enabled" or key == "locked" or key == "autoHideOOC"
+        or key == "startAtBottom" or key == "stackOutward" or key == "cooldownsOnly" then
         P.db[key] = value == true
     elseif key == "maxSlots" then
         if not Number(value) then return end
@@ -795,7 +798,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
                 for _, ev in ipairs({
                     "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB",
                     "SPELL_DATA_LOAD_RESULT", "SPELL_UPDATE_COOLDOWN",
-                    "PLAYER_REGEN_ENABLED", "WORLD_MAP_CLOSE",
+                    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "WORLD_MAP_CLOSE",
                 }) do
                     pcall(self.RegisterEvent, self, ev)
                 end
@@ -811,6 +814,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     end
     if not P.db then return end
     if event == "PLAYER_ENTERING_WORLD" then
+        combatActive = (Read(InCombatLockdown) == true) or (Read(UnitAffectingCombat, "player") == true)
         P.RebuildSpellbook()
         if P.HookWorldMap then P.HookWorldMap() end
         if P.EnsureNativeSeal then P.EnsureNativeSeal() end
@@ -836,7 +840,11 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         if Public(arg1) and arg1 == "player" and P.RefreshSeal then
             P.RefreshSeal()
         end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        combatActive = true
+        if P.SyncVisibility then P.SyncVisibility() end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        combatActive = false
         if P.sealIDsDirty and P.RebuildNativeSeal then P.RebuildNativeSeal() end
         if P.SyncVisibility then P.SyncVisibility() end
         P.SyncCooldowns()
