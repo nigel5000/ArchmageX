@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.3] - 2026-12-17
+
+### Paladin HUD (`0.1.3`)
+- **Show Only When Seal or CD Active (Default Off, Overrides Combat Visibility):** Added a **Show Only When Seal or CD Active** toggle in `/phud` Settings (`HUD Layout & Stack Order`). When enabled, it overrides **Auto-Hide Out of Combat** so the HUD stays visible whenever at least one Paladin Seal or tracked spell cooldown is active (in or out of combat) and hides cleanly when neither is present (**Preview Mode** still keeps it visible for positioning).
+
 ## [2.3.2] - 2026-12-17
 
 ### Paladin HUD (`0.1.2`)

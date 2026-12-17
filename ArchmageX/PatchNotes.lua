@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.3",
+        date = "2026-12-17",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.3)",
+                items = {
+                    { indent = 0, text = "|cffffffffShow Only When Seal or CD Active (Default Off, Overrides Combat Visibility):|r Added a |cffffffffShow Only When Seal or CD Active|r toggle in /phud Settings (HUD Layout & Stack Order). When enabled, it overrides |cffffffffAuto-Hide Out of Combat|r so the HUD stays visible whenever at least one Paladin Seal or tracked spell cooldown is active (in or out of combat) and hides cleanly when neither is present (|cffffffffPreview Mode|r still keeps it visible for positioning)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.2",
         date = "2026-12-17",
         sections = {

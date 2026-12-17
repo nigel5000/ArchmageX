@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.2, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.3, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical active Seal duration + customizable stacking spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.2"
+P.version = "0.1.3"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -18,6 +18,8 @@ local previewIdx = 0
 local previewSealStart = 0
 local previewCooldowns = {}
 local combatActive = false
+local activeSealCastExpiresAt = 0
+local knownSealDurations = {}
 
 local function Public(v)
     return not (issecretvalue and issecretvalue(v))
@@ -113,6 +115,7 @@ local DEFAULTS = {
     enabled = true,
     locked = false,
     autoHideOOC = false,
+    showOnlyWhenActive = false,
     startAtBottom = false,
     stackOutward = false,
     maxSlots = 5,
@@ -444,6 +447,33 @@ local function UpsertCooldown(key, spellID, icon, start, dur, durObj, seq, estim
     end
 end
 
+function P.NoteSealAuraState(seal, allPublic)
+    if seal then
+        if Number(seal.duration) and seal.duration > 0 and Text(seal.name) then
+            knownSealDurations[seal.name] = seal.duration
+        end
+        if Number(seal.expiresAt) and seal.expiresAt > 0 then
+            activeSealCastExpiresAt = seal.expiresAt
+        end
+    elseif allPublic == true then
+        activeSealCastExpiresAt = 0
+    end
+end
+
+function P.GetSealCastExpiresAt()
+    return activeSealCastExpiresAt
+end
+
+function P.HasActiveCooldown()
+    local now = Read(GetTime) or 0
+    for _, entry in ipairs(P.activeCooldowns) do
+        if not entry.expiresAt or entry.expiresAt > now + 0.02 then
+            return true
+        end
+    end
+    return false
+end
+
 function P.OnSpellCastSucceeded(spellID)
     if not P.db or not P.db.enabled or not Integer(spellID) then return end
     local key = P.byID[spellID]
@@ -455,14 +485,25 @@ function P.OnSpellCastSucceeded(spellID)
     if not Text(key) then return end
 
     if IsSealName(key) then
+        local now = Read(GetTime) or 0
+        activeSealCastExpiresAt = now + (knownSealDurations[key] or 30)
         if MergeSealID(spellID) and not IsInCombat() and P.RebuildNativeSeal then
             P.RebuildNativeSeal()
         end
         if P.RefreshSeal then P.RefreshSeal() end
+        if P.SyncVisibility then P.SyncVisibility() end
         return
     end
 
-    if not P.db.selectedSpells[key] then return end
+    -- Judgement consumes the active Seal in Classic / WoW Forever.
+    if key == "Judgement" or spellID == 20271 then
+        activeSealCastExpiresAt = 0
+    end
+
+    if not P.db.selectedSpells[key] then
+        if P.SyncVisibility then P.SyncVisibility() end
+        return
+    end
     local now = Read(GetTime) or 0
     castSeq = castSeq + 1
     local status, start, dur, durObj = ReadSpellCooldown(spellID)
@@ -482,6 +523,7 @@ function P.OnSpellCastSucceeded(spellID)
         UpsertCooldown(key, spellID, icon, now, known, nil, castSeq, true, now + 0.35)
     end
     if P.RefreshHUD then P.RefreshHUD() end
+    if P.SyncVisibility then P.SyncVisibility() end
 end
 
 function P.SyncCooldowns()
@@ -562,8 +604,9 @@ function P.SyncCooldowns()
         changed = true
     end
 
-    if changed and P.RefreshHUD then
-        P.RefreshHUD()
+    if changed then
+        if P.RefreshHUD then P.RefreshHUD() end
+        if P.SyncVisibility then P.SyncVisibility() end
     end
 end
 
@@ -704,6 +747,7 @@ function P.ClearSelectedSpells()
     P.db.selectedSpells = {}
     P.activeCooldowns = {}
     if P.RefreshHUD then P.RefreshHUD() end
+    if P.SyncVisibility then P.SyncVisibility() end
     if P.RefreshSettings then P.RefreshSettings() end
 end
 
@@ -719,7 +763,7 @@ end
 
 function P.SetOption(key, value)
     if not P.db then return end
-    if key == "enabled" or key == "locked" or key == "autoHideOOC"
+    if key == "enabled" or key == "locked" or key == "autoHideOOC" or key == "showOnlyWhenActive"
         or key == "startAtBottom" or key == "stackOutward" or key == "cooldownsOnly" then
         P.db[key] = value == true
     elseif key == "maxSlots" then
@@ -837,8 +881,9 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     elseif event == "SPELL_UPDATE_COOLDOWN" then
         P.SyncCooldowns()
     elseif event == "UNIT_AURA" then
-        if Public(arg1) and arg1 == "player" and P.RefreshSeal then
-            P.RefreshSeal()
+        if Public(arg1) and arg1 == "player" then
+            if P.RefreshSeal then P.RefreshSeal() end
+            if P.SyncVisibility then P.SyncVisibility() end
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
         combatActive = true
@@ -875,5 +920,8 @@ events:SetScript("OnUpdate", function(_, dt)
         if P.RefreshHUD then P.RefreshHUD() end
     elseif P.RefreshSeal then
         P.RefreshSeal()
+    end
+    if P.db.showOnlyWhenActive == true and P.SyncVisibility then
+        P.SyncVisibility()
     end
 end)

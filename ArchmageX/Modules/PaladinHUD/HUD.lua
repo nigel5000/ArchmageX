@@ -246,6 +246,12 @@ local function BuildNativeSealContainer(parent)
             local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
             ConfigureCooldown(cd, true)
             P.Method(button, "SetDurationCooldown", cd)
+
+            if hud then hud.nativeSealButton = button end
+            if type(button.HookScript) == "function" then
+                pcall(button.HookScript, button, "OnShow", function() if P.SyncVisibility then P.SyncVisibility() end end)
+                pcall(button.HookScript, button, "OnHide", function() if P.SyncVisibility then P.SyncVisibility() end end)
+            end
         end,
     })
     if not slotOK then
@@ -267,6 +273,7 @@ end
 
 function P.RebuildNativeSeal()
     if not hud or P.IsInCombat() then return end
+    hud.nativeSealButton = nil
     if hud.nativeSeal then
         hud.nativeSeal:Hide()
         P.Method(hud.nativeSeal, "SetParent", nil)
@@ -278,31 +285,40 @@ function P.RebuildNativeSeal()
     end
 end
 
--- Fallback Lua Seal scan (used when native AuraContainer is unavailable or during tests).
+-- Fallback Lua Seal scan (returns seal, allPublic).
 local function ScanLuaSealAura()
-    if not C_UnitAuras then return nil end
+    if not C_UnitAuras then return nil, false end
+    local sawSecret = false
     if type(C_UnitAuras.GetAuraDataByIndex) == "function" then
         for i = 1, 40 do
             local aura = P.Read(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
-            if not P.Table(aura) then break end
-            local id = aura.spellId
-            local name = aura.name
-            if (P.Integer(id) and P.sealIDs[id]) or P.IsSealName(name) then
-                if P.Integer(id) then P.MergeSealID(id) end
-                local durObj
-                if P.Integer(aura.auraInstanceID) and type(C_UnitAuras.GetAuraDuration) == "function" then
-                    durObj = P.SafeCall(C_UnitAuras.GetAuraDuration, "player", aura.auraInstanceID)
+            if aura == nil then break end
+            if P.Secret(aura) or not P.Table(aura) then
+                sawSecret = true
+            else
+                local id = aura.spellId
+                local name = aura.name
+                if P.Secret(id) or P.Secret(name) then
+                    sawSecret = true
+                elseif (P.Integer(id) and P.sealIDs[id]) or P.IsSealName(name) then
+                    if P.Integer(id) then P.MergeSealID(id) end
+                    local durObj
+                    if P.Integer(aura.auraInstanceID) and type(C_UnitAuras.GetAuraDuration) == "function" then
+                        durObj = P.SafeCall(C_UnitAuras.GetAuraDuration, "player", aura.auraInstanceID)
+                    end
+                    local dur = P.Number(aura.duration) and aura.duration or 0
+                    local exp = P.Number(aura.expirationTime) and aura.expirationTime or 0
+                    local found = {
+                        name = P.Text(name) and name or "Seal",
+                        icon = (P.Integer(aura.icon) or P.Text(aura.icon)) and aura.icon or 134400,
+                        start = (dur > 0 and exp > 0) and (exp - dur) or 0,
+                        duration = dur,
+                        expiresAt = exp,
+                        durationObj = durObj,
+                    }
+                    if P.NoteSealAuraState then P.NoteSealAuraState(found, not sawSecret) end
+                    return found, not sawSecret
                 end
-                local dur = P.Number(aura.duration) and aura.duration or 0
-                local exp = P.Number(aura.expirationTime) and aura.expirationTime or 0
-                return {
-                    name = P.Text(name) and name or "Seal",
-                    icon = (P.Integer(aura.icon) or P.Text(aura.icon)) and aura.icon or 134400,
-                    start = (dur > 0 and exp > 0) and (exp - dur) or 0,
-                    duration = dur,
-                    expiresAt = exp,
-                    durationObj = durObj,
-                }
             end
         end
     end
@@ -316,7 +332,7 @@ local function ScanLuaSealAura()
                 end
                 local dur = P.Number(aura.duration) and aura.duration or 0
                 local exp = P.Number(aura.expirationTime) and aura.expirationTime or 0
-                return {
+                local found = {
                     name = P.Text(aura.name) and aura.name or "Seal",
                     icon = (P.Integer(aura.icon) or P.Text(aura.icon)) and aura.icon or 134400,
                     start = (dur > 0 and exp > 0) and (exp - dur) or 0,
@@ -324,10 +340,29 @@ local function ScanLuaSealAura()
                     expiresAt = exp,
                     durationObj = durObj,
                 }
+                if P.NoteSealAuraState then P.NoteSealAuraState(found, not sawSecret) end
+                return found, not sawSecret
             end
         end
     end
-    return nil
+    local allPublic = (not sawSecret) and (type(C_UnitAuras.GetAuraDataByIndex) == "function")
+    if P.NoteSealAuraState then P.NoteSealAuraState(nil, allPublic) end
+    return nil, allPublic
+end
+
+function P.HasActiveSeal()
+    if P.preview then return true end
+    local seal, allPublic = ScanLuaSealAura()
+    if seal ~= nil then return true end
+    if allPublic == true then return false end
+    if hud and hud.nativeSealButton then
+        local shown = P.Read(hud.nativeSealButton.IsShown, hud.nativeSealButton)
+        if P.Public(shown) and type(shown) == "boolean" then
+            return shown
+        end
+    end
+    local exp = P.GetSealCastExpiresAt and P.GetSealCastExpiresAt() or 0
+    return exp > ((P.Read(GetTime) or 0) + 0.02)
 end
 
 function P.RefreshSeal()
@@ -356,6 +391,7 @@ function P.RefreshSeal()
     if hud.nativeSeal then
         hud.nativeSeal:Show()
         fb:Hide()
+        if P.db and P.db.showOnlyWhenActive == true then P.SyncVisibility() end
         return
     end
 
@@ -380,6 +416,7 @@ function P.RefreshSeal()
     else
         fb:Hide()
     end
+    if P.db and P.db.showOnlyWhenActive == true then P.SyncVisibility() end
 end
 
 function P.RefreshHUD()
@@ -452,7 +489,14 @@ function P.SyncVisibility()
     local shouldExist = P.db.enabled == true and (P.IsPaladin() or P.preview == true)
     local mapBlocked = IsFullscreenMapOpen()
     local inCombat = P.IsInCombat()
-    local oocHidden = P.db.autoHideOOC == true and not inCombat and P.preview ~= true
+    local stateHidden = false
+    if P.preview ~= true then
+        if P.db.showOnlyWhenActive == true then
+            stateHidden = not (P.HasActiveSeal() or P.HasActiveCooldown())
+        elseif P.db.autoHideOOC == true then
+            stateHidden = not inCombat
+        end
+    end
 
     if not shouldExist then
         if not inCombat then hud:Hide() end
@@ -465,7 +509,7 @@ function P.SyncVisibility()
         hud:Show()
     end
 
-    if mapBlocked or oocHidden then
+    if mapBlocked or stateHidden then
         hud:SetAlpha(0)
         hud:EnableMouse(false)
     else
