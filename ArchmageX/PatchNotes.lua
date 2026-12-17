@@ -2,6 +2,22 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.0",
+        date = "2026-12-17",
+        sections = {
+            {
+                title = "New Module: Paladin HUD (0.1.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffVertical Active Seal & Stacking Cooldown HUD (/phud):|r Added a subtle SpaceX / Tesla Roadster Flight Deck vertical bar for Paladins with live |cffffffffSpec Theme|r sync." },
+                    { indent = 1, text = "|cffffffffActive Seal Bay (Top Subframe):|r Automatically displays whichever Paladin Seal is currently active (including |cffffffffSeal of Fury|r, |cffffffffSeal of Righteousness|r, |cffffffffSeal of Command|r, |cffffffffSeal of the Crusader|r, |cffffffffSeal of Justice|r, |cffffffffSeal of Light|r, |cffffffffSeal of Wisdom|r, |cffffffffSeal of Martyrdom|r, and any Seal learned in your spellbook) with a ticking duration countdown, returning to blank when the Seal expires or is consumed by Judgement." },
+                    { indent = 1, text = "|cffffffffDynamic Cooldown Stack (Bottom Subframe):|r Holds up to |cffffffff5|r spells by default (3-10 configurable) for the Paladin spells you choose in the searchable |cffffffffSpell Selection|r console (/phud)." },
+                    { indent = 1, text = "|cffffffffCustomizable Stack & Push Order:|r Defaults to newest casts appearing at the top and pushing older cooldowns downward, with independent toggles for |cffffffffStart at Bottom|r (anchor at bottom and push upward) and |cffffffffStack Downward / Upward (Keep First in Place)|r (keep older cooldowns anchored while newer casts stack outward)." },
+                    { indent = 1, text = "|cffffffffPositioning, Scaling & Map Safety:|r Movable anywhere (click-through when locked), scalable from 50% to 200%, includes live |cffffffffPreview Mode|r with |cffffffffSimulate Cast|r, and automatically hides behind the fullscreen World Map and returns when the map closes." },
+                },
+            },
+        },
+    },
+    {
         version = "2.2.19",
         date = "2026-12-14",
         sections = {

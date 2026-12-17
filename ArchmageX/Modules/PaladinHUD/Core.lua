@@ -1,0 +1,871 @@
+-- Paladin HUD 0.1.0, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Vertical active Seal duration + customizable stacking spell cooldown tracker.
+local ADDON, _AMX = ...
+local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
+local unpack = unpack or table.unpack
+
+P.version = "0.1.0"
+P.spells = {}
+P.byKey = {}
+P.byID = {}
+P.activeCooldowns = {}
+P.preview = false
+
+local GCD_THRESHOLD = 1.55
+local castSeq = 0
+local requests = {}
+local previewIdx = 0
+local previewSealStart = 0
+local previewCooldowns = {}
+
+local function Public(v)
+    return not (issecretvalue and issecretvalue(v))
+end
+
+local function Secret(v)
+    return issecretvalue ~= nil and issecretvalue(v) == true
+end
+
+local function Number(v)
+    return Public(v) and type(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
+
+local function Integer(v)
+    return Number(v) and v >= 0 and v < 1000000000 and v == math.floor(v)
+end
+
+local function Text(v)
+    return Public(v) and type(v) == "string" and v ~= ""
+end
+
+local function Table(v)
+    return Public(v) and type(v) == "table"
+end
+
+local function ClearFlag(v)
+    return Public(v) and (v == nil or v == false or v == 0)
+end
+
+local function SetFlag(v)
+    return Public(v) and (v == true or v == 1)
+end
+
+local function Read(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c, d = pcall(fn, ...)
+    if not ok then return nil end
+    return a, b, c, d
+end
+
+local function SafeCall(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, value = pcall(fn, ...)
+    if ok then return value end
+end
+
+local function Method(obj, name, ...)
+    if obj and type(obj[name]) == "function" then
+        local ok, a, b, c = pcall(obj[name], obj, ...)
+        if ok then return a, b, c end
+    end
+end
+
+local function IsInCombat()
+    if type(InCombatLockdown) == "function" then
+        local locked = Read(InCombatLockdown)
+        if Public(locked) and locked == true then return true end
+    end
+    if type(UnitAffectingCombat) == "function" then
+        local active = Read(UnitAffectingCombat, "player")
+        if Public(active) and active == true then return true end
+    end
+    return false
+end
+
+local function IsPaladin()
+    if type(UnitClass) ~= "function" then return false end
+    local _, token = Read(UnitClass, "player")
+    return Text(token) and token == "PALADIN"
+end
+
+local function Say(msg)
+    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+        DEFAULT_CHAT_FRAME:AddMessage("|cfff2d46bPaladin HUD:|r " .. tostring(msg))
+    end
+end
+
+P.Public = Public
+P.Secret = Secret
+P.Number = Number
+P.Integer = Integer
+P.Text = Text
+P.Table = Table
+P.Read = Read
+P.SafeCall = SafeCall
+P.Method = Method
+P.IsInCombat = IsInCombat
+P.IsPaladin = IsPaladin
+P.Say = Say
+
+local DEFAULTS = {
+    enabled = true,
+    locked = false,
+    startAtBottom = false,
+    stackOutward = false,
+    maxSlots = 5,
+    scale = 1.0,
+    cooldownsOnly = true,
+    point = "CENTER",
+    relativePoint = "CENTER",
+    x = -220,
+    y = 0,
+}
+
+local VALID_POINTS = {
+    TOPLEFT = true, TOP = true, TOPRIGHT = true,
+    LEFT = true, CENTER = true, RIGHT = true,
+    BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
+}
+
+-- All Classic + WoW Forever Paladin Seal spell IDs (non-Paladin ring/quest seals excluded).
+local KNOWN_SEAL_IDS = {
+    -- Seal of Fury (Classic + Forever ranks/IDs)
+    [1037] = true, [20163] = true, [20231] = true,
+    [20415] = true, [20416] = true, [20417] = true, [20418] = true, [20419] = true,
+    [20421] = true, [20422] = true, [20423] = true,
+    [20451] = true, [20452] = true, [20453] = true, [20454] = true,
+    [1311647] = true, [1311649] = true, [1311654] = true, [1311656] = true,
+    -- Seal of Righteousness
+    [20154] = true, [20287] = true, [20288] = true, [20289] = true, [20290] = true,
+    [20291] = true, [20292] = true, [20293] = true, [21084] = true,
+    [25713] = true, [25735] = true, [25736] = true, [25737] = true,
+    [25738] = true, [25739] = true, [25740] = true, [25742] = true,
+    -- Seal of the Crusader
+    [20162] = true, [20305] = true, [20306] = true, [20307] = true, [20308] = true, [21082] = true,
+    -- Seal of Command
+    [20375] = true, [20424] = true, [20915] = true, [20918] = true, [20919] = true, [20920] = true,
+    -- Seal of Justice
+    [20164] = true,
+    -- Seal of Light
+    [20165] = true, [20167] = true, [20333] = true, [20334] = true,
+    [20340] = true, [20347] = true, [20348] = true, [20349] = true,
+    -- Seal of Wisdom
+    [20166] = true, [20168] = true, [20350] = true, [20351] = true, [20356] = true, [20357] = true,
+    -- Seal of Martyrdom
+    [407798] = true, [407799] = true, [407800] = true, [407802] = true,
+}
+
+P.KNOWN_SEAL_IDS = KNOWN_SEAL_IDS
+P.sealIDs = {}
+for id in pairs(KNOWN_SEAL_IDS) do P.sealIDs[id] = true end
+P.sealIDsDirty = false
+
+local function MergeSealID(id)
+    if Integer(id) and id > 0 and not P.sealIDs[id] then
+        P.sealIDs[id] = true
+        P.sealIDsDirty = true
+        return true
+    end
+    return false
+end
+P.MergeSealID = MergeSealID
+
+local function IsSealName(name)
+    return Text(name) and name:match("^Seal of ") ~= nil
+end
+P.IsSealName = IsSealName
+
+local function NormalizeDB()
+    if type(PaladinHUDDB) ~= "table" then
+        PaladinHUDDB = {}
+    end
+    local db = PaladinHUDDB
+    for k, v in pairs(DEFAULTS) do
+        if not Public(db[k]) or type(db[k]) ~= type(v) then
+            db[k] = v
+        end
+    end
+    if not VALID_POINTS[db.point] then db.point = DEFAULTS.point end
+    if not VALID_POINTS[db.relativePoint] then db.relativePoint = DEFAULTS.relativePoint end
+    db.maxSlots = math.max(3, math.min(10, math.floor((db.maxSlots or 5) + 0.5)))
+    db.scale = math.max(0.5, math.min(2.0, math.floor((db.scale or 1.0) * 100 + 0.5) / 100))
+    if not Number(db.x) then db.x = DEFAULTS.x end
+    if not Number(db.y) then db.y = DEFAULTS.y end
+    if type(db.selectedSpells) ~= "table" then db.selectedSpells = {} end
+    if type(db.knownCooldowns) ~= "table" then db.knownCooldowns = {} end
+    P.db = db
+    return db
+end
+
+local function RequestSpell(id)
+    if Integer(id) and not requests[id] and C_Spell and type(C_Spell.RequestLoadSpellData) == "function" then
+        requests[id] = "pending"
+        pcall(C_Spell.RequestLoadSpellData, id)
+    end
+end
+
+local function ReadSpellInfo(id)
+    if C_Spell and type(C_Spell.GetSpellInfo) == "function" then
+        local info = Read(C_Spell.GetSpellInfo, id)
+        if Table(info) then
+            local name = Text(info.name) and info.name or nil
+            local icon = (Integer(info.iconID) or Text(info.iconID)) and info.iconID or nil
+            return name, icon
+        end
+    end
+    if type(GetSpellInfo) == "function" then
+        local name, _, icon = Read(GetSpellInfo, id)
+        return Text(name) and name or nil, (Integer(icon) or Text(icon)) and icon or nil
+    end
+end
+
+local function ParseCooldownText(text)
+    if not Text(text) then return nil end
+    local lower = text:lower()
+    local sec = lower:match("(%d+%.?%d*)%s*sec%s+cooldown")
+    if sec then return tonumber(sec) end
+    local mins = lower:match("(%d+%.?%d*)%s*min%s+cooldown")
+    if mins then return tonumber(mins) * 60 end
+    local hrs = lower:match("(%d+%.?%d*)%s*hour%s+cooldown")
+    if hrs then return tonumber(hrs) * 3600 end
+end
+
+local function ParseCooldownSeconds(id)
+    if C_TooltipInfo and type(C_TooltipInfo.GetSpellByID) == "function" then
+        local tip = Read(C_TooltipInfo.GetSpellByID, id)
+        if Table(tip) and Table(tip.lines) then
+            for _, line in ipairs(tip.lines) do
+                if Table(line) then
+                    local s = ParseCooldownText(line.rightText) or ParseCooldownText(line.leftText)
+                    if s and s > GCD_THRESHOLD then return s end
+                end
+            end
+        end
+    end
+    if type(GetSpellBaseCooldown) == "function" then
+        local ms = Read(GetSpellBaseCooldown, id)
+        if Number(ms) and ms > GCD_THRESHOLD * 1000 then
+            return ms / 1000
+        end
+    end
+    return 0
+end
+
+local function IsClassTab(name)
+    return Text(name) and name ~= GENERAL and name ~= "General"
+end
+
+local function AddBookSpell(families, allByID, id, name, subtext, icon, group, order)
+    if not Integer(id) or id < 1 then return end
+    if not Text(name) then RequestSpell(id); return end
+    allByID[id] = name
+    if IsSealName(name) then
+        MergeSealID(id)
+        return
+    end
+    local rank = Text(subtext) and tonumber(subtext:match("^%D*(%d+)%D*$")) or 0
+    local prior = families[name]
+    if not prior or rank > prior.rank then
+        families[name] = {
+            key = name,
+            name = name,
+            id = id,
+            rank = rank,
+            group = group or "",
+            order = order or 99,
+            icon = (Integer(icon) or Text(icon)) and icon or nil,
+        }
+    end
+end
+
+local function ModernBook(book, families, allByID)
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+    local spellKind = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell or 1
+    local lines = Read(book.GetNumSpellBookSkillLines)
+    if not Integer(lines) or lines > 1000 then return false end
+    for tab = 1, lines do
+        local info = Read(book.GetSpellBookSkillLineInfo, tab)
+        if Table(info) and IsClassTab(info.name) and ClearFlag(info.offSpecID) and ClearFlag(info.isGuild)
+            and Integer(info.itemIndexOffset) and Integer(info.numSpellBookItems) and info.numSpellBookItems <= 10000 then
+            for slot = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                local item = Read(book.GetSpellBookItemInfo, slot, bank)
+                if Table(item) and Public(item.itemType) and item.itemType == spellKind
+                    and ClearFlag(item.isPassive) and ClearFlag(item.isOffSpec) then
+                    local id = item.spellID
+                    if not Integer(id) or id < 1 then id = item.actionID end
+                    if Integer(id) and id > 0 then
+                        local sub = item.subName
+                        if not Text(sub) and C_Spell and C_Spell.GetSpellSubtext then
+                            sub = Read(C_Spell.GetSpellSubtext, id)
+                        end
+                        local name, icon = item.name, item.iconID
+                        if not Text(name) then
+                            local rn, ri = ReadSpellInfo(id)
+                            name, icon = rn or name, ri or icon
+                        end
+                        AddBookSpell(families, allByID, id, name, sub, icon, info.name, tab)
+                    end
+                end
+            end
+        end
+    end
+    return true
+end
+
+local function LegacyBook(families, allByID)
+    local lines = Read(GetNumSpellTabs)
+    if not Integer(lines) or lines > 1000 then return false end
+    local bank = BOOKTYPE_SPELL or "spell"
+    for tab = 1, lines do
+        local group, _, offset, count = Read(GetSpellTabInfo, tab)
+        if IsClassTab(group) and Integer(offset) and Integer(count) and count <= 10000 then
+            for slot = offset + 1, offset + count do
+                local kind, id = Read(GetSpellBookItemInfo, slot, bank)
+                if Public(kind) and kind == "SPELL" and Integer(id) and not Read(IsPassiveSpell, slot, bank) then
+                    local name, sub = Read(GetSpellBookItemName, slot, bank)
+                    local icon = Read(GetSpellBookItemTexture, slot, bank)
+                    AddBookSpell(families, allByID, id, name, sub, icon, group, tab)
+                end
+            end
+        end
+    end
+    return true
+end
+
+function P.RebuildSpellbook()
+    local families, allByID = {}, {}
+    local scanned = false
+    if C_SpellBook and ModernBook(C_SpellBook, families, allByID) then
+        scanned = true
+    elseif LegacyBook(families, allByID) then
+        scanned = true
+    end
+    if not scanned then return false end
+    local list = {}
+    for key, row in pairs(families) do
+        row.baseCooldown = ParseCooldownSeconds(row.id)
+        if P.db and row.baseCooldown > GCD_THRESHOLD then
+            P.db.knownCooldowns[key] = row.baseCooldown
+        end
+        list[#list + 1] = row
+    end
+    table.sort(list, function(a, b)
+        if a.order ~= b.order then return a.order < b.order end
+        return a.name < b.name
+    end)
+    P.spells = list
+    P.byKey = families
+    P.byID = allByID
+    if P.sealIDsDirty and not IsInCombat() and P.RebuildNativeSeal then
+        P.RebuildNativeSeal()
+    end
+    if P.RefreshSettings then P.RefreshSettings() end
+    return true
+end
+
+function P.FormatDurationShort(sec)
+    if not Number(sec) or sec <= 0 then return "" end
+    if sec >= 3600 then
+        return string.format("%dh", math.floor(sec / 3600 + 0.5))
+    elseif sec >= 60 then
+        return string.format("%dm", math.ceil(sec / 60))
+    elseif sec < 3 then
+        return string.format("%.1f", sec)
+    end
+    return tostring(math.ceil(sec))
+end
+
+local function ReadSpellCooldown(spellID)
+    if C_Spell and type(C_Spell.GetSpellCooldown) == "function" then
+        local info = Read(C_Spell.GetSpellCooldown, spellID)
+        if Table(info) then
+            local start, dur, onGCD = info.startTime, info.duration, info.isOnGCD
+            if Secret(start) or Secret(dur) or Secret(onGCD) then
+                local durObj = C_Spell.GetSpellCooldownDuration and SafeCall(C_Spell.GetSpellCooldownDuration, spellID) or nil
+                return "secret", nil, nil, durObj
+            end
+            if onGCD == true or not Number(start) or not Number(dur) or start <= 0 or dur <= GCD_THRESHOLD then
+                return "ready"
+            end
+            return "public", start, dur, nil
+        elseif Secret(info) then
+            local durObj = C_Spell.GetSpellCooldownDuration and SafeCall(C_Spell.GetSpellCooldownDuration, spellID) or nil
+            return "secret", nil, nil, durObj
+        end
+    end
+    if type(GetSpellCooldown) == "function" then
+        local start, dur = Read(GetSpellCooldown, spellID)
+        if Secret(start) or Secret(dur) then
+            local durObj = C_Spell and C_Spell.GetSpellCooldownDuration and SafeCall(C_Spell.GetSpellCooldownDuration, spellID) or nil
+            return "secret", nil, nil, durObj
+        end
+        if not Number(start) or not Number(dur) or start <= 0 or dur <= GCD_THRESHOLD then
+            return "ready"
+        end
+        return "public", start, dur, nil
+    end
+    return "ready"
+end
+
+local function FindActiveEntry(key)
+    for i, entry in ipairs(P.activeCooldowns) do
+        if entry.key == key then return entry, i end
+    end
+end
+
+local function UpsertCooldown(key, spellID, icon, start, dur, durObj, seq, estimated, pendingUntil)
+    local entry = FindActiveEntry(key)
+    if entry then
+        entry.spellID = spellID or entry.spellID
+        entry.icon = icon or entry.icon
+        entry.start = start
+        entry.duration = dur
+        entry.expiresAt = start + dur
+        entry.durationObj = durObj
+        if seq then entry.seq = seq end
+        entry.estimated = estimated
+        entry.pendingConfirmUntil = pendingUntil
+    else
+        P.activeCooldowns[#P.activeCooldowns + 1] = {
+            key = key,
+            spellID = spellID,
+            icon = icon or 134400,
+            start = start,
+            duration = dur,
+            expiresAt = start + dur,
+            durationObj = durObj,
+            seq = seq or castSeq,
+            estimated = estimated,
+            pendingConfirmUntil = pendingUntil,
+        }
+    end
+end
+
+function P.OnSpellCastSucceeded(spellID)
+    if not P.db or not P.db.enabled or not Integer(spellID) then return end
+    local key = P.byID[spellID]
+    local icon = key and P.byKey[key] and P.byKey[key].icon
+    if not key then
+        local name, tex = ReadSpellInfo(spellID)
+        key, icon = name, icon or tex
+    end
+    if not Text(key) then return end
+
+    if IsSealName(key) then
+        if MergeSealID(spellID) and not IsInCombat() and P.RebuildNativeSeal then
+            P.RebuildNativeSeal()
+        end
+        if P.RefreshSeal then P.RefreshSeal() end
+        return
+    end
+
+    if not P.db.selectedSpells[key] then return end
+    local now = Read(GetTime) or 0
+    castSeq = castSeq + 1
+    local status, start, dur, durObj = ReadSpellCooldown(spellID)
+    local known = (P.db.knownCooldowns and P.db.knownCooldowns[key]) or (P.byKey[key] and P.byKey[key].baseCooldown) or 0
+    if not icon then
+        local _, tex = ReadSpellInfo(spellID)
+        icon = tex or (P.byKey[key] and P.byKey[key].icon) or 134400
+    end
+
+    if status == "public" and start + dur > now + 0.05 then
+        P.db.knownCooldowns[key] = dur
+        UpsertCooldown(key, spellID, icon, start, dur, nil, castSeq, false, nil)
+    elseif status == "secret" and known > GCD_THRESHOLD then
+        UpsertCooldown(key, spellID, icon, now, known, durObj, castSeq, true, nil)
+    elseif status == "ready" and known > GCD_THRESHOLD then
+        -- Cooldown update can arrive on the next frame after UNIT_SPELLCAST_SUCCEEDED.
+        UpsertCooldown(key, spellID, icon, now, known, nil, castSeq, true, now + 0.35)
+    end
+    if P.RefreshHUD then P.RefreshHUD() end
+end
+
+function P.SyncCooldowns()
+    if not P.db then return end
+    local now = Read(GetTime) or 0
+    local changed = false
+
+    -- 1. Reconcile existing tracked entries and prune finished cooldowns.
+    for i = #P.activeCooldowns, 1, -1 do
+        local entry = P.activeCooldowns[i]
+        local stillSelected = P.db.selectedSpells[entry.key] == true
+        local remove = not stillSelected
+        if not remove then
+            local spellID = (P.byKey[entry.key] and P.byKey[entry.key].id) or entry.spellID
+            local status, start, dur, durObj = ReadSpellCooldown(spellID)
+            if status == "public" then
+                if start + dur <= now + 0.05 then
+                    remove = true
+                else
+                    P.db.knownCooldowns[entry.key] = dur
+                    if not entry.estimated and math.abs(start - entry.start) > 0.5 and start > entry.start then
+                        castSeq = castSeq + 1
+                        entry.seq = castSeq
+                    end
+                    entry.start = start
+                    entry.duration = dur
+                    entry.expiresAt = start + dur
+                    entry.durationObj = nil
+                    entry.estimated = false
+                    entry.pendingConfirmUntil = nil
+                    changed = true
+                end
+            elseif status == "secret" then
+                if durObj ~= nil then entry.durationObj = durObj end
+                if entry.expiresAt <= now + 0.05 then
+                    remove = true
+                end
+            else
+                -- "ready"
+                if not entry.pendingConfirmUntil or now > entry.pendingConfirmUntil then
+                    remove = true
+                end
+            end
+        end
+        if remove then
+            table.remove(P.activeCooldowns, i)
+            changed = true
+        end
+    end
+
+    -- 2. Discover any selected spells on public cooldown (e.g. after /reload or shared CD).
+    local discovered = {}
+    for key, on in pairs(P.db.selectedSpells) do
+        if on == true and not FindActiveEntry(key) then
+            local row = P.byKey[key]
+            local spellID = row and row.id
+            if spellID then
+                local status, start, dur = ReadSpellCooldown(spellID)
+                if status == "public" and start + dur > now + 0.05 then
+                    P.db.knownCooldowns[key] = dur
+                    discovered[#discovered + 1] = {
+                        key = key, spellID = spellID, icon = row.icon or 134400,
+                        start = start, duration = dur,
+                    }
+                end
+            end
+        end
+    end
+    if #discovered > 0 then
+        table.sort(discovered, function(a, b)
+            if a.start ~= b.start then return a.start < b.start end
+            return a.key < b.key
+        end)
+        for _, d in ipairs(discovered) do
+            castSeq = castSeq + 1
+            UpsertCooldown(d.key, d.spellID, d.icon, d.start, d.duration, nil, castSeq, false, nil)
+        end
+        changed = true
+    end
+
+    if changed and P.RefreshHUD then
+        P.RefreshHUD()
+    end
+end
+
+local PREVIEW_POOL = {
+    { key = "Consecration",      icon = "Interface\\Icons\\Spell_Holy_InnerFire",            duration = 8 },
+    { key = "Holy Shield",       icon = "Interface\\Icons\\Spell_Holy_BlessingOfProtection", duration = 10 },
+    { key = "Judgement",         icon = "Interface\\Icons\\Spell_Holy_RighteousFury",        duration = 8 },
+    { key = "Holy Strike",       icon = "Interface\\Icons\\Ability_ThunderBolt",             duration = 6 },
+    { key = "Hammer of Justice", icon = "Interface\\Icons\\Spell_Holy_SealOfMight",          duration = 45 },
+    { key = "Exorcism",          icon = "Interface\\Icons\\Spell_Holy_Excorcism_02",         duration = 15 },
+}
+
+function P.GetPreviewSeal()
+    if not P.preview then return nil end
+    local now = Read(GetTime) or 0
+    local dur = 30
+    if previewSealStart <= 0 or now - previewSealStart >= dur then
+        previewSealStart = now - 6
+    end
+    return {
+        name = "Seal of Fury",
+        icon = "Interface\\Icons\\Spell_Holy_RetributionAura",
+        start = previewSealStart,
+        duration = dur,
+        expiresAt = previewSealStart + dur,
+    }
+end
+
+function P.SimulatePreviewCast()
+    if not P.preview then P.SetPreview(true); return end
+    local now = Read(GetTime) or 0
+    previewIdx = (previewIdx % #PREVIEW_POOL) + 1
+    local tpl = PREVIEW_POOL[previewIdx]
+    castSeq = castSeq + 1
+    for i = #previewCooldowns, 1, -1 do
+        if previewCooldowns[i].key == tpl.key then
+            table.remove(previewCooldowns, i)
+        end
+    end
+    previewCooldowns[#previewCooldowns + 1] = {
+        key = tpl.key,
+        icon = tpl.icon,
+        start = now,
+        duration = tpl.duration,
+        expiresAt = now + tpl.duration,
+        seq = castSeq,
+    }
+    if P.RefreshHUD then P.RefreshHUD() end
+end
+
+function P.SetPreview(enabled)
+    local on = enabled == true
+    P.preview = on
+    previewCooldowns = {}
+    previewIdx = 0
+    if on then
+        local now = Read(GetTime) or 0
+        previewSealStart = now - 6
+        castSeq = castSeq + 1
+        previewCooldowns[1] = {
+            key = PREVIEW_POOL[1].key, icon = PREVIEW_POOL[1].icon,
+            start = now - 1, duration = PREVIEW_POOL[1].duration,
+            expiresAt = now - 1 + PREVIEW_POOL[1].duration, seq = castSeq,
+        }
+        castSeq = castSeq + 1
+        previewCooldowns[2] = {
+            key = PREVIEW_POOL[2].key, icon = PREVIEW_POOL[2].icon,
+            start = now, duration = PREVIEW_POOL[2].duration,
+            expiresAt = now + PREVIEW_POOL[2].duration, seq = castSeq,
+        }
+        previewIdx = 2
+    end
+    if P.SyncVisibility then P.SyncVisibility() end
+    if P.RefreshHUD then P.RefreshHUD() end
+    if P.RefreshSettings then P.RefreshSettings() end
+end
+
+-- Maps active cooldowns into visual slots [1..maxSlots] (1 = top, maxSlots = bottom).
+function P.GetOrderedCooldownSlots()
+    local db = P.db
+    local maxSlots = db and db.maxSlots or 5
+    local source = P.preview and previewCooldowns or P.activeCooldowns
+    local now = Read(GetTime) or 0
+    local list = {}
+    for _, entry in ipairs(source) do
+        if not entry.expiresAt or entry.expiresAt > now + 0.02 then
+            list[#list + 1] = entry
+        end
+    end
+    local stackOutward = db and db.stackOutward == true
+    local startAtBottom = db and db.startAtBottom == true
+    table.sort(list, function(a, b)
+        if stackOutward then
+            return (a.seq or 0) < (b.seq or 0)
+        end
+        return (a.seq or 0) > (b.seq or 0)
+    end)
+    local slots = {}
+    local count = math.min(#list, maxSlots)
+    for i = 1, count do
+        local slotIndex = startAtBottom and (maxSlots - i + 1) or i
+        slots[slotIndex] = list[i]
+    end
+    return slots, count
+end
+
+function P.SetSpellSelected(key, selected)
+    if not P.db or not Text(key) then return end
+    if selected then
+        P.db.selectedSpells[key] = true
+    else
+        P.db.selectedSpells[key] = nil
+    end
+    P.SyncCooldowns()
+    if P.RefreshHUD then P.RefreshHUD() end
+    if P.RefreshSettings then P.RefreshSettings() end
+end
+
+function P.ToggleSpellSelected(key)
+    if not P.db or not Text(key) then return end
+    P.SetSpellSelected(key, not (P.db.selectedSpells[key] == true))
+end
+
+function P.SelectAllCooldownSpells()
+    if not P.db then return end
+    for _, spell in ipairs(P.spells) do
+        if (spell.baseCooldown or 0) > GCD_THRESHOLD then
+            P.db.selectedSpells[spell.key] = true
+        end
+    end
+    P.SyncCooldowns()
+    if P.RefreshHUD then P.RefreshHUD() end
+    if P.RefreshSettings then P.RefreshSettings() end
+end
+
+function P.ClearSelectedSpells()
+    if not P.db then return end
+    P.db.selectedSpells = {}
+    P.activeCooldowns = {}
+    if P.RefreshHUD then P.RefreshHUD() end
+    if P.RefreshSettings then P.RefreshSettings() end
+end
+
+function P.GetSelectedSpellList()
+    local out = {}
+    if not P.db then return out end
+    for key, on in pairs(P.db.selectedSpells) do
+        if on == true then out[#out + 1] = key end
+    end
+    table.sort(out)
+    return out
+end
+
+function P.SetOption(key, value)
+    if not P.db then return end
+    if key == "enabled" or key == "locked" or key == "startAtBottom"
+        or key == "stackOutward" or key == "cooldownsOnly" then
+        P.db[key] = value == true
+    elseif key == "maxSlots" then
+        if not Number(value) then return end
+        P.db.maxSlots = math.max(3, math.min(10, math.floor(value + 0.5)))
+    elseif key == "scale" then
+        if not Number(value) then return end
+        P.db.scale = math.max(0.5, math.min(2.0, math.floor(value * 100 + 0.5) / 100))
+    end
+    if P.ApplyLayout then P.ApplyLayout() end
+    if P.SyncVisibility then P.SyncVisibility() end
+    if P.RefreshHUD then P.RefreshHUD() end
+    if P.RefreshSettings then P.RefreshSettings() end
+end
+
+function P.ResetPosition()
+    if not P.db then return end
+    P.db.point = DEFAULTS.point
+    P.db.relativePoint = DEFAULTS.relativePoint
+    P.db.x = DEFAULTS.x
+    P.db.y = DEFAULTS.y
+    if P.ApplyPosition then P.ApplyPosition() end
+end
+
+local function RegisterWithHub()
+    local hub = _G.ArchmageX
+    if hub and type(hub.Register) == "function" then
+        hub:Register("PaladinHUD", {
+            title = "Paladin HUD",
+            version = P.version,
+            alias = "phud",
+            category = "casting",
+            icon = "Interface\\AddOns\\ArchmageX\\Modules\\PaladinHUD\\Icon",
+            description = "Vertical Paladin HUD showing active Seal duration and stacking spell cooldowns.",
+            isEnabled = function() return P.db and P.db.enabled == true or false end,
+            setEnabled = function(v) P.SetOption("enabled", v == true) end,
+            open = function() if P.OpenSettings then P.OpenSettings() end end,
+            settings = function() if P.OpenSettings then P.OpenSettings() end end,
+        })
+    end
+end
+
+local function HandleSlash(msg)
+    local cmd = (msg or ""):lower():match("^%s*(%S*)") or ""
+    if cmd == "lock" then
+        P.SetOption("locked", true); Say("Position locked.")
+    elseif cmd == "unlock" then
+        P.SetOption("locked", false); Say("Position unlocked. Drag the vertical bar to move it.")
+    elseif cmd == "preview" or cmd == "test" then
+        P.SetPreview(not P.preview)
+        Say("Preview mode " .. (P.preview and "enabled." or "disabled."))
+    elseif cmd == "reset" then
+        P.ResetPosition(); Say("Position reset.")
+    elseif cmd == "on" then
+        P.SetOption("enabled", true); Say("Enabled.")
+    elseif cmd == "off" then
+        P.SetOption("enabled", false); Say("Disabled.")
+    else
+        if P.OpenSettings then P.OpenSettings() end
+    end
+end
+
+SLASH_PALADINHUD1 = "/phud"
+SLASH_PALADINHUD2 = "/paladinhud"
+SlashCmdList.PALADINHUD = HandleSlash
+
+local events = CreateFrame("Frame")
+P.eventFrame = events
+events:RegisterEvent("ADDON_LOADED")
+events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
+    if event == "ADDON_LOADED" then
+        if arg1 == ADDON or arg1 == "ArchmageX" or arg1 == "PaladinHUD" then
+            if not P.db then
+                NormalizeDB()
+                if P.InitHUD then P.InitHUD() end
+                for _, ev in ipairs({
+                    "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB",
+                    "SPELL_DATA_LOAD_RESULT", "SPELL_UPDATE_COOLDOWN",
+                    "PLAYER_REGEN_ENABLED", "WORLD_MAP_CLOSE",
+                }) do
+                    pcall(self.RegisterEvent, self, ev)
+                end
+                local ok = pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player")
+                if not ok then pcall(self.RegisterEvent, self, "UNIT_SPELLCAST_SUCCEEDED") end
+                local okA = pcall(self.RegisterUnitEvent, self, "UNIT_AURA", "player")
+                if not okA then pcall(self.RegisterEvent, self, "UNIT_AURA") end
+            end
+            RegisterWithHub()
+            if P.SyncTheme then P.SyncTheme() end
+        end
+        return
+    end
+    if not P.db then return end
+    if event == "PLAYER_ENTERING_WORLD" then
+        P.RebuildSpellbook()
+        if P.HookWorldMap then P.HookWorldMap() end
+        if P.EnsureNativeSeal then P.EnsureNativeSeal() end
+        P.SyncCooldowns()
+        if P.ApplyLayout then P.ApplyLayout() end
+        if P.SyncVisibility then P.SyncVisibility() end
+        if P.RefreshHUD then P.RefreshHUD() end
+    elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then
+        P.RebuildSpellbook()
+        P.SyncCooldowns()
+    elseif event == "SPELL_DATA_LOAD_RESULT" then
+        if Integer(arg1) and requests[arg1] == "pending" then
+            requests[arg1] = "done"
+            if Public(arg2) and arg2 ~= false then P.RebuildSpellbook() end
+        end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if Public(arg1) and arg1 == "player" then
+            P.OnSpellCastSucceeded(arg3)
+        end
+    elseif event == "SPELL_UPDATE_COOLDOWN" then
+        P.SyncCooldowns()
+    elseif event == "UNIT_AURA" then
+        if Public(arg1) and arg1 == "player" and P.RefreshSeal then
+            P.RefreshSeal()
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if P.sealIDsDirty and P.RebuildNativeSeal then P.RebuildNativeSeal() end
+        if P.SyncVisibility then P.SyncVisibility() end
+        P.SyncCooldowns()
+    elseif event == "WORLD_MAP_CLOSE" then
+        if P.SyncVisibility then P.SyncVisibility() end
+    end
+end)
+
+local elapsedAccum = 0
+events:SetScript("OnUpdate", function(_, dt)
+    if not P.db or not P.db.enabled then return end
+    elapsedAccum = elapsedAccum + (dt or 0)
+    if elapsedAccum < 0.10 then return end
+    elapsedAccum = 0
+    if P.preview then
+        local now = Read(GetTime) or 0
+        for i = #previewCooldowns, 1, -1 do
+            if previewCooldowns[i].expiresAt <= now then
+                table.remove(previewCooldowns, i)
+            end
+        end
+        if P.RefreshHUD then P.RefreshHUD() end
+        return
+    end
+    if not P.IsPaladin() then return end
+    if #P.activeCooldowns > 0 then
+        P.SyncCooldowns()
+        if P.RefreshHUD then P.RefreshHUD() end
+    elseif P.RefreshSeal then
+        P.RefreshSeal()
+    end
+end)

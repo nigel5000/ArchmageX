@@ -1,4 +1,4 @@
-# ArchmageX (v2.2.19)
+# ArchmageX (v2.3.0)
 
 A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 
@@ -15,7 +15,7 @@ A unified collection of Stat Tracking and Quality of Life features for **World o
 - **ErrorCollector** — Silent Lua error and blocked-action capture with copyable diagnostic reports.
 
 ## Combat & Casting Modules
-- **Casting & Bars:** `PowerCastBar` (flight-deck cast bar, mana blocks, proc icons, Clearcasting scanner), `PowerCastCount`, `MaxRankBars`.
+- **Casting & Bars:** `PowerCastBar` (flight-deck cast bar, mana blocks, proc icons, Clearcasting scanner), `PowerCastCount`, `MaxRankBars`, `PaladinHUD` (vertical active Seal duration + customizable stacking cooldowns).
 - **Nameplates:** `KillConfirmed` (execute & incoming cast/projectile/melee overlays), `RoguePlatePoints`, `SheepTimer`.
 - **Unit Frames & Intel:** `DoubleTargetFrame`, `ShieldBar`, `AngryMobs`, `SpellPowerTooltip`, `TargetCombatStats`.
 

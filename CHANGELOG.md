@@ -2,6 +2,15 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.0] - 2026-12-17
+
+### New Module: Paladin HUD (`0.1.0`)
+- **Vertical Active Seal & Stacking Cooldown HUD (`/phud`):** Added a subtle SpaceX / Tesla Roadster Flight Deck vertical bar for Paladins with live **Spec Theme** sync.
+  - **Active Seal Bay (Top Subframe):** Automatically displays whichever Paladin Seal is currently active (including **Seal of Fury**, **Seal of Righteousness**, **Seal of Command**, **Seal of the Crusader**, **Seal of Justice**, **Seal of Light**, **Seal of Wisdom**, **Seal of Martyrdom**, and any Seal learned in your spellbook) with a ticking duration countdown, returning to blank when the Seal expires or is consumed by Judgement.
+  - **Dynamic Cooldown Stack (Bottom Subframe):** Holds up to **5** spells by default (`3–10` configurable) for the Paladin spells you choose in the searchable **Spell Selection** console (`/phud`).
+  - **Customizable Stack & Push Order:** Defaults to newest casts appearing at the top and pushing older cooldowns downward, with independent toggles for **Start at Bottom** (anchor at bottom and push upward) and **Stack Downward / Upward (Keep First in Place)** (keep older cooldowns anchored while newer casts stack outward).
+  - **Positioning, Scaling & Map Safety:** Movable anywhere (click-through when locked), scalable from `50%` to `200%`, includes live **Preview Mode** with **Simulate Cast**, and automatically hides behind the fullscreen World Map and returns when the map closes.
+
 ## [2.2.19] - 2026-12-14
 
 ### ArchmageX Hub

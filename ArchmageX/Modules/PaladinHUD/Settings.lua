@@ -1,0 +1,548 @@
+-- Paladin HUD Settings console: KillConfirmed-style spell picker + vertical stack controls.
+local _, _AMX = ...
+local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
+local unpack = unpack or table.unpack
+local FONT_PATH = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+
+local PAGE_SIZE = 8
+local panel
+local page = 1
+local query = ""
+
+local function Label(parent, text, x, y, size, color, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(FONT_PATH, size or 11, "")
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    fs:SetJustifyH(justify or "LEFT")
+    local c = color or P.C.text
+    fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    fs:SetText(text or "")
+    return fs
+end
+
+local function Button(parent, text, x, y, w, h, onClick)
+    local C = P.C
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h or 22)
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    b.bg = P.Fill(b, "BACKGROUND", C.btn)
+    b.bg:SetAllPoints()
+    b.border = P.Border(b, C.border, 1, "BORDER", 0)
+    b.label = b:CreateFontString(nil, "OVERLAY")
+    b.label:SetFont(FONT_PATH, 10.5, "")
+    b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.label:SetText(text or "")
+    b._active = false
+    b._hovered = false
+
+    local function Paint()
+        local enabled = not b.IsEnabled or b:IsEnabled()
+        if not enabled then
+            b.bg:SetColorTexture(C.chrome[1], C.chrome[2], C.chrome[3], 0.8)
+            b.border:SetColor(C.hairline)
+            b.label:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
+        elseif b._active then
+            b.bg:SetColorTexture(unpack(b._hovered and C.accentBtnHov or C.accentBtn))
+            b.border:SetColor(C.accentEdge)
+            b.label:SetTextColor(1, 1, 1, 1)
+        else
+            b.bg:SetColorTexture(unpack(b._hovered and C.btnHover or C.btn))
+            b.border:SetColor(b._hovered and C.accentDim or C.border)
+            b.label:SetTextColor(unpack(C.text))
+        end
+    end
+    b.Paint = Paint
+    function b:SetActive(on) self._active = on == true; Paint() end
+    local origSetEnabled = b.SetEnabled
+    function b:SetEnabled(on)
+        if origSetEnabled then origSetEnabled(self, on) end
+        Paint()
+    end
+    b:SetScript("OnEnter", function(self) self._hovered = true; Paint() end)
+    b:SetScript("OnLeave", function(self) self._hovered = false; Paint() end)
+    b:SetScript("OnClick", function(self) if onClick then onClick(self) end end)
+    P.OnTheme(Paint)
+    Paint()
+    return b
+end
+
+local function Switch(parent, x, y, onToggle)
+    local C = P.C
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(36, 16)
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    b._checked = false
+    b._hovered = false
+    b.track = P.Fill(b, "BACKGROUND", C.offTrack)
+    b.track:SetAllPoints()
+    b.border = P.Border(b, C.offEdge, 1, "BORDER", 0)
+    b.thumb = P.Fill(b, "OVERLAY", C.thumbOff, 2)
+    b.thumb:SetSize(12, 12)
+
+    local function Paint()
+        b.thumb:ClearAllPoints()
+        if b._checked then
+            b.track:SetColorTexture(unpack(C.onTrack))
+            b.border:SetColor(C.onEdge)
+            b.thumb:SetColorTexture(unpack(C.thumbOn))
+            b.thumb:SetPoint("RIGHT", b, "RIGHT", -2, 0)
+        else
+            b.track:SetColorTexture(unpack(C.offTrack))
+            b.border:SetColor(b._hovered and C.accentDim or C.offEdge)
+            b.thumb:SetColorTexture(unpack(C.thumbOff))
+            b.thumb:SetPoint("LEFT", b, "LEFT", 2, 0)
+        end
+    end
+    function b:GetChecked() return self._checked == true end
+    function b:SetChecked(v) self._checked = v == true; Paint() end
+    b:SetScript("OnEnter", function(self) self._hovered = true; Paint() end)
+    b:SetScript("OnLeave", function(self) self._hovered = false; Paint() end)
+    b:SetScript("OnClick", function(self)
+        self:SetChecked(not self._checked)
+        if onToggle then onToggle(self) end
+    end)
+    P.OnTheme(Paint)
+    Paint()
+    return b
+end
+
+local function CreateSpellRow(parent, y)
+    local C = P.C
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(336, 36)
+    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, y)
+    row._selected = false
+    row._hovered = false
+
+    row.bg = P.Fill(row, "BACKGROUND", C.card)
+    row.bg:SetAllPoints()
+    row.border = P.Border(row, C.hairline, 1, "BORDER", 0)
+    row.accentBar = P.Fill(row, "ARTWORK", C.accent)
+    row.accentBar:SetPoint("TOPLEFT", row, "TOPLEFT", 1, -1)
+    row.accentBar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 1, 1)
+    row.accentBar:SetWidth(2)
+    row.accentBar:Hide()
+
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(24, 24)
+    row.icon:SetPoint("LEFT", row, "LEFT", 8, 0)
+    P.Method(row.icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+
+    row.name = row:CreateFontString(nil, "OVERLAY")
+    row.name:SetFont(FONT_PATH, 11, "")
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 40, -5)
+    row.name:SetWidth(248)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetTextColor(unpack(C.text))
+
+    row.meta = row:CreateFontString(nil, "OVERLAY")
+    row.meta:SetFont(FONT_PATH, 9.5, "")
+    row.meta:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 40, 5)
+    row.meta:SetWidth(248)
+    row.meta:SetJustifyH("LEFT")
+    row.meta:SetTextColor(unpack(C.muted))
+
+    -- Right checkbox indicator
+    row.boxBg = P.Fill(row, "ARTWORK", C.well)
+    row.boxBg:SetSize(16, 16)
+    row.boxBg:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+    row.boxFill = P.Fill(row, "OVERLAY", C.accent, 2)
+    row.boxFill:SetSize(10, 10)
+    row.boxFill:SetPoint("CENTER", row.boxBg, "CENTER", 0, 0)
+    row.boxFill:Hide()
+
+    local function Paint()
+        if row._selected then
+            row.bg:SetColorTexture(unpack(row._hovered and C.cardHover or C.accentPill))
+            row.border:SetColor(C.accentEdge)
+            row.accentBar:SetColorTexture(unpack(C.accent))
+            row.accentBar:Show()
+            row.boxFill:SetColorTexture(unpack(C.accentBright))
+            row.boxFill:Show()
+        else
+            row.bg:SetColorTexture(unpack(row._hovered and C.cardHover or C.card))
+            row.border:SetColor(row._hovered and C.accentDim or C.hairline)
+            row.accentBar:Hide()
+            row.boxFill:Hide()
+        end
+    end
+    row.SyncVisual = Paint
+    row:SetScript("OnEnter", function(self) self._hovered = true; Paint() end)
+    row:SetScript("OnLeave", function(self) self._hovered = false; Paint() end)
+    row:SetScript("OnClick", function(self)
+        if self.key then P.ToggleSpellSelected(self.key) end
+    end)
+    P.OnTheme(Paint)
+    Paint()
+    return row
+end
+
+local function CreateSelectedChip(parent, x, y, w)
+    local C = P.C
+    local chip = CreateFrame("Button", nil, parent)
+    chip:SetSize(w, 22)
+    chip:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    chip.bg = P.Fill(chip, "BACKGROUND", C.accentPill)
+    chip.bg:SetAllPoints()
+    chip.border = P.Border(chip, C.accentDim, 1, "BORDER", 0)
+    chip.label = chip:CreateFontString(nil, "OVERLAY")
+    chip.label:SetFont(FONT_PATH, 10, "")
+    chip.label:SetPoint("LEFT", chip, "LEFT", 7, 0)
+    chip.label:SetPoint("RIGHT", chip, "RIGHT", -18, 0)
+    chip.label:SetJustifyH("LEFT")
+    chip.label:SetTextColor(unpack(C.text))
+    chip.xMark = chip:CreateFontString(nil, "OVERLAY")
+    chip.xMark:SetFont(FONT_PATH, 10, "")
+    chip.xMark:SetPoint("RIGHT", chip, "RIGHT", -6, 0)
+    chip.xMark:SetText("x")
+    chip.xMark:SetTextColor(unpack(C.muted))
+    chip:SetScript("OnClick", function(self)
+        if self.key then P.SetSpellSelected(self.key, false) end
+    end)
+    P.OnTheme(function()
+        chip.bg:SetColorTexture(unpack(C.accentPill))
+        chip.border:SetColor(C.accentDim)
+    end)
+    chip:Hide()
+    return chip
+end
+
+local function FormatCooldownBadge(sec)
+    if not P.Number(sec) or sec <= 1.55 then return nil end
+    if sec >= 3600 then return string.format("%.0fh CD", sec / 3600)
+    elseif sec >= 60 then return string.format("%.0fm CD", sec / 60)
+    end
+    return string.format("%.0fs CD", sec)
+end
+
+local function DrawSpells()
+    local db = P.db
+    local filtered = {}
+    local cdOnly = db.cooldownsOnly == true
+    local q = query:lower()
+    for _, spell in ipairs(P.spells or {}) do
+        local isSel = db.selectedSpells[spell.key] == true
+        local hasCD = (spell.baseCooldown or 0) > 1.55 or (db.knownCooldowns[spell.key] or 0) > 1.55
+        if (not cdOnly or hasCD or isSel) then
+            if q == "" or spell.name:lower():find(q, 1, true) or (spell.group or ""):lower():find(q, 1, true) then
+                filtered[#filtered + 1] = spell
+            end
+        end
+    end
+
+    local pages = math.max(1, math.ceil(#filtered / PAGE_SIZE))
+    page = math.max(1, math.min(page, pages))
+    panel.counter:SetText(page .. " / " .. pages)
+    panel.prev:SetEnabled(page > 1)
+    panel.next:SetEnabled(page < pages)
+
+    local isPaladin = P.IsPaladin()
+    panel.empty:SetShown(#filtered == 0)
+    if #filtered == 0 then
+        if not isPaladin then
+            panel.empty:SetText("Switch to a Paladin to pick spells from your spellbook.\nUse Preview Mode on the right to test and position the HUD.")
+        elseif q ~= "" then
+            panel.empty:SetText("No matching Paladin spells.")
+        elseif cdOnly then
+            panel.empty:SetText("No cooldown spells found. Turn off 'Cooldowns Only' to show all spells.")
+        else
+            panel.empty:SetText("No Paladin spells found in spellbook.")
+        end
+    end
+
+    for i, row in ipairs(panel.rows) do
+        local spell = filtered[(page - 1) * PAGE_SIZE + i]
+        row.key = spell and spell.key or nil
+        row:SetShown(spell ~= nil)
+        if spell then
+            row.icon:SetTexture(spell.icon or 134400)
+            row.name:SetText(spell.name)
+            local cdSec = (db.knownCooldowns[spell.key] or 0) > 1.55 and db.knownCooldowns[spell.key] or spell.baseCooldown
+            local cdTxt = FormatCooldownBadge(cdSec)
+            local meta = spell.group or ""
+            if cdTxt then
+                meta = (meta ~= "" and (meta .. "  ·  ") or "") .. cdTxt
+            end
+            row.meta:SetText(meta)
+            row._selected = db.selectedSpells[spell.key] == true
+            row:SyncVisual()
+        end
+    end
+end
+
+local function RefreshSelectedSummary()
+    local selected = P.GetSelectedSpellList()
+    panel.selCount:SetText(#selected .. " selected")
+    panel.clearAll:SetEnabled(#selected > 0)
+    panel.selEmpty:SetShown(#selected == 0)
+    for i, chip in ipairs(panel.chips) do
+        local key = selected[i]
+        chip.key = key
+        chip:SetShown(key ~= nil)
+        if key then chip.label:SetText(key) end
+    end
+    local extra = #selected - #panel.chips
+    panel.selMore:SetShown(extra > 0)
+    if extra > 0 then
+        panel.selMore:SetText("+" .. extra .. " more selected in list")
+    end
+end
+
+local function StackDescription(startAtBottom, stackOutward)
+    if not startAtBottom and not stackOutward then
+        return "Anchor Top · Newest pushes older downward (Holy Shield -> top, Consecrate -> down)."
+    elseif startAtBottom and not stackOutward then
+        return "Anchor Bottom · Newest pushes older upward (Holy Shield -> bottom, Consecrate -> up)."
+    elseif not startAtBottom and stackOutward then
+        return "Anchor Top · Older stays on top, newer stacks downward (Consecrate -> top, Holy Shield -> below)."
+    else
+        return "Anchor Bottom · Older stays on bottom, newer stacks upward (Consecrate -> bottom, Holy Shield -> above)."
+    end
+end
+
+function P.RefreshSettings()
+    if not panel or not panel:IsShown() or not P.db then return end
+    local db = P.db
+    panel.cdOnlyBtn:SetActive(db.cooldownsOnly == true)
+    panel.cdOnlyBtn.label:SetText(db.cooldownsOnly and "Cooldowns Only: ON" or "Cooldowns Only: OFF")
+    DrawSpells()
+    RefreshSelectedSummary()
+
+    panel.enabledSwitch:SetChecked(db.enabled)
+    panel.lockedSwitch:SetChecked(db.locked)
+    panel.bottomSwitch:SetChecked(db.startAtBottom)
+    panel.stackSwitch:SetChecked(db.stackOutward)
+    panel.stackLabel:SetText(db.startAtBottom and "Stack Upward (Keep First in Place)" or "Stack Downward (Keep First in Place)")
+    panel.stackHint:SetText(StackDescription(db.startAtBottom, db.stackOutward))
+
+    panel.maxSlotsVal:SetText(tostring(db.maxSlots))
+    panel.maxSlotsLess:SetEnabled(db.maxSlots > 3)
+    panel.maxSlotsMore:SetEnabled(db.maxSlots < 10)
+
+    panel.scaleVal:SetText(math.floor(db.scale * 100 + 0.5) .. "%")
+    panel.scaleLess:SetEnabled(db.scale > 0.5)
+    panel.scaleMore:SetEnabled(db.scale < 2.0)
+
+    panel.previewBtn:SetActive(P.preview == true)
+    panel.previewBtn.label:SetText(P.preview and "Preview: ON" or "Preview Mode")
+    panel.simCastBtn:SetEnabled(P.preview == true)
+end
+
+local function CreateSettingsWindow()
+    if panel then return panel end
+    local C = P.C
+    panel = CreateFrame("Frame", "PaladinHUDSettings", UIParent)
+    panel:SetSize(760, 548)
+    panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    panel:SetFrameStrata("DIALOG")
+    panel:SetClampedToScreen(true)
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+    panel.bg = P.Fill(panel, "BACKGROUND", { 0.031, 0.035, 0.043, 0.97 })
+    panel.bg:SetAllPoints()
+    P.Border(panel, C.black, 1, "BORDER", 0)
+    P.Border(panel, C.border, 1, "BORDER", 1)
+
+    panel.topStripe = P.Fill(panel, "OVERLAY", C.accent, 2)
+    panel.topStripe:SetPoint("TOPLEFT", panel, "TOPLEFT", 1, -1)
+    panel.topStripe:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -1, -1)
+    panel.topStripe:SetHeight(2)
+
+    -- Header bar
+    local header = P.Fill(panel, "BACKGROUND", C.chrome, 1)
+    header:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, -3)
+    header:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -2, -3)
+    header:SetHeight(42)
+    local headerRule = P.Fill(panel, "BORDER", C.hairline, 2)
+    headerRule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+    headerRule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+    headerRule:SetHeight(1)
+
+    local iconSock = CreateFrame("Frame", nil, panel)
+    iconSock:SetSize(26, 26)
+    iconSock:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -11)
+    P.Fill(iconSock, "BACKGROUND", C.black):SetAllPoints()
+    local iconBorder = P.Border(iconSock, C.accentDim, 1, "BORDER", 0)
+    local iconTex = iconSock:CreateTexture(nil, "ARTWORK")
+    iconTex:SetPoint("TOPLEFT", iconSock, "TOPLEFT", 1, -1)
+    iconTex:SetPoint("BOTTOMRIGHT", iconSock, "BOTTOMRIGHT", -1, 1)
+    iconTex:SetTexture("Interface\\AddOns\\ArchmageX\\Modules\\PaladinHUD\\Icon")
+    P.Method(iconTex, "SetTexCoord", 0.04, 0.96, 0.04, 0.96)
+
+    Label(panel, "PALADIN HUD", 48, -14, 14, C.text)
+    Label(panel, "v" .. P.version .. "  ·  Active Seal Duration & Stacking Cooldowns", 160, -17, 10, C.muted)
+
+    local closeBtn = Button(panel, "Close", 690, -13, 56, 22, function() panel:Hide() end)
+    panel.closeButton = closeBtn
+
+    -- LEFT COLUMN: Spell Selection Card
+    local leftCard = CreateFrame("Frame", nil, panel)
+    leftCard:SetSize(356, 476)
+    leftCard:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -58)
+    P.Fill(leftCard, "BACKGROUND", C.well):SetAllPoints()
+    P.Border(leftCard, C.hairline, 1, "BORDER", 0)
+    panel.leftCard = leftCard
+
+    Label(leftCard, "PALADIN SPELLS", 12, -12, 11, C.text)
+    panel.selCount = Label(leftCard, "0 selected", 244, -12, 10, C.muted, "RIGHT")
+    panel.selCount:SetWidth(100)
+
+    -- Search box
+    local searchWrap = CreateFrame("Frame", nil, leftCard)
+    searchWrap:SetSize(212, 22)
+    searchWrap:SetPoint("TOPLEFT", leftCard, "TOPLEFT", 10, -34)
+    P.Fill(searchWrap, "BACKGROUND", C.chrome):SetAllPoints()
+    local searchBorder = P.Border(searchWrap, C.border, 1, "BORDER", 0)
+
+    local search = CreateFrame("EditBox", nil, searchWrap)
+    search:SetPoint("TOPLEFT", searchWrap, "TOPLEFT", 6, -2)
+    search:SetPoint("BOTTOMRIGHT", searchWrap, "BOTTOMRIGHT", -22, 2)
+    search:SetFont(FONT_PATH, 10.5, "")
+    search:SetTextColor(unpack(C.text))
+    P.Method(search, "SetAutoFocus", false)
+    search:SetScript("OnEditFocusGained", function() searchBorder:SetColor(C.accent) end)
+    search:SetScript("OnEditFocusLost", function() searchBorder:SetColor(C.border) end)
+    search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    search:SetScript("OnTextChanged", function(self)
+        query = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        page = 1
+        DrawSpells()
+    end)
+    panel.search = search
+
+    local clearSearch = Button(searchWrap, "x", 190, -1, 20, 20, function()
+        search:SetText("")
+        search:ClearFocus()
+    end)
+    clearSearch.border:SetColor(C.hairline)
+
+    panel.cdOnlyBtn = Button(leftCard, "Cooldowns Only: ON", 228, -34, 118, 22, function()
+        page = 1
+        P.SetOption("cooldownsOnly", not P.db.cooldownsOnly)
+    end)
+
+    panel.rows = {}
+    for i = 1, PAGE_SIZE do
+        panel.rows[i] = CreateSpellRow(leftCard, -66 - (i - 1) * 41)
+    end
+
+    panel.empty = Label(leftCard, "", 16, -180, 10.5, C.muted, "CENTER")
+    panel.empty:SetWidth(324)
+    P.Method(panel.empty, "SetWordWrap", true)
+
+    -- Pagination & Quick Select footer
+    panel.prev = Button(leftCard, "<", 10, -404, 28, 22, function() page = math.max(1, page - 1); DrawSpells() end)
+    panel.counter = Label(leftCard, "1 / 1", 44, -409, 10.5, C.muted, "CENTER")
+    panel.counter:SetWidth(60)
+    panel.next = Button(leftCard, ">", 110, -404, 28, 22, function() page = page + 1; DrawSpells() end)
+
+    panel.selectAllBtn = Button(leftCard, "Select All CDs", 150, -404, 114, 22, function()
+        P.SelectAllCooldownSpells()
+    end)
+    panel.clearAll = Button(leftCard, "Clear All", 270, -404, 76, 22, function()
+        P.ClearSelectedSpells()
+    end)
+
+    Label(leftCard, "Top Seal bay tracks all Paladin Seals automatically.", 12, -442, 9.5, C.dim)
+
+    -- RIGHT COLUMN TOP CARD: Selected Spells
+    local selCard = CreateFrame("Frame", nil, panel)
+    selCard:SetSize(366, 134)
+    selCard:SetPoint("TOPLEFT", leftCard, "TOPRIGHT", 10, 0)
+    P.Fill(selCard, "BACKGROUND", C.well):SetAllPoints()
+    P.Border(selCard, C.hairline, 1, "BORDER", 0)
+
+    Label(selCard, "SELECTED COOLDOWNS", 12, -10, 11, C.text)
+    panel.selEmpty = Label(selCard, "Click any Paladin spell on the left to track its cooldown in the vertical stack.", 12, -36, 10, C.muted)
+    panel.selEmpty:SetWidth(342)
+    P.Method(panel.selEmpty, "SetWordWrap", true)
+
+    panel.chips = {}
+    for i = 1, 6 do
+        local col = (i - 1) % 2
+        local r = math.floor((i - 1) / 2)
+        panel.chips[i] = CreateSelectedChip(selCard, 12 + col * 174, -32 - r * 28, 168)
+    end
+    panel.selMore = Label(selCard, "", 12, -116, 9.5, C.muted)
+
+    -- RIGHT COLUMN BOTTOM CARD: HUD Layout & Behavior
+    local optCard = CreateFrame("Frame", nil, panel)
+    optCard:SetSize(366, 332)
+    optCard:SetPoint("TOPLEFT", selCard, "BOTTOMLEFT", 0, -10)
+    P.Fill(optCard, "BACKGROUND", C.well):SetAllPoints()
+    P.Border(optCard, C.hairline, 1, "BORDER", 0)
+
+    Label(optCard, "HUD LAYOUT & STACK ORDER", 12, -12, 11, C.text)
+
+    panel.enabledSwitch = Switch(optCard, 12, -38, function(self) P.SetOption("enabled", self:GetChecked()) end)
+    Label(optCard, "Enable Paladin HUD", 56, -39, 11, C.text)
+
+    panel.lockedSwitch = Switch(optCard, 12, -66, function(self) P.SetOption("locked", self:GetChecked()) end)
+    Label(optCard, "Lock Position (click-through when locked)", 56, -67, 11, C.text)
+
+    panel.bottomSwitch = Switch(optCard, 12, -98, function(self) P.SetOption("startAtBottom", self:GetChecked()) end)
+    Label(optCard, "Start at Bottom (push upward)", 56, -99, 11, C.text)
+
+    panel.stackSwitch = Switch(optCard, 12, -126, function(self) P.SetOption("stackOutward", self:GetChecked()) end)
+    panel.stackLabel = Label(optCard, "Stack Downward (Keep First in Place)", 56, -127, 11, C.text)
+
+    panel.stackHint = Label(optCard, "", 12, -150, 9.5, C.muted)
+    panel.stackHint:SetWidth(342)
+    P.Method(panel.stackHint, "SetWordWrap", true)
+
+    -- Max Cooldown Slots stepper
+    Label(optCard, "Max Cooldown Slots", 12, -192, 11, C.text)
+    panel.maxSlotsLess = Button(optCard, "-", 236, -188, 26, 22, function() P.SetOption("maxSlots", P.db.maxSlots - 1) end)
+    panel.maxSlotsVal = Label(optCard, "5", 266, -193, 11, C.text, "CENTER")
+    panel.maxSlotsVal:SetWidth(54)
+    panel.maxSlotsMore = Button(optCard, "+", 324, -188, 26, 22, function() P.SetOption("maxSlots", P.db.maxSlots + 1) end)
+
+    -- HUD Scale stepper
+    Label(optCard, "HUD Scale", 12, -226, 11, C.text)
+    panel.scaleLess = Button(optCard, "-", 236, -222, 26, 22, function() P.SetOption("scale", P.db.scale - 0.05) end)
+    panel.scaleVal = Label(optCard, "100%", 266, -227, 11, C.text, "CENTER")
+    panel.scaleVal:SetWidth(54)
+    panel.scaleMore = Button(optCard, "+", 324, -222, 26, 22, function() P.SetOption("scale", P.db.scale + 0.05) end)
+
+    -- Action buttons row
+    panel.previewBtn = Button(optCard, "Preview Mode", 12, -264, 112, 24, function()
+        P.SetPreview(not P.preview)
+    end)
+    panel.simCastBtn = Button(optCard, "Simulate Cast", 130, -264, 110, 24, function()
+        P.SimulatePreviewCast()
+    end)
+    panel.resetPosBtn = Button(optCard, "Reset Pos", 246, -264, 104, 24, function()
+        P.ResetPosition()
+    end)
+
+    Label(optCard, "Hides automatically behind the fullscreen World Map.", 12, -304, 9.5, C.dim)
+
+    P.OnTheme(function()
+        panel.topStripe:SetColorTexture(unpack(C.accent))
+        iconBorder:SetColor(C.accentDim)
+    end)
+
+    panel:SetScript("OnHide", function()
+        if P.preview then P.SetPreview(false) end
+    end)
+
+    if UISpecialFrames then
+        UISpecialFrames[#UISpecialFrames + 1] = "PaladinHUDSettings"
+    end
+    panel:Hide()
+    P.settingsPanel = panel
+    return panel
+end
+
+function P.OpenSettings()
+    if not P.db then return end
+    P.RebuildSpellbook()
+    local f = CreateSettingsWindow()
+    f:Show()
+    P.Method(f, "Raise")
+    P.RefreshSettings()
+end

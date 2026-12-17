@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.2.19"
+N.version="2.3.0"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={
@@ -37,6 +37,7 @@ N.CATEGORY_META={
 }
 N.DEFAULT_CATEGORIES={
     MaxRankBars="casting",
+    PaladinHUD="casting",
     PowerCastBar="casting",
     PowerCastCount="casting",
     DoubleTargetFrame="frames",

@@ -2,11 +2,11 @@
 ## Title: ArchmageX
 ## Notes: Modular stat tracking, combat HUDs, leveling telemetry, and quality-of-life suite for WoW Forever. Open /amx to configure.
 ## Author: nigel5000
-## Version: 2.2.19
+## Version: 2.3.0
 ## X-Curse-Project-ID: 1856720
 ## IconTexture: Interface\AddOns\ArchmageX\Logo
 ## OptionalDeps: Blizzard_UnitFrame, Blizzard_AuraContainer
-## SavedVariables: ArchmageXDB, ErrorCollectorDB, SettingsSyncDB, AngryMobsDB, BagAutoSortDB, BagUpgradeHighlightDB, KillConfirmedDB, LevelUpScreenshotDB, MacroIconSearchDB, MaxRankBarsDB, MouseTooltipDB, OwnedItemsDB, PowerCastBarDB, PowerCastCountDB, ProfessionTooltipInfoDB, QuestFlowDB, ReagentCaddyDB, RoguePlatePointsDB, RollManagerDB, SheepTimerDB, ShieldBarDB, SpellPowerTooltipDB, TargetCombatStatsDB
+## SavedVariables: ArchmageXDB, ErrorCollectorDB, SettingsSyncDB, AngryMobsDB, BagAutoSortDB, BagUpgradeHighlightDB, KillConfirmedDB, LevelUpScreenshotDB, MacroIconSearchDB, MaxRankBarsDB, MouseTooltipDB, OwnedItemsDB, PaladinHUDDB, PowerCastBarDB, PowerCastCountDB, ProfessionTooltipInfoDB, QuestFlowDB, ReagentCaddyDB, RoguePlatePointsDB, RollManagerDB, SheepTimerDB, ShieldBarDB, SpellPowerTooltipDB, TargetCombatStatsDB
 ## SavedVariablesPerCharacter: GatekeeperDB, LevelTrackerDB, PersonalCombatStatsDB, ClassReagentBagsDB, DoubleTargetFrameDB, ForeverTalentPlannerDB, TargetCombatStatsHistoryDB
 
 ArchmageX.lua
@@ -203,6 +203,11 @@ Modules\OwnedItems\Browser.lua
 Modules\OwnedItems\Minimap.lua
 Modules\OwnedItems\OwnedItems.lua
 Modules\OwnedItems\ArchmageXModule.lua
+
+# PaladinHUD
+Modules\PaladinHUD\Core.lua
+Modules\PaladinHUD\HUD.lua
+Modules\PaladinHUD\Settings.lua
 
 # PowerCastBar
 Modules\PowerCastBar\Model.lua
