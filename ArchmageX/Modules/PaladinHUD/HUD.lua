@@ -226,6 +226,7 @@ local function BuildNativeSealContainer(parent)
     end
     container:SetAllPoints(parent)
     P.Method(container, "SetEditModePreviewEnabled", false)
+    P.sealIDsDirty = false
     local slotOK = pcall(container.AddAuraSlot, container, "ActiveSeal", "HELPFUL", {
         candidateFilters = { includeSpellIDs = CopySealIDs() },
         initializeFrame = function(button)
@@ -255,11 +256,11 @@ local function BuildNativeSealContainer(parent)
         end,
     })
     if not slotOK then
+        P.sealIDsDirty = true
         container:Hide()
         return nil
     end
     P.Method(container, "SetUnit", "player")
-    P.sealIDsDirty = false
     return container
 end
 
@@ -291,17 +292,23 @@ local function ScanLuaSealAura()
     local sawSecret = false
     if type(C_UnitAuras.GetAuraDataByIndex) == "function" then
         for i = 1, 40 do
-            local aura = P.Read(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok then
+                sawSecret = true
+                break
+            end
             if aura == nil then break end
             if P.Secret(aura) or not P.Table(aura) then
                 sawSecret = true
             else
                 local id = aura.spellId
                 local name = aura.name
-                if P.Secret(id) or P.Secret(name) then
+                if P.Secret(id) or P.Secret(name) or (not P.Integer(id) and not P.Text(name)) then
                     sawSecret = true
                 elseif (P.Integer(id) and P.sealIDs[id]) or P.IsSealName(name) then
-                    if P.Integer(id) then P.MergeSealID(id) end
+                    if P.Integer(id) and P.MergeSealID(id) and not P.IsInCombat() and P.RebuildNativeSeal then
+                        P.RebuildNativeSeal()
+                    end
                     local durObj
                     if P.Integer(aura.auraInstanceID) and type(C_UnitAuras.GetAuraDuration) == "function" then
                         durObj = P.SafeCall(C_UnitAuras.GetAuraDuration, "player", aura.auraInstanceID)
@@ -315,17 +322,20 @@ local function ScanLuaSealAura()
                         duration = dur,
                         expiresAt = exp,
                         durationObj = durObj,
+                        instanceID = P.Integer(aura.auraInstanceID) and aura.auraInstanceID or nil,
                     }
-                    if P.NoteSealAuraState then P.NoteSealAuraState(found, not sawSecret) end
-                    return found, not sawSecret
+                    if P.NoteSealAuraState then P.NoteSealAuraState(found, (not sawSecret) and (not P.IsInCombat())) end
+                    return found, (not sawSecret) and (not P.IsInCombat())
                 end
             end
         end
     end
     if type(C_UnitAuras.GetPlayerAuraBySpellID) == "function" then
         for id in pairs(P.sealIDs) do
-            local aura = P.Read(C_UnitAuras.GetPlayerAuraBySpellID, id)
-            if P.Table(aura) then
+            local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+            if not ok or P.Secret(aura) then
+                sawSecret = true
+            elseif P.Table(aura) then
                 local durObj
                 if P.Integer(aura.auraInstanceID) and type(C_UnitAuras.GetAuraDuration) == "function" then
                     durObj = P.SafeCall(C_UnitAuras.GetAuraDuration, "player", aura.auraInstanceID)
@@ -339,13 +349,14 @@ local function ScanLuaSealAura()
                     duration = dur,
                     expiresAt = exp,
                     durationObj = durObj,
+                    instanceID = P.Integer(aura.auraInstanceID) and aura.auraInstanceID or nil,
                 }
-                if P.NoteSealAuraState then P.NoteSealAuraState(found, not sawSecret) end
-                return found, not sawSecret
+                if P.NoteSealAuraState then P.NoteSealAuraState(found, (not sawSecret) and (not P.IsInCombat())) end
+                return found, (not sawSecret) and (not P.IsInCombat())
             end
         end
     end
-    local allPublic = (not sawSecret) and (type(C_UnitAuras.GetAuraDataByIndex) == "function")
+    local allPublic = (not P.IsInCombat()) and (not sawSecret) and (type(C_UnitAuras.GetAuraDataByIndex) == "function")
     if P.NoteSealAuraState then P.NoteSealAuraState(nil, allPublic) end
     return nil, allPublic
 end
@@ -354,15 +365,23 @@ function P.HasActiveSeal()
     if P.preview then return true end
     local seal, allPublic = ScanLuaSealAura()
     if seal ~= nil then return true end
-    if allPublic == true then return false end
+    local now = P.Read(GetTime) or 0
+    local castFresh = P.IsSealCastFresh and P.IsSealCastFresh(now) or false
+    if allPublic == true and not castFresh then return false end
+    if P.CheckSealInstancePresence and P.CheckSealInstancePresence() == true then
+        return true
+    end
     if hud and hud.nativeSealButton then
         local shown = P.Read(hud.nativeSealButton.IsShown, hud.nativeSealButton)
-        if P.Public(shown) and type(shown) == "boolean" then
-            return shown
+        if P.Public(shown) and shown == true then
+            local alpha = P.Read(hud.nativeSealButton.GetAlpha, hud.nativeSealButton)
+            if not P.Number(alpha) or alpha > 0.01 then
+                return true
+            end
         end
     end
     local exp = P.GetSealCastExpiresAt and P.GetSealCastExpiresAt() or 0
-    return exp > ((P.Read(GetTime) or 0) + 0.02)
+    return exp > (now + 0.02)
 end
 
 function P.RefreshSeal()
@@ -389,9 +408,13 @@ function P.RefreshSeal()
     end
 
     if hud.nativeSeal then
-        hud.nativeSeal:Show()
+        if not hud.nativeSeal:IsShown() then hud.nativeSeal:Show() end
         fb:Hide()
-        if P.db and P.db.showOnlyWhenActive == true then P.SyncVisibility() end
+        if P.db and P.db.showOnlyWhenActive == true then
+            P.SyncVisibility()
+        elseif not P.IsInCombat() then
+            ScanLuaSealAura()
+        end
         return
     end
 

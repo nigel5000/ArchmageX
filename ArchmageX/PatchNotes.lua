@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.4",
+        date = "2026-12-17",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.4)",
+                items = {
+                    { indent = 0, text = "|cffffffffCombat-Entry Visibility Fix:|r Fixed an issue where |cffffffffShow Only When Seal or CD Active|r could momentarily hide an already-visible HUD when entering combat until a spell was cast. Paladin HUD now tracks active Seal auraInstanceIDs across combat lockdown (via GetUnitAuraInstanceIDs, GetAuraDuration, and UNIT_AURA removal updates), never lets restricted combat aura scans clear an active Seal, and hardens combat cooldown checks." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.3",
         date = "2026-12-17",
         sections = {

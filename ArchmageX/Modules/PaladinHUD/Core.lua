@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.3, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.4, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical active Seal duration + customizable stacking spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.3"
+P.version = "0.1.4"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -18,7 +18,10 @@ local previewIdx = 0
 local previewSealStart = 0
 local previewCooldowns = {}
 local combatActive = false
+local activeSealInstanceID = nil
 local activeSealCastExpiresAt = 0
+local activeSealCastAt = 0
+local SEAL_CAST_GRACE = 0.5
 local knownSealDurations = {}
 
 local function Public(v)
@@ -383,10 +386,14 @@ end
 
 local function ReadSpellCooldown(spellID)
     if C_Spell and type(C_Spell.GetSpellCooldown) == "function" then
-        local info = Read(C_Spell.GetSpellCooldown, spellID)
+        local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
+        if not ok then
+            local durObj = C_Spell.GetSpellCooldownDuration and SafeCall(C_Spell.GetSpellCooldownDuration, spellID) or nil
+            return "secret", nil, nil, durObj
+        end
         if Table(info) then
             local start, dur, onGCD = info.startTime, info.duration, info.isOnGCD
-            if Secret(start) or Secret(dur) or Secret(onGCD) then
+            if Secret(start) or Secret(dur) or Secret(onGCD) or Secret(info.isEnabled) then
                 local durObj = C_Spell.GetSpellCooldownDuration and SafeCall(C_Spell.GetSpellCooldownDuration, spellID) or nil
                 return "secret", nil, nil, durObj
             end
@@ -400,8 +407,8 @@ local function ReadSpellCooldown(spellID)
         end
     end
     if type(GetSpellCooldown) == "function" then
-        local start, dur = Read(GetSpellCooldown, spellID)
-        if Secret(start) or Secret(dur) then
+        local ok, start, dur = pcall(GetSpellCooldown, spellID)
+        if not ok or Secret(start) or Secret(dur) then
             local durObj = C_Spell and C_Spell.GetSpellCooldownDuration and SafeCall(C_Spell.GetSpellCooldownDuration, spellID) or nil
             return "secret", nil, nil, durObj
         end
@@ -447,17 +454,98 @@ local function UpsertCooldown(key, spellID, icon, start, dur, durObj, seq, estim
     end
 end
 
+function P.IsSealCastFresh(now)
+    if activeSealCastAt <= 0 then return false end
+    local t = now or Read(GetTime) or 0
+    return (t - activeSealCastAt) <= SEAL_CAST_GRACE
+end
+
 function P.NoteSealAuraState(seal, allPublic)
+    local now = Read(GetTime) or 0
     if seal then
         if Number(seal.duration) and seal.duration > 0 and Text(seal.name) then
             knownSealDurations[seal.name] = seal.duration
         end
+        if Integer(seal.instanceID) then
+            activeSealInstanceID = seal.instanceID
+        end
         if Number(seal.expiresAt) and seal.expiresAt > 0 then
             activeSealCastExpiresAt = seal.expiresAt
+        elseif activeSealCastExpiresAt <= (now + 0.02) then
+            activeSealCastExpiresAt = now + ((Text(seal.name) and knownSealDurations[seal.name]) or 30)
         end
     elseif allPublic == true then
-        activeSealCastExpiresAt = 0
+        if not P.IsSealCastFresh(now) then
+            activeSealInstanceID = nil
+            activeSealCastExpiresAt = 0
+        end
     end
+end
+
+function P.ObserveSealAuraUpdate(updateInfo)
+    if not Table(updateInfo) then return end
+    local removed = updateInfo.removedAuraInstanceIDs
+    if activeSealInstanceID and Table(removed) then
+        for _, id in ipairs(removed) do
+            if Integer(id) and id == activeSealInstanceID then
+                activeSealInstanceID = nil
+                activeSealCastExpiresAt = 0
+                break
+            end
+        end
+    end
+    local added = updateInfo.addedAuras
+    if Table(added) then
+        for _, aura in ipairs(added) do
+            if Table(aura) then
+                local id, name = aura.spellId, aura.name
+                if (Integer(id) and P.sealIDs[id]) or IsSealName(name) then
+                    if Integer(id) then MergeSealID(id) end
+                    if Integer(aura.auraInstanceID) then
+                        activeSealInstanceID = aura.auraInstanceID
+                    end
+                    if Number(aura.duration) and aura.duration > 0 and Text(name) then
+                        knownSealDurations[name] = aura.duration
+                    end
+                    if Number(aura.expirationTime) and aura.expirationTime > 0 then
+                        activeSealCastExpiresAt = aura.expirationTime
+                    end
+                end
+            end
+        end
+    end
+end
+
+function P.CheckSealInstancePresence()
+    if not activeSealInstanceID or not C_UnitAuras then return nil end
+    local now = Read(GetTime) or 0
+    if type(C_UnitAuras.GetUnitAuraInstanceIDs) == "function" then
+        local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, "player", "HELPFUL")
+        if ok and Table(ids) then
+            local opaque = false
+            for _, id in ipairs(ids) do
+                if Integer(id) and id == activeSealInstanceID then
+                    return true
+                end
+                if Secret(id) then opaque = true end
+            end
+            if not opaque then
+                if not P.IsSealCastFresh(now) then
+                    activeSealInstanceID = nil
+                    activeSealCastExpiresAt = 0
+                    return false
+                end
+                return nil
+            end
+        end
+    end
+    if type(C_UnitAuras.GetAuraDuration) == "function" then
+        local ok, durObj = pcall(C_UnitAuras.GetAuraDuration, "player", activeSealInstanceID)
+        if ok and not Secret(durObj) and (type(durObj) == "userdata" or type(durObj) == "table") then
+            return true
+        end
+    end
+    return nil
 end
 
 function P.GetSealCastExpiresAt()
@@ -486,6 +574,8 @@ function P.OnSpellCastSucceeded(spellID)
 
     if IsSealName(key) then
         local now = Read(GetTime) or 0
+        activeSealInstanceID = nil
+        activeSealCastAt = now
         activeSealCastExpiresAt = now + (knownSealDurations[key] or 30)
         if MergeSealID(spellID) and not IsInCombat() and P.RebuildNativeSeal then
             P.RebuildNativeSeal()
@@ -497,7 +587,9 @@ function P.OnSpellCastSucceeded(spellID)
 
     -- Judgement consumes the active Seal in Classic / WoW Forever.
     if key == "Judgement" or spellID == 20271 then
+        activeSealInstanceID = nil
         activeSealCastExpiresAt = 0
+        activeSealCastAt = 0
     end
 
     if not P.db.selectedSpells[key] then
@@ -882,6 +974,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         P.SyncCooldowns()
     elseif event == "UNIT_AURA" then
         if Public(arg1) and arg1 == "player" then
+            P.ObserveSealAuraUpdate(arg2)
             if P.RefreshSeal then P.RefreshSeal() end
             if P.SyncVisibility then P.SyncVisibility() end
         end
@@ -891,8 +984,8 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     elseif event == "PLAYER_REGEN_ENABLED" then
         combatActive = false
         if P.sealIDsDirty and P.RebuildNativeSeal then P.RebuildNativeSeal() end
-        if P.SyncVisibility then P.SyncVisibility() end
         P.SyncCooldowns()
+        if P.SyncVisibility then P.SyncVisibility() end
     elseif event == "WORLD_MAP_CLOSE" then
         if P.SyncVisibility then P.SyncVisibility() end
     end

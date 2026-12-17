@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.4] - 2026-12-17
+
+### Paladin HUD (`0.1.4`)
+- **Combat-Entry Visibility Fix:** Fixed an issue where **Show Only When Seal or CD Active** could momentarily hide an already-visible HUD when entering combat until a spell was cast. Paladin HUD now tracks active Seal `auraInstanceID`s across combat lockdown (via `GetUnitAuraInstanceIDs`, `GetAuraDuration`, and `UNIT_AURA` removal updates), never lets restricted combat aura scans clear an active Seal, and hardens combat cooldown checks.
+
 ## [2.3.3] - 2026-12-17
 
 ### Paladin HUD (`0.1.3`)
