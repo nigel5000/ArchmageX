@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.4, intended for WoW Forever 1.60.1 (Interface 16001).
--- Vertical active Seal duration + customizable stacking spell cooldown tracker.
+-- Paladin HUD 0.1.5, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.4"
+P.version = "0.1.5"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -119,6 +119,9 @@ local DEFAULTS = {
     locked = false,
     autoHideOOC = false,
     showOnlyWhenActive = false,
+    horizontalMode = false,
+    alwaysShowSpells = false,
+    readyGlow = false,
     startAtBottom = false,
     stackOutward = false,
     maxSlots = 5,
@@ -368,6 +371,7 @@ function P.RebuildSpellbook()
     if P.sealIDsDirty and not IsInCombat() and P.RebuildNativeSeal then
         P.RebuildNativeSeal()
     end
+    if P.RefreshHUD then P.RefreshHUD() end
     if P.RefreshSettings then P.RefreshSettings() end
     return true
 end
@@ -730,8 +734,31 @@ end
 function P.SimulatePreviewCast()
     if not P.preview then P.SetPreview(true); return end
     local now = Read(GetTime) or 0
-    previewIdx = (previewIdx % #PREVIEW_POOL) + 1
-    local tpl = PREVIEW_POOL[previewIdx]
+    local tpl
+    if P.db and P.db.alwaysShowSpells == true then
+        local selected = P.GetSelectedSpellList()
+        if #selected > 0 then
+            local limit = math.min(#selected, P.db.maxSlots or 5)
+            previewIdx = (previewIdx % limit) + 1
+            local key = selected[previewIdx]
+            local row = P.byKey[key]
+            local icon = row and row.icon or nil
+            local dur = (P.db.knownCooldowns and P.db.knownCooldowns[key]) or (row and row.baseCooldown) or 0
+            for _, p in ipairs(PREVIEW_POOL) do
+                if p.key == key then
+                    icon = icon or p.icon
+                    if dur <= GCD_THRESHOLD then dur = p.duration end
+                    break
+                end
+            end
+            if dur <= GCD_THRESHOLD then dur = 10 end
+            tpl = { key = key, icon = icon or 134400, duration = dur }
+        end
+    end
+    if not tpl then
+        previewIdx = (previewIdx % #PREVIEW_POOL) + 1
+        tpl = PREVIEW_POOL[previewIdx]
+    end
     castSeq = castSeq + 1
     for i = #previewCooldowns, 1, -1 do
         if previewCooldowns[i].key == tpl.key then
@@ -776,12 +803,66 @@ function P.SetPreview(enabled)
     if P.RefreshSettings then P.RefreshSettings() end
 end
 
--- Maps active cooldowns into visual slots [1..maxSlots] (1 = top, maxSlots = bottom).
+-- Maps spells into visual slots [1..maxSlots] (1 = top/left, maxSlots = bottom/right).
 function P.GetOrderedCooldownSlots()
     local db = P.db
     local maxSlots = db and db.maxSlots or 5
     local source = P.preview and previewCooldowns or P.activeCooldowns
     local now = Read(GetTime) or 0
+    local startAtBottom = db and db.startAtBottom == true
+
+    if db and db.alwaysShowSpells == true then
+        local activeByKey = {}
+        for _, entry in ipairs(source) do
+            if not entry.expiresAt or entry.expiresAt > now + 0.02 then
+                activeByKey[entry.key] = entry
+            end
+        end
+
+        local keys = P.GetSelectedSpellList()
+        local previewIconByKey = {}
+        if P.preview then
+            for _, tpl in ipairs(PREVIEW_POOL) do
+                previewIconByKey[tpl.key] = tpl.icon
+            end
+            if #keys == 0 then
+                for _, tpl in ipairs(PREVIEW_POOL) do
+                    keys[#keys + 1] = tpl.key
+                end
+                table.sort(keys)
+            end
+        end
+
+        local slots = {}
+        local count = math.min(#keys, maxSlots)
+        for i = 1, count do
+            local key = keys[i]
+            local active = activeByKey[key]
+            local row = P.byKey[key]
+            local slotIndex = startAtBottom and (maxSlots - i + 1) or i
+            if active then
+                slots[slotIndex] = {
+                    key = key,
+                    spellID = active.spellID,
+                    icon = active.icon or (row and row.icon) or previewIconByKey[key] or 134400,
+                    start = active.start,
+                    duration = active.duration,
+                    expiresAt = active.expiresAt,
+                    durationObj = active.durationObj,
+                    isReady = false,
+                }
+            else
+                slots[slotIndex] = {
+                    key = key,
+                    spellID = row and row.id or nil,
+                    icon = (row and row.icon) or previewIconByKey[key] or 134400,
+                    isReady = true,
+                }
+            end
+        end
+        return slots, count
+    end
+
     local list = {}
     for _, entry in ipairs(source) do
         if not entry.expiresAt or entry.expiresAt > now + 0.02 then
@@ -789,7 +870,6 @@ function P.GetOrderedCooldownSlots()
         end
     end
     local stackOutward = db and db.stackOutward == true
-    local startAtBottom = db and db.startAtBottom == true
     table.sort(list, function(a, b)
         if stackOutward then
             return (a.seq or 0) < (b.seq or 0)
@@ -856,6 +936,7 @@ end
 function P.SetOption(key, value)
     if not P.db then return end
     if key == "enabled" or key == "locked" or key == "autoHideOOC" or key == "showOnlyWhenActive"
+        or key == "horizontalMode" or key == "alwaysShowSpells" or key == "readyGlow"
         or key == "startAtBottom" or key == "stackOutward" or key == "cooldownsOnly" then
         P.db[key] = value == true
     elseif key == "maxSlots" then
@@ -889,7 +970,7 @@ local function RegisterWithHub()
             alias = "phud",
             category = "casting",
             icon = "Interface\\AddOns\\ArchmageX\\Modules\\PaladinHUD\\Icon",
-            description = "Vertical Paladin HUD showing active Seal duration and stacking spell cooldowns.",
+            description = "Vertical or horizontal Paladin HUD showing active Seal duration and spell cooldowns.",
             isEnabled = function() return P.db and P.db.enabled == true or false end,
             setEnabled = function(v) P.SetOption("enabled", v == true) end,
             open = function() if P.OpenSettings then P.OpenSettings() end end,

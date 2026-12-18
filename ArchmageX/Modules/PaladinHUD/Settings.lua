@@ -4,7 +4,7 @@ local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 local FONT_PATH = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
-local PAGE_SIZE = 8
+local PAGE_SIZE = 10
 local panel
 local page = 1
 local query = ""
@@ -288,7 +288,27 @@ local function RefreshSelectedSummary()
     end
 end
 
-local function StackDescription(startAtBottom, stackOutward)
+local function StackDescription(horiz, alwaysShow, startAtBottom, stackOutward, selectedCount, maxSlots)
+    if alwaysShow then
+        local dir = horiz
+            and (startAtBottom and "Horizontal · Always Show A-Z from Right" or "Horizontal · Always Show A-Z from Left")
+            or (startAtBottom and "Vertical · Always Show A-Z from Bottom" or "Vertical · Always Show A-Z from Top")
+        if (selectedCount or 0) > (maxSlots or 5) then
+            return dir .. " (showing first " .. tostring(maxSlots or 5) .. "; increase Max Slots for more)."
+        end
+        return dir .. " (ready spells stay visible; active CDs show swipe)."
+    end
+    if horiz then
+        if not startAtBottom and not stackOutward then
+            return "Anchor Left · Newest pushes older rightward (Holy Shield -> left, Consecrate -> right)."
+        elseif startAtBottom and not stackOutward then
+            return "Anchor Right · Newest pushes older leftward (Holy Shield -> right, Consecrate -> left)."
+        elseif not startAtBottom and stackOutward then
+            return "Anchor Left · Older stays left, newer stacks rightward (Consecrate -> left, Holy Shield -> right)."
+        else
+            return "Anchor Right · Older stays right, newer stacks leftward (Consecrate -> right, Holy Shield -> left)."
+        end
+    end
     if not startAtBottom and not stackOutward then
         return "Anchor Top · Newest pushes older downward (Holy Shield -> top, Consecrate -> down)."
     elseif startAtBottom and not stackOutward then
@@ -308,6 +328,10 @@ function P.RefreshSettings()
     DrawSpells()
     RefreshSelectedSummary()
 
+    local horiz = db.horizontalMode == true
+    local alwaysShow = db.alwaysShowSpells == true
+    local selectedCount = #P.GetSelectedSpellList()
+
     panel.enabledSwitch:SetChecked(db.enabled)
     panel.lockedSwitch:SetChecked(db.locked)
     panel.autoHideOOCSwitch:SetChecked(db.autoHideOOC)
@@ -319,10 +343,40 @@ function P.RefreshSettings()
         panel.autoHideOOCLabel:SetText("Auto-Hide Out of Combat")
         panel.autoHideOOCLabel:SetTextColor(unpack(P.C.text))
     end
+
+    panel.horizontalSwitch:SetChecked(horiz)
+    panel.alwaysShowSwitch:SetChecked(alwaysShow)
+    panel.readyGlowSwitch:SetChecked(db.readyGlow)
+    if alwaysShow then
+        panel.readyGlowLabel:SetText("Subtle Ready-to-Cast Glow")
+        panel.readyGlowLabel:SetTextColor(unpack(P.C.text))
+    else
+        panel.readyGlowLabel:SetText("Subtle Ready-to-Cast Glow (requires Always Show)")
+        panel.readyGlowLabel:SetTextColor(unpack(P.C.dim))
+    end
+
     panel.bottomSwitch:SetChecked(db.startAtBottom)
+    if alwaysShow then
+        panel.bottomLabel:SetText(horiz and "Anchor at Right (A-Z from right)" or "Anchor at Bottom (A-Z from bottom)")
+    else
+        panel.bottomLabel:SetText(horiz and "Start at Right (push leftward)" or "Start at Bottom (push upward)")
+    end
+
     panel.stackSwitch:SetChecked(db.stackOutward)
-    panel.stackLabel:SetText(db.startAtBottom and "Stack Upward (Keep First in Place)" or "Stack Downward (Keep First in Place)")
-    panel.stackHint:SetText(StackDescription(db.startAtBottom, db.stackOutward))
+    local stackBase
+    if horiz then
+        stackBase = db.startAtBottom and "Stack Leftward (Keep First in Place)" or "Stack Rightward (Keep First in Place)"
+    else
+        stackBase = db.startAtBottom and "Stack Upward (Keep First in Place)" or "Stack Downward (Keep First in Place)"
+    end
+    if alwaysShow then
+        panel.stackLabel:SetText(stackBase .. " (CD-only)")
+        panel.stackLabel:SetTextColor(unpack(P.C.dim))
+    else
+        panel.stackLabel:SetText(stackBase)
+        panel.stackLabel:SetTextColor(unpack(P.C.text))
+    end
+    panel.stackHint:SetText(StackDescription(horiz, alwaysShow, db.startAtBottom, db.stackOutward, selectedCount, db.maxSlots))
 
     panel.maxSlotsVal:SetText(tostring(db.maxSlots))
     panel.maxSlotsLess:SetEnabled(db.maxSlots > 3)
@@ -341,7 +395,7 @@ local function CreateSettingsWindow()
     if panel then return panel end
     local C = P.C
     panel = CreateFrame("Frame", "PaladinHUDSettings", UIParent)
-    panel:SetSize(760, 548)
+    panel:SetSize(760, 616)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     panel:SetFrameStrata("DIALOG")
     panel:SetClampedToScreen(true)
@@ -390,7 +444,7 @@ local function CreateSettingsWindow()
 
     -- LEFT COLUMN: Spell Selection Card
     local leftCard = CreateFrame("Frame", nil, panel)
-    leftCard:SetSize(356, 476)
+    leftCard:SetSize(356, 544)
     leftCard:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -58)
     P.Fill(leftCard, "BACKGROUND", C.well):SetAllPoints()
     P.Border(leftCard, C.hairline, 1, "BORDER", 0)
@@ -444,19 +498,19 @@ local function CreateSettingsWindow()
     P.Method(panel.empty, "SetWordWrap", true)
 
     -- Pagination & Quick Select footer
-    panel.prev = Button(leftCard, "<", 10, -404, 28, 22, function() page = math.max(1, page - 1); DrawSpells() end)
-    panel.counter = Label(leftCard, "1 / 1", 44, -409, 10.5, C.muted, "CENTER")
+    panel.prev = Button(leftCard, "<", 10, -484, 28, 22, function() page = math.max(1, page - 1); DrawSpells() end)
+    panel.counter = Label(leftCard, "1 / 1", 44, -489, 10.5, C.muted, "CENTER")
     panel.counter:SetWidth(60)
-    panel.next = Button(leftCard, ">", 110, -404, 28, 22, function() page = page + 1; DrawSpells() end)
+    panel.next = Button(leftCard, ">", 110, -484, 28, 22, function() page = page + 1; DrawSpells() end)
 
-    panel.selectAllBtn = Button(leftCard, "Select All CDs", 150, -404, 114, 22, function()
+    panel.selectAllBtn = Button(leftCard, "Select All CDs", 150, -484, 114, 22, function()
         P.SelectAllCooldownSpells()
     end)
-    panel.clearAll = Button(leftCard, "Clear All", 270, -404, 76, 22, function()
+    panel.clearAll = Button(leftCard, "Clear All", 270, -484, 76, 22, function()
         P.ClearSelectedSpells()
     end)
 
-    Label(leftCard, "Top Seal bay tracks all Paladin Seals automatically.", 12, -442, 9.5, C.dim)
+    Label(leftCard, "Seal bay tracks all Paladin Seals automatically.", 12, -516, 9.5, C.dim)
 
     -- RIGHT COLUMN TOP CARD: Selected Spells
     local selCard = CreateFrame("Frame", nil, panel)
@@ -480,7 +534,7 @@ local function CreateSettingsWindow()
 
     -- RIGHT COLUMN BOTTOM CARD: HUD Layout & Behavior
     local optCard = CreateFrame("Frame", nil, panel)
-    optCard:SetSize(366, 344)
+    optCard:SetSize(366, 412)
     optCard:SetPoint("TOPLEFT", selCard, "BOTTOMLEFT", 0, -10)
     P.Fill(optCard, "BACKGROUND", C.well):SetAllPoints()
     P.Border(optCard, C.hairline, 1, "BORDER", 0)
@@ -499,42 +553,56 @@ local function CreateSettingsWindow()
     panel.activeOnlySwitch = Switch(optCard, 12, -98, function(self) P.SetOption("showOnlyWhenActive", self:GetChecked()) end)
     Label(optCard, "Show Only When Seal or CD Active", 56, -99, 11, C.text)
 
-    panel.bottomSwitch = Switch(optCard, 12, -122, function(self) P.SetOption("startAtBottom", self:GetChecked()) end)
-    Label(optCard, "Start at Bottom (push upward)", 56, -123, 11, C.text)
+    panel.horizontalSwitch = Switch(optCard, 12, -120, function(self) P.SetOption("horizontalMode", self:GetChecked()) end)
+    Label(optCard, "Horizontal Mode (Seal on Left)", 56, -121, 11, C.text)
 
-    panel.stackSwitch = Switch(optCard, 12, -144, function(self) P.SetOption("stackOutward", self:GetChecked()) end)
-    panel.stackLabel = Label(optCard, "Stack Downward (Keep First in Place)", 56, -145, 11, C.text)
+    panel.alwaysShowSwitch = Switch(optCard, 12, -142, function(self) P.SetOption("alwaysShowSpells", self:GetChecked()) end)
+    Label(optCard, "Always Show Selected Spells (A-Z)", 56, -143, 11, C.text)
 
-    panel.stackHint = Label(optCard, "", 12, -165, 9.5, C.muted)
+    panel.readyGlowSwitch = Switch(optCard, 26, -164, function(self) P.SetOption("readyGlow", self:GetChecked()) end)
+    panel.readyGlowLabel = Label(optCard, "Subtle Ready-to-Cast Glow", 70, -165, 10.5, C.dim)
+
+    local optRule = P.Fill(optCard, "BORDER", C.hairline, 2)
+    optRule:SetPoint("TOPLEFT", optCard, "TOPLEFT", 12, -188)
+    optRule:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -12, -188)
+    optRule:SetHeight(1)
+
+    panel.bottomSwitch = Switch(optCard, 12, -196, function(self) P.SetOption("startAtBottom", self:GetChecked()) end)
+    panel.bottomLabel = Label(optCard, "Start at Bottom (push upward)", 56, -197, 11, C.text)
+
+    panel.stackSwitch = Switch(optCard, 12, -218, function(self) P.SetOption("stackOutward", self:GetChecked()) end)
+    panel.stackLabel = Label(optCard, "Stack Downward (Keep First in Place)", 56, -219, 11, C.text)
+
+    panel.stackHint = Label(optCard, "", 12, -240, 9.5, C.muted)
     panel.stackHint:SetWidth(342)
     P.Method(panel.stackHint, "SetWordWrap", true)
 
     -- Max Cooldown Slots stepper
-    Label(optCard, "Max Cooldown Slots", 12, -204, 11, C.text)
-    panel.maxSlotsLess = Button(optCard, "-", 236, -200, 26, 22, function() P.SetOption("maxSlots", P.db.maxSlots - 1) end)
-    panel.maxSlotsVal = Label(optCard, "5", 266, -205, 11, C.text, "CENTER")
+    Label(optCard, "Max Cooldown Slots", 12, -278, 11, C.text)
+    panel.maxSlotsLess = Button(optCard, "-", 236, -274, 26, 22, function() P.SetOption("maxSlots", P.db.maxSlots - 1) end)
+    panel.maxSlotsVal = Label(optCard, "5", 266, -279, 11, C.text, "CENTER")
     panel.maxSlotsVal:SetWidth(54)
-    panel.maxSlotsMore = Button(optCard, "+", 324, -200, 26, 22, function() P.SetOption("maxSlots", P.db.maxSlots + 1) end)
+    panel.maxSlotsMore = Button(optCard, "+", 324, -274, 26, 22, function() P.SetOption("maxSlots", P.db.maxSlots + 1) end)
 
     -- HUD Scale stepper
-    Label(optCard, "HUD Scale", 12, -234, 11, C.text)
-    panel.scaleLess = Button(optCard, "-", 236, -230, 26, 22, function() P.SetOption("scale", P.db.scale - 0.05) end)
-    panel.scaleVal = Label(optCard, "100%", 266, -235, 11, C.text, "CENTER")
+    Label(optCard, "HUD Scale", 12, -308, 11, C.text)
+    panel.scaleLess = Button(optCard, "-", 236, -304, 26, 22, function() P.SetOption("scale", P.db.scale - 0.05) end)
+    panel.scaleVal = Label(optCard, "100%", 266, -309, 11, C.text, "CENTER")
     panel.scaleVal:SetWidth(54)
-    panel.scaleMore = Button(optCard, "+", 324, -230, 26, 22, function() P.SetOption("scale", P.db.scale + 0.05) end)
+    panel.scaleMore = Button(optCard, "+", 324, -304, 26, 22, function() P.SetOption("scale", P.db.scale + 0.05) end)
 
     -- Action buttons row
-    panel.previewBtn = Button(optCard, "Preview Mode", 12, -270, 112, 24, function()
+    panel.previewBtn = Button(optCard, "Preview Mode", 12, -344, 112, 24, function()
         P.SetPreview(not P.preview)
     end)
-    panel.simCastBtn = Button(optCard, "Simulate Cast", 130, -270, 110, 24, function()
+    panel.simCastBtn = Button(optCard, "Simulate Cast", 130, -344, 110, 24, function()
         P.SimulatePreviewCast()
     end)
-    panel.resetPosBtn = Button(optCard, "Reset Pos", 246, -270, 104, 24, function()
+    panel.resetPosBtn = Button(optCard, "Reset Pos", 246, -344, 104, 24, function()
         P.ResetPosition()
     end)
 
-    Label(optCard, "Hides automatically behind the fullscreen World Map.", 12, -314, 9.5, C.dim)
+    Label(optCard, "Hides automatically behind the fullscreen World Map.", 12, -384, 9.5, C.dim)
 
     P.OnTheme(function()
         panel.topStripe:SetColorTexture(unpack(C.accent))

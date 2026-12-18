@@ -442,11 +442,28 @@ function P.RefreshSeal()
     if P.db and P.db.showOnlyWhenActive == true then P.SyncVisibility() end
 end
 
+local function SetReadyGlowVisible(btn, visible)
+    local glow = btn and btn.readyGlow
+    if not glow then return end
+    if visible then
+        glow:Show()
+        if glow.pulse then
+            local playing = glow.pulse.IsPlaying and P.Read(glow.pulse.IsPlaying, glow.pulse) == true
+            if not playing then P.Method(glow.pulse, "Play") end
+        end
+    else
+        if glow.pulse then P.Method(glow.pulse, "Stop") end
+        glow:Hide()
+    end
+end
+
 function P.RefreshHUD()
     if not hud or not P.db then return end
     P.RefreshSeal()
     local slots = P.GetOrderedCooldownSlots()
     local maxSlots = P.db.maxSlots
+    local alwaysShow = P.db.alwaysShowSpells == true
+    local wantGlow = alwaysShow and (P.db.readyGlow == true)
     local now = P.Read(GetTime) or 0
     local showFallbackText = ShowFallbackTimerText()
 
@@ -455,25 +472,42 @@ function P.RefreshHUD()
         local entry = (i <= maxSlots) and slots[i] or nil
         if entry then
             btn.entryKey = entry.key
+            btn.isReady = entry.isReady == true
             btn.icon:SetTexture(entry.icon or 134400)
-            local usedObj = entry.durationObj and P.Method(btn.cooldown, "SetCooldownFromDurationObject", entry.durationObj)
-            if usedObj then
-                btn.cooldown:Show()
-            elseif entry.start and entry.duration and entry.duration > 0 then
-                P.Method(btn.cooldown, "SetCooldown", entry.start, entry.duration)
-                btn.cooldown:Show()
-            else
+            if entry.isReady == true then
+                P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
+                P.Method(btn.cooldown, "Clear")
                 btn.cooldown:Hide()
-            end
-            if showFallbackText and entry.expiresAt and not entry.durationObj then
-                btn.timerText:SetText(P.FormatDurationShort(entry.expiresAt - now))
-                btn.timerText:Show()
-            else
                 btn.timerText:Hide()
+                SetReadyGlowVisible(btn, wantGlow)
+            else
+                if alwaysShow then
+                    P.Method(btn.icon, "SetVertexColor", 0.55, 0.55, 0.58, 1)
+                else
+                    P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
+                end
+                SetReadyGlowVisible(btn, false)
+                local usedObj = entry.durationObj and P.Method(btn.cooldown, "SetCooldownFromDurationObject", entry.durationObj)
+                if usedObj then
+                    btn.cooldown:Show()
+                elseif entry.start and entry.duration and entry.duration > 0 then
+                    P.Method(btn.cooldown, "SetCooldown", entry.start, entry.duration)
+                    btn.cooldown:Show()
+                else
+                    btn.cooldown:Hide()
+                end
+                if showFallbackText and entry.expiresAt and not entry.durationObj then
+                    btn.timerText:SetText(P.FormatDurationShort(entry.expiresAt - now))
+                    btn.timerText:Show()
+                else
+                    btn.timerText:Hide()
+                end
             end
             btn:Show()
         else
             btn.entryKey = nil
+            btn.isReady = nil
+            SetReadyGlowVisible(btn, false)
             btn:Hide()
         end
     end
@@ -488,22 +522,37 @@ end
 function P.ApplyLayout()
     if not hud or not P.db then return end
     local maxSlots = P.db.maxSlots
-    local subW = ICON_SIZE + SUB_PAD * 2
-    local sealH = ICON_SIZE + SUB_PAD * 2
-    local cdH = maxSlots * ICON_SIZE + (maxSlots - 1) * SLOT_GAP + SUB_PAD * 2
-    local totalW = subW + OUTER_PAD * 2
-    local totalH = OUTER_PAD + sealH + SUB_GAP + cdH + OUTER_PAD
+    local horiz = P.db.horizontalMode == true
+    local subSpan = ICON_SIZE + SUB_PAD * 2
+    local cdSpan = maxSlots * ICON_SIZE + (maxSlots - 1) * SLOT_GAP + SUB_PAD * 2
 
-    hud:SetSize(totalW, totalH)
-    hud:SetScale(P.db.scale)
-    hud.sealBox:SetSize(subW, sealH)
-    hud.cdBox:SetSize(subW, cdH)
-
-    for i = 1, MAX_POOL do
-        local slot = hud.cdSlots[i]
-        slot:ClearAllPoints()
-        slot:SetPoint("TOP", hud.cdBox, "TOP", 0, -(SUB_PAD + (i - 1) * (ICON_SIZE + SLOT_GAP)))
+    hud.cdBox:ClearAllPoints()
+    if horiz then
+        local totalW = OUTER_PAD + subSpan + SUB_GAP + cdSpan + OUTER_PAD
+        local totalH = subSpan + OUTER_PAD * 2
+        hud:SetSize(totalW, totalH)
+        hud.sealBox:SetSize(subSpan, subSpan)
+        hud.cdBox:SetSize(cdSpan, subSpan)
+        hud.cdBox:SetPoint("TOPLEFT", hud.sealBox, "TOPRIGHT", SUB_GAP, 0)
+        for i = 1, MAX_POOL do
+            local slot = hud.cdSlots[i]
+            slot:ClearAllPoints()
+            slot:SetPoint("LEFT", hud.cdBox, "LEFT", SUB_PAD + (i - 1) * (ICON_SIZE + SLOT_GAP), 0)
+        end
+    else
+        local totalW = subSpan + OUTER_PAD * 2
+        local totalH = OUTER_PAD + subSpan + SUB_GAP + cdSpan + OUTER_PAD
+        hud:SetSize(totalW, totalH)
+        hud.sealBox:SetSize(subSpan, subSpan)
+        hud.cdBox:SetSize(subSpan, cdSpan)
+        hud.cdBox:SetPoint("TOPLEFT", hud.sealBox, "BOTTOMLEFT", 0, -SUB_GAP)
+        for i = 1, MAX_POOL do
+            local slot = hud.cdSlots[i]
+            slot:ClearAllPoints()
+            slot:SetPoint("TOP", hud.cdBox, "TOP", 0, -(SUB_PAD + (i - 1) * (ICON_SIZE + SLOT_GAP)))
+        end
     end
+    hud:SetScale(P.db.scale)
     P.ApplyPosition()
 end
 
@@ -569,8 +618,53 @@ local function CreateCooldownSlot(parent)
     timer:Hide()
     slot.timerText = timer
 
+    -- Subtle Flight Deck ready-to-cast glow (used in Always Show mode when readyGlow is enabled).
+    local glow = CreateFrame("Frame", nil, slot)
+    glow:SetPoint("TOPLEFT", slot, "TOPLEFT", -1, 1)
+    glow:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", 1, -1)
+    glow:EnableMouse(false)
+    if glow.SetFrameLevel and slot.GetFrameLevel then
+        pcall(glow.SetFrameLevel, glow, (slot:GetFrameLevel() or 1) + 3)
+    end
+    glow.outer = Border(glow, { C.accent[1], C.accent[2], C.accent[3], 0.42 }, 1, "OVERLAY", 0, 1)
+    glow.inner = Border(glow, { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 }, 1, "OVERLAY", 1, 2)
+    glow.sheen = Fill(glow, "OVERLAY", { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14 }, 1)
+    glow.sheen:SetPoint("TOPLEFT", glow, "TOPLEFT", 2, -2)
+    glow.sheen:SetPoint("TOPRIGHT", glow, "TOPRIGHT", -2, -2)
+    glow.sheen:SetHeight(6)
+    glow.wash = Fill(glow, "OVERLAY", { C.accent[1], C.accent[2], C.accent[3], 0.08 }, 0)
+    glow.wash:SetPoint("TOPLEFT", glow, "TOPLEFT", 2, -2)
+    glow.wash:SetPoint("BOTTOMRIGHT", glow, "BOTTOMRIGHT", -2, 2)
+    for _, tex in ipairs({
+        glow.outer.top, glow.outer.bottom, glow.outer.left, glow.outer.right,
+        glow.inner.top, glow.inner.bottom, glow.inner.left, glow.inner.right,
+        glow.sheen, glow.wash,
+    }) do
+        P.Method(tex, "SetBlendMode", "ADD")
+    end
+    if type(glow.CreateAnimationGroup) == "function" then
+        local okAnim, ag = pcall(glow.CreateAnimationGroup, glow)
+        if okAnim and ag then
+            P.Method(ag, "SetLooping", "BOUNCE")
+            local okA, alphaAnim = pcall(ag.CreateAnimation, ag, "Alpha")
+            if okA and alphaAnim then
+                P.Method(alphaAnim, "SetFromAlpha", 0.55)
+                P.Method(alphaAnim, "SetToAlpha", 1.0)
+                P.Method(alphaAnim, "SetDuration", 1.35)
+                P.Method(alphaAnim, "SetSmoothing", "IN_OUT")
+            end
+            glow.pulse = ag
+        end
+    end
+    glow:Hide()
+    slot.readyGlow = glow
+
     P.OnTheme(function()
         slot.accentEdge:SetColorTexture(unpack(C.accentDim))
+        glow.outer:SetColor({ C.accent[1], C.accent[2], C.accent[3], 0.42 })
+        glow.inner:SetColor({ C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 })
+        glow.sheen:SetColorTexture(C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14)
+        glow.wash:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.08)
     end)
 
     slot:Hide()

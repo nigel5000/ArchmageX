@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.6] - 2026-12-17
+
+### Paladin HUD (`0.1.5`)
+- **Horizontal Mode (Default Off):** Added **Horizontal Mode (Seal on Left)** in `/phud` Settings, rotating the entire HUD horizontally with the Active Seal Bay on the left and the Cooldown Well extending to the right while obeying all other layout, push/stack, slot count, scaling, visibility, and map-hiding settings.
+- **Always Show Selected Spells (A–Z, Default Off):** Added an alternate display mode for both vertical and horizontal orientations that keeps all selected spells visible in alphabetical order even when off cooldown (muting icons while on cooldown and lighting them back up when ready).
+- **Subtle Ready-to-Cast Glow (Default Off):** Added an optional sub-setting under Always Show Selected Spells that adds a soft, breathing Spec-Theme-synced Flight Deck rim glow around ready-to-cast spells.
+
 ## [2.3.5] - 2026-12-17
 
 ### Roll Manager (`0.1.11`)

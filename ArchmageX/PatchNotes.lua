@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.6",
+        date = "2026-12-17",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffHorizontal Mode (Default Off):|r Added |cffffffffHorizontal Mode (Seal on Left)|r in /phud Settings, rotating the entire HUD horizontally with the Active Seal Bay on the left and the Cooldown Well extending to the right while obeying all other layout, push/stack, slot count, scaling, visibility, and map-hiding settings." },
+                    { indent = 0, text = "|cffffffffAlways Show Selected Spells (A-Z, Default Off):|r Added an alternate display mode for both vertical and horizontal orientations that keeps all selected spells visible in alphabetical order even when off cooldown (muting icons while on cooldown and lighting them back up when ready)." },
+                    { indent = 0, text = "|cffffffffSubtle Ready-to-Cast Glow (Default Off):|r Added an optional sub-setting under Always Show Selected Spells that adds a soft, breathing Spec-Theme-synced Flight Deck rim glow around ready-to-cast spells." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.5",
         date = "2026-12-17",
         sections = {
