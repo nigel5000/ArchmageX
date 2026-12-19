@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.8] - 2026-12-19
+
+### Paladin HUD (`0.1.6`)
+- **Visibility Fade-In & Fade-Out (`0.20s` Default, `0` = Instant):** Added smooth, combat-safe fade-in and fade-out transitions whenever Paladin HUD visibility changes (Auto-Hide Out of Combat, Show Only When Seal or CD Active, Preview Mode, and fullscreen World Map), with independent **Fade-In Time** and **Fade-Out Time** steppers in `/phud` Settings (plus `/phud fadein <0-2>` and `/phud fadeout <0-2>`, synced across characters via Settings Sync). Setting either timer to `0` switches that transition to **Instant**.
+
 ## [2.3.7] - 2026-12-18
 
 ### Roll Manager (`0.1.12`)

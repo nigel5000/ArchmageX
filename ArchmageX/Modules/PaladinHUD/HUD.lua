@@ -170,6 +170,73 @@ end
 
 local hud
 local worldMapHooked = false
+local visibilityReady = false
+local fadeActive = false
+local fadeTarget = nil
+local fadeFrom = 1
+local fadeDuration = 0
+local fadeElapsed = 0
+
+local function StopFade()
+    fadeActive = false
+    fadeDuration = 0
+    fadeElapsed = 0
+    if hud then hud:SetScript("OnUpdate", nil) end
+end
+
+local function StepFade(_, dt)
+    if not hud or not fadeActive or fadeTarget == nil or fadeDuration <= 0 then
+        StopFade()
+        return
+    end
+    fadeElapsed = fadeElapsed + math.max(0, dt or 0)
+    local progress = math.min(1, fadeElapsed / fadeDuration)
+    if progress >= 1 then
+        hud:SetAlpha(fadeTarget)
+        StopFade()
+    else
+        hud:SetAlpha(fadeFrom + (fadeTarget - fadeFrom) * progress)
+    end
+end
+
+local function ApplyAlphaTarget(target, instant)
+    if not hud then return end
+    local current = P.Read(hud.GetAlpha, hud)
+    if not P.Number(current) then current = fadeTarget or target end
+    local prevTarget = fadeTarget
+    fadeTarget = target
+
+    if math.abs(current - target) <= 0.001 then
+        StopFade()
+        hud:SetAlpha(target)
+        return
+    end
+
+    local dur = (target > current)
+        and (P.db and P.Number(P.db.fadeIn) and P.db.fadeIn or 0)
+        or (P.db and P.Number(P.db.fadeOut) and P.db.fadeOut or 0)
+    if instant == true or not visibilityReady or dur <= 0 then
+        StopFade()
+        hud:SetAlpha(target)
+        return
+    end
+
+    -- Do not restart an in-flight fade toward the same target (SyncVisibility runs on 0.1s OnUpdate).
+    if fadeActive and prevTarget == target then
+        return
+    end
+
+    -- Start or smoothly reverse from current alpha using proportional remaining duration.
+    fadeFrom = current
+    fadeElapsed = 0
+    fadeDuration = math.max(0.001, dur * math.abs(target - current))
+    fadeActive = true
+    hud:SetScript("OnUpdate", StepFade)
+end
+
+function P.GetTargetAlpha()
+    return fadeTarget
+end
 
 local function IsFullscreenMapOpen()
     local mf = _G.WorldMapFrame
@@ -556,7 +623,7 @@ function P.ApplyLayout()
     P.ApplyPosition()
 end
 
-function P.SyncVisibility()
+function P.SyncVisibility(instant)
     if not hud or not P.db then return end
     local shouldExist = P.db.enabled == true and (P.IsPaladin() or P.preview == true)
     local mapBlocked = IsFullscreenMapOpen()
@@ -571,6 +638,9 @@ function P.SyncVisibility()
     end
 
     if not shouldExist then
+        StopFade()
+        fadeTarget = 0
+        visibilityReady = true
         if not inCombat then hud:Hide() end
         hud:SetAlpha(0)
         hud:EnableMouse(false)
@@ -582,12 +652,13 @@ function P.SyncVisibility()
     end
 
     if mapBlocked or stateHidden then
-        hud:SetAlpha(0)
         hud:EnableMouse(false)
+        ApplyAlphaTarget(0, instant)
     else
-        hud:SetAlpha(1)
         hud:EnableMouse(not P.db.locked)
+        ApplyAlphaTarget(1, instant)
     end
+    visibilityReady = true
 end
 
 local function CreateCooldownSlot(parent)
@@ -806,7 +877,7 @@ function P.InitHUD()
     P.HookWorldMap()
     P.EnsureNativeSeal()
     P.ApplyLayout()
-    P.SyncVisibility()
+    P.SyncVisibility(true)
     P.RefreshHUD()
     return hud
 end
