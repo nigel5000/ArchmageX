@@ -586,6 +586,25 @@ local function FindSelectedEntry(visibleList)
     return first
 end
 
+local function InsertChatLink(link)
+    if not R.Text(link) then return false end
+    if R.InCombat and R.InCombat() then
+        if DEFAULT_CHAT_FRAME and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+            pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME, "|cffc8b3efRoll Manager:|r Item linking to chat is unavailable during combat.")
+        end
+        return false
+    end
+    if type(ChatFrameUtil) == "table" and type(ChatFrameUtil.InsertLink) == "function" then
+        local ok, inserted = pcall(ChatFrameUtil.InsertLink, link)
+        return ok and inserted ~= false
+    elseif type(ChatEdit_InsertLink) == "function" then
+        local ok, inserted = pcall(ChatEdit_InsertLink, link)
+        return ok and inserted ~= false
+    end
+    return false
+end
+R.InsertChatLink = InsertChatLink
+
 local function CreateItemCard(parent)
     local card = CreateFrame("Button", nil, parent)
     card:SetHeight(112)
@@ -625,8 +644,8 @@ local function CreateItemCard(parent)
     end)
     iconBtn:SetScript("OnClick", function()
         local e = card._entry
-        if e and e.link and IsShiftKeyDown and IsShiftKeyDown() and ChatEdit_InsertLink then
-            pcall(ChatEdit_InsertLink, e.link)
+        if e and e.link and IsShiftKeyDown and R.Read(IsShiftKeyDown) == true then
+            InsertChatLink(e.link)
         elseif e then
             R.selectedKey = e.key
             R.RefreshMain()
@@ -1521,8 +1540,8 @@ local function EnsureMiniWindow()
     iconBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     iconBtn:SetScript("OnClick", function()
         local e = f._entry
-        if e and e.link and IsShiftKeyDown and IsShiftKeyDown() and ChatEdit_InsertLink then
-            pcall(ChatEdit_InsertLink, e.link)
+        if e and e.link and IsShiftKeyDown and R.Read(IsShiftKeyDown) == true then
+            InsertChatLink(e.link)
         end
     end)
     f.iconBtn = iconBtn

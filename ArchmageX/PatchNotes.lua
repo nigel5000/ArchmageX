@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.7",
+        date = "2026-12-18",
+        sections = {
+            {
+                title = "Roll Manager (0.1.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffCombat-Safe Shift-Click Item Linking:|r Fixed an issue where Shift-clicking an item icon in the Main Window or Mini Roller during combat could taint Blizzard's chat input box and trigger [ADDON_ACTION_BLOCKED] ArchmageX -> SendChatMessage() when sending chat. Shift-click linking now prefers ChatFrameUtil.InsertLink (with ChatEdit_InsertLink fallback) out of combat and safely blocks link insertion with a local chat notice while in combat." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.6",
         date = "2026-12-17",
         sections = {

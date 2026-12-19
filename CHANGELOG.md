@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.7] - 2026-12-18
+
+### Roll Manager (`0.1.12`)
+- **Combat-Safe Shift-Click Item Linking:** Fixed an issue where Shift-clicking an item icon in the Main Window or Mini Roller during combat could taint Blizzard's chat input box and trigger `[ADDON_ACTION_BLOCKED] ArchmageX -> SendChatMessage()` when sending chat. Shift-click linking now prefers `ChatFrameUtil.InsertLink` (with `ChatEdit_InsertLink` fallback) out of combat and safely blocks link insertion with a local chat notice while in combat.
+
 ## [2.3.6] - 2026-12-17
 
 ### Paladin HUD (`0.1.5`)
