@@ -31,7 +31,7 @@ function PCS.NormalizeLevelSettings(db)
         journeyReplayRecording=true, journeyReplayZoneView=false, journeyReplayFollow=false, journeyTerrainAlways=true, journeyTerrainThreshold=50, journeyLimitTrail=true, journeyFadeTrail=true, journeyTrailYards=2000, journeyReplaySpeed=120, journeyRouteInterval=3, journeyReplayScale=1,
         journeyLevelTicks=true, journeySkipAFK=false, journeySkipInstances=false, journeyKeepThinTrail=false,
         journeyVendorSales=true, journeyRepairs=true, journeySpecSwitches=true, journeySkillEvents=true,
-        journeyHeatmap=false,journeyHideMap=false}
+        journeyHeatmap=false,journeyHideMap=false,journeySoundChannel="Master"}
     for key, value in pairs(defaults) do
         if not PCS.Public(db[key]) or type(db[key]) ~= type(value) then db[key] = value end
     end
@@ -40,6 +40,19 @@ function PCS.NormalizeLevelSettings(db)
     for _,def in ipairs(PCS.levelMilestoneTypes) do
         local value=pins[def.key]
         if PCS.Public(value) and value==true then db.journeyLeavePins[def.key]=true end
+    end
+    if db.journeySoundChannel~="Master" and db.journeySoundChannel~="SFX" and db.journeySoundChannel~="Dialog" then
+        db.journeySoundChannel="Master"
+    end
+    local rawSounds=PCS.Public(db.journeyEventSounds) and type(db.journeyEventSounds)=="table" and db.journeyEventSounds or {}
+    db.journeyEventSounds={}
+    for _,def in ipairs(PCS.levelMilestoneTypes) do
+        local entry=rawSounds[def.key]
+        if PCS.Public(entry) and type(entry)=="table" and PCS.Number(entry.id) and entry.id>0 and entry.id==math.floor(entry.id) then
+            local vol=PCS.Number(entry.volume) and Step(entry.volume,1,0,1,.05) or 1
+            local name=PCS.Public(entry.name) and type(entry.name)=="string" and entry.name~="" and entry.name:sub(1,80) or ("SoundKit #"..entry.id)
+            db.journeyEventSounds[def.key]={id=entry.id,name=name,volume=vol}
+        end
     end
     PCS.SetJourneyTerrainThreshold(db,db.journeyTerrainThreshold)
     PCS.SetJourneyZoneThreshold(db,db.journeyZoneThreshold)

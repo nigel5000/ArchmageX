@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.3.9",
+        date = "2026-12-19",
+        sections = {
+            {
+                title = "Level Tracker & Journey Replay (1.0.50)",
+                items = {
+                    { indent = 0, text = "|cffffffffJourney Replay Sound Effects (Journey Settings > Sound Effects...):|r Added a dedicated Flight Deck sub-setting menu for assigning custom in-game sound effects to any of the 37 Journey event types individually - |cffffffffall defaulting to off/unassigned|r." },
+                    { indent = 1, text = "|cffffffffPer-Event Volume Slider & One-Click Unassign:|r Each assigned event includes a 0%-100% volume slider (powered by WoW Forever 1.60.1's native C_Sound.PlaySound volume override) with live audio preview, one-click |cffffffffTest|r and |cffffffffUnassign|r buttons, |cffffffffClear All|r, and a Master / SFX / Dialog channel selector." },
+                    { indent = 1, text = "|cffffffffSearchable Client Sound Library:|r Dynamically indexes every named SOUNDKIT constant in your live client (plus categorized CooldownViewerSoundData alert sounds if present) with multi-word search, click-to-preview, and a |cffffffffCustom SoundKit ID|r input for any numeric ID." },
+                    { indent = 1, text = "|cffffffffNatural Playback Only:|r Sounds fire strictly during natural Journey Replay playback (muted while scrubbing, clicking the timeline or < Event / Event > step buttons, and never during live gameplay), with built-in burst throttling for high-speed replays." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.8",
         date = "2026-12-19",
         sections = {

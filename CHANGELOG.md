@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.3.9] - 2026-12-19
+
+### Level Tracker & Journey Replay (`1.0.50`)
+- **Journey Replay Sound Effects (`Journey Settings > Sound Effects…`):** Added a dedicated Flight Deck sub-setting menu for assigning custom in-game sound effects to any of the 37 Journey event types individually — **all defaulting to off/unassigned**.
+  - **Per-Event Volume Slider & One-Click Unassign:** Each assigned event includes a `0%–100%` volume slider (powered by WoW Forever `1.60.1`'s native `C_Sound.PlaySound` volume override) with live audio preview, one-click **Test** and **Unassign** buttons, **Clear All**, and a `Master` / `SFX` / `Dialog` channel selector.
+  - **Searchable Client Sound Library:** Dynamically indexes every named `SOUNDKIT` constant in your live client (plus categorized `CooldownViewerSoundData` alert sounds if present) with multi-word search, click-to-preview, and a **Custom SoundKit ID** input for any numeric ID.
+  - **Natural Playback Only:** Sounds fire strictly during natural Journey Replay playback (muted while scrubbing, clicking the timeline or `< Event` / `Event >` step buttons, and never during live gameplay), with built-in burst throttling for high-speed replays.
+
 ## [2.3.8] - 2026-12-19
 
 ### Paladin HUD (`0.1.6`)

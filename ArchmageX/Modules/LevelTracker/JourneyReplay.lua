@@ -803,6 +803,7 @@ local function SetPlaying(frame,direction)
     frame.clock=0
     frame.wrapPending=nil
     frame.targetAt=frame.at
+    if direction==0 and PCS.ResetJourneySoundThrottle then PCS.ResetJourneySoundThrottle() end
     PCS.PutUI(frame.play.label,direction==1 and "Pause" or "Play")
     PCS.PutUI(frame.reverse.label,direction==-1 and "Pause" or "Reverse")
     PCS.HighlightTrackerButton(frame.play,direction==1)
@@ -1462,7 +1463,11 @@ local function Create()
         PCS.StopJourneyKillModels()
         PCS.HideJourneyHeatmap(f);f.heatCache=nil
         PCS.ReleaseJourneyNativeTerrain(f);PCS.ReleaseJourneyPaintedMap(f);f.detailDirty=true
-        menu:Hide();f.settingsPanel:Hide();f.pinsPanel:Hide();f.trailPanel:Hide();f.artworkPanel:Hide();ClearPopups(f)
+        menu:Hide();f.settingsPanel:Hide();f.pinsPanel:Hide();f.trailPanel:Hide();f.artworkPanel:Hide()
+        if f.soundsPanel then f.soundsPanel:Hide() end
+        if PCS.StopJourneyPreviewSound then PCS.StopJourneyPreviewSound() end
+        if PCS.ResetJourneySoundThrottle then PCS.ResetJourneySoundThrottle() end
+        ClearPopups(f)
         f.cancelTimelineSelection()
         f.mapPan,f.replayResize,f.wheelZoom=nil,nil,nil
         f.mapViewport:SetScript("OnUpdate",nil);f.resizeGrip:SetScript("OnUpdate",nil)
@@ -1536,6 +1541,7 @@ local function Create()
                     if not Reached(event) then break end
                     last=nextIndex
                     Render(self,event[1],last,true,true)
+                    if PCS.PlayJourneyEventSound then PCS.PlayJourneyEventSound(event[2]) end
                     nextIndex=nextIndex+direction
                     event=events[nextIndex]
                     SkipInstanceEvents()
