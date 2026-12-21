@@ -2,6 +2,27 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.10",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.6)",
+                items = {
+                    { indent = 0, text = "|cffffffffAll 9 Live WoW Forever Custom Dungeons Added:|r Audited the full 1.60.1 WoW Forever dungeon roster and added all 7 previously missing Forever dungeons (with verified quest IDs, levels, faction/class filters, drop/object starters, NPC coordinates, and full prerequisite chains) alongside the existing 2:" },
+                    { indent = 1, text = "|cffffffffExcavation Site: Wetlands|r (Lv 24-31, 10 quests: 7 Alliance, 3 Horde)" },
+                    { indent = 1, text = "|cffffffffCity of Dalaran|r (Lv 28-33, 8 quests: 4 Alliance, 4 Horde)" },
+                    { indent = 1, text = "|cffffffffThe Drowned City|r (Lv 35-40, 8 quests: 2 Both, 3 Alliance, 3 Horde)" },
+                    { indent = 1, text = "|cffffffffKrol'dok Stronghold|r (Lv 40-45, 10 quests: 6 Alliance, 4 Horde)" },
+                    { indent = 1, text = "|cffffffffAlcaz Prison|r (Lv 48-53, 12 quests: 2 Both, 4 Alliance, 6 Horde)" },
+                    { indent = 1, text = "|cffffffffBlackmaw Hold|r (Lv 52-60, 10 quests: 5 Both, 2 Alliance, 3 Horde including Horde Paladin The Reliquary of Tyr)" },
+                    { indent = 1, text = "|cffffffffThe Shaper's Terrace|r (Lv 55-60, 6 quests: 3 Alliance, 3 Horde)" },
+                    { indent = 1, text = "|cffffffffThe Hall of Thanes|r (Lv 13-18) & |cffffffffRuins of Lordaeron|r (Lv 15-22): refined Old Ironforge Incursion (96393) giver/coordinates (Earthseer Farsen · Dun Morogh (64.9, 58.5)), The Wrath of Rath'mael (92422) alternate prereq (356/99156), and The New Plague (95216) full A Recipe For Death chain (447 -> 450 -> 451)." },
+                    { indent = 0, text = "|cffffffffForever Dungeons Enabled by Default & Counted in Progress:|r Flipped the |cffffffffForever|r toggle default to |cffffffffON|r (including a one-time migration so existing characters see all 9 Forever dungeons immediately after /reload, while respecting any later manual toggle OFF), included active Forever dungeon quests in the top progress bar and status filter counts when enabled, and added [Map] / TomTom /way support for |cffffffffRiverglades|r (2548), |cffffffffMount Hyjal|r (2482), and |cffffffffZephras Isle|r (2521)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.9",
         date = "2026-12-21",
         sections = {

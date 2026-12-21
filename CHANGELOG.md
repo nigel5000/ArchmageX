@@ -2,6 +2,20 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.10] - 2026-12-21
+
+### Loremaster (`0.1.6`)
+- **All 9 Live WoW Forever Custom Dungeons Added:** Audited the full `1.60.1` WoW Forever dungeon roster and added all 7 previously missing Forever dungeons (with verified quest IDs, levels, faction/class filters, drop/object starters, NPC coordinates, and full prerequisite chains) alongside the existing 2:
+  - **Excavation Site: Wetlands** (`Lv 24–31`, 10 quests: 7 Alliance, 3 Horde)
+  - **City of Dalaran** (`Lv 28–33`, 8 quests: 4 Alliance, 4 Horde)
+  - **The Drowned City** (`Lv 35–40`, 8 quests: 2 Both, 3 Alliance, 3 Horde)
+  - **Krol'dok Stronghold** (`Lv 40–45`, 10 quests: 6 Alliance, 4 Horde)
+  - **Alcaz Prison** (`Lv 48–53`, 12 quests: 2 Both, 4 Alliance, 6 Horde)
+  - **Blackmaw Hold** (`Lv 52–60`, 10 quests: 5 Both, 2 Alliance, 3 Horde including Horde Paladin *The Reliquary of Tyr*)
+  - **The Shaper's Terrace** (`Lv 55–60`, 6 quests: 3 Alliance, 3 Horde)
+  - **The Hall of Thanes** (`Lv 13–18`) & **Ruins of Lordaeron** (`Lv 15–22`): refined *Old Ironforge Incursion* (`96393`) giver/coordinates (`Earthseer Farsen · Dun Morogh (64.9, 58.5)`), *The Wrath of Rath'mael* (`92422`) alternate prereq (`356`/`99156`), and *The New Plague* (`95216`) full *A Recipe For Death* chain (`447 → 450 → 451`).
+- **Forever Dungeons Enabled by Default & Counted in Progress:** Flipped the **Forever** toggle default to **ON** (including a one-time migration so existing characters see all 9 Forever dungeons immediately after `/reload`, while respecting any later manual toggle OFF), included active Forever dungeon quests in the top progress bar and status filter counts when enabled, and added `[Map]` / TomTom `/way` support for **Riverglades** (`2548`), **Mount Hyjal** (`2482`), and **Zephras Isle** (`2521`).
+
 ## [2.4.9] - 2026-12-21
 
 ### Level Tracker & Journey Replay (`1.0.54`)

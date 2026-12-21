@@ -973,8 +973,9 @@ function L.RefreshUI()
     w.charTag:SetTextColor(unpack(report.faction == "Horde" and C.horde or C.alliance))
 
     local sumRem = max(0, sum.totalQuests - sum.totalDone)
-    w.summaryText:SetText(string.format("%d / %d CLASSIC DUNGEON QUESTS · %d/%d ACQUIRED - %d IN PROGRESS",
-        sum.totalDone, sum.totalQuests, sum.totalActive, sumRem, sum.totalInProgress))
+    local sumScope = (L.db and L.db.showForever) and "DUNGEON QUESTS" or "CLASSIC DUNGEON QUESTS"
+    w.summaryText:SetText(string.format("%d / %d %s · %d/%d ACQUIRED - %d IN PROGRESS",
+        sum.totalDone, sum.totalQuests, sumScope, sum.totalActive, sumRem, sum.totalInProgress))
     local pct = sum.totalQuests > 0 and floor(sum.totalDone * 100 / sum.totalQuests + 0.5) or 0
     w.summaryPct:SetText(pct .. "%")
     local trackW = max(10, (L.Read(w.progressTrack.GetWidth, w.progressTrack) or 1148) - 2)

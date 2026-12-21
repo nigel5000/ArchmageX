@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.5"
+L.version = "0.1.6"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -77,6 +77,9 @@ L.ZONE_MAP_IDS = {
     ["darnassus"] = 1457,
     ["undercity"] = 1458,
     ["shen'dralas"] = 2652,
+    ["riverglades"] = 2548,
+    ["mount hyjal"] = 2482,
+    ["zephras isle"] = 2521,
 }
 
 local function Trim(s)
@@ -242,7 +245,11 @@ local function LoadSettings()
     if not L.Text(db.search) then db.search = "" end
     if type(db.showProfession) ~= "boolean" then db.showProfession = false end
     if type(db.showEpic) ~= "boolean" then db.showEpic = false end
-    if type(db.showForever) ~= "boolean" then db.showForever = false end
+    if type(db.showForever) ~= "boolean" then db.showForever = true end
+    if db.foreverDefaultV2 ~= true then
+        db.showForever = true
+        db.foreverDefaultV2 = true
+    end
     if not L.Table(db.expanded) then db.expanded = {} end
     if not L.Table(db.prereqToggle) then db.prereqToggle = {} end
     L.db = db
@@ -598,7 +605,7 @@ function L.EvaluateAll()
                     else dNotAcq = dNotAcq + 1 end
                     if hasActivePrereq then dHasActivePrereq = true end
 
-                    if not isForever then
+                    if not (isForever and d.pendingData) then
                         filterCounts.all = filterCounts.all + 1
                         if mainStatus == "completed" then filterCounts.completed = filterCounts.completed + 1 end
                         if mainStatus == "not_acquired" then filterCounts.not_acquired = filterCounts.not_acquired + 1 end
@@ -613,7 +620,7 @@ function L.EvaluateAll()
                 end
             end
 
-            if not isForever then
+            if not (isForever and d.pendingData) then
                 sumDone = sumDone + dDone
                 sumInProg = sumInProg + dInProg
                 sumOnQuest = sumOnQuest + dOnQuest
