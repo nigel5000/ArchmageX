@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.23] - 2026-12-21
+
+### Power Cast Bar (`0.1.73`)
+- **Fixed Crafting Auto-Classification:** Tightened trade-skill detection so non-crafting class spells, quest items, mounts, gathering actions, and world interactions are no longer misclassified as **Auto (Crafting)** by WoW Forever's zero/empty `C_TradeSkillUI` recipe structs.
+- **Automatic Cast Layout History Repair:** On reload, any unverified Cast Layout History entries erroneously tagged **Auto (Crafting)** in `2.4.21`–`2.4.22` are automatically repaired back to **Auto (Normal)** or **Auto (Centered)** (and cross-character class spells restore to **Auto (Normal)** when logging onto a character that knows them), while keeping genuine crafting recipes as **Auto (Crafting)** and preserving all manual overrides.
+
 ## [2.4.22] - 2026-12-21
 
 ### Power Cast Bar (`0.1.72`)

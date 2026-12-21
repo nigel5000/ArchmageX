@@ -77,8 +77,76 @@ for _,id in ipairs({
     8690,1303762,1315212, -- Hearthstone
 }) do nonCraftIDs[id]=true end
 
+local function Positive(value)
+    return M.Number(value) and value > 0 and value or nil
+end
+
+local craftingProfessionIDs={
+    [171]=true, -- Alchemy
+    [164]=true, -- Blacksmithing
+    [333]=true, -- Enchanting
+    [202]=true, -- Engineering
+    [165]=true, -- Leatherworking
+    [197]=true, -- Tailoring
+    [185]=true, -- Cooking
+    [129]=true, -- First Aid
+    [186]=true, -- Mining (Smelting recipes only; raw Mining gather spells are excluded)
+    [755]=true, -- Jewelcrafting
+    [773]=true, -- Inscription
+}
+local craftingProfessionNames={
+    alchemy=true, blacksmithing=true, enchanting=true, engineering=true,
+    leatherworking=true, tailoring=true, cooking=true, ["first aid"]=true,
+    smelting=true, jewelcrafting=true, inscription=true,
+}
+local extraNonCraftNames={
+    fishing=true, herbalism=true, disenchant=true, disenchanting=true,
+    hearthstone=true, ["basic campfire"]=true, campfire=true, ["apply bandage"]=true,
+}
+
 local function PublicTableEarly(value)
     return not M.Secret(value) and type(value)=="table"
+end
+
+local function IsCraftingProfession(pinfo)
+    if not PublicTableEarly(pinfo) then return false end
+    local parentID=Positive(pinfo.parentProfessionID)
+    local profID=Positive(pinfo.professionID)
+    if (parentID and craftingProfessionIDs[parentID]) or (profID and craftingProfessionIDs[profID]) then
+        return true
+    end
+    for _,raw in ipairs({CastName(pinfo.parentProfessionName),CastName(pinfo.professionName)}) do
+        if raw then
+            local low=raw:lower()
+            if craftingProfessionNames[low] then return true end
+            for profName in pairs(craftingProfessionNames) do
+                if low:find(profName,1,true) then return true end
+            end
+        end
+    end
+    return false
+end
+
+local function HasRecipeReagents(schematic)
+    local slots=PublicTableEarly(schematic) and schematic.reagentSlotSchematics
+    if not PublicTableEarly(slots) then return false end
+    for _,slot in ipairs(slots) do
+        if PublicTableEarly(slot) and Positive(slot.quantityRequired) then
+            local reagents=slot.reagents
+            local first=PublicTableEarly(reagents) and reagents[1]
+            if PublicTableEarly(first) and (Positive(first.itemID) or Positive(first.currencyID)) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function IsNonCraftRecipeInfo(info)
+    return PublicTableEarly(info) and (
+        True(info.isDummyRecipe) or True(info.isGatheringRecipe)
+        or True(info.isRecraft) or True(info.isSalvageRecipe)
+    )
 end
 
 local function MatchesClassicTradeSelection(name, spellName, getIndex, getInfo)
@@ -93,19 +161,43 @@ end
 
 function M.CraftingAction(current)
     if not current then return false end
-    local spell=M.Number(current.spell) and current.spell>0 and current.spell or nil
+    local spell=Positive(current.spell)
     if spell and nonCraftIDs[spell] then return false end
+    local name,spellName=CastName(current.name),CastName(current.spellName)
+    if name or spellName then
+        local uNames=UtilityNames()
+        for _,label in ipairs({name,spellName}) do
+            if label then
+                local low=label:lower()
+                if uNames[low] or extraNonCraftNames[low] then return false end
+            end
+        end
+    end
+    if current.kind=="empower" then return false end
+    local mountSpell=spell or spellName or name
+    if mountSpell then
+        local mount=M.Safe(C_MountJournal and C_MountJournal.GetMountFromSpell,mountSpell)
+        if Positive(mount) then return false end
+    end
+    -- Explicit live crafting signals from Blizzard's cast API or CraftRecipe/DoTradeSkill hooks.
     if True(current.tradeSkill) then return true end
     if current.pendingCraft==true then return true end
-    local name,spellName=CastName(current.name),CastName(current.spellName)
+    -- Learned player class spells (Arcane Blast, Fireball, Conjure Water, Holy Light, etc.)
+    -- are never crafting recipes unless explicitly cast via tradeSkill / pendingCraft above.
+    if spell and M.PlayerKnows(spell) then return false end
     if spell and C_TradeSkillUI then
         local info=M.Safe(C_TradeSkillUI.GetRecipeInfo,spell)
-        if PublicTableEarly(info) and (M.Number(info.recipeID) or CastName(info.name)) then return true end
-        local schematic=M.Safe(C_TradeSkillUI.GetRecipeSchematic,spell,false)
-        if PublicTableEarly(schematic) and (M.Number(schematic.recipeID) or M.Number(schematic.outputItemID)) then return true end
+        if IsNonCraftRecipeInfo(info) then return false end
+        -- WoW Forever 1.60.1 returns non-nil zero/empty structs from GetProfessionInfoByRecipeID
+        -- and GetRecipeSchematic for non-recipe spells. Require positive crafting profession
+        -- identity or positive recipe output/reagent data, never bare numeric/name presence.
         local pinfo=M.Safe(C_TradeSkillUI.GetProfessionInfoByRecipeID,spell)
-        if PublicTableEarly(pinfo) and (M.Number(pinfo.professionID) or M.Number(pinfo.parentProfessionID) or CastName(pinfo.professionName)) then
-            return true
+        if IsCraftingProfession(pinfo) then return true end
+        local schematic=M.Safe(C_TradeSkillUI.GetRecipeSchematic,spell,false)
+        if PublicTableEarly(schematic) and not True(schematic.isRecraft) then
+            if Positive(schematic.outputItemID) or HasRecipeReagents(schematic) then
+                return true
+            end
         end
     end
     if (name or spellName) and (
@@ -113,11 +205,9 @@ function M.CraftingAction(current)
         or MatchesClassicTradeSelection(name,spellName,GetCraftSelectionIndex,GetCraftInfo)) then
         return true
     end
-    if not (spell and known[spell]) and not (spell and M.PlayerKnows(spell)) then
-        for _,label in ipairs({name,spellName}) do
-            if label and (label:match("^[Ss]melt%s+") or label:match("^[Ee]nchant%s+")) then
-                return true
-            end
+    for _,label in ipairs({name,spellName}) do
+        if label and (label:match("^[Ss]melt%s+") or label:match("^[Ee]nchant%s+")) then
+            return true
         end
     end
     return false

@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.23",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.73)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Crafting Auto-Classification:|r Tightened trade-skill detection so non-crafting class spells, quest items, mounts, gathering actions, and world interactions are no longer misclassified as |cffffffffAuto (Crafting)|r by WoW Forever's zero/empty C_TradeSkillUI recipe structs." },
+                    { indent = 0, text = "|cffffffffAutomatic Cast Layout History Repair:|r On reload, any unverified Cast Layout History entries erroneously tagged |cffffffffAuto (Crafting)|r in 2.4.21-2.4.22 are automatically repaired back to |cffffffffAuto (Normal)|r or |cffffffffAuto (Centered)|r (and cross-character class spells restore to |cffffffffAuto (Normal)|r when logging onto a character that knows them), while keeping genuine crafting recipes as |cffffffffAuto (Crafting)|r and preserving all manual overrides." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.22",
         date = "2026-12-21",
         sections = {

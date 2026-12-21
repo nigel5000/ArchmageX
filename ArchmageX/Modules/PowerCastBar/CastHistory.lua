@@ -50,8 +50,21 @@ function M.InitCastHistory()
             row.icon = PublicIcon(row.icon)
             if not VALID_MODES[row.automatic] then row.automatic = "normal" end
             if not VALID_MODES[row.mode] then row.mode = nil end
-            if row.automatic ~= "crafting" and M.CraftingAction and M.CraftingAction({ spell = row.spell, name = row.name }) then
-                row.automatic = "crafting"
+            row.craftVerified = row.craftVerified == true or nil
+            if M.AutomaticLayout then
+                local probe = { spell = row.spell, name = row.name }
+                if row.automatic == "crafting" then
+                    if M.CraftingAction and M.CraftingAction(probe) then
+                        row.craftVerified = true
+                    elseif not row.craftVerified then
+                        row.automatic = M.AutomaticLayout(probe)
+                    end
+                elseif M.CraftingAction and M.CraftingAction(probe) then
+                    row.automatic = "crafting"
+                    row.craftVerified = true
+                elseif row.automatic == "centered" and row.spell and M.AutomaticLayout(probe) == "normal" then
+                    row.automatic = "normal"
+                end
             end
             history.sequence = math.max(history.sequence, row.last)
         end
@@ -131,6 +144,8 @@ function M.ObserveCast(current, previous)
         local automatic = current.automaticLayout or (current.automaticUtility and "centered" or "normal")
         local icon = PublicIcon(M.ResolveCastIcon and M.ResolveCastIcon(current) or current.icon)
         if row.automatic ~= automatic then row.automatic = automatic; changed = true end
+        local verified = automatic == "crafting" or nil
+        if row.craftVerified ~= verified then row.craftVerified = verified; changed = true end
         if spell then
             if not row.spellIDs[spell] then row.spellIDs[spell] = true; changed = true end
             if row.spell ~= spell then row.spell = spell; changed = true end
