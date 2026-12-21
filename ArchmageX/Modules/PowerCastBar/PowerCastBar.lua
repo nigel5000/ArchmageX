@@ -3228,8 +3228,10 @@ driver:SetScript("OnEvent", function(self, event, a, b, c, d, e, f)
         return
     elseif event == "TRADE_SKILL_SHOW" then
         HookCrafting()
+        if M.ReclassifyCastHistory then M.ReclassifyCastHistory() end
     elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         HookCrafting()
+        if M.ReclassifyCastHistory then M.ReclassifyCastHistory() end
         InvalidateSpecRoster()
         sentProc, sentBarrage = nil, nil
         spentBarrage, blastWindow, lastBlastCast, powerWindow, sentMageEffect = nil, nil, nil, nil, nil

@@ -178,6 +178,7 @@ function M.OpenCastHistory()
     if not M.optionsPanel or not M.optionsPanel:IsShown() then M.OpenSettings() end
     if not panel then NewPanel() end
     page = 1
+    if M.ReclassifyCastHistory then M.ReclassifyCastHistory() end
     panel:Show(); panel:Raise()
     M.RefreshCastHistory()
 end

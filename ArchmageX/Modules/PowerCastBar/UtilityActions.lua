@@ -13,6 +13,15 @@ for _,id in ipairs({
     12051, -- Evocation
     759,3552,10053,10054, -- Conjure Mana Agate, Jade, Citrine, Ruby
     5784,23161,13819,23214, -- Felsteed, Dreadsteed, Warhorse, Charger
+    2575,2576,2577,2578,2579,2580,2656,3564,10248,29354,50310, -- Mining (all ranks + Smelting opener)
+    2366,2368,3570,11993,1235236, -- Herbalism (all ranks)
+    8613,8617,8618,10768, -- Skinning (all ranks)
+    7620,7731,7732,18248, -- Fishing (all ranks)
+    1804,6461,6463, -- Pick Lock (all ranks)
+    13262, -- Disenchant
+    818,1229736, -- Basic Campfire
+    8690,1303762,1315212, -- Hearthstone
+    1290242, -- Forever Apply Bandage
 }) do known[id]=true end
 local function CastName(value)
     if not M.Secret(value) and type(value)=="string" then
@@ -36,8 +45,11 @@ local interactionLabels={
 }
 local function UtilityNames()
     local names={opening=true,["opening - no text"]=true,["pick lock"]=true,picklock=true,
-        lockpicking=true,["first aid"]=true,bandaging=true,comprehension=true,["comprehend scroll"]=true,
-        ["activate primary spec"]=true,["activate secondary spec"]=true}
+        lockpicking=true,["first aid"]=true,bandaging=true,["apply bandage"]=true,
+        comprehension=true,["comprehend scroll"]=true,
+        ["activate primary spec"]=true,["activate secondary spec"]=true,
+        fishing=true,herbalism=true,disenchant=true,disenchanting=true,
+        hearthstone=true,["basic campfire"]=true,campfire=true}
     for key,english in pairs(interactionLabels) do
         names[english]=true
         local localized=CastName(_G[key])
@@ -66,16 +78,7 @@ end
 
 local nonCraftIDs={}
 for id in pairs(known) do nonCraftIDs[id]=true end
-for _,id in ipairs({
-    2575,2576,2577,2578,2579,2580,2656,3564,10248,29354,50310, -- Mining
-    2366,2368,3570,11993,1235236, -- Herbalism
-    8613,8617,8618,10768, -- Skinning
-    7620,7731,7732,18248, -- Fishing
-    1804,6461,6463, -- Pick Lock
-    13262, -- Disenchant
-    818,1229736, -- Basic Campfire
-    8690,1303762,1315212, -- Hearthstone
-}) do nonCraftIDs[id]=true end
+nonCraftIDs[1302508]=true -- Forever Mage: Study (class spell, not a TradeSkill crafting queue)
 
 local function Positive(value)
     return M.Number(value) and value > 0 and value or nil
@@ -91,17 +94,14 @@ local craftingProfessionIDs={
     [185]=true, -- Cooking
     [129]=true, -- First Aid
     [186]=true, -- Mining (Smelting recipes only; raw Mining gather spells are excluded)
+    [40]=true,  -- Rogue: Poisons
     [755]=true, -- Jewelcrafting
     [773]=true, -- Inscription
 }
 local craftingProfessionNames={
     alchemy=true, blacksmithing=true, enchanting=true, engineering=true,
     leatherworking=true, tailoring=true, cooking=true, ["first aid"]=true,
-    smelting=true, jewelcrafting=true, inscription=true,
-}
-local extraNonCraftNames={
-    fishing=true, herbalism=true, disenchant=true, disenchanting=true,
-    hearthstone=true, ["basic campfire"]=true, campfire=true, ["apply bandage"]=true,
+    smelting=true, poisons=true, jewelcrafting=true, inscription=true,
 }
 
 local function PublicTableEarly(value)
@@ -142,13 +142,6 @@ local function HasRecipeReagents(schematic)
     return false
 end
 
-local function IsNonCraftRecipeInfo(info)
-    return PublicTableEarly(info) and (
-        True(info.isDummyRecipe) or True(info.isGatheringRecipe)
-        or True(info.isRecraft) or True(info.isSalvageRecipe)
-    )
-end
-
 local function MatchesClassicTradeSelection(name, spellName, getIndex, getInfo)
     if type(getIndex)~="function" or type(getInfo)~="function" then return false end
     local idx=M.Safe(getIndex)
@@ -167,10 +160,7 @@ function M.CraftingAction(current)
     if name or spellName then
         local uNames=UtilityNames()
         for _,label in ipairs({name,spellName}) do
-            if label then
-                local low=label:lower()
-                if uNames[low] or extraNonCraftNames[low] then return false end
-            end
+            if label and uNames[label:lower()] then return false end
         end
     end
     if current.kind=="empower" then return false end
@@ -182,12 +172,17 @@ function M.CraftingAction(current)
     -- Explicit live crafting signals from Blizzard's cast API or CraftRecipe/DoTradeSkill hooks.
     if True(current.tradeSkill) then return true end
     if current.pendingCraft==true then return true end
-    -- Learned player class spells (Arcane Blast, Fireball, Conjure Water, Holy Light, etc.)
-    -- are never crafting recipes unless explicitly cast via tradeSkill / pendingCraft above.
-    if spell and M.PlayerKnows(spell) then return false end
+    -- NOTE: Do NOT skip spells via M.PlayerKnows(spell) here — WoW Forever's
+    -- C_SpellBook.IsSpellKnownOrInSpellBook returns true for learned crafting recipes!
     if spell and C_TradeSkillUI then
+        local ready=True(M.Safe(C_TradeSkillUI.IsTradeSkillReady))
         local info=M.Safe(C_TradeSkillUI.GetRecipeInfo,spell)
-        if IsNonCraftRecipeInfo(info) then return false end
+        if PublicTableEarly(info) and (
+            True(info.isGatheringRecipe) or True(info.isSalvageRecipe) or True(info.isRecraft)
+            or (ready and True(info.isDummyRecipe))
+        ) then
+            return false
+        end
         -- WoW Forever 1.60.1 returns non-nil zero/empty structs from GetProfessionInfoByRecipeID
         -- and GetRecipeSchematic for non-recipe spells. Require positive crafting profession
         -- identity or positive recipe output/reagent data, never bare numeric/name presence.
@@ -198,6 +193,10 @@ function M.CraftingAction(current)
             if Positive(schematic.outputItemID) or HasRecipeReagents(schematic) then
                 return true
             end
+        end
+        if ready and PublicTableEarly(info) and Positive(info.recipeID)==spell and CastName(info.name) then
+            local baseInfo=M.Safe(C_TradeSkillUI.GetBaseProfessionInfo)
+            if IsCraftingProfession(baseInfo) then return true end
         end
     end
     if (name or spellName) and (
@@ -219,7 +218,8 @@ function M.AutomaticLayout(current)
     return "normal"
 end
 
-function M.UtilityAction(current)
+function M.IsExplicitUtility(current)
+    if not current then return false end
     if True(current.tradeSkill) then return true end
     local spell=current.spell
     local hasSpell=M.Number(spell) and spell>0
@@ -240,6 +240,36 @@ function M.UtilityAction(current)
         -- cannot tell us which rank's resource cost to display.
         spell=M.Safe(C_Spell and C_Spell.GetSpellIDForSpellIdentifier,spellName)
         if M.Number(spell) and known[spell] then return true end
+    end
+    return false
+end
+
+function M.HasSpellPowerCost(spell)
+    spell=Positive(spell)
+    if not spell then return false end
+    local costs=M.Safe(C_Spell and C_Spell.GetSpellPowerCost,spell)
+    if not PublicTableEarly(costs) then return false end
+    for _,entry in ipairs(costs) do
+        if PublicTableEarly(entry) and (
+            Positive(entry.cost) or Positive(entry.costPercent)
+            or Positive(entry.minCost) or Positive(entry.costPerSec)
+        ) then
+            return true
+        end
+    end
+    return false
+end
+
+function M.UtilityAction(current)
+    if M.IsExplicitUtility(current) then return true end
+    if current and current.kind=="empower" then return false end
+    local spell=current and current.spell
+    local hasSpell=M.Number(spell) and spell>0
+    if not hasSpell and current then
+        local spellName=CastName(current.spellName)
+        if spellName then
+            spell=M.Safe(C_Spell and C_Spell.GetSpellIDForSpellIdentifier,spellName)
+        end
     end
     -- Items and world interactions can send unknown IDs or hide all
     -- identity. Only a confirmed player spell gets the two-row layout.

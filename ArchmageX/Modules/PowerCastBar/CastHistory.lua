@@ -28,6 +28,39 @@ end
 
 local VALID_MODES = { normal = true, centered = true, crafting = true }
 
+function M.ReclassifyCastHistory()
+    local history = M.db and M.db.castHistory
+    if not Table(history) or not Table(history.entries) or not M.AutomaticLayout then return false end
+    local changed = false
+    for _, row in pairs(history.entries) do
+        if Table(row) and Plain(row.name) then
+            local probe = { spell = row.spell, name = row.name }
+            local desired = row.automatic
+            local verified = row.craftVerified
+            if M.CraftingAction and M.CraftingAction(probe) then
+                desired = "crafting"
+                verified = true
+            elseif row.automatic == "crafting" and row.craftVerified then
+                desired = "crafting"
+                verified = true
+            elseif M.IsExplicitUtility and M.IsExplicitUtility(probe) then
+                desired = "centered"
+                verified = nil
+            elseif row.spell and ((M.PlayerKnows and M.PlayerKnows(row.spell)) or (M.HasSpellPowerCost and M.HasSpellPowerCost(row.spell))) then
+                desired = "normal"
+                verified = nil
+            elseif row.automatic == "crafting" then
+                desired = "centered"
+                verified = nil
+            end
+            if row.automatic ~= desired then row.automatic = desired; changed = true end
+            if row.craftVerified ~= verified then row.craftVerified = verified; changed = true end
+        end
+    end
+    if changed and M.RefreshCastHistory then M.RefreshCastHistory() end
+    return changed
+end
+
 function M.InitCastHistory()
     local history = M.db.castHistory
     if not Table(history) then history = {}; M.db.castHistory = history end
@@ -51,23 +84,13 @@ function M.InitCastHistory()
             if not VALID_MODES[row.automatic] then row.automatic = "normal" end
             if not VALID_MODES[row.mode] then row.mode = nil end
             row.craftVerified = row.craftVerified == true or nil
-            if M.AutomaticLayout then
-                local probe = { spell = row.spell, name = row.name }
-                if row.automatic == "crafting" then
-                    if M.CraftingAction and M.CraftingAction(probe) then
-                        row.craftVerified = true
-                    elseif not row.craftVerified then
-                        row.automatic = M.AutomaticLayout(probe)
-                    end
-                elseif M.CraftingAction and M.CraftingAction(probe) then
-                    row.automatic = "crafting"
-                    row.craftVerified = true
-                elseif row.automatic == "centered" and row.spell and M.AutomaticLayout(probe) == "normal" then
-                    row.automatic = "normal"
-                end
-            end
             history.sequence = math.max(history.sequence, row.last)
         end
+    end
+    -- Defer reclassification during ADDON_LOADED until client spellbook/mount/recipe
+    -- databases are loaded at PLAYER_LOGIN (unit tests without IsLoggedIn run immediately).
+    if type(IsLoggedIn) ~= "function" or IsLoggedIn() then
+        M.ReclassifyCastHistory()
     end
 end
 

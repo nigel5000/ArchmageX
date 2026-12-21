@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.24] - 2026-12-21
+
+### Power Cast Bar (`0.1.74`)
+- **Full Auto-Classification Audit & Fix:**
+  - Fixed learned crafting recipes (such as **Fire Oil**, **Greater Mana Potion**, **Elixir of Agility**, **Mana Potion**, **Elixir of Fire Power**, **Linen Bandage**, and other learned Alchemy, First Aid, Blacksmithing, Engineering, Tailoring, Leatherworking, Cooking, Enchanting, Smelting, and Rogue Poisons recipes) being misclassified as **Auto (Normal)** because WoW Forever's `IsSpellKnownOrInSpellBook` returns `true` for learned recipes.
+  - Deferred Cast Layout History reclassification past `ADDON_LOADED` to `PLAYER_LOGIN`, `PLAYER_ENTERING_WORLD`, `TRADE_SKILL_SHOW`, and opening `/pcb history` so spellbook, mount journal, and `C_TradeSkillUI` caches are fully populated before evaluating entries.
+  - Restored cross-character class spells (such as Paladin heals viewed while logged onto a Mage) to **Auto (Normal)** via `C_Spell.GetSpellPowerCost`, while keeping explicit utilities (**Fishing**, **Basic Campfire**, **Hearthstone**, **Apply Bandage**, all gathering/Pick Lock ranks, **Teleports**, **Portals**, and **Mounts**) in **Auto (Centered)** and preserving all manual overrides.
+
 ## [2.4.23] - 2026-12-21
 
 ### Power Cast Bar (`0.1.73`)

@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.24",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.74)",
+                items = {
+                    { indent = 0, text = "|cffffffffFull Auto-Classification Audit & Fix:|r" },
+                    { indent = 1, text = "Fixed learned crafting recipes (such as |cffffffffFire Oil|r, |cffffffffGreater Mana Potion|r, |cffffffffElixir of Agility|r, |cffffffffMana Potion|r, |cffffffffElixir of Fire Power|r, |cffffffffLinen Bandage|r, and other learned Alchemy, First Aid, Blacksmithing, Engineering, Tailoring, Leatherworking, Cooking, Enchanting, Smelting, and Rogue Poisons recipes) being misclassified as |cffffffffAuto (Normal)|r because WoW Forever's IsSpellKnownOrInSpellBook returns true for learned recipes." },
+                    { indent = 1, text = "Deferred Cast Layout History reclassification past ADDON_LOADED to PLAYER_LOGIN, PLAYER_ENTERING_WORLD, TRADE_SKILL_SHOW, and opening /pcb history so spellbook, mount journal, and C_TradeSkillUI caches are fully populated before evaluating entries." },
+                    { indent = 1, text = "Restored cross-character class spells (such as Paladin heals viewed while logged onto a Mage) to |cffffffffAuto (Normal)|r via C_Spell.GetSpellPowerCost, while keeping explicit utilities (|cffffffffFishing|r, |cffffffffBasic Campfire|r, |cffffffffHearthstone|r, |cffffffffApply Bandage|r, all gathering/Pick Lock ranks, |cffffffffTeleports|r, |cffffffffPortals|r, and |cffffffffMounts|r) in |cffffffffAuto (Centered)|r and preserving all manual overrides." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.23",
         date = "2026-12-21",
         sections = {
