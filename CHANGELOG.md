@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.21] - 2026-12-21
+
+### Power Cast Bar (`0.1.71`)
+- **Dedicated Crafting Bar Mode:** Added a new **Crafting** layout mode alongside **Normal** and **Centered**, and automatically assigned all crafting and trade-skill spells to it.
+  - Displays a large shared square icon on the left spanning two vertically centered equal-height bars with clean padding between them: the individual craft on top (with `remaining / total` time) and the total batch progress bar below (showing batch count like `4 / 58` and `elapsed / total` time for the full queue).
+  - Both bars share your active bar texture (**Blizzard bar texture** or flat), color rules (including **Match global color on centered spells**), and leading spark / **Blizzard end glow**, with seamless multi-craft continuity across `Create All` batches.
+  - Added **Crafting** mode support to **Cast Layout History** (`/pcb history`) alongside **Normal** and **Centered**, automatically upgrading previously logged crafting recipes that have no manual override.
+
 ## [2.4.20] - 2026-12-21
 
 ### Loremaster (`0.1.10`)

@@ -12,6 +12,8 @@ local spellCapacity, lastCapacity, lastSpell = {}, nil, nil
 local preview, retry, settle, nextPoll, moving
 local stocks, writingAlpha = {}, false
 local budgetInterval = .10
+local pendingCraft, craftBatch
+local craftHooked = {}
 
 local function Snap(tex)
     if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(true) end
@@ -1386,77 +1388,96 @@ local function UpdateBarTexture()
     frame.blizzardTexture = want
     ApplyBarTexture(frame.bar, want)
     ApplyBarTexture(frame.nativeBar, want)
+    ApplyBarTexture(frame.craftBar, want)
+end
+
+local function PaintGlowSet(bloom, core, sparkTex, r, g, b)
+    if not bloom then return end
+    local hr, hg, hb = 0.62 + 0.38 * r, 0.62 + 0.38 * g, 0.62 + 0.38 * b
+    if type(CreateColor) == "function" and type(bloom.SetGradient) == "function" then
+        bloom:SetColorTexture(1, 1, 1, 1)
+        bloom:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(hr, hg, hb, 0.72))
+        core:SetColorTexture(1, 1, 1, 1)
+        core:SetGradient("HORIZONTAL", CreateColor(hr, hg, hb, 0), CreateColor(1, 1, 1, 0.85))
+    else
+        bloom:SetColorTexture(hr, hg, hb, 0.45)
+        core:SetColorTexture(1, 1, 1, 0.65)
+    end
+    M.Method(sparkTex, "SetVertexColor", 0.75 + 0.25 * r, 0.75 + 0.25 * g, 0.75 + 0.25 * b, 0.95)
 end
 
 local function PaintEndGlow(r, g, b)
-    if not frame or not frame.endGlowBloom then return end
-    local hr, hg, hb = 0.62 + 0.38 * r, 0.62 + 0.38 * g, 0.62 + 0.38 * b
-    if type(CreateColor) == "function" and type(frame.endGlowBloom.SetGradient) == "function" then
-        frame.endGlowBloom:SetColorTexture(1, 1, 1, 1)
-        frame.endGlowBloom:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(hr, hg, hb, 0.72))
-        frame.endGlowCore:SetColorTexture(1, 1, 1, 1)
-        frame.endGlowCore:SetGradient("HORIZONTAL", CreateColor(hr, hg, hb, 0), CreateColor(1, 1, 1, 0.85))
-    else
-        frame.endGlowBloom:SetColorTexture(hr, hg, hb, 0.45)
-        frame.endGlowCore:SetColorTexture(1, 1, 1, 0.65)
-    end
-    M.Method(frame.endGlowSpark, "SetVertexColor", 0.75 + 0.25 * r, 0.75 + 0.25 * g, 0.75 + 0.25 * b, 0.95)
+    if not frame then return end
+    PaintGlowSet(frame.endGlowBloom, frame.endGlowCore, frame.endGlowSpark, r, g, b)
+    PaintGlowSet(frame.craftEndGlowBloom, frame.craftEndGlowCore, frame.craftEndGlowSpark, r, g, b)
 end
 
-local function HideEndGlow()
-    if not frame or not frame.endGlowBloom then return end
-    frame.endGlowBloom:Hide()
-    frame.endGlowCore:Hide()
-    frame.endGlowSpark:Hide()
+local function HideGlowSet(bloom, core, sparkTex)
+    if not bloom then return end
+    bloom:Hide()
+    core:Hide()
+    sparkTex:Hide()
+end
+
+local function UpdateBarSpark(spark, sparkGlow, bloom, core, endSpark, overlay, fillWidth, fraction, nativeTex)
+    if not spark then return end
+    if M.db and M.db.blizzardGlow then
+        spark:Hide()
+        sparkGlow:Hide()
+        if nativeTex then
+            bloom:ClearAllPoints()
+            bloom:SetPoint("TOPRIGHT", nativeTex, "TOPRIGHT", 0, 0)
+            bloom:SetPoint("BOTTOMRIGHT", nativeTex, "BOTTOMRIGHT", 0, 0)
+            core:ClearAllPoints()
+            core:SetPoint("TOPRIGHT", nativeTex, "TOPRIGHT", 0, 0)
+            core:SetPoint("BOTTOMRIGHT", nativeTex, "BOTTOMRIGHT", 0, 0)
+            Put(endSpark, "CENTER", nativeTex, "RIGHT", 0, 0)
+            bloom:Show()
+            core:Show()
+            endSpark:Show()
+            return
+        end
+        if not M.Number(fraction) or fraction <= 0.006 or fraction > 1 or (fillWidth or 0) <= 4 then
+            HideGlowSet(bloom, core, endSpark)
+            return
+        end
+        local x = M.Clamp(fillWidth * fraction, 1, fillWidth)
+        bloom:ClearAllPoints()
+        bloom:SetPoint("TOPRIGHT", overlay, "TOPLEFT", x, 0)
+        bloom:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMLEFT", x, 0)
+        core:ClearAllPoints()
+        core:SetPoint("TOPRIGHT", overlay, "TOPLEFT", x, 0)
+        core:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMLEFT", x, 0)
+        Put(endSpark, "CENTER", overlay, "LEFT", x, 0)
+        bloom:Show()
+        core:Show()
+        endSpark:Show()
+        return
+    end
+    HideGlowSet(bloom, core, endSpark)
+    if not M.Number(fraction) or fraction <= 0.006 or fraction >= 0.995 or (fillWidth or 0) <= 4 then
+        spark:Hide()
+        sparkGlow:Hide()
+        return
+    end
+    local x = M.Clamp(fillWidth * fraction, 1, fillWidth - 1)
+    Put(spark, "CENTER", overlay, "LEFT", x, 0)
+    Put(sparkGlow, "CENTER", overlay, "LEFT", x, 0)
+    spark:Show()
+    sparkGlow:Show()
 end
 
 local function UpdateSpark(fraction)
     if not frame or not frame.spark then return end
-    if M.db and M.db.blizzardGlow then
-        frame.spark:Hide()
-        frame.sparkGlow:Hide()
-        local ntex = frame.nativeBar and frame.nativeBar:IsShown() and M.Safe(frame.nativeBar.GetStatusBarTexture, frame.nativeBar)
-        if ntex then
-            frame.endGlowBloom:ClearAllPoints()
-            frame.endGlowBloom:SetPoint("TOPRIGHT", ntex, "TOPRIGHT", 0, 0)
-            frame.endGlowBloom:SetPoint("BOTTOMRIGHT", ntex, "BOTTOMRIGHT", 0, 0)
-            frame.endGlowCore:ClearAllPoints()
-            frame.endGlowCore:SetPoint("TOPRIGHT", ntex, "TOPRIGHT", 0, 0)
-            frame.endGlowCore:SetPoint("BOTTOMRIGHT", ntex, "BOTTOMRIGHT", 0, 0)
-            Put(frame.endGlowSpark, "CENTER", ntex, "RIGHT", 0, 0)
-            frame.endGlowBloom:Show()
-            frame.endGlowCore:Show()
-            frame.endGlowSpark:Show()
-            return
-        end
-        if not M.Number(fraction) or fraction <= 0.006 or fraction > 1 or (frame.fillWidth or 0) <= 4 then
-            HideEndGlow()
-            return
-        end
-        local x = M.Clamp(frame.fillWidth * fraction, 1, frame.fillWidth)
-        frame.endGlowBloom:ClearAllPoints()
-        frame.endGlowBloom:SetPoint("TOPRIGHT", frame.barOverlay, "TOPLEFT", x, 0)
-        frame.endGlowBloom:SetPoint("BOTTOMRIGHT", frame.barOverlay, "BOTTOMLEFT", x, 0)
-        frame.endGlowCore:ClearAllPoints()
-        frame.endGlowCore:SetPoint("TOPRIGHT", frame.barOverlay, "TOPLEFT", x, 0)
-        frame.endGlowCore:SetPoint("BOTTOMRIGHT", frame.barOverlay, "BOTTOMLEFT", x, 0)
-        Put(frame.endGlowSpark, "CENTER", frame.barOverlay, "LEFT", x, 0)
-        frame.endGlowBloom:Show()
-        frame.endGlowCore:Show()
-        frame.endGlowSpark:Show()
-        return
-    end
-    HideEndGlow()
-    if not M.Number(fraction) or fraction <= 0.006 or fraction >= 0.995 or (frame.fillWidth or 0) <= 4 then
-        frame.spark:Hide()
-        frame.sparkGlow:Hide()
-        return
-    end
-    local x = M.Clamp(frame.fillWidth * fraction, 1, frame.fillWidth - 1)
-    Put(frame.spark, "CENTER", frame.barOverlay, "LEFT", x, 0)
-    Put(frame.sparkGlow, "CENTER", frame.barOverlay, "LEFT", x, 0)
-    frame.spark:Show()
-    frame.sparkGlow:Show()
+    local ntex = frame.nativeBar and frame.nativeBar:IsShown() and M.Safe(frame.nativeBar.GetStatusBarTexture, frame.nativeBar)
+    UpdateBarSpark(frame.spark, frame.sparkGlow, frame.endGlowBloom, frame.endGlowCore, frame.endGlowSpark,
+        frame.barOverlay, frame.fillWidth, fraction, ntex)
+end
+
+local function UpdateCraftSpark(fraction)
+    if not frame or not frame.craftSpark then return end
+    UpdateBarSpark(frame.craftSpark, frame.craftSparkGlow, frame.craftEndGlowBloom, frame.craftEndGlowCore, frame.craftEndGlowSpark,
+        frame.craftOverlay, frame.fillWidth, fraction, nil)
 end
 
 local function NewFrame()
@@ -1508,6 +1529,9 @@ local function NewFrame()
     -- Main wide centerpiece cast bar + icon socket + telemetry well.
     frame.main = CreateFrame("Frame", nil, frame)
     local mainLvl = frame.main:GetFrameLevel()
+    frame.topRow = CreateFrame("Frame", nil, frame.main)
+    frame.topRow:SetFrameLevel(mainLvl)
+    frame.topRow:EnableMouse(false)
     frame.iconBg = UI.Fill(frame.main, "BACKGROUND", C.black, 0)
     frame.iconRim = UI.Fill(frame.main, "BACKGROUND", C.border, 1)
     frame.trackTrench = UI.Fill(frame.main, "BACKGROUND", C.black, 0)
@@ -1597,6 +1621,75 @@ local function NewFrame()
     frame.latency = Text(frame, 10, "RIGHT")
     frame.latency:SetTextColor(0.80, 0.86, 0.93)
 
+    -- Crafting batch total bar (Bar 2) matching Bar 1 texture, spark, and telemetry well.
+    frame.craftGroup = CreateFrame("Frame", nil, frame.main)
+    frame.craftGroup:SetFrameLevel(mainLvl)
+    frame.craftGroup:EnableMouse(false)
+    frame.craftGroup:Hide()
+    frame.craftTrench = UI.Fill(frame.craftGroup, "BACKGROUND", C.black, 0)
+    frame.craftLip = Texture(frame.craftGroup, "BACKGROUND", 0.22, 0.25, 0.30, 0.72, 1)
+    frame.craftTrack = Texture(frame.craftGroup, "BORDER", .10, .10, .11)
+    frame.craftTimerWell = UI.Fill(frame.craftGroup, "BACKGROUND", C.well, 0)
+    frame.craftTimerWellLine = UI.Fill(frame.craftGroup, "BORDER", C.hairline, 1)
+    frame.craftTimerWellPip = UI.Fill(frame.craftGroup, "BORDER", C.accentDim, 2)
+    frame.craftBar = Bar(frame.craftGroup)
+    frame.craftBar:SetFrameLevel(mainLvl + 1)
+    local craftOverlay = CreateFrame("Frame", nil, frame.craftGroup)
+    craftOverlay:SetAllPoints(frame.craftTrack)
+    craftOverlay:SetFrameLevel(mainLvl + 2)
+    craftOverlay:EnableMouse(false)
+    frame.craftOverlay = craftOverlay
+    frame.craftTopLine = Texture(craftOverlay, "ARTWORK", 1, 1, 1, 0.18, 0)
+    frame.craftTopLine:SetPoint("TOPLEFT", craftOverlay, "TOPLEFT", 0, 0)
+    frame.craftTopLine:SetPoint("TOPRIGHT", craftOverlay, "TOPRIGHT", 0, 0)
+    frame.craftTopLine:SetHeight(1)
+    frame.craftSheen = Texture(craftOverlay, "ARTWORK", 1, 1, 1, 0.10, 0)
+    frame.craftSheen:SetPoint("TOPLEFT", craftOverlay, "TOPLEFT", 0, -1)
+    frame.craftSheen:SetPoint("TOPRIGHT", craftOverlay, "TOPRIGHT", 0, -1)
+    frame.craftShade = Texture(craftOverlay, "ARTWORK", 0, 0, 0, 0.20, 0)
+    frame.craftShade:SetPoint("BOTTOMLEFT", craftOverlay, "BOTTOMLEFT", 0, 0)
+    frame.craftShade:SetPoint("BOTTOMRIGHT", craftOverlay, "BOTTOMRIGHT", 0, 0)
+    frame.craftTicks = {}
+    for i = 1, 3 do
+        local tick = Texture(craftOverlay, "ARTWORK", 1, 1, 1, i == 2 and 0.24 or 0.15, 1)
+        tick:SetSize(1, i == 2 and 5 or 3)
+        frame.craftTicks[i] = tick
+    end
+    frame.craftSparkGlow = Texture(craftOverlay, "OVERLAY", 1, 1, 1, 0.26, 0)
+    frame.craftSparkGlow:SetSize(8, 16)
+    frame.craftSparkGlow:Hide()
+    frame.craftSpark = Texture(craftOverlay, "OVERLAY", 1, 1, 1, 0.94, 1)
+    frame.craftSpark:SetSize(2, 16)
+    frame.craftSpark:Hide()
+    frame.craftEndGlowClip = CreateFrame("Frame", nil, craftOverlay)
+    frame.craftEndGlowClip:SetAllPoints(craftOverlay)
+    frame.craftEndGlowClip:EnableMouse(false)
+    M.Method(frame.craftEndGlowClip, "SetClipsChildren", true)
+    frame.craftEndGlowBloom = frame.craftEndGlowClip:CreateTexture(nil, "OVERLAY", nil, 0)
+    frame.craftEndGlowBloom:SetColorTexture(1, 1, 1, 1)
+    M.Method(frame.craftEndGlowBloom, "SetBlendMode", "ADD")
+    frame.craftEndGlowBloom:Hide()
+    frame.craftEndGlowCore = frame.craftEndGlowClip:CreateTexture(nil, "OVERLAY", nil, 1)
+    frame.craftEndGlowCore:SetColorTexture(1, 1, 1, 1)
+    M.Method(frame.craftEndGlowCore, "SetBlendMode", "ADD")
+    frame.craftEndGlowCore:Hide()
+    frame.craftEndGlowSpark = craftOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
+    frame.craftEndGlowSpark:SetTexture(BLIZZARD_SPARK_TEX)
+    M.Method(frame.craftEndGlowSpark, "SetBlendMode", "ADD")
+    frame.craftEndGlowSpark:Hide()
+    frame.craftTextLayer = CreateFrame("Frame", nil, frame.craftGroup)
+    frame.craftTextLayer:SetAllPoints()
+    frame.craftTextLayer:SetFrameLevel(mainLvl + 3)
+    frame.craftText = Text(frame.craftTextLayer, 12, "LEFT")
+    frame.craftText:SetTextColor(0.96, 0.97, 0.99)
+    frame.craftTimeElapsed = Text(frame.craftTextLayer, 14, "RIGHT")
+    frame.craftTimeElapsed:SetTextColor(0.97, 0.98, 1.00)
+    frame.craftTimeSlash = Text(frame.craftTextLayer, 14, "CENTER")
+    frame.craftTimeSlash:SetText("/")
+    frame.craftTimeSlash:SetTextColor(0.55, 0.60, 0.68)
+    frame.craftTimeTotal = Text(frame.craftTextLayer, 14, "RIGHT")
+    frame.craftTimeTotal:SetTextColor(0.84, 0.88, 0.94)
+
     -- Wide centerpiece bottom mana / cast-capacity block array + Clearcasting scanner.
     frame.budget = CreateFrame("Frame", nil, frame)
     frame.budgetTrench = UI.Fill(frame.budget, "BACKGROUND", C.black, 0)
@@ -1652,6 +1745,7 @@ local function NewFrame()
         hudBg.crownWingR:SetColorTexture(unpack(C.accentDim))
         hudBg.keel:SetColorTexture(unpack(C.accentDim))
         frame.timerWellPip:SetColorTexture(unpack(C.accentDim))
+        frame.craftTimerWellPip:SetColorTexture(unpack(C.accentDim))
         frame.iconAccent:SetColorTexture(unpack(C.accentSoft))
         frame.latencyZone:SetColorTexture(unpack(C.accentGlow))
         frame.markTop:SetColorTexture(unpack(C.accentBright))
@@ -1670,6 +1764,14 @@ local function PositionMarker()
     if not current then
         if finishing then current = finishing.result == "complete" and finishing.cast
         elseif preview then current = M.previewCast end
+    end
+    if current and current.layout == "crafting" then
+        frame.mark:Hide()
+        frame.markTop:Hide()
+        frame.markBottom:Hide()
+        frame.latencyZone:Hide()
+        frame.latency:Hide()
+        return
     end
     local fraction = current and M.db.latency and M.LatencyPosition(current)
     if not fraction then
@@ -1777,17 +1879,14 @@ function M.Layout()
     if not frame or not db then return end
     local inset = db.edgePadding
     local h, w = db.height - 4, db.width
-    local timerWidth = db.showCastTotal and 111 or 53
     local lowerH = math.max(18, db.budgetHeight)
     local edge = db.budgetHeight == 2 and .5 or 1
     local stripHeight = db.budgetHeight / 4
     local stripGap = db.dividerWidth
     local extra = M.SeparateBudgetProgress() and (stripHeight + stripGap) or 0
     local gap = db.latency and 14 or 5
-    local iconWidth = math.min(h, math.floor(w / 4))
-    local barStart = iconWidth + 4
-    if db.showCastTotal then timerWidth = math.min(timerWidth, math.max(32, w - 2 * inset - barStart - 12)) end
     local totalH = h + gap + lowerH + extra + 2 * inset
+    local innerH = totalH - 2 * inset
     frame:SetSize(w, totalH)
     PositionProcRow()
 
@@ -1806,18 +1905,48 @@ function M.Layout()
     local brV = M.Clamp(math.floor(totalH * 0.16), 6, 10)
     frame.hudOverlay:SetLengths(brH, brV)
 
-    frame.main:SetSize(w - 2 * inset, h)
     local current = cast or (finishing and finishing.cast)
-    local utility = current and current.utility
-    if utility then Put(frame.main, "CENTER", frame, "CENTER", 0, 0)
-    else Put(frame.main, "TOPLEFT", frame, "TOPLEFT", inset, -inset) end
-    frame.budget:SetShown(not utility)
-    frame.count:SetShown(not utility)
-    frame.partial:SetShown(not utility)
+    local layout = current and current.layout or (current and current.utility and "centered" or "normal")
+    local isCentered = layout == "centered"
+    local isCrafting = layout == "crafting"
+    local hideBudget = isCentered or isCrafting
+    local barH, iconWidth, barStart, timerWidth
+    if isCrafting then
+        local craftGap = innerH >= 52 and 6 or (innerH >= 42 and 5 or 4)
+        barH = math.max(12, math.min(h, math.floor((innerH - craftGap - 4) / 2)))
+        local stackH = barH * 2 + craftGap
+        iconWidth = math.min(stackH, math.floor(w / 4))
+        barStart = iconWidth + 6
+        local availW = math.max(44, w - 2 * inset - barStart)
+        timerWidth = math.min(111, math.max(32, math.floor(availW * 0.55)))
+        frame.main:SetSize(w - 2 * inset, stackH)
+        Put(frame.main, "CENTER", frame, "CENTER", 0, 0)
+        frame.topRow:ClearAllPoints()
+        frame.topRow:SetPoint("TOPLEFT", frame.main, "TOPLEFT", 0, 0)
+        frame.topRow:SetPoint("TOPRIGHT", frame.main, "TOPRIGHT", 0, 0)
+        frame.topRow:SetHeight(barH)
+        frame.craftGroup:ClearAllPoints()
+        frame.craftGroup:SetPoint("BOTTOMLEFT", frame.main, "BOTTOMLEFT", 0, 0)
+        frame.craftGroup:SetPoint("BOTTOMRIGHT", frame.main, "BOTTOMRIGHT", 0, 0)
+        frame.craftGroup:SetHeight(barH)
+    else
+        barH = h
+        iconWidth = math.min(h, math.floor(w / 4))
+        barStart = iconWidth + 4
+        timerWidth = db.showCastTotal and math.min(111, math.max(32, w - 2 * inset - barStart - 12)) or 53
+        frame.main:SetSize(w - 2 * inset, h)
+        if isCentered then Put(frame.main, "CENTER", frame, "CENTER", 0, 0)
+        else Put(frame.main, "TOPLEFT", frame, "TOPLEFT", inset, -inset) end
+        frame.topRow:ClearAllPoints()
+        frame.topRow:SetAllPoints(frame.main)
+    end
+    frame.budget:SetShown(not hideBudget)
+    frame.count:SetShown(not hideBudget)
+    frame.partial:SetShown(not hideBudget)
     frame.track:ClearAllPoints()
-    frame.track:SetPoint("TOPLEFT", frame.main, "TOPLEFT", barStart, 0)
-    frame.track:SetPoint("BOTTOMRIGHT", frame.main, "BOTTOMRIGHT", -timerWidth, 0)
-    frame.fillWidth = w - 2 * inset - barStart - timerWidth
+    frame.track:SetPoint("TOPLEFT", frame.topRow, "TOPLEFT", barStart, 0)
+    frame.track:SetPoint("BOTTOMRIGHT", frame.topRow, "BOTTOMRIGHT", -timerWidth, 0)
+    frame.fillWidth = math.max(12, w - 2 * inset - barStart - timerWidth)
     frame.trackTrench:ClearAllPoints()
     frame.trackTrench:SetPoint("TOPLEFT", frame.track, "TOPLEFT", -1, 1)
     frame.trackTrench:SetPoint("BOTTOMRIGHT", frame.track, "BOTTOMRIGHT", 1, -1)
@@ -1827,20 +1956,22 @@ function M.Layout()
     frame.trackLip:SetHeight(1)
     frame.bar:SetAllPoints(frame.track)
     frame.nativeBar:SetAllPoints(frame.track)
-    frame.barSheen:SetHeight(math.max(2, math.floor(h * 0.36)))
-    frame.barShade:SetHeight(math.max(2, math.floor(h * 0.28)))
-    frame.spark:SetSize(2, h)
-    frame.sparkGlow:SetSize(8, h)
-    local bloomW = math.min(math.max(12, math.floor((frame.fillWidth or 0) * 0.28)), math.max(22, math.floor(h * 1.8)))
+    frame.barSheen:SetHeight(math.max(2, math.floor(barH * 0.36)))
+    frame.barShade:SetHeight(math.max(2, math.floor(barH * 0.28)))
+    frame.spark:SetSize(2, barH)
+    frame.sparkGlow:SetSize(8, barH)
+    local bloomW = math.min(math.max(12, math.floor((frame.fillWidth or 0) * 0.28)), math.max(22, math.floor(barH * 1.8)))
+    local coreW = math.max(6, math.floor(barH * 0.35))
+    local glowSparkW, glowSparkH = math.max(16, math.floor(barH * 0.85)), math.floor(barH * 1.95)
     frame.endGlowBloom:SetWidth(bloomW)
-    frame.endGlowCore:SetWidth(math.max(6, math.floor(h * 0.35)))
-    frame.endGlowSpark:SetSize(math.max(16, math.floor(h * 0.85)), math.floor(h * 1.95))
+    frame.endGlowCore:SetWidth(coreW)
+    frame.endGlowSpark:SetSize(glowSparkW, glowSparkH)
     for i = 1, 3 do
         Put(frame.trackTicks[i], "BOTTOM", frame.barOverlay, "BOTTOMLEFT", math.floor(frame.fillWidth * i / 4 + 0.5), 0)
     end
-    frame.mark:SetSize(2, h)
+    frame.mark:SetSize(2, barH)
 
-    -- Framed spell icon socket.
+    -- Framed spell icon socket (shared big square in crafting mode).
     frame.iconBg:SetSize(iconWidth, iconWidth)
     Put(frame.iconBg, "LEFT", frame.main, "LEFT", 0, 0)
     local iconInset = iconWidth >= 14 and 1 or 0
@@ -1859,11 +1990,19 @@ function M.Layout()
     frame.iconAccent:SetPoint("BOTTOMRIGHT", frame.icon, "BOTTOMRIGHT", 0, 0)
     frame.iconAccent:SetHeight(1)
 
+    local nameFontSize = isCrafting and M.Clamp(math.floor(barH * 0.54 + 0.5), 9, 12) or 12
+    local timeFontSize = isCrafting and M.Clamp(math.floor(barH * 0.58 + 0.5), 10, 14) or 14
+    M.Method(frame.name, "SetFont", FONT_PATH, nameFontSize, "OUTLINE")
+    M.Method(frame.craftText, "SetFont", FONT_PATH, nameFontSize, "OUTLINE")
+    for _, fs in ipairs({frame.time, frame.timeSlash, frame.timeTotal, frame.craftTimeElapsed, frame.craftTimeSlash, frame.craftTimeTotal}) do
+        M.Method(fs, "SetFont", FONT_PATH, timeFontSize, "OUTLINE")
+    end
+
     frame.name:ClearAllPoints()
     frame.name:SetPoint("LEFT", frame.track, "LEFT", 7, 0)
     frame.name:SetPoint("RIGHT", frame.track, "RIGHT", -6, 0)
 
-    -- Digital right-side telemetry readout well.
+    -- Digital right-side telemetry readout well (Bar 1).
     local showWell = timerWidth >= 38
     frame.timerWell:SetShown(showWell)
     frame.timerWellLine:SetShown(showWell)
@@ -1871,28 +2010,75 @@ function M.Layout()
     if showWell then
         frame.timerWell:ClearAllPoints()
         frame.timerWell:SetPoint("TOPLEFT", frame.track, "TOPRIGHT", 4, 0)
-        frame.timerWell:SetPoint("BOTTOMRIGHT", frame.main, "BOTTOMRIGHT", 0, 0)
+        frame.timerWell:SetPoint("BOTTOMRIGHT", frame.topRow, "BOTTOMRIGHT", 0, 0)
         frame.timerWellLine:ClearAllPoints()
         frame.timerWellLine:SetPoint("TOPLEFT", frame.timerWell, "TOPLEFT", -1, 0)
         frame.timerWellLine:SetPoint("BOTTOMLEFT", frame.timerWell, "BOTTOMLEFT", -1, 0)
         frame.timerWellLine:SetWidth(1)
         frame.timerWellPip:ClearAllPoints()
         frame.timerWellPip:SetPoint("LEFT", frame.timerWell, "LEFT", -1, 0)
-        frame.timerWellPip:SetSize(2, math.max(6, math.floor(h * 0.52)))
+        frame.timerWellPip:SetSize(2, math.max(6, math.floor(barH * 0.52)))
     end
 
-    frame.timeSlash:SetShown(db.showCastTotal)
-    frame.timeTotal:SetShown(db.showCastTotal)
-    local numberWidth = db.showCastTotal and (timerWidth - 18) / 2 or 44
-    local totalInset = db.showCastTotal and math.max(0, (numberWidth - frame.standardTimeWidth) / 2) or 0
-    local countdownInset = db.showCastTotal and numberWidth + 18 or 0
+    local showTotal = db.showCastTotal or isCrafting
+    frame.timeSlash:SetShown(showTotal)
+    frame.timeTotal:SetShown(showTotal)
+    local numberWidth = showTotal and (timerWidth - 18) / 2 or 44
+    local totalInset = showTotal and math.max(0, (numberWidth - frame.standardTimeWidth) / 2) or 0
+    local countdownInset = showTotal and numberWidth + 18 or 0
     frame.timerGap = countdownInset - totalInset
     frame.timerNumberWidth = numberWidth
     frame.time:SetWidth(numberWidth)
     frame.timeTotal:SetWidth(numberWidth)
     frame.timeSlash:SetWidth(14)
-    Put(frame.time, "RIGHT", frame.main, "RIGHT", -countdownInset, 0)
-    Put(frame.timeTotal, "RIGHT", frame.main, "RIGHT", -totalInset, 0)
+    Put(frame.time, "RIGHT", frame.topRow, "RIGHT", -countdownInset, 0)
+    Put(frame.timeTotal, "RIGHT", frame.topRow, "RIGHT", -totalInset, 0)
+
+    -- Crafting Bar 2 layout matching Bar 1 geometry, texture, spark, and telemetry well.
+    frame.craftTrack:ClearAllPoints()
+    frame.craftTrack:SetPoint("TOPLEFT", frame.craftGroup, "TOPLEFT", barStart, 0)
+    frame.craftTrack:SetPoint("BOTTOMRIGHT", frame.craftGroup, "BOTTOMRIGHT", -timerWidth, 0)
+    frame.craftTrench:ClearAllPoints()
+    frame.craftTrench:SetPoint("TOPLEFT", frame.craftTrack, "TOPLEFT", -1, 1)
+    frame.craftTrench:SetPoint("BOTTOMRIGHT", frame.craftTrack, "BOTTOMRIGHT", 1, -1)
+    frame.craftLip:ClearAllPoints()
+    frame.craftLip:SetPoint("BOTTOMLEFT", frame.craftTrack, "BOTTOMLEFT", 0, -1)
+    frame.craftLip:SetPoint("BOTTOMRIGHT", frame.craftTrack, "BOTTOMRIGHT", 0, -1)
+    frame.craftLip:SetHeight(1)
+    frame.craftBar:SetAllPoints(frame.craftTrack)
+    frame.craftSheen:SetHeight(math.max(2, math.floor(barH * 0.36)))
+    frame.craftShade:SetHeight(math.max(2, math.floor(barH * 0.28)))
+    frame.craftSpark:SetSize(2, barH)
+    frame.craftSparkGlow:SetSize(8, barH)
+    frame.craftEndGlowBloom:SetWidth(bloomW)
+    frame.craftEndGlowCore:SetWidth(coreW)
+    frame.craftEndGlowSpark:SetSize(glowSparkW, glowSparkH)
+    for i = 1, 3 do
+        Put(frame.craftTicks[i], "BOTTOM", frame.craftOverlay, "BOTTOMLEFT", math.floor(frame.fillWidth * i / 4 + 0.5), 0)
+    end
+    frame.craftText:ClearAllPoints()
+    frame.craftText:SetPoint("LEFT", frame.craftTrack, "LEFT", 7, 0)
+    frame.craftText:SetPoint("RIGHT", frame.craftTrack, "RIGHT", -6, 0)
+    frame.craftTimerWell:SetShown(showWell)
+    frame.craftTimerWellLine:SetShown(showWell)
+    frame.craftTimerWellPip:SetShown(showWell)
+    if showWell then
+        frame.craftTimerWell:ClearAllPoints()
+        frame.craftTimerWell:SetPoint("TOPLEFT", frame.craftTrack, "TOPRIGHT", 4, 0)
+        frame.craftTimerWell:SetPoint("BOTTOMRIGHT", frame.craftGroup, "BOTTOMRIGHT", 0, 0)
+        frame.craftTimerWellLine:ClearAllPoints()
+        frame.craftTimerWellLine:SetPoint("TOPLEFT", frame.craftTimerWell, "TOPLEFT", -1, 0)
+        frame.craftTimerWellLine:SetPoint("BOTTOMLEFT", frame.craftTimerWell, "BOTTOMLEFT", -1, 0)
+        frame.craftTimerWellLine:SetWidth(1)
+        frame.craftTimerWellPip:ClearAllPoints()
+        frame.craftTimerWellPip:SetPoint("LEFT", frame.craftTimerWell, "LEFT", -1, 0)
+        frame.craftTimerWellPip:SetSize(2, math.max(6, math.floor(barH * 0.52)))
+    end
+    frame.craftTimeElapsed:SetWidth(numberWidth)
+    frame.craftTimeTotal:SetWidth(numberWidth)
+    frame.craftTimeSlash:SetWidth(14)
+    Put(frame.craftTimeElapsed, "RIGHT", frame.craftGroup, "RIGHT", -countdownInset, 0)
+    Put(frame.craftTimeTotal, "RIGHT", frame.craftGroup, "RIGHT", -totalInset, 0)
 
     -- Share the main track's left edge and keep the budget inside its span.
     frame.budgetWidth = db.budgetMatchWidth and frame.fillWidth or math.min(db.budgetWidth, frame.fillWidth)
@@ -1928,10 +2114,11 @@ function M.Layout()
     local showBody = current ~= nil or preview == true
     local showHud = showBody and not db.blizzardBorder
     frame.main:SetShown(showBody)
+    frame.craftGroup:SetShown(showBody and isCrafting)
     frame.back:SetShown(showBody)
     frame.hudBg:SetShown(showHud)
     frame.hudOverlay:SetShown(showHud)
-    frame.countLine:SetShown(showBody and not utility)
+    frame.countLine:SetShown(showBody and not hideBudget)
     if frame.trim and not showBody then frame.trim:Hide() end
 end
 
@@ -2101,7 +2288,8 @@ end
 local baseTint
 local function PaintCastColor(current)
     local r, g, b
-    if current and current.utility and M.db.globalColorCentered then
+    local nonCombat = current and (current.layout == "centered" or current.layout == "crafting" or current.utility)
+    if nonCombat and M.db.globalColorCentered then
         r, g, b = ReadThemeRGB()
     elseif M.db.spellColor and current then
         r, g, b = M.SpellColor(current)
@@ -2109,6 +2297,7 @@ local function PaintCastColor(current)
     M.tint = r and {r, g, b} or baseTint
     if not finishing or finishing.result == "complete" then
         frame.bar:SetStatusBarColor(unpack(M.tint))
+        if frame.craftBar then frame.craftBar:SetStatusBarColor(unpack(M.tint)) end
     end
     frame.nativeBar:SetStatusBarColor(unpack(M.tint))
     PaintEndGlow(unpack(M.tint))
@@ -2128,6 +2317,7 @@ function M.RefreshColors()
         frame.backgroundBar=M.db.backgroundBar
         local r,g,b=M.HexRGB(M.db.backgroundBar)
         frame.track:SetColorTexture(r,g,b)
+        if frame.craftTrack then frame.craftTrack:SetColorTexture(r,g,b) end
         frame.budgetTrack:SetColorTexture(r,g,b)
         frame.regenTrack:SetColorTexture(r,g,b)
     end
@@ -2273,8 +2463,227 @@ local function ReadTotal(current, previous)
     current.delayed = current.kind == "cast" and (current.delay > 0 or previous and previous.delayed) or false
 end
 
+local function ReadLiveCraftRepeat()
+    local n = M.Safe(C_TradeSkillUI and C_TradeSkillUI.GetRecipeRepeatCount)
+    if M.Number(n) and n >= 1 then return math.floor(n) end
+    n = M.Safe(GetTradeSkillRepeatCount)
+    if M.Number(n) and n >= 1 then return math.floor(n) end
+end
+
+local function CraftMatches(batch, current)
+    if not batch or not current then return false end
+    if batch.spell and current.spell then return batch.spell == current.spell end
+    if batch.name and current.name and not M.Secret(current.name) and type(current.name) == "string" then
+        return batch.name:lower() == current.name:lower()
+    end
+    return batch.spell == nil and batch.name == nil
+end
+
+local function RecordPendingCraft(recipeID, count, recipeName)
+    if M.Secret(recipeID) then recipeID = nil end
+    if M.Secret(count) then count = nil end
+    local spell = M.Number(recipeID) and recipeID > 0 and math.floor(recipeID) or nil
+    local qty = M.Number(count) and count >= 1 and math.floor(count) or 1
+    local name = not M.Secret(recipeName) and type(recipeName) == "string" and recipeName ~= "" and recipeName or nil
+    if not name and spell then
+        local info = M.Safe(C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo, spell)
+        if PublicTable(info) and not M.Secret(info.name) and type(info.name) == "string" and info.name ~= "" then
+            name = info.name
+        else
+            local sn = M.Safe(C_Spell and C_Spell.GetSpellName, spell)
+            if not M.Secret(sn) and type(sn) == "string" and sn ~= "" then name = sn end
+        end
+    end
+    pendingCraft = { spell = spell, name = name, count = qty, at = GetTime() }
+end
+
+local function CompleteBatchCraft(c)
+    if not c or c.batchCounted or not c.craftingBatch then return end
+    local batch = c.craftingBatch
+    c.batchCounted = true
+    batch.completed = math.min(batch.total, (batch.completed or 0) + 1)
+    local stepDur = (c.startTime and c.endTime and math.max(0, c.endTime - c.startTime)) or batch.castDuration or 0
+    batch.elapsedCompleted = (batch.elapsedCompleted or 0) + stepDur
+    batch.lastCompletedAt = GetTime()
+end
+
+local function EnsureCraftBatch(current)
+    if not current or current.layout ~= "crafting" or current.craftingBatch then return end
+    local dur = (current.startTime and current.endTime and current.endTime > current.startTime) and (current.endTime - current.startTime) or 0
+    craftBatch = {
+        spell = current.spell,
+        name = not M.Secret(current.name) and type(current.name) == "string" and current.name or nil,
+        total = 1,
+        completed = 0,
+        castDuration = dur,
+        elapsedCompleted = 0,
+        aborted = false,
+    }
+    current.craftingBatch = craftBatch
+end
+
+local function AttachCraftBatch(current, previousCast, sameObservation)
+    if sameObservation and previousCast and previousCast.craftingBatch then
+        current.craftingBatch = previousCast.craftingBatch
+        current.batchCounted = previousCast.batchCounted
+        if current.startTime and current.endTime and current.endTime > current.startTime then
+            current.craftingBatch.castDuration = current.endTime - current.startTime
+        end
+        return
+    end
+    if previousCast and previousCast.craftingBatch and previousCast.craftingBatch == craftBatch
+        and not craftBatch.aborted and CraftMatches(craftBatch, current) then
+        CompleteBatchCraft(previousCast)
+    end
+    local dur = (current.startTime and current.endTime and current.endTime > current.startTime) and (current.endTime - current.startTime) or 0
+    local now = GetTime()
+    local liveRepeat = ReadLiveCraftRepeat()
+    if pendingCraft and (now - pendingCraft.at) <= 3 and CraftMatches(pendingCraft, current) then
+        craftBatch = {
+            spell = current.spell or pendingCraft.spell,
+            name = (not M.Secret(current.name) and type(current.name) == "string" and current.name) or pendingCraft.name,
+            total = math.max(1, pendingCraft.count or 1, liveRepeat or 1),
+            completed = 0,
+            castDuration = dur,
+            elapsedCompleted = 0,
+            aborted = false,
+        }
+        pendingCraft = nil
+    elseif craftBatch and not craftBatch.aborted and CraftMatches(craftBatch, current)
+        and craftBatch.completed < craftBatch.total
+        and (not craftBatch.lastCompletedAt or (now - craftBatch.lastCompletedAt) <= 2.0) then
+        if dur > 0 then craftBatch.castDuration = dur end
+        if liveRepeat and craftBatch.completed + liveRepeat > craftBatch.total then
+            craftBatch.total = craftBatch.completed + liveRepeat
+        end
+    else
+        craftBatch = {
+            spell = current.spell,
+            name = not M.Secret(current.name) and type(current.name) == "string" and current.name or nil,
+            total = math.max(1, liveRepeat or 1),
+            completed = 0,
+            castDuration = dur,
+            elapsedCompleted = 0,
+            aborted = false,
+        }
+    end
+    current.craftingBatch = craftBatch
+end
+
+local function FormatCraftTime(seconds, useMinutes)
+    if not M.Number(seconds) then return "—" end
+    seconds = math.max(0, seconds)
+    if useMinutes then
+        local whole = math.floor(seconds + 0.0001)
+        if whole >= 3600 then
+            local hr = math.floor(whole / 3600)
+            local mn = math.floor((whole % 3600) / 60)
+            local sc = whole % 60
+            return ("%d:%02d:%02d"):format(hr, mn, sc)
+        end
+        local mn = math.floor(whole / 60)
+        local sc = whole % 60
+        return ("%d:%02d"):format(mn, sc)
+    end
+    return ("%.1f"):format(seconds)
+end
+
+local function PaintCraftBatch(current, now, finishResult)
+    if not frame or not frame.craftBar then return end
+    if not current or current.layout ~= "crafting" then
+        UpdateCraftSpark(nil)
+        return
+    end
+    EnsureCraftBatch(current)
+    local batch = current.craftingBatch
+    local totalCount = math.max(1, batch.total or 1)
+    local doneCount = M.Clamp(batch.completed or 0, 0, totalCount)
+    local batchFrac, batchElapsed, batchTotal, displayIndex
+    if finishResult == "complete" then
+        batchFrac = M.Clamp(doneCount / totalCount, 0, 1)
+        batchElapsed = batch.elapsedCompleted or 0
+        batchTotal = batchElapsed + (batch.castDuration or 0) * math.max(0, totalCount - doneCount)
+        displayIndex = doneCount
+    elseif finishResult then
+        batchFrac = batch.lastFrac or M.Clamp(doneCount / totalCount, 0, 1)
+        batchElapsed = batch.lastElapsed or (batch.elapsedCompleted or 0)
+        batchTotal = batch.lastTotal or ((batch.elapsedCompleted or 0) + (batch.castDuration or 0) * math.max(1, totalCount - doneCount))
+        displayIndex = batch.lastDisplayIndex or math.min(totalCount, doneCount + 1)
+    else
+        local stepTotal = (current.startTime and current.endTime and current.endTime > current.startTime)
+            and (current.endTime - current.startTime) or (batch.castDuration or 0)
+        local curElapsed = (current.startTime and stepTotal > 0) and M.Clamp(now - current.startTime, 0, stepTotal) or 0
+        local curFrac = stepTotal > 0 and M.Clamp(curElapsed / stepTotal, 0, 1) or 0
+        batchFrac = M.Clamp((doneCount + curFrac) / totalCount, 0, 1)
+        batchElapsed = (batch.elapsedCompleted or 0) + curElapsed
+        batchTotal = (batch.elapsedCompleted or 0) + stepTotal * math.max(1, totalCount - doneCount)
+        displayIndex = math.min(totalCount, doneCount + 1)
+        batch.lastFrac, batch.lastElapsed, batch.lastTotal, batch.lastDisplayIndex = batchFrac, batchElapsed, batchTotal, displayIndex
+    end
+    frame.craftBar:SetMinMaxValues(0, 1)
+    frame.craftBar:SetValue(batchFrac)
+    frame.craftText:SetText(("%d / %d"):format(displayIndex, totalCount))
+    local useMinutes = batchTotal >= 60
+    frame.craftTimeElapsed:SetText(FormatCraftTime(batchElapsed, useMinutes))
+    frame.craftTimeTotal:SetText(FormatCraftTime(batchTotal, useMinutes))
+    local width = M.Safe(frame.craftTimeTotal.GetStringWidth, frame.craftTimeTotal)
+    if not M.Number(width) or width <= 0 then width = frame.standardTimeWidth end
+    local gap = (frame.timerGap or 0) - math.min(width, frame.timerNumberWidth or width)
+    Put(frame.craftTimeSlash, "CENTER", frame.craftTimeElapsed, "RIGHT", gap / 2, 0)
+    if not finishResult then
+        UpdateCraftSpark(batchFrac)
+    elseif finishResult == "complete" then
+        UpdateCraftSpark(M.db.blizzardGlow and batchFrac > 0.006 and batchFrac or nil)
+    else
+        UpdateCraftSpark(nil)
+    end
+end
+
+local function StopPendingCraftRepeat()
+    if craftBatch and not craftBatch.aborted then
+        local activeOne = (cast and cast.craftingBatch == craftBatch) and 1 or 0
+        craftBatch.total = math.max(1, (craftBatch.completed or 0) + activeOne)
+        if cast and cast.layout == "crafting" then
+            PaintCraftBatch(cast, GetTime(), nil)
+        end
+    end
+end
+
+local function HookCrafting()
+    if type(hooksecurefunc) ~= "function" then return end
+    if C_TradeSkillUI then
+        for _, method in ipairs({"CraftRecipe", "CraftSalvage", "CraftEnchant"}) do
+            local fn = C_TradeSkillUI[method]
+            if type(fn) == "function" and craftHooked["ts:" .. method] ~= fn then
+                craftHooked["ts:" .. method] = fn
+                pcall(hooksecurefunc, C_TradeSkillUI, method, function(recipeID, count)
+                    RecordPendingCraft(recipeID, count)
+                end)
+                craftHooked["ts:" .. method] = C_TradeSkillUI[method]
+            end
+        end
+        if type(C_TradeSkillUI.StopRecipeRepeat) == "function" and craftHooked["ts:StopRecipeRepeat"] ~= C_TradeSkillUI.StopRecipeRepeat then
+            pcall(hooksecurefunc, C_TradeSkillUI, "StopRecipeRepeat", StopPendingCraftRepeat)
+            craftHooked["ts:StopRecipeRepeat"] = C_TradeSkillUI.StopRecipeRepeat
+        end
+    end
+    if type(DoTradeSkill) == "function" and craftHooked.DoTradeSkill ~= DoTradeSkill then
+        pcall(hooksecurefunc, "DoTradeSkill", function(index, count)
+            local link = M.Safe(GetTradeSkillRecipeLink, index)
+            local recipeID = type(link) == "string" and tonumber(link:match("enchant:(%d+)")) or nil
+            local name = M.Safe(GetTradeSkillInfo, index)
+            RecordPendingCraft(recipeID, count, name)
+        end)
+        craftHooked.DoTradeSkill = DoTradeSkill
+    end
+    if type(StopTradeSkillRepeat) == "function" and craftHooked.StopTradeSkillRepeat ~= StopTradeSkillRepeat then
+        pcall(hooksecurefunc, "StopTradeSkillRepeat", StopPendingCraftRepeat)
+        craftHooked.StopTradeSkillRepeat = StopTradeSkillRepeat
+    end
+end
+
 local function PaintTotal(current)
-    if not M.db.showCastTotal then return end
+    if not (M.db.showCastTotal or (current and current.layout == "crafting")) then return end
     local total = current.totalDuration
     if not M.Present(total) or not M.Method(frame.timeTotal, "SetFormattedText", "%.1f", total) then
         frame.timeTotal:SetText("—")
@@ -2293,6 +2702,7 @@ local function ApplyCast(current)
     PaintCastColor(current)
     M.Layout()
     UpdateSpark(nil)
+    UpdateCraftSpark(nil)
     local resolved = M.ResolveCastIcon and M.ResolveCastIcon(current) or current.icon
     local icon = M.Present(resolved) and resolved or M.icon
     if not M.Method(frame.icon, "SetTexture", icon) then frame.icon:SetTexture(M.icon) end
@@ -2318,6 +2728,9 @@ local function ApplyCast(current)
             current.unavailable = true
         end
     end
+    if current.layout == "crafting" then
+        PaintCraftBatch(current, GetTime(), nil)
+    end
     current.nextBudget = 0
     PositionMarker()
     UpdateStock()
@@ -2329,10 +2742,17 @@ end
 function M.RefreshActiveCastLayout(key)
     local current = cast or (finishing and finishing.cast)
     if not current or current.historyKey ~= key then return end
-    current.utility = M.CastLayout(key, current.automaticUtility)
+    current.layout = M.CastLayout(key, current.automaticLayout or current.automaticUtility)
+    current.utility = current.layout ~= "normal"
+    if current.layout == "crafting" then EnsureCraftBatch(current) end
     PaintCastColor(current)
     M.Layout()
     PaintTotal(current)
+    if current.layout == "crafting" then
+        PaintCraftBatch(current, GetTime(), finishing and finishing.result or nil)
+    else
+        UpdateCraftSpark(nil)
+    end
     if not current.utility and not current.unavailable then
         local state = finishing or current
         state.nextBudget = 0
@@ -2355,6 +2775,9 @@ local function TickCast(current, now)
     else
         UpdateSpark(nil)
     end
+    if current.layout == "crafting" then
+        PaintCraftBatch(current, now, nil)
+    end
     RefreshBudget(current, current, now)
 end
 
@@ -2375,6 +2798,7 @@ local function Preview()
     frame.bar:SetValue(1.7)
     frame.bar:Show()
     UpdateSpark(1.7 / 3)
+    UpdateCraftSpark(nil)
     PositionMarker()
     PaintBudget({value = 4, capacity = 5, fill = M.db.budgetProgress and 4.5 or nil, nextFill = .5})
     frame:Show()
@@ -2384,6 +2808,11 @@ local function Idle()
     StopBinding()
     cast, finishing = nil, nil
     UpdateSpark(nil)
+    UpdateCraftSpark(nil)
+    if craftBatch and (craftBatch.aborted or craftBatch.completed >= craftBatch.total
+        or not craftBatch.lastCompletedAt or (GetTime() - craftBatch.lastCompletedAt) > 1.5) then
+        craftBatch = nil
+    end
     M.Layout()
     nextPoll = nil
     frame:SetAlpha(1)
@@ -2412,11 +2841,24 @@ local function Finish(current, result, now)
         frame.bar:SetStatusBarColor(unpack(M.tint))
         frame.time:SetText("0.0")
         UpdateSpark(current.kind ~= "channel" and M.db.blizzardGlow and 1 or nil)
+        if current.layout == "crafting" then
+            CompleteBatchCraft(current)
+            if frame.craftBar then frame.craftBar:SetStatusBarColor(unpack(M.tint)) end
+            if current.craftingBatch and current.craftingBatch.completed < current.craftingBatch.total then
+                finishing.awaitingNextCraft = true
+            end
+            PaintCraftBatch(current, now, "complete")
+        end
     else
         frame.bar:SetStatusBarColor(.90, .22, .24)
         frame.name:SetText(result == "failed" and (FAILED or "Failed") or (INTERRUPTED or "Interrupted"))
         frame.time:SetText("—")
         UpdateSpark(nil)
+        if current.layout == "crafting" then
+            if current.craftingBatch then current.craftingBatch.aborted = true end
+            if frame.craftBar then frame.craftBar:SetStatusBarColor(.90, .22, .24) end
+            PaintCraftBatch(current, now, result)
+        end
     end
     RefreshBudget(finishing, current, now)
     PositionMarker()
@@ -2426,7 +2868,8 @@ end
 
 local function TickFinish(now)
     local elapsed = math.max(0, now - finishing.since)
-    local linger, fade = M.db.linger, M.db.fade
+    local linger = finishing.awaitingNextCraft and math.max(M.db.linger, 0.45) or M.db.linger
+    local fade = M.db.fade
     if elapsed >= linger + fade then
         Idle()
         return
@@ -2438,7 +2881,11 @@ local function TickFinish(now)
     frame:SetAlpha(elapsed <= linger and 1 or 1 - (elapsed - linger) / fade)
     if finishing.result ~= "complete" then
         local flash = math.max(0, 1 - elapsed / .16)
-        frame.bar:SetStatusBarColor(.57 + .33 * flash, .10 + .12 * flash, .13 + .11 * flash)
+        local r, g, b = .57 + .33 * flash, .10 + .12 * flash, .13 + .11 * flash
+        frame.bar:SetStatusBarColor(r, g, b)
+        if finishing.cast and finishing.cast.layout == "crafting" and frame.craftBar then
+            frame.craftBar:SetStatusBarColor(r, g, b)
+        end
     end
 end
 
@@ -2506,14 +2953,24 @@ local function Sync(event, id, spell, barID, latency)
         if M.Number(spell) and spell > 0 then current.spell = current.spell or spell end
     end
     ReadTotal(current, oldMatches and not start and cast or nil)
-    current.automaticUtility = M.UtilityAction(current)
+    current.pendingCraft = (pendingCraft ~= nil and (GetTime() - pendingCraft.at) <= 3 and CraftMatches(pendingCraft, current))
+    current.automaticLayout = M.AutomaticLayout and M.AutomaticLayout(current)
+        or ((M.CraftingAction and M.CraftingAction(current)) and "crafting"
+        or ((M.UtilityAction and M.UtilityAction(current)) and "centered" or "normal"))
+    current.automaticUtility = current.automaticLayout ~= "normal"
     -- A start normally marks a new occurrence. A repeated start for the
     -- same public GUID (or same bar ID and start time) is not another cast.
     local sameObservation = oldMatches and (not start or
         (current.id and cast.id and current.id == cast.id) or
         (current.barID and cast.barID and current.barID == cast.barID and
             current.startTime and current.startTime == cast.startTime))
-    current.utility = M.ObserveCast(current, sameObservation and cast or nil)
+    current.layout = M.ObserveCast(current, sameObservation and cast or nil)
+    current.utility = current.layout ~= "normal"
+    if current.layout == "crafting" then
+        AttachCraftBatch(current, cast, sameObservation)
+    elseif not sameObservation then
+        craftBatch = nil
+    end
     if not sameObservation then
         if missilesRanks[current.spell] then missilesRank = current.spell end
         barrageByCost = SampleBarrage()
@@ -2589,6 +3046,9 @@ function M.ApplyOptions()
         TickFinish(GetTime())
         if finishing then
             UpdateSpark(finishing.result == "complete" and finishing.cast.kind ~= "channel" and M.db.blizzardGlow and 1 or nil)
+            if finishing.cast.layout == "crafting" then
+                PaintCraftBatch(finishing.cast, GetTime(), finishing.result)
+            end
         end
     elseif not Sync() then
         Idle()
@@ -2736,6 +3196,8 @@ driver:SetScript("OnEvent", function(self, event, a, b, c, d, e, f)
             pcall(driver.RegisterEvent, driver, "SPELLS_CHANGED")
             pcall(driver.RegisterEvent, driver, "PLAYER_LEVEL_UP")
             pcall(driver.RegisterEvent, driver, "SPELL_DATA_LOAD_RESULT")
+            pcall(driver.RegisterEvent, driver, "TRADE_SKILL_SHOW")
+            HookCrafting()
             driver:SetScript("OnUpdate", Tick)
             UI.SyncHubTheme()
             if M.RegisterHub then M.RegisterHub() end
@@ -2745,11 +3207,15 @@ driver:SetScript("OnEvent", function(self, event, a, b, c, d, e, f)
                 M.RefreshHUDTheme()
                 if M.RegisterHub then M.RegisterHub() end
             end
+            HookCrafting()
             UpdateStock()
         end
     elseif not M.db then
         return
+    elseif event == "TRADE_SKILL_SHOW" then
+        HookCrafting()
     elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        HookCrafting()
         InvalidateSpecRoster()
         sentProc, sentBarrage = nil, nil
         spentBarrage, blastWindow, lastBlastCast, powerWindow, sentMageEffect = nil, nil, nil, nil, nil
@@ -2817,6 +3283,9 @@ driver:SetScript("OnEvent", function(self, event, a, b, c, d, e, f)
             if not spell and PublicID(b) then
                 if sentMageEffect and sentMageEffect.id == b then spell = sentMageEffect.spell
                 elseif cast and cast.id == b then spell = cast.spell end
+            end
+            if cast and cast.layout == "crafting" and Matches(cast, b, spell, nil) then
+                CompleteBatchCraft(cast)
             end
             if not spell then return end
             if not M.Secret(a) and a == "player" then

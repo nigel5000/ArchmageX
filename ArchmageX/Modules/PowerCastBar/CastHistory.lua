@@ -26,6 +26,8 @@ local function Table(value)
     return not M.Secret(value) and type(value) == "table"
 end
 
+local VALID_MODES = { normal = true, centered = true, crafting = true }
+
 function M.InitCastHistory()
     local history = M.db.castHistory
     if not Table(history) then history = {}; M.db.castHistory = history end
@@ -46,8 +48,11 @@ function M.InitCastHistory()
             end
             if row.spell then row.spellIDs[row.spell] = true end
             row.icon = PublicIcon(row.icon)
-            row.automatic = row.automatic == "centered" and "centered" or "normal"
-            if row.mode ~= "normal" and row.mode ~= "centered" then row.mode = nil end
+            if not VALID_MODES[row.automatic] then row.automatic = "normal" end
+            if not VALID_MODES[row.mode] then row.mode = nil end
+            if row.automatic ~= "crafting" and M.CraftingAction and M.CraftingAction({ spell = row.spell, name = row.name }) then
+                row.automatic = "crafting"
+            end
             history.sequence = math.max(history.sequence, row.last)
         end
     end
@@ -76,8 +81,9 @@ end
 
 function M.CastLayout(key, automatic)
     local row = key and M.db.castHistory.entries[key]
-    if row and row.mode then return row.mode == "centered" end
-    return automatic == true
+    if row and VALID_MODES[row.mode] then return row.mode end
+    if VALID_MODES[automatic] then return automatic end
+    return automatic == true and "centered" or "normal"
 end
 
 -- Called only on accepted cast synchronization, not on every OnUpdate.
@@ -122,7 +128,7 @@ function M.ObserveCast(current, previous)
             end
             changed = true
         end
-        local automatic = current.automaticUtility and "centered" or "normal"
+        local automatic = current.automaticLayout or (current.automaticUtility and "centered" or "normal")
         local icon = PublicIcon(M.ResolveCastIcon and M.ResolveCastIcon(current) or current.icon)
         if row.automatic ~= automatic then row.automatic = automatic; changed = true end
         if spell then
@@ -132,11 +138,11 @@ function M.ObserveCast(current, previous)
         if icon and row.icon ~= icon then row.icon = icon; changed = true end
     end
     if changed and M.RefreshCastHistory then M.RefreshCastHistory() end
-    return M.CastLayout(key, current.automaticUtility)
+    return M.CastLayout(key, current.automaticLayout or current.automaticUtility)
 end
 
 function M.SetCastLayout(key, mode)
-    if mode ~= "normal" and mode ~= "centered" and mode ~= "auto" then return false end
+    if not VALID_MODES[mode] and mode ~= "auto" then return false end
     local row = M.db.castHistory.entries[key]
     if not row then return false end
     row.mode = mode ~= "auto" and mode or nil

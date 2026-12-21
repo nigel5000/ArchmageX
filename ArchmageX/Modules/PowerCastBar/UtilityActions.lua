@@ -64,6 +64,71 @@ function M.PlayerKnows(spell)
         True(M.Safe(api.IsSpellKnown,spell,bank)) or True(M.Safe(IsPlayerSpell,spell)) or True(M.Safe(IsSpellKnown,spell))
 end
 
+local nonCraftIDs={}
+for id in pairs(known) do nonCraftIDs[id]=true end
+for _,id in ipairs({
+    2575,2576,2577,2578,2579,2580,2656,3564,10248,29354,50310, -- Mining
+    2366,2368,3570,11993,1235236, -- Herbalism
+    8613,8617,8618,10768, -- Skinning
+    7620,7731,7732,18248, -- Fishing
+    1804,6461,6463, -- Pick Lock
+    13262, -- Disenchant
+    818,1229736, -- Basic Campfire
+    8690,1303762,1315212, -- Hearthstone
+}) do nonCraftIDs[id]=true end
+
+local function PublicTableEarly(value)
+    return not M.Secret(value) and type(value)=="table"
+end
+
+local function MatchesClassicTradeSelection(name, spellName, getIndex, getInfo)
+    if type(getIndex)~="function" or type(getInfo)~="function" then return false end
+    local idx=M.Safe(getIndex)
+    if not M.Number(idx) or idx<=0 then return false end
+    local selName=CastName(M.Safe(getInfo,idx))
+    if not selName then return false end
+    local low=selName:lower()
+    return (name and name:lower()==low) or (spellName and spellName:lower()==low) or false
+end
+
+function M.CraftingAction(current)
+    if not current then return false end
+    local spell=M.Number(current.spell) and current.spell>0 and current.spell or nil
+    if spell and nonCraftIDs[spell] then return false end
+    if True(current.tradeSkill) then return true end
+    if current.pendingCraft==true then return true end
+    local name,spellName=CastName(current.name),CastName(current.spellName)
+    if spell and C_TradeSkillUI then
+        local info=M.Safe(C_TradeSkillUI.GetRecipeInfo,spell)
+        if PublicTableEarly(info) and (M.Number(info.recipeID) or CastName(info.name)) then return true end
+        local schematic=M.Safe(C_TradeSkillUI.GetRecipeSchematic,spell,false)
+        if PublicTableEarly(schematic) and (M.Number(schematic.recipeID) or M.Number(schematic.outputItemID)) then return true end
+        local pinfo=M.Safe(C_TradeSkillUI.GetProfessionInfoByRecipeID,spell)
+        if PublicTableEarly(pinfo) and (M.Number(pinfo.professionID) or M.Number(pinfo.parentProfessionID) or CastName(pinfo.professionName)) then
+            return true
+        end
+    end
+    if (name or spellName) and (
+        MatchesClassicTradeSelection(name,spellName,GetTradeSkillSelectionIndex,GetTradeSkillInfo)
+        or MatchesClassicTradeSelection(name,spellName,GetCraftSelectionIndex,GetCraftInfo)) then
+        return true
+    end
+    if not (spell and known[spell]) and not (spell and M.PlayerKnows(spell)) then
+        for _,label in ipairs({name,spellName}) do
+            if label and (label:match("^[Ss]melt%s+") or label:match("^[Ee]nchant%s+")) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function M.AutomaticLayout(current)
+    if M.CraftingAction(current) then return "crafting" end
+    if M.UtilityAction(current) then return "centered" end
+    return "normal"
+end
+
 function M.UtilityAction(current)
     if True(current.tradeSkill) then return true end
     local spell=current.spell
@@ -424,7 +489,7 @@ function M.ResolveCastIcon(current)
     if M.Secret(current.icon) then return current.icon end
     local spell = M.Number(current.spell) and current.spell > 0 and current.spell or nil
     local name, spellName = CastName(current.name), CastName(current.spellName)
-    local isTrade = True(current.tradeSkill)
+    local isTrade = True(current.tradeSkill) or current.layout == "crafting"
     local placeholder = IsPlaceholderIcon(current.icon)
 
     local specIcon = SpecSwitchIcon(spell, name, spellName)

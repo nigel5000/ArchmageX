@@ -56,17 +56,23 @@ function M.RefreshCastHistory()
         row:SetShown(item ~= nil)
         if item then
             local entry = item.entry
+            local effMode = entry.mode or entry.automatic
             local resolved = M.ResolveCastIcon and M.ResolveCastIcon({
                 icon = entry.icon, spell = entry.spell, name = entry.name,
-                utility = (entry.mode or entry.automatic) == "centered",
+                layout = effMode,
+                tradeSkill = effMode == "crafting",
+                utility = effMode ~= "normal",
             }) or entry.icon
             row.icon:SetTexture(resolved or M.icon)
             row.name:SetText(EscapeText(entry.name))
             row.count:SetText(tostring(entry.count))
-            row.auto:SetText("Auto (" .. (entry.automatic == "centered" and "Centered" or "Normal") .. ")")
+            local autoLabel = entry.automatic == "crafting" and "Crafting"
+                or (entry.automatic == "centered" and "Centered" or "Normal")
+            row.auto:SetText("Auto (" .. autoLabel .. ")")
             row.auto:SetEnabled(entry.mode ~= nil)
             row.normal:SetEnabled(entry.mode ~= "normal")
             row.centered:SetEnabled(entry.mode ~= "centered")
+            row.crafting:SetEnabled(entry.mode ~= "crafting")
             -- Highlighted button is the active mode; tint explicit overrides gold.
             if entry.mode then row.name:SetTextColor(1, .84, .46)
             else row.name:SetTextColor(.94, .95, .97) end
@@ -81,12 +87,12 @@ local function NewPanel()
     M.castHistoryWindow = panel
     panel:Hide()
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    UI.StyleWindow(panel, "CAST LAYOUT HISTORY", "OVERRIDES", 688, 588, function() panel:Hide() end)
+    UI.StyleWindow(panel, "CAST LAYOUT HISTORY", "OVERRIDES", 764, 588, function() panel:Hide() end)
     panel:SetFrameLevel(parent:GetFrameLevel() + 10)
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = panel:GetName() end
     parent:HookScript("OnHide", function() panel:Hide() end)
 
-    Label(panel, "Recent actions first. Choose Normal or Centered to override the automatic layout.", 18, -50, 11, UI.C.muted)
+    Label(panel, "Recent actions first. Choose Normal, Centered, or Crafting to override the automatic layout.", 18, -50, 11, UI.C.muted)
     local searchLabel = Label(panel, "SEARCH", 18, -81, 10, UI.C.accentBright)
     UI.OnTheme(function() searchLabel:SetTextColor(unpack(UI.C.accentBright)) end)
     search = UI.EditBox(panel, 76, -74, 244, 24, 120)
@@ -100,10 +106,10 @@ local function NewPanel()
 
     local colRule = UI.Fill(panel, "ARTWORK", UI.C.hairline)
     colRule:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -126)
-    colRule:SetSize(652, 1)
+    colRule:SetSize(728, 1)
     Label(panel, "ACTION", 22, -110, 10, UI.C.muted)
-    Label(panel, "CASTS", 308, -110, 10, UI.C.muted)
-    Label(panel, "LAYOUT (ACTIVE HIGHLIGHTED)", 374, -110, 10, UI.C.muted)
+    Label(panel, "CASTS", 290, -110, 10, UI.C.muted)
+    Label(panel, "LAYOUT (ACTIVE HIGHLIGHTED)", 352, -110, 10, UI.C.muted)
 
     rows = {}
     local function ChangePage(delta)
@@ -111,7 +117,7 @@ local function NewPanel()
         M.RefreshCastHistory()
     end
     local list = CreateFrame("Frame", nil, panel)
-    list:SetPoint("TOPLEFT", 18, -132); list:SetSize(652, pageSize * 28)
+    list:SetPoint("TOPLEFT", 18, -132); list:SetSize(728, pageSize * 28)
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta) ChangePage(delta > 0 and -1 or 1) end)
     local listWell = UI.Fill(list, "BACKGROUND", UI.C.well, -2)
@@ -119,7 +125,7 @@ local function NewPanel()
     UI.Border(list, UI.C.hairline, 1, "BORDER", 0)
     for i = 1, pageSize do
         local row = CreateFrame("Frame", nil, list)
-        rows[i] = row; row:SetPoint("TOPLEFT", 0, -(i - 1) * 28); row:SetSize(652, 28)
+        rows[i] = row; row:SetPoint("TOPLEFT", 0, -(i - 1) * 28); row:SetSize(728, 28)
         local back = UI.Fill(row, "BACKGROUND", i % 2 == 0 and { 0.055, 0.062, 0.076, 0.78 } or { 0.032, 0.036, 0.046, 0.55 })
         back:SetAllPoints()
         local iconRim = UI.Fill(row, "BORDER", UI.C.border)
@@ -127,12 +133,13 @@ local function NewPanel()
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(20, 20); row.icon:SetPoint("CENTER", iconRim, "CENTER")
         row.icon:SetTexCoord(.08, .92, .08, .92)
-        row.name = Label(row, "", 34, -8, 11, UI.C.text, 246)
-        row.count = Label(row, "", 290, -8, 11, UI.C.muted, 58)
+        row.name = Label(row, "", 34, -8, 11, UI.C.text, 236)
+        row.count = Label(row, "", 276, -8, 11, UI.C.muted, 50)
         row.count:SetJustifyH("RIGHT")
-        row.auto = Button(row, "Auto", 356, -2, 124, function() if row.key then M.SetCastLayout(row.key, "auto") end end, "mode")
-        row.normal = Button(row, "Normal", 484, -2, 78, function() if row.key then M.SetCastLayout(row.key, "normal") end end, "mode")
-        row.centered = Button(row, "Centered", 566, -2, 82, function() if row.key then M.SetCastLayout(row.key, "centered") end end, "mode")
+        row.auto = Button(row, "Auto", 334, -2, 134, function() if row.key then M.SetCastLayout(row.key, "auto") end end, "mode")
+        row.normal = Button(row, "Normal", 472, -2, 76, function() if row.key then M.SetCastLayout(row.key, "normal") end end, "mode")
+        row.centered = Button(row, "Centered", 552, -2, 84, function() if row.key then M.SetCastLayout(row.key, "centered") end end, "mode")
+        row.crafting = Button(row, "Crafting", 640, -2, 82, function() if row.key then M.SetCastLayout(row.key, "crafting") end end, "mode")
         row:EnableMouse(true); row:EnableMouseWheel(true)
         row:SetScript("OnMouseWheel", function(_, delta) ChangePage(delta > 0 and -1 or 1) end)
         row:SetScript("OnEnter", function(self)
@@ -162,7 +169,7 @@ local function NewPanel()
     pageText = Label(panel, "", 124, -514, 11, UI.C.text, 65)
     pageText:SetJustifyH("CENTER")
     nextButton = Button(panel, "Next", 198, -508, 92, function() ChangePage(1) end)
-    Button(panel, "Back to Settings", 514, -508, 156, function() panel:Hide() end, "accent")
+    Button(panel, "Back to Settings", 590, -508, 156, function() panel:Hide() end, "accent")
     Label(panel, "Gold names = manual overrides. Highlighted mode = active. Changes are saved automatically.", 18, -554, 10, UI.C.dim)
 end
 

@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.21",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.71)",
+                items = {
+                    { indent = 0, text = "|cffffffffDedicated Crafting Bar Mode:|r Added a new |cffffffffCrafting|r layout mode alongside |cffffffffNormal|r and |cffffffffCentered|r, and automatically assigned all crafting and trade-skill spells to it." },
+                    { indent = 1, text = "Displays a large shared square icon on the left spanning two vertically centered equal-height bars with clean padding between them: the individual craft on top (with remaining / total time) and the total batch progress bar below (showing batch count like 4 / 58 and elapsed / total time for the full queue)." },
+                    { indent = 1, text = "Both bars share your active bar texture (|cffffffffBlizzard bar texture|r or flat), color rules (including |cffffffffMatch global color on centered spells|r), and leading spark / |cffffffffBlizzard end glow|r, with seamless multi-craft continuity across Create All batches." },
+                    { indent = 1, text = "Added |cffffffffCrafting|r mode support to |cffffffffCast Layout History|r (/pcb history) alongside |cffffffffNormal|r and |cffffffffCentered|r, automatically upgrading previously logged crafting recipes that have no manual override." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.20",
         date = "2026-12-21",
         sections = {
