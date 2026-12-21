@@ -145,7 +145,7 @@ function PCS.PollHistory()
         UpdateDeath();ReadXPUpdate()
         RecordLogin(rec)
         PCS.UpdateLevelActivity(clockAt,nil,rec);PCS.PollZoneTime(clockAt)
-        PCS.UpdateJourneyDotState(clockAt);PCS.PollJourneyRoute(rec,clockAt)
+        PCS.UpdateJourneyDotState(clockAt,nil,rec);PCS.PollJourneyRoute(rec,clockAt)
         PCS.PollLevelXPAwards()
         PCS.PollLevelMilestoneKills();PCS.PollLevelSetMilestones()
         local xp,maximum=PCS.LevelProgressXP(activeLevel)
@@ -356,11 +356,11 @@ f:SetScript("OnEvent",function(self,event,first,...)
         end
     elseif event=="PLAYER_CONTROL_GAINED" or event=="PLAYER_CONTROL_LOST" or event=="UPDATE_EXHAUSTION" or
         event=="PLAYER_FLAGS_CHANGED" and PCS.Public(first) and first=="player" then
-        if online and not loading then Clock();PCS.UpdateLevelActivity(clockAt,nil,Record(activeLevel),true);PCS.UpdateJourneyDotState(clockAt,true) end
+        if online and not loading then Clock();local rec=Record(activeLevel);PCS.UpdateLevelActivity(clockAt,nil,rec,true);PCS.UpdateJourneyDotState(clockAt,true,rec) end
     elseif event=="PLAYER_DEAD" or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" or event=="PLAYER_MOUNT_DISPLAY_CHANGED" then
         if event=="PLAYER_DEAD" then RecordDeath()
         elseif event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then revive=true;UpdateDeath() end
-        if online then Clock();PCS.UpdateJourneyDotState(clockAt,true) end
+        if online then Clock();PCS.UpdateJourneyDotState(clockAt,true,not loading and Record(activeLevel) or nil) end
     elseif event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then
         PCS.ArchiveGameEvent("combat",nil,nil,event=="PLAYER_REGEN_DISABLED")
     elseif event=="MERCHANT_SHOW" or event=="MERCHANT_CLOSED" then

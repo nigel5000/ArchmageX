@@ -84,6 +84,34 @@ namedKinds[#namedKinds+1]=noXPID
 defaultOrder[#defaultOrder+1]=noXPID
 insertAfter[noXPID]=PCS.levelFirstMinor
 
+local mountedID=#PCS.levelMilestoneTypes+1
+PCS.levelMilestoneTypes[mountedID]={
+    key="mounted",
+    label="Mounted",
+    short="Mount",
+    color={199/255,164/255,123/255},
+    icon="Interface\\Icons\\Ability_Mount_RidingHorse",
+    defaultMinor=true,
+}
+kinds.mounted=mountedID
+namedKinds[#namedKinds+1]=mountedID
+defaultOrder[#defaultOrder+1]=mountedID
+insertAfter[mountedID]=kinds.flightEnded
+
+local dismountedID=#PCS.levelMilestoneTypes+1
+PCS.levelMilestoneTypes[dismountedID]={
+    key="dismounted",
+    label="Dismounted",
+    short="Dismount",
+    color={166/255,138/255,108/255},
+    icon="Interface\\Icons\\INV_Boots_05",
+    defaultMinor=true,
+}
+kinds.dismounted=dismountedID
+namedKinds[#namedKinds+1]=dismountedID
+defaultOrder[#defaultOrder+1]=dismountedID
+insertAfter[dismountedID]=mountedID
+
 local function SkillDetail(payload)
     if not payload then return end
     local tag,id,icon,title=payload:match("^(%a+):(%d+):(%d+):%d+:(.+)$")
@@ -127,6 +155,10 @@ function PCS.LevelMilestoneTitle(kind,name)
     if kind==kinds.specSwitch then return PCS.SpecSwitchTitle(name) end
     if kind==kinds.mageTravel then return name or PCS.levelMilestoneTypes[kind].label end
     if kind==kinds.hearthstone then return name and name~="" and name~="Hearthstone" and "Hearthstone: "..name or "Hearthstone" end
+    if kind==kinds.mounted or kind==kinds.dismounted then
+        local label=PCS.levelMilestoneTypes[kind].label
+        return name and name~="" and (label..": "..name) or label
+    end
 end
 
 local function Table(v) return PCS.Public(v) and type(v)=="table" end
@@ -225,7 +257,7 @@ end
 -- existing per-level budget. The visible window never controls retention.
 local function Limit(record,kind)
     if PCS.levelMilestoneTypes[kind] and PCS.levelMilestoneTypes[kind].skillEvent then return nil end
-    if kind==kinds.vendorSales or kind==kinds.repairs or kind==kinds.specSwitch or kind==kinds.killNoXP then return nil end
+    if kind==kinds.vendorSales or kind==kinds.repairs or kind==kinds.specSwitch or kind==kinds.killNoXP or kind==kinds.mounted or kind==kinds.dismounted then return nil end
     return record.level~=PCS.levelTripCap and kind~=kinds.flight and kind~=kinds.flightEnded and kind~=kinds.login and eventLimit or nil
 end
 
@@ -246,6 +278,7 @@ local function MilestoneName(kind,raw,cache)
         return PCS.Public(raw) and (raw=="Measured" or raw=="Legacy") and raw or ""
     end
     if kind==kinds.flightEnded then return PCS.Public(raw) and raw=="Estimated" and "Estimated" or "" end
+    if kind==kinds.mounted or kind==kinds.dismounted then return CleanSavedName(raw,cache) or "" end
     return CleanSavedName(raw,cache)
 end
 
@@ -294,7 +327,7 @@ function PCS.CleanLevelMilestones(record)
     local portraits=Table(record.levelEventPortraits) and record.levelEventPortraits
     for _,kind in ipairs(namedKinds) do
         local bound=Limit(record,kind)
-        local cache=not bound and kind~=kinds.flight and kind~=kinds.flightEnded and {names={},size=0} or nil
+        local cache=not bound and kind~=kinds.flight and kind~=kinds.flightEnded and kind~=kinds.mounted and kind~=kinds.dismounted and {names={},size=0} or nil
         local sidecar=portraits and Table(portraits[kind]) and portraits[kind] or nil
         clean[kind],cleanPortraits[kind]=CleanLog(saved[kind],record.elapsed,3,kind,bound,cache,nil,sidecar)
     end

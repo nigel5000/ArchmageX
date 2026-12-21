@@ -1042,7 +1042,7 @@ local function RenderTicks(frame)
             loginBins[slot]=event
         elseif duration>0 then
             local def=PCS.levelMilestoneTypes[event[2]]
-            if not bins[slot] or not (def.xp or def.noXPKill) then bins[slot]=event end
+            if not bins[slot] or not (def.xp or def.noXPKill or def.key=="mounted" or def.key=="dismounted") then bins[slot]=event end
         end
     end
     if duration>0 then
@@ -1590,4 +1590,10 @@ function PCS.OpenJourneyReplay()
     Rebuild(window)
     window:Show()
     if window.Raise then window:Raise() end
+end
+
+function PCS.RefreshJourneyReplay(keepPosition)
+    if window and window:IsShown() then
+        Rebuild(window,keepPosition)
+    end
 end

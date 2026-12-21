@@ -8,7 +8,7 @@ PCS.journeyMountedColorKind=mountedColorKind
 local locationActivity={dungeon=1,raid=2,pvp=3,world=4,other=4}
 local state,nextCheck,mounted
 
-function PCS.UpdateJourneyDotState(now,force)
+function PCS.UpdateJourneyDotState(now,force,record)
     if not PCS.Number(now) then state,nextCheck,mounted=nil,nil,nil;return end
     if not force and nextCheck and now<nextCheck then return end
     nextCheck=now+.25
@@ -16,7 +16,14 @@ function PCS.UpdateJourneyDotState(now,force)
     local activity=PCS.ActiveLevelActivity()
     local onTaxi=PCS.Read(UnitOnTaxi,"player")
     local taxi=onTaxi==true or onTaxi==nil and activity==flightActivity
-    mounted=not taxi and PCS.Read(IsMounted)==true
+    local isMounted=PCS.Read(IsMounted)
+    if taxi then
+        mounted=false
+    elseif type(isMounted)=="boolean" then
+        mounted=isMounted
+    elseif oldMounted==nil then
+        mounted=false
+    end
     if PCS.Read(UnitIsGhost,"player")==true then
         state=ghost
     elseif not taxi and activity~=flightActivity and PCS.Read(IsFlying)==true then
@@ -25,6 +32,15 @@ function PCS.UpdateJourneyDotState(now,force)
     else state=nil end
     if oldState~=state or oldMounted~=mounted then
         PCS.ArchiveGameEvent("travel_state",nil,nil,mounted,state==ghost,state==airborne)
+        if record and oldMounted~=nil and oldMounted~=mounted then
+            local kinds=PCS.levelMilestoneKind
+            local kind=mounted and kinds and kinds.mounted or kinds and kinds.dismounted
+            if kind then
+                if PCS.PollJourneyRoute then PCS.PollJourneyRoute(record,now,true) end
+                local stamp=PCS.LevelMilestoneStamp(record)
+                if stamp then PCS.RecordLevelMilestone(kind,"",stamp) end
+            end
+        end
     end
 end
 

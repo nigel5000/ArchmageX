@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.3",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey Replay (1.0.51)",
+                items = {
+                    { indent = 0, text = "|cffffffffMounted & Dismounted Journey Moments:|r Added |cffffffffMounted|r and |cffffffffDismounted|r as live Journey Moments (recorded on non-taxi mount/dismount transitions without spamming on login, /reload, or loading screens):" },
+                    { indent = 1, text = "|cffffffffSorted Directly Below Flight Ended:|r Ordered right below |cffffffffFlight Ended|r across |cffffffffMilestone Settings|r, |cffffffffEndgame|r tracks, |cffffffffJourney Settings > Map Pin Events|r, and |cffffffffJourney Settings > Sound Effects|r." },
+                    { indent = 1, text = "|cffffffffSmart Defaults:|r Visible on Journey Replay by default (just like kills and deaths), |cffffffffMap Pin|r defaults to |cffffffffOff|r, and |cffffffffSound Effect|r defaults to |cffffffffOff / Unassigned|r." },
+                    { indent = 0, text = "|cffffffffJourney Recovery Moved to Chat Commands:|r Removed the |cffffffffRecover Older History|r and |cffffffffClear Estimates|r buttons from the |cffffffffJourney Settings|r panel (tightening the settings drawer layout) and moved them to /amxlt chat commands:" },
+                    { indent = 1, text = "/amxlt recover - recovers older timed history ranges and refreshes Journey Replay if open." },
+                    { indent = 1, text = "/amxlt clearestimates (or /amxlt clear-estimates) - clears recovered estimates while leaving measured recordings untouched." },
+                    { indent = 1, text = "/amxlt help - lists available Level Tracker chat commands." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.2",
         date = "2026-12-21",
         sections = {

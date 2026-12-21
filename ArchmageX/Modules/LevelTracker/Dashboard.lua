@@ -308,6 +308,25 @@ local function Command(text)
         if win and win:IsShown() then PCS.RefreshHistory() end
         local updated=PCS.ZoneTimeList()
         Say("Earlier zone time estimate "..(updated.applied and "applied." or "removed."))
+    elseif cmd=="recover" or cmd=="recoverhistory" or cmd=="recover-history" then
+        if cmd=="recover" and arg=="clear" then
+            PCS.ClearJourneyRecovery(PCS.history)
+            if PCS.RefreshJourneyReplay then PCS.RefreshJourneyReplay() end
+            Say("Recovered Journey estimates cleared. Measured recording is unchanged.")
+            return
+        end
+        PCS.PollHistory()
+        local count,seconds=PCS.RecoverJourneyHistory(PCS.history)
+        if PCS.RefreshJourneyReplay then PCS.RefreshJourneyReplay() end
+        Say(count>0 and
+            (count.." older history time range(s) recovered (~"..PCS.LevelTrackerDuration(seconds).."). Timed deaths are also checked.") or
+            "No older timed history ranges found. Any older deaths with a saved location can still show their zone.")
+    elseif cmd=="clearestimates" or cmd=="clear-estimates" or (cmd=="clear" and (arg=="" or arg=="estimates")) then
+        PCS.ClearJourneyRecovery(PCS.history)
+        if PCS.RefreshJourneyReplay then PCS.RefreshJourneyReplay() end
+        Say("Recovered Journey estimates cleared. Measured recording is unchanged.")
+    elseif cmd=="help" or cmd=="?" then
+        Say("Commands: /amxlt [journey|history|zones|popout|export|killcheck|record on/off/status|recover|clearestimates|clear-estimates|estimate on/off/status|preview on/off/status]")
     else
         if win and win:IsShown() then win:Hide() else PCS.OpenHistory("trip") end
     end

@@ -1,5 +1,5 @@
 local _, _AMX = ...; local PCS = _AMX and _AMX.Module and _AMX.Module("LevelTracker") or _AMX
-PCS.version="1.0.50"
+PCS.version="1.0.51"
 function PCS.Public(value)
     return not (issecretvalue and issecretvalue(value))
 end

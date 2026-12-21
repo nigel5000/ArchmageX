@@ -41,6 +41,30 @@ local function ValidEventKey(key)
     return false
 end
 
+local function OrderedMilestoneKinds()
+    local order = PCS.db and PCS.db.levelMilestoneOrder
+    if type(order) == "table" and #order == #PCS.levelMilestoneTypes then return order end
+    local fallback = {}
+    for kind = 1, #PCS.levelMilestoneTypes do fallback[kind] = kind end
+    return fallback
+end
+
+local function LayoutPinChoices(frame)
+    if not (frame and frame.pinChoices and frame.pinsPanel) then return end
+    if frame.pinsOrderRevision == PCS.levelMilestoneFilterRevision then return end
+    for i, kind in ipairs(OrderedMilestoneKinds()) do
+        local def = PCS.levelMilestoneTypes[kind]
+        local choice = def and frame.pinChoices[def.key]
+        if choice then
+            local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+            local x, y = 16 + col * 171, -93 - row * 31
+            choice:ClearAllPoints()
+            choice:SetPoint("TOPLEFT", frame.pinsPanel, "TOPLEFT", x, y)
+        end
+    end
+    frame.pinsOrderRevision = PCS.levelMilestoneFilterRevision
+end
+
 function PCS.StopJourneyPreviewSound()
     if lastPreviewHandle and type(StopSound) == "function" then
         pcall(StopSound, lastPreviewHandle)
@@ -277,7 +301,7 @@ local function SetArtworkRow(row,text,down,up)
 end
 
 function PCS.InitJourneySettings(frame,rebuild)
-    local main=Panel(frame,542,302)
+    local main=Panel(frame,542,198)
     local pins=Panel(frame,542,110+math.ceil(#PCS.levelMilestoneTypes/3)*31)
     local trail=Panel(frame,430,246)
     local artwork=Panel(frame,502,339)
@@ -343,40 +367,24 @@ function PCS.InitJourneySettings(frame,rebuild)
     frame.interval=Label(main,"",11,382,-93,94)
     frame.intervalUp=Button(main,"+",499,-87,26,function() Interval(1) end)
 
-    Button(main,"Recover Older History",16,-123,176,function()
-        PCS.PollHistory()
-        local count,seconds=PCS.RecoverJourneyHistory(PCS.history)
-        rebuild()
-        PCS.PutUI(main.recoveryStatus,count>0 and
-            (count.." time ranges recovered (~"..PCS.LevelTrackerDuration(seconds).."). Timed deaths are also checked.") or
-            "No timed ranges found. Any older deaths with a saved location can still show their zone.")
-    end)
-    Button(main,"Export All Data",368,-123,158,PCS.OpenPersonalStatsExport)
-    Button(main,"Clear Estimates",201,-123,158,function()
-        PCS.ClearJourneyRecovery(PCS.history)
-        rebuild()
-        PCS.PutUI(main.recoveryStatus,"Recovered estimates cleared. Measured recording is unchanged.")
-    end)
-    Label(main,"Recovery uses timed visits, bosses and death locations. It never adds a route.",11,16,-158,508)
-    Label(main,"Untimed zone totals cannot reconstruct the order of visits.",11,16,-177,508)
-    main.recoveryStatus=Label(main,"",11,16,-200,508)
-    frame.levelTicksToggle=Button(main,"Level Ticks: On",16,-233,151,function()
+    frame.levelTicksToggle=Button(main,"Level Ticks: On",16,-126,164,function()
         PCS.db.journeyLevelTicks=not PCS.db.journeyLevelTicks
         PCS.UpdateJourneySettings(frame)
         frame.refreshLevelTicks()
     end)
+    Button(main,"Export All Data",16,-157,164,PCS.OpenPersonalStatsExport)
     frame.popupToggles={}
     for i,option in ipairs(PCS.journeyPopupOptions) do
         local kind,setting=unpack(option)
-        local x,y=176+((i-1)%2)*176,-233-math.floor((i-1)/2)*32
-        frame.popupToggles[kind]=Button(main,"",x,y,166,function()
+        local x,y=188+((i-1)%2)*173,-126-math.floor((i-1)/2)*31
+        frame.popupToggles[kind]=Button(main,"",x,y,165,function()
             PCS.db[setting]=not PCS.db[setting]
             PCS.UpdateJourneySettings(frame)
             rebuild(true)
         end)
     end
 
-    frame.skillPopups=Button(main,"",352,-265,166,function()
+    frame.skillPopups=Button(main,"",361,-157,165,function()
         PCS.db.journeySkillEvents=not PCS.db.journeySkillEvents
         PCS.UpdateJourneySettings(frame);rebuild(true)
     end)
@@ -414,12 +422,8 @@ function PCS.InitJourneySettings(frame,rebuild)
     Label(pins,"Leave selected event icons on the map after they play.",11,16,-47,508)
     Label(pins,"Visible events still animate. Pins require a recorded route position.",11,16,-65,508)
     frame.pinChoices={}
-    local function AddPin(kind,i)
-        local def=PCS.levelMilestoneTypes[kind]
-        local col,row=(i-1)%3,math.floor((i-1)/3)
-        local x,y=16+col*171,-93-row*31
-        local choice
-        choice=Button(pins,def.label,x,y,166,function()
+    for kind,def in ipairs(PCS.levelMilestoneTypes) do
+        local choice=Button(pins,def.label,16,-93,166,function()
             local map=PCS.db.journeyLeavePins
             map[def.key]=not map[def.key] or nil
             PCS.UpdateJourneySettings(frame)
@@ -428,13 +432,15 @@ function PCS.InitJourneySettings(frame,rebuild)
         end)
         frame.pinChoices[def.key]=choice
     end
-    for kind in ipairs(PCS.levelMilestoneTypes) do AddPin(kind,kind) end
+    LayoutPinChoices(frame)
 
     -- JOURNEY SOUND EFFECTS sub-panel (776 x 486): per-event assignment, volume slider, unassign & searchable library.
     local EVENT_ROWS = 9
     local LIB_ROWS = 10
+    local firstOrdered = OrderedMilestoneKinds()[1]
+    local firstDef = (firstOrdered and PCS.levelMilestoneTypes[firstOrdered]) or PCS.levelMilestoneTypes[1]
     local soundState = {
-        selectedKey = PCS.levelMilestoneTypes[1] and PCS.levelMilestoneTypes[1].key or "death",
+        selectedKey = firstDef and firstDef.key or "death",
         eventQuery = "",
         eventOffset = 0,
         libQuery = "",
@@ -482,7 +488,7 @@ function PCS.InitJourneySettings(frame,rebuild)
     local soundsTitle = PCS.UIFont(sounds, "JOURNEY SOUND EFFECTS", 15)
     soundsTitle:SetPoint("TOPLEFT", sounds, "TOPLEFT", 46, -15)
     soundsTitle:SetWidth(215)
-    frame.soundAssignedCount = Label(sounds, "0 / 37 assigned", 11, 266, -16, 158)
+    frame.soundAssignedCount = Label(sounds, "0 / " .. #PCS.levelMilestoneTypes .. " assigned", 11, 266, -16, 158)
     frame.soundChannelBtn = SmallBtn(sounds, "Channel: Master", 430, -12, 126, 23, function()
         PCS.CycleJourneySoundChannel()
         PCS.RefreshJourneySoundPanel(frame)
@@ -568,7 +574,7 @@ function PCS.InitJourneySettings(frame,rebuild)
         soundState.eventOffset = math.max(0, soundState.eventOffset - EVENT_ROWS)
         PCS.RefreshJourneySoundPanel(frame)
     end)
-    frame.soundEventPageText = Label(leftCol, "1-9 of 37", 10, 42, -340, 278)
+    frame.soundEventPageText = Label(leftCol, "1-9 of " .. #PCS.levelMilestoneTypes, 10, 42, -340, 278)
     frame.soundEventPageText:SetJustifyH("CENTER")
     frame.soundEventNext = SmallBtn(leftCol, ">", 328, -335, 26, 22, function()
         soundState.eventOffset = soundState.eventOffset + EVENT_ROWS
@@ -795,8 +801,9 @@ function PCS.RefreshJourneySoundPanel(frame)
     -- Filter and render Journey Event rows
     local evQ = (st.eventQuery or ""):lower()
     local evList = {}
-    for _, def in ipairs(PCS.levelMilestoneTypes) do
-        if evQ == "" or def.label:lower():find(evQ, 1, true) or def.key:lower():find(evQ, 1, true) then
+    for _, kind in ipairs(OrderedMilestoneKinds()) do
+        local def = PCS.levelMilestoneTypes[kind]
+        if def and (evQ == "" or def.label:lower():find(evQ, 1, true) or def.key:lower():find(evQ, 1, true)) then
             evList[#evList + 1] = def
         end
     end
@@ -943,6 +950,7 @@ function PCS.UpdateJourneySettings(frame)
         PCS.PutUI(frame.popupToggles[kind].label,def.label..(db[key] and ": On" or ": Off"))
         PCS.HighlightTrackerButton(frame.popupToggles[kind],db[key]==true)
     end
+    LayoutPinChoices(frame)
     for _,def in ipairs(PCS.levelMilestoneTypes) do
         PCS.PutUI(frame.pinChoices[def.key].label,(db.journeyLeavePins[def.key] and "On  |  " or "Off  |  ")..def.label)
         PCS.HighlightTrackerButton(frame.pinChoices[def.key],db.journeyLeavePins[def.key]==true)

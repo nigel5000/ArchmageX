@@ -2,6 +2,17 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.3] - 2026-12-21
+
+### Level Tracker & Journey Replay (`1.0.51`)
+- **Mounted & Dismounted Journey Moments:** Added **Mounted** and **Dismounted** as live Journey Moments (recorded on non-taxi mount/dismount transitions without spamming on login, `/reload`, or loading screens):
+  - **Sorted Directly Below Flight Ended:** Ordered right below **Flight Ended** across **Milestone Settings**, **Endgame** tracks, **Journey Settings > Map Pin Events**, and **Journey Settings > Sound Effects**.
+  - **Smart Defaults:** Visible on Journey Replay by default (just like kills and deaths), **Map Pin** defaults to **Off**, and **Sound Effect** defaults to **Off / Unassigned**.
+- **Journey Recovery Moved to Chat Commands:** Removed the **Recover Older History** and **Clear Estimates** buttons from the **Journey Settings** panel (tightening the settings drawer layout) and moved them to `/amxlt` chat commands:
+  - `/amxlt recover` — recovers older timed history ranges and refreshes Journey Replay if open.
+  - `/amxlt clearestimates` (or `/amxlt clear-estimates`) — clears recovered estimates while leaving measured recordings untouched.
+  - `/amxlt help` — lists available Level Tracker chat commands.
+
 ## [2.4.2] - 2026-12-21
 
 ### Loremaster (`0.1.2`)
