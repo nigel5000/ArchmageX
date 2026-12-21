@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.12",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey View (1.0.55)",
+                items = {
+                    { indent = 0, text = "|cffffffffFullscreen Maximize / Restore Toggle & Compact X Close Button:|r Added a procedural Maximize / Restore button on the top-right header of |cffffffffJourney View|r right beside a clean |cffffffffX|r close button (replacing the \"Close\" text button). Maximizing scales the 16:9 window edge-to-edge with a matte obsidian backdrop, locks accidental drag/resize, and restores your exact previous windowed size and position when clicked again." },
+                    { indent = 0, text = "|cffffffffRenamed to Journey View:|r Renamed |cffffffff\"Journey Replay\"|r to |cffffffff\"Journey View\"|r across the Level Tracker dashboard button, window header, /amx hub description, and documentation." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.11",
         date = "2026-12-21",
         sections = {

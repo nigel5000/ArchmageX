@@ -6,7 +6,7 @@ local muted = C.muted
 local paintedStages={"Stitched zones","Continents, zones","Overview, continents, zones","Overview, continents, zones"}
 local terrainStages={"Stitched zones","Stitched zones, terrain","Continents, zones, terrain","Overview, continents, zones, terrain"}
 
--- Journey Replay per-event Sound Effects engine & dynamic client Sound Library.
+-- Journey View per-event Sound Effects engine & dynamic client Sound Library.
 local SOUND_CHANNELS = {"Master", "SFX", "Dialog"}
 local VALID_CHANNELS = {Master = true, SFX = true, Dialog = true}
 local EVENT_COOLDOWN = 0.12
@@ -581,7 +581,7 @@ function PCS.InitJourneySettings(frame,rebuild)
         eventsState.offset = math.max(0, eventsState.offset - (delta > 0 and 2 or -2))
         PCS.RefreshJourneyEventsPanel(frame)
     end)
-    Label(events, "Animated: floating map popups during replay.  Timeline Bar: colored ticks on scrubber.", 10, 16, -494, 548)
+    Label(events, "Animated: floating map popups during playback.  Timeline Bar: colored ticks on scrubber.", 10, 16, -494, 548)
 
     -- JOURNEY SOUND EFFECTS sub-panel (776 x 486): per-event assignment, volume slider, unassign & searchable library.
     local EVENT_ROWS = 9

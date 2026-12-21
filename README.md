@@ -1,4 +1,4 @@
-# ArchmageX (v2.4.11)
+# ArchmageX (v2.4.12)
 
 A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 
@@ -8,7 +8,7 @@ A unified collection of Stat Tracking and Quality of Life features for **World o
 - **Spec Theme** dynamically re-accenting the flight deck across 27 class and specialization palettes (or classic Roadster Red).
 
 ## Core Suite (Always Active)
-- **LevelTracker** — 1–60 leveling telemetry, Endgame multi-track charts, live popout, zone time breakdowns, and interactive **Journey Replay** map playback.
+- **LevelTracker** — 1–60 leveling telemetry, Endgame multi-track charts, live popout, zone time breakdowns, and interactive **Journey View** map playback.
 - **PersonalCombatStats** — Per-character combat totals, favorites, activity feeds, and historical tracking.
 - **Gatekeeper** — WoW Forever dungeon key and raid attunement tracker with live quest, keyring, bag, and bank detection.
 - **Loremaster** — Classic 1–60 dungeon quest & prerequisite lead-up tracker with live 4-state progress, faction/class auto-filtering, and search.

@@ -187,7 +187,7 @@ local function Create()
     f.historyTab=Button(f,"Level History",116,-49,98,function() f.tab="history";PCS.RefreshHistory() end)
     f.zonesTab=Button(f,"Zones",216,-49,60,function() f.tab="zones";PCS.RefreshHistory() end)
     f.tripTab:SetUIStyle("tab");f.historyTab:SetUIStyle("tab");f.zonesTab:SetUIStyle("tab")
-    f.journeyButton=Button(f,"Journey Replay",288,-49,100,PCS.OpenJourneyReplay)
+    f.journeyButton=Button(f,"Journey View",288,-49,96,PCS.OpenJourneyReplay)
     f.journeyButton:SetUIStyle("accent")
     f.tripTab.tab,f.historyTab.tab,f.zonesTab.tab="trip","history","zones"
     local sidebarPlate=SidebarPlate(f)
@@ -346,7 +346,7 @@ LevelTracker={
 local function Register()
     if ArchmageX and type(ArchmageX.Register)=="function" then
         ArchmageX:Register("LevelTracker",{title="Level Tracker",alias="lt",core=true,version=PCS.version,icon="Interface\\AddOns\\ArchmageX\\Modules\\LevelTracker\\Icon",
-            description="Leveling progress, Endgame, time by zone, popout, and Journey Replay.",
+            description="Leveling progress, Endgame, time by zone, popout, and Journey View.",
             open=function() PCS.OpenHistory("trip") end,settings=function() PCS.OpenHistory("trip") end,
             toggleLabel="Live popout",
             isEnabled=function() return PCS.db and PCS.db.levelPopoutOpen==true or false end,

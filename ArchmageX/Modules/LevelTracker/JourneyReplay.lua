@@ -601,7 +601,7 @@ local function PlaceLocation(frame,span,location,source,landmarkFloor)
         return "Estimated zone  |  No route coordinates"
     end
     if not span then
-        return #frame.data.spans==0 and "Journey Replay starts recording locations with this update." or ""
+        return #frame.data.spans==0 and "Journey View starts recording locations with this update." or ""
     elseif zoneView and (span[8] or floors) then
         return "Instance map unavailable  |  No position samples recorded here"
     elseif span[5]~="world" and not frame.entranceX then return "Instance  |  Entrance not available"
@@ -1361,6 +1361,7 @@ local function Create()
     -- The main dashboard and its plot controls occupy DIALOG strata.
     -- A separate dialog above that layer keeps the replay clickable.
     f:SetFrameStrata("FULLSCREEN_DIALOG");f:SetMovable(true);f:EnableMouse(true)
+    if f.SetFrameLevel then f:SetFrameLevel(10) end
     PCS.UIPanel(f,.98,{crown=true,corners=true,headerH=34,emblem=false,bandY=-503,bandH=123})
     local iconSock=CreateFrame("Frame",nil,f)
     iconSock:SetPoint("TOPLEFT",f,"TOPLEFT",12,-6);iconSock:SetSize(22,22)
@@ -1375,13 +1376,13 @@ local function Create()
     PCS.UI.OnTheme(function() iconSock.border:SetColor(C.accentDim) end)
     local drag=CreateFrame("Frame",nil,f);drag:SetSize(470,34);drag:SetPoint("TOPLEFT",f)
     drag:EnableMouse(true);drag:RegisterForDrag("LeftButton")
-    drag:SetScript("OnDragStart",function() f:StartMoving() end)
-    drag:SetScript("OnDragStop",function() f:StopMovingOrSizing();PCS.SaveJourneyReplayPosition(f) end)
+    drag:SetScript("OnDragStart",function() if not f.isFullscreen then f:StartMoving() end end)
+    drag:SetScript("OnDragStop",function() if f.isFullscreen then return end;f:StopMovingOrSizing();PCS.SaveJourneyReplayPosition(f) end)
     local function Button(label,x,y,width,action)
         local b=PCS.ToolbarButton(f,label,width,action);b:SetHeight(22);b:SetPoint("TOPLEFT",f,"TOPLEFT",x,y);return b
     end
-    Label(f,"JOURNEY REPLAY",13,40,-10,122)
-    f.coverage=Label(f,"",9.5,160,-11,310,muted)
+    f.titleLabel=Label(f,"JOURNEY VIEW",13,40,-10,114)
+    f.coverage=Label(f,"",9.5,154,-11,314,muted)
     f.zoomHint=Label(f,"",9.5,472,-11,122,muted,"RIGHT")
     f.follow=Button("Follow Player: Off",602,-7,104,function()
         PCS.SetJourneyReplayFollow(f,not PCS.db.journeyReplayFollow)
@@ -1403,8 +1404,68 @@ local function Create()
     f.mapMode:SetHeight(20)
     f.settings=Button("Settings",995,-7,60,function() PCS.ToggleJourneySettings(f) end)
     f.settings:SetHeight(20)
-    local close=Button("Close",1058,-7,48,function() f:Hide() end)
+    local fsBtn=Button("",1058,-7,22,function()
+        PCS.SetJourneyReplayFullscreen(f,not f.isFullscreen)
+    end)
+    fsBtn:SetHeight(20)
+    local function GlyphBar(x,y,w,h)
+        local t=fsBtn:CreateTexture(nil,"OVERLAY",nil,2)
+        t:SetPoint("TOPLEFT",fsBtn,"TOPLEFT",x,y);t:SetSize(w,h)
+        t:SetColorTexture(C.text[1],C.text[2],C.text[3],1)
+        return t
+    end
+    fsBtn.maxGlyph={
+        GlyphBar(6,-6,10,2),
+        GlyphBar(6,-13,10,1),
+        GlyphBar(6,-6,1,8),
+        GlyphBar(15,-6,1,8),
+    }
+    fsBtn.minGlyph={
+        GlyphBar(5,-8,8,2),
+        GlyphBar(5,-13,8,1),
+        GlyphBar(5,-8,1,6),
+        GlyphBar(12,-8,1,6),
+        GlyphBar(8,-6,8,1),
+        GlyphBar(15,-6,1,6),
+        GlyphBar(8,-6,1,2),
+        GlyphBar(13,-11,3,1),
+    }
+    local function PaintFsGlyphs()
+        local isFs=f.isFullscreen==true
+        local col=(isFs or fsBtn._fsHover) and C.accentBright or C.text
+        for _,t in ipairs(fsBtn.maxGlyph) do
+            t:SetColorTexture(col[1],col[2],col[3],1)
+            t:SetShown(not isFs)
+        end
+        for _,t in ipairs(fsBtn.minGlyph) do
+            t:SetColorTexture(col[1],col[2],col[3],1)
+            t:SetShown(isFs)
+        end
+    end
+    f.syncFullscreenButton=function()
+        PCS.HighlightTrackerButton(fsBtn,f.isFullscreen==true)
+        PaintFsGlyphs()
+    end
+    if fsBtn.HookScript then
+        fsBtn:HookScript("OnEnter",function()
+            fsBtn._fsHover=true;PaintFsGlyphs()
+            if GameTooltip and GameTooltip.SetOwner then
+                GameTooltip:SetOwner(fsBtn,"ANCHOR_BOTTOMLEFT")
+                GameTooltip:SetText(f.isFullscreen and "Restore Window" or "Maximize to Fullscreen")
+                GameTooltip:Show()
+            end
+        end)
+        fsBtn:HookScript("OnLeave",function()
+            fsBtn._fsHover=false;PaintFsGlyphs()
+            if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
+        end)
+    end
+    PCS.UI.OnTheme(PaintFsGlyphs)
+    PaintFsGlyphs()
+    f.fullscreenBtn=fsBtn
+    local close=Button("X",1083,-7,23,function() f:Hide() end)
     close:SetHeight(20);close:SetUIStyle("close")
+    f.close=close
     local mapFrameL=Shade(f,"BORDER",C.border[1],C.border[2],C.border[3],C.border[4],2);mapFrameL:SetPoint("TOPLEFT",f,"TOPLEFT",13,-37);mapFrameL:SetSize(1,sizes.mapH+2)
     local mapFrameR=Shade(f,"BORDER",C.border[1],C.border[2],C.border[3],C.border[4],2);mapFrameR:SetPoint("TOPLEFT",f,"TOPLEFT",14+sizes.mapW,-37);mapFrameR:SetSize(1,sizes.mapH+2)
     local mapFrameT=Shade(f,"BORDER",C.border[1],C.border[2],C.border[3],C.border[4],2);mapFrameT:SetPoint("TOPLEFT",f,"TOPLEFT",13,-37);mapFrameT:SetSize(sizes.mapW+2,1)
@@ -1608,6 +1669,7 @@ local function Create()
         menu:Hide();f.settingsPanel:Hide();f.pinsPanel:Hide();f.trailPanel:Hide();f.artworkPanel:Hide()
         if f.eventsPanel then f.eventsPanel:Hide() end
         if f.soundsPanel then f.soundsPanel:Hide() end
+        if f.fullscreenBackdrop then f.fullscreenBackdrop:Hide() end
         if PCS.StopJourneyPreviewSound then PCS.StopJourneyPreviewSound() end
         if PCS.ResetJourneySoundThrottle then PCS.ResetJourneySoundThrottle() end
         ClearPopups(f)
@@ -1733,6 +1795,9 @@ function PCS.OpenJourneyReplay()
     Rebuild(window)
     window:Show()
     if window.Raise then window:Raise() end
+    if PCS.SetJourneyReplayFullscreen then
+        PCS.SetJourneyReplayFullscreen(window,PCS.db.journeyReplayFullscreen==true)
+    end
 end
 
 function PCS.RefreshJourneyReplay(keepPosition)

@@ -65,7 +65,7 @@ function PCS.NormalizeLevelSettings(db)
         levelActivityColors=true, levelRestedGlow=true, levelMilestoneOnLine=false,
         levelTrackerRefresh=1, levelForecastRefresh=10, levelEndgameRefresh=1, levelPopoutOpen=false, levelPopoutScale=1,
         levelXPMarkers=true, levelXPMarkersTop=false, levelXPLabelsAlways=false, levelMilestones=true,
-        journeyReplayRecording=true, journeyReplayZoneView=false, journeyReplayFollow=false, journeyTerrainAlways=true, journeyTerrainThreshold=50, journeyLimitTrail=true, journeyFadeTrail=true, journeyTrailYards=2000, journeyReplaySpeed=120, journeyRouteInterval=3, journeyReplayScale=1,
+        journeyReplayRecording=true, journeyReplayZoneView=false, journeyReplayFollow=false, journeyTerrainAlways=true, journeyTerrainThreshold=50, journeyLimitTrail=true, journeyFadeTrail=true, journeyTrailYards=2000, journeyReplaySpeed=120, journeyRouteInterval=3, journeyReplayScale=1, journeyReplayFullscreen=false,
         journeyLevelTicks=true, journeyRoomTicks=true, journeySkipAFK=false, journeySkipInstances=false, journeyKeepThinTrail=false,
         journeyVendorSales=true, journeyRepairs=true, journeySpecSwitches=true, journeySkillEvents=true,
         journeyHeatmap=false,journeyHideMap=false,journeySoundChannel="Master"}

@@ -215,8 +215,49 @@ local function WindowScale(frame,wanted,x,y)
 end
 
 function PCS.SaveJourneyReplayPosition(frame)
+    if frame.isFullscreen then return end
     local x,y=TopLeft(frame)
     if x then WindowScale(frame,frame.replayScale,x,y) end
+end
+
+function PCS.SetJourneyReplayFullscreen(frame,enabled)
+    if not frame then return end
+    local fs=enabled==true
+    frame.isFullscreen=fs
+    if PCS.db then PCS.db.journeyReplayFullscreen=fs end
+    if not frame.fullscreenBackdrop then
+        local bd=CreateFrame("Frame",nil,UIParent)
+        bd:SetFrameStrata("FULLSCREEN_DIALOG")
+        if bd.SetFrameLevel then
+            local lvl=(frame.GetFrameLevel and frame:GetFrameLevel()) or 10
+            bd:SetFrameLevel(math.max(1,lvl-2))
+        end
+        bd:SetAllPoints(UIParent)
+        local bg=bd:CreateTexture(nil,"BACKGROUND")
+        bg:SetColorTexture(.024,.027,.039,.96)
+        bg:SetAllPoints(bd)
+        bd:Hide()
+        frame.fullscreenBackdrop=bd
+    end
+    if fs then
+        local w,h=frame:GetWidth(),frame:GetHeight()
+        local rw,rh=UIParent:GetWidth(),UIParent:GetHeight()
+        local fsScale=(PCS.Number(w) and w>0 and PCS.Number(h) and h>0 and PCS.Number(rw) and rw>0 and PCS.Number(rh) and rh>0)
+            and Clamp(math.min(rw/w,rh/h),.25,4) or 1
+        frame:SetScale(fsScale)
+        frame:ClearAllPoints()
+        frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
+        frame.replayScale=fsScale
+        if frame.resizeGrip then frame.resizeGrip:Hide() end
+        frame.fullscreenBackdrop:SetShown(frame:IsShown()==true)
+    else
+        frame.fullscreenBackdrop:Hide()
+        if frame.resizeGrip then frame.resizeGrip:Show() end
+        local pos=PCS.db and PCS.Public(PCS.db.journeyReplayPosition) and type(PCS.db.journeyReplayPosition)=="table" and PCS.db.journeyReplayPosition or {}
+        local scale=PCS.db and PCS.Number(PCS.db.journeyReplayScale) and PCS.db.journeyReplayScale or 1
+        WindowScale(frame,scale,pos.x,pos.y)
+    end
+    if frame.syncFullscreenButton then frame.syncFullscreenButton() end
 end
 
 local function SetupResize(frame)
@@ -234,6 +275,7 @@ local function SetupResize(frame)
         if math.abs(scale-frame.replayScale)>.001 then WindowScale(frame,scale,drag.x,drag.y) end
     end
     grip:SetScript("OnDragStart",function()
+        if frame.isFullscreen then return end
         local cursorX,cursorY=Cursor(UIParent)
         local x,y=TopLeft(frame)
         if not cursorX or not x then return end
@@ -255,4 +297,9 @@ function PCS.InitJourneyReplayControls(frame)
     WindowScale(frame,PCS.Number(scale) and scale or 1,pos.x,pos.y)
     SetupResize(frame)
     SetupMap(frame)
+    if PCS.db.journeyReplayFullscreen then
+        PCS.SetJourneyReplayFullscreen(frame,true)
+    elseif frame.syncFullscreenButton then
+        frame.syncFullscreenButton()
+    end
 end

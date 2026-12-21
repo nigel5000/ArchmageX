@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.12] - 2026-12-21
+
+### Level Tracker & Journey View (`1.0.55`)
+- **Fullscreen Maximize / Restore Toggle & Compact `X` Close Button:** Added a procedural Maximize / Restore button on the top-right header of **Journey View** right beside a clean **`X`** close button (replacing the `"Close"` text button). Maximizing scales the `16:9` window edge-to-edge with a matte obsidian backdrop, locks accidental drag/resize, and restores your exact previous windowed size and position when clicked again.
+- **Renamed to Journey View:** Renamed **"Journey Replay"** to **"Journey View"** across the Level Tracker dashboard button, window header, `/amx` hub description, and documentation.
+
 ## [2.4.11] - 2026-12-21
 
 ### Loremaster (`0.1.7`)
