@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.20] - 2026-12-21
+
+### Loremaster (`0.1.10`)
+- **Consistent Dash Separators:** Standardized all separators on dungeon card subtitles and the top summary bar to dashes (`-`, e.g., `5/8 Completed - 3/3 Acquired - 3/3 Done`).
+
 ## [2.4.19] - 2026-12-21
 
 ### Loremaster (`0.1.9`)

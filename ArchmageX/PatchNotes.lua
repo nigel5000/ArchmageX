@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.20",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.10)",
+                items = {
+                    { indent = 0, text = "|cffffffffConsistent Dash Separators:|r Standardized all separators on dungeon card subtitles and the top summary bar to dashes (-, e.g., 5/8 Completed - 3/3 Acquired - 3/3 Done)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.19",
         date = "2026-12-21",
         sections = {

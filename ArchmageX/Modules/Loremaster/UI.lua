@@ -1009,7 +1009,7 @@ local function BuildDungeonSubtitle(d)
     if d.hasActivePrereq and acquired == 0 then
         bits[#bits + 1] = "Prerequisite Active"
     end
-    return table.concat(bits, " · ")
+    return table.concat(bits, " - ")
 end
 
 function L.RefreshUI()
@@ -1035,7 +1035,7 @@ function L.RefreshUI()
             sumAcq = sumAcq .. string.format(" - |cff2cd878%d/%d DONE|r", sum.totalReady, sum.totalActive)
         end
     end
-    w.summaryText:SetText(string.format("%d / %d %s · %s",
+    w.summaryText:SetText(string.format("%d / %d %s - %s",
         sum.totalDone, sum.totalQuests, sumScope, sumAcq))
     local pct = sum.totalQuests > 0 and floor(sum.totalDone * 100 / sum.totalQuests + 0.5) or 0
     w.summaryPct:SetText(pct .. "%")
