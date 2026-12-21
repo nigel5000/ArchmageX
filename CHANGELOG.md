@@ -2,6 +2,18 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.0] - 2026-12-21
+
+### New Core Module: Loremaster (`0.1.0`)
+- **Dungeon Quest & Prerequisite Tracker (`/loremaster` / `/lm`):** Added **Loremaster** to the ArchmageX Core Suite — modeled after Gatekeeper in the SpaceX / Tesla Roadster Flight Deck style.
+  - **All 19 Classic 1–60 Dungeons + WoW Forever Toggle:** Expandable dungeon cards ordered by level range (with multi-wing dungeons like *Scarlet Monastery*, *Maraudon*, *Blackrock Spire*, *Dire Maul*, and *Stratholme* grouped under one card with wing tags), including half-inside / half-outside quests (such as Maraudon's *The Pariah's Instructions*) marked `[In/Out]` and dropped-item quests marked `[Drop]`.
+  - **Indented Prerequisite Lead-Up Sub-Sub-Lists:** Every dungeon quest with prerequisite chains shows its full lead-up sequence indented directly underneath — complete with giver NPC, zone, coordinates, and live per-step status so you know where to start and what is available.
+  - **Live 4-State Progress Detection:** Tracks **Not Acquired** (with available / prereq-needed / level hints), **On Quest** (in quest log with 0 progress), **In Progress** (>0 objective progress or ready to turn in), and **Completed** per character in `LoremasterDB`.
+  - **Smart Character Filtering & Search:** Automatically filters to your active character's faction and class, with live search (dungeon, quest, NPC, or prereq), status filter pills (`All`, `Not Acquired`, `Active`, `Completed`), and optional toggles for **Professions**, **T0.5 / Epic**, and **WoW Forever** custom dungeons.
+
+### ArchmageX Hub (`2.4.0`)
+- **Balanced 3×2 Core Bay:** Updated `/amx` to arrange all 6 Core modules into two balanced 3-card rows with adaptive left-rail sizing so all category navigation buttons remain visible without clipping.
+
 ## [2.3.9] - 2026-12-19
 
 ### Level Tracker & Journey Replay (`1.0.50`)

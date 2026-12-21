@@ -1,16 +1,17 @@
-# ArchmageX (v2.3.9)
+# ArchmageX (v2.4.0)
 
 A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 
 ## Flight-Deck Hub (`/amx`)
 - **Single AddOn List Entry:** Installs as one clean **`ArchmageX`** addon with a single checkbox in WoW's AddOn List—toggle any optional module ON or OFF inside `/amx`.
-- **Tesla Dash split view** with a pinned 5-module Core strip, organized module categories, custom icons for every module, a **Show Experimental Modules** filter (default OFF), and a shared minimap launcher button.
+- **Tesla Dash split view** with a pinned Core bay, organized module categories, custom icons for every module, a **Show Experimental Modules** filter (default OFF), and a shared minimap launcher button.
 - **Spec Theme** dynamically re-accenting the flight deck across 27 class and specialization palettes (or classic Roadster Red).
 
 ## Core Suite (Always Active)
 - **LevelTracker** — 1–60 leveling telemetry, Endgame multi-track charts, live popout, zone time breakdowns, and interactive **Journey Replay** map playback.
 - **PersonalCombatStats** — Per-character combat totals, favorites, activity feeds, and historical tracking.
 - **Gatekeeper** — WoW Forever dungeon key and raid attunement tracker with live quest, keyring, bag, and bank detection.
+- **Loremaster** — Classic 1–60 dungeon quest & prerequisite lead-up tracker with live 4-state progress, faction/class auto-filtering, and search.
 - **SettingsSync** — Share addon preferences, game settings, and keybindings across characters.
 - **ErrorCollector** — Silent Lua error and blocked-action capture with copyable diagnostic reports.
 

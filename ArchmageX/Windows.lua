@@ -1264,7 +1264,19 @@ function N:RefreshList()
         frame.selectedCategory = "all"
     end
 
-    local coreCols = contentW >= 920 and 5 or (contentW >= 540 and 3 or 1)
+    local coreCount = #buckets.core
+    local coreCols
+    if contentW < 540 then
+        coreCols = 1
+    elseif contentW < 920 then
+        coreCols = 3
+    elseif coreCount <= 5 then
+        coreCols = 5
+    elseif coreCount == 6 then
+        coreCols = 3
+    else
+        coreCols = 4
+    end
     local bayPadX, bayPadTop, bayPadBot = 6, 6, 6
     local bayHdrH, hdrGap = 20, 5
     local coreGapX, cardGapX, cardGapY, coreCardH, cardH = 6, 8, 5, 52, 52
@@ -1414,7 +1426,9 @@ function N:RefreshList()
     end
 
     local navY = 2
-    local navH, navGap = 34, 3
+    local sideViewH = math.max(1, frameH - bottomTop - footerBottom - 34)
+    local navH = (#navItems > 0 and sideViewH >= (#navItems * 37 + 8)) and 34 or 28
+    local navGap = navH >= 34 and 3 or 2
     for idx, item in ipairs(navItems) do
         local btn = frame.navButtons[idx] or CreateNavButton(frame)
         frame.navButtons[idx] = btn

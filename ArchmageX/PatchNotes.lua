@@ -2,6 +2,28 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.0",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "New Core Module: Loremaster (0.1.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffDungeon Quest & Prerequisite Tracker (/loremaster / /lm):|r Added |cffffffffLoremaster|r to the ArchmageX Core Suite - modeled after Gatekeeper in the SpaceX / Tesla Roadster Flight Deck style." },
+                    { indent = 1, text = "|cffffffffAll 19 Classic 1-60 Dungeons + WoW Forever Toggle:|r Expandable dungeon cards ordered by level range (with multi-wing dungeons like Scarlet Monastery, Maraudon, Blackrock Spire, Dire Maul, and Stratholme grouped under one card with wing tags), including half-inside / half-outside quests (such as Maraudon's The Pariah's Instructions) marked [In/Out] and dropped-item quests marked [Drop]." },
+                    { indent = 1, text = "|cffffffffIndented Prerequisite Lead-Up Sub-Sub-Lists:|r Every dungeon quest with prerequisite chains shows its full lead-up sequence indented directly underneath - complete with giver NPC, zone, coordinates, and live per-step status so you know where to start and what is available." },
+                    { indent = 1, text = "|cffffffffLive 4-State Progress Detection:|r Tracks |cffffffffNot Acquired|r (with available / prereq-needed / level hints), |cffffffffOn Quest|r (in quest log with 0 progress), |cffffffffIn Progress|r (>0 objective progress or ready to turn in), and |cffffffffCompleted|r per character in LoremasterDB." },
+                    { indent = 1, text = "|cffffffffSmart Character Filtering & Search:|r Automatically filters to your active character's faction and class, with live search (dungeon, quest, NPC, or prereq), status filter pills (All, Not Acquired, Active, Completed), and optional toggles for |cffffffffProfessions|r, |cffffffffT0.5 / Epic|r, and |cffffffffWoW Forever|r custom dungeons." },
+                },
+            },
+            {
+                title = "ArchmageX Hub (2.4.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffBalanced 3x2 Core Bay:|r Updated /amx to arrange all 6 Core modules into two balanced 3-card rows with adaptive left-rail sizing so all category navigation buttons remain visible without clipping." },
+                },
+            },
+        },
+    },
+    {
         version = "2.3.9",
         date = "2026-12-19",
         sections = {

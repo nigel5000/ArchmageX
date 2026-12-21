@@ -1,0 +1,626 @@
+local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
+L.title = "Loremaster"
+L.version = "0.1.0"
+
+function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
+function L.Table(v) return L.Public(v) and type(v) == "table" end
+function L.Text(v) return L.Public(v) and type(v) == "string" end
+function L.Number(v) return L.Public(v) and type(v) == "number" and v == v and v > -math.huge and v < math.huge end
+function L.Integer(v, lo, hi)
+    return L.Number(v) and math.floor(v) == v and (not lo or v >= lo) and (not hi or v <= hi)
+end
+
+function L.Read(fn, ...)
+    if type(fn) ~= "function" then return end
+    local ok, a, b, c = pcall(fn, ...)
+    if ok and L.Public(a) then return a, b, c end
+end
+
+function L.Say(msg)
+    if DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffe82127Loremaster:|r " .. tostring(msg or ""))
+    end
+end
+
+local FILTERS = { all = true, not_acquired = true, active = true, completed = true }
+local OPTION_KEYS = { showProfession = true, showEpic = true, showForever = true }
+
+local function LoadSettings()
+    if not L.Table(LoremasterDB) then LoremasterDB = {} end
+    local db = LoremasterDB
+    if not L.Number(db.x) then db.x = 0 end
+    if not L.Number(db.y) then db.y = 0 end
+    if not L.Text(db.filter) or not FILTERS[db.filter] then db.filter = "all" end
+    if not L.Text(db.search) then db.search = "" end
+    if type(db.showProfession) ~= "boolean" then db.showProfession = false end
+    if type(db.showEpic) ~= "boolean" then db.showEpic = false end
+    if type(db.showForever) ~= "boolean" then db.showForever = false end
+    if not L.Table(db.expanded) then db.expanded = {} end
+    if not L.Table(db.prereqToggle) then db.prereqToggle = {} end
+    L.db = db
+end
+
+local function PlayerFaction()
+    if type(UnitFactionGroup) == "function" then
+        local faction = L.Read(UnitFactionGroup, "player")
+        if faction == "Alliance" or faction == "Horde" then return faction end
+    end
+    return "Alliance"
+end
+
+local function PlayerClass()
+    if type(UnitClass) == "function" then
+        local ok, _, token = pcall(UnitClass, "player")
+        if ok and L.Text(token) and token ~= "" then return token:upper() end
+    end
+    return ""
+end
+
+local function PlayerLevel()
+    if type(UnitLevel) == "function" then
+        local lv = L.Read(UnitLevel, "player")
+        if L.Integer(lv, 1, 100) then return lv end
+    end
+    return 60
+end
+
+local function MatchesFaction(specFaction, playerFaction)
+    if not specFaction or specFaction == "both" then return true end
+    return specFaction == playerFaction
+end
+
+local function MatchesClass(specClass, playerClass)
+    if not specClass then return true end
+    if not playerClass or playerClass == "" then return true end
+    if type(specClass) == "string" then
+        return specClass:upper() == playerClass
+    elseif type(specClass) == "table" then
+        for _, tok in ipairs(specClass) do
+            if type(tok) == "string" and tok:upper() == playerClass then return true end
+        end
+        return false
+    end
+    return true
+end
+
+local function CollectTrackedIDs()
+    local ids = {}
+    local function push(id)
+        if L.Integer(id, 1) then ids[id] = true end
+    end
+    for _, dungeon in ipairs(L.DUNGEONS or {}) do
+        for _, q in ipairs(dungeon.quests or {}) do
+            push(q.id)
+            if type(q.altIds) == "table" then
+                for _, aid in ipairs(q.altIds) do push(aid) end
+            end
+            for _, pr in ipairs(q.prereqs or {}) do
+                push(pr.id)
+                if type(pr.altIds) == "table" then
+                    for _, aid in ipairs(pr.altIds) do push(aid) end
+                end
+            end
+        end
+    end
+    return ids
+end
+
+local function ReadQuestProgress(qid, logIndex)
+    local isComplete = false
+    if C_QuestLog and type(C_QuestLog.IsComplete) == "function" then
+        isComplete = L.Read(C_QuestLog.IsComplete, qid) == true
+    end
+
+    local fulfilled, required = 0, 0
+    local hasProgress = isComplete
+    local allFinished = true
+    local lines = {}
+
+    if C_QuestLog and type(C_QuestLog.GetQuestObjectives) == "function" then
+        local objs = L.Read(C_QuestLog.GetQuestObjectives, qid)
+        if L.Table(objs) and #objs > 0 then
+            for _, obj in ipairs(objs) do
+                if L.Table(obj) then
+                    local f = L.Number(obj.numFulfilled) and obj.numFulfilled or 0
+                    local r = L.Number(obj.numRequired) and obj.numRequired or 0
+                    local fin = obj.finished == true or (r > 0 and f >= r)
+                    if f > 0 or fin then hasProgress = true end
+                    if not fin then allFinished = false end
+                    if r > 0 then
+                        fulfilled = fulfilled + math.min(f, r)
+                        required = required + r
+                    end
+                    if L.Text(obj.text) and obj.text ~= "" then
+                        lines[#lines + 1] = obj.text
+                    end
+                end
+            end
+        else
+            allFinished = isComplete
+        end
+    elseif logIndex and type(GetNumQuestLeaderBoards) == "function" and type(GetQuestLogLeaderBoard) == "function" then
+        local num = L.Read(GetNumQuestLeaderBoards, logIndex)
+        if L.Integer(num, 1, 50) then
+            for j = 1, num do
+                local ok, text, _, fin = pcall(GetQuestLogLeaderBoard, j, logIndex)
+                if ok and L.Text(text) then
+                    lines[#lines + 1] = text
+                    local a, b = text:match("(%d+)%s*/%s*(%d+)")
+                    local f, r = tonumber(a) or 0, tonumber(b) or 0
+                    local done = (L.Public(fin) and fin == true) or (r > 0 and f >= r)
+                    if f > 0 or done then hasProgress = true end
+                    if not done then allFinished = false end
+                    if r > 0 then
+                        fulfilled = fulfilled + math.min(f, r)
+                        required = required + r
+                    end
+                end
+            end
+        else
+            allFinished = isComplete
+        end
+    else
+        allFinished = isComplete
+    end
+
+    if #lines > 0 and allFinished then
+        isComplete = true
+        hasProgress = true
+    end
+
+    local summaryText
+    if isComplete then
+        summaryText = "Ready to Turn In"
+    elseif required > 0 and fulfilled > 0 then
+        summaryText = string.format("%d/%d", fulfilled, required)
+    elseif required > 0 then
+        summaryText = string.format("0/%d", required)
+    end
+
+    return {
+        isComplete = isComplete,
+        hasProgress = hasProgress,
+        fulfilled = fulfilled,
+        required = required,
+        summaryText = summaryText,
+        lines = lines,
+    }
+end
+
+local function ScanQuests()
+    local doneSet, activeSet, logIndexMap, progressMap = {}, {}, {}, {}
+    local isCompleted = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+    local isOnQuest = C_QuestLog and C_QuestLog.IsOnQuest
+
+    if C_QuestLog and type(C_QuestLog.GetNumQuestLogEntries) == "function" and type(C_QuestLog.GetInfo) == "function" then
+        local total = L.Read(C_QuestLog.GetNumQuestLogEntries)
+        if L.Integer(total, 1, 500) then
+            for i = 1, total do
+                local info = L.Read(C_QuestLog.GetInfo, i)
+                if L.Table(info) and L.Integer(info.questID, 1) and not info.isHeader then
+                    activeSet[info.questID] = true
+                    logIndexMap[info.questID] = i
+                end
+            end
+        end
+    end
+
+    local tracked = CollectTrackedIDs()
+    for qid in pairs(tracked) do
+        if type(isCompleted) == "function" and L.Read(isCompleted, qid) == true then
+            doneSet[qid] = true
+        end
+        if not doneSet[qid] and not activeSet[qid] and type(isOnQuest) == "function" and L.Read(isOnQuest, qid) == true then
+            activeSet[qid] = true
+        end
+        if activeSet[qid] and not doneSet[qid] then
+            progressMap[qid] = ReadQuestProgress(qid, logIndexMap[qid])
+        end
+    end
+
+    return { done = doneSet, active = activeSet, progress = progressMap }
+end
+
+local function ClassifyQuest(qid, altIds, scan)
+    local function checkOne(id)
+        if not L.Integer(id, 1) then return nil, nil end
+        if scan.done[id] then return "completed", nil end
+        if scan.active[id] then
+            local prog = scan.progress[id]
+            if prog and prog.hasProgress then
+                return "in_progress", prog
+            end
+            return "on_quest", prog
+        end
+        return nil, nil
+    end
+
+    local st, prog = checkOne(qid)
+    if st then return st, prog end
+    if type(altIds) == "table" then
+        for _, aid in ipairs(altIds) do
+            st, prog = checkOne(aid)
+            if st then return st, prog end
+        end
+    end
+    return "not_acquired", nil
+end
+
+local function QuestMatchesSearch(dungeon, qEv, needle)
+    if not needle or needle == "" then return true end
+    local function hit(s)
+        return type(s) == "string" and s:lower():find(needle, 1, true) ~= nil
+    end
+    if hit(dungeon.name) or hit(dungeon.zone) or hit(qEv.name) or hit(qEv.wing)
+        or hit(qEv.giver) or hit(qEv.note) or hit(qEv.profession) then
+        return true
+    end
+    for _, pr in ipairs(qEv.prereqs or {}) do
+        if hit(pr.name) or hit(pr.giver) or hit(pr.note) then return true end
+    end
+    return false
+end
+
+local function QuestMatchesStatus(qEv, filter)
+    if filter == "all" then return true end
+    if filter == "completed" then return qEv.status == "completed" end
+    if filter == "active" then
+        return qEv.status == "on_quest" or qEv.status == "in_progress" or qEv.hasActivePrereq == true
+    end
+    if filter == "not_acquired" then
+        return qEv.status == "not_acquired"
+    end
+    return true
+end
+
+function L.EvaluateAll()
+    if not L.db then LoadSettings() end
+    local faction = PlayerFaction()
+    local classToken = PlayerClass()
+    local level = PlayerLevel()
+    local scan = ScanQuests()
+
+    local showProf = L.db.showProfession == true
+    local showEpic = L.db.showEpic == true
+    local showForever = L.db.showForever == true
+    local filter = L.db.filter or "all"
+    local needle = (L.db.search or ""):lower():match("^%s*(.-)%s*$") or ""
+
+    local dungeonsOut = {}
+    local sumDone, sumInProg, sumOnQuest, sumNotAcq, sumTotal = 0, 0, 0, 0, 0
+    local filterCounts = { all = 0, not_acquired = 0, active = 0, completed = 0 }
+
+    for _, d in ipairs(L.DUNGEONS or {}) do
+        local isForever = d.group == "forever"
+        if (not isForever or showForever) and MatchesFaction(d.faction, faction) then
+            local allEligible = {}
+            local visibleQuests = {}
+            local dDone, dInProg, dOnQuest, dNotAcq = 0, 0, 0, 0
+            local dHasActivePrereq = false
+
+            for _, q in ipairs(d.quests or {}) do
+                local cat = q.category or "general"
+                local catAllowed = (cat == "general")
+                    or (cat == "profession" and showProf)
+                    or (cat == "epic" and showEpic)
+                if catAllowed and MatchesFaction(q.faction, faction) and MatchesClass(q.class, classToken) then
+                    local mainStatus, mainProg = ClassifyQuest(q.id, q.altIds, scan)
+                    local prereqsEv = {}
+                    local highestActiveOrDone = 0
+                    for idx, pr in ipairs(q.prereqs or {}) do
+                        if MatchesFaction(pr.faction, faction) and MatchesClass(pr.class, classToken) then
+                            local prStatus, prProg = ClassifyQuest(pr.id, pr.altIds, scan)
+                            prereqsEv[#prereqsEv + 1] = {
+                                id = pr.id,
+                                index = #prereqsEv + 1,
+                                name = pr.name,
+                                minLevel = pr.minLevel,
+                                giver = pr.giver,
+                                note = pr.note,
+                                optional = pr.optional == true,
+                                status = prStatus,
+                                progress = prProg,
+                                inferred = false,
+                            }
+                            if prStatus ~= "not_acquired" then
+                                highestActiveOrDone = #prereqsEv
+                            end
+                        end
+                    end
+
+                    -- Implicit completion inference for earlier mandatory prereqs
+                    local prereqDone, prereqTotal = 0, 0
+                    local nextPrereq = nil
+                    local hasActivePrereq = false
+                    for idx, pr in ipairs(prereqsEv) do
+                        if pr.status == "not_acquired" and not pr.optional then
+                            if mainStatus ~= "not_acquired" or idx < highestActiveOrDone then
+                                pr.status = "completed"
+                                pr.inferred = true
+                            end
+                        end
+                        if pr.status == "on_quest" or pr.status == "in_progress" then
+                            hasActivePrereq = true
+                        end
+                        if not pr.optional then
+                            prereqTotal = prereqTotal + 1
+                            if pr.status == "completed" then
+                                prereqDone = prereqDone + 1
+                            elseif not nextPrereq then
+                                nextPrereq = pr
+                            end
+                        end
+                    end
+
+                    local prereqsMet = (mainStatus ~= "not_acquired") or (prereqDone >= prereqTotal)
+                    local levelReady = level >= (q.minLevel or 0)
+
+                    local qEv = {
+                        id = q.id,
+                        name = q.name,
+                        level = q.level,
+                        minLevel = q.minLevel,
+                        faction = q.faction or "both",
+                        class = q.class,
+                        category = cat,
+                        profession = q.profession,
+                        wing = q.wing,
+                        halfInside = q.halfInside == true,
+                        itemDrop = q.itemDrop == true,
+                        giver = q.giver,
+                        note = q.note,
+                        status = mainStatus,
+                        progress = mainProg,
+                        prereqs = prereqsEv,
+                        prereqDone = prereqDone,
+                        prereqTotal = prereqTotal,
+                        prereqsMet = prereqsMet,
+                        nextPrereq = nextPrereq,
+                        hasActivePrereq = hasActivePrereq,
+                        levelReady = levelReady,
+                    }
+
+                    allEligible[#allEligible + 1] = qEv
+                    if mainStatus == "completed" then dDone = dDone + 1
+                    elseif mainStatus == "in_progress" then dInProg = dInProg + 1
+                    elseif mainStatus == "on_quest" then dOnQuest = dOnQuest + 1
+                    else dNotAcq = dNotAcq + 1 end
+                    if hasActivePrereq then dHasActivePrereq = true end
+
+                    if not isForever then
+                        filterCounts.all = filterCounts.all + 1
+                        if mainStatus == "completed" then filterCounts.completed = filterCounts.completed + 1 end
+                        if mainStatus == "not_acquired" then filterCounts.not_acquired = filterCounts.not_acquired + 1 end
+                        if mainStatus == "on_quest" or mainStatus == "in_progress" or hasActivePrereq then
+                            filterCounts.active = filterCounts.active + 1
+                        end
+                    end
+
+                    if QuestMatchesStatus(qEv, filter) and QuestMatchesSearch(d, qEv, needle) then
+                        visibleQuests[#visibleQuests + 1] = qEv
+                    end
+                end
+            end
+
+            if not isForever then
+                sumDone = sumDone + dDone
+                sumInProg = sumInProg + dInProg
+                sumOnQuest = sumOnQuest + dOnQuest
+                sumNotAcq = sumNotAcq + dNotAcq
+                sumTotal = sumTotal + #allEligible
+            end
+
+            local keepDungeon = false
+            if isForever and d.pendingData then
+                if needle == "" or d.name:lower():find(needle, 1, true) or (d.zone and d.zone:lower():find(needle, 1, true)) then
+                    keepDungeon = (filter == "all")
+                end
+            elseif #allEligible > 0 and #visibleQuests > 0 then
+                keepDungeon = true
+            end
+
+            if keepDungeon then
+                local status
+                if isForever and d.pendingData then
+                    status = "pending"
+                elseif dDone == #allEligible then
+                    status = "completed"
+                elseif dInProg > 0 or dDone > 0 then
+                    status = "in_progress"
+                elseif dOnQuest > 0 or dHasActivePrereq then
+                    status = "on_quest"
+                else
+                    status = "not_acquired"
+                end
+
+                dungeonsOut[#dungeonsOut + 1] = {
+                    id = d.id,
+                    group = d.group or "classic",
+                    name = d.name,
+                    zone = d.zone,
+                    entrance = d.entrance,
+                    levelRange = d.levelRange,
+                    minLevel = d.minLevel,
+                    maxLevel = d.maxLevel,
+                    icon = d.icon,
+                    wings = d.wings,
+                    pendingData = d.pendingData == true,
+                    pendingNote = d.pendingNote,
+                    status = status,
+                    done = dDone,
+                    inProgress = dInProg,
+                    onQuest = dOnQuest,
+                    notAcquired = dNotAcq,
+                    total = #allEligible,
+                    hasActivePrereq = dHasActivePrereq,
+                    quests = visibleQuests,
+                }
+            end
+        end
+    end
+
+    local report = {
+        faction = faction,
+        classToken = classToken,
+        level = level,
+        dungeons = dungeonsOut,
+        filterCounts = filterCounts,
+        summary = {
+            totalDone = sumDone,
+            totalInProgress = sumInProg,
+            totalOnQuest = sumOnQuest,
+            totalActive = sumInProg + sumOnQuest,
+            totalNotAcquired = sumNotAcq,
+            totalQuests = sumTotal,
+        },
+    }
+    L.lastReport = report
+    return report
+end
+
+function L.IsPrereqsExpanded(questEv)
+    if not questEv or not questEv.prereqs or #questEv.prereqs == 0 then return false end
+    local override = L.db and L.db.prereqToggle and L.db.prereqToggle[questEv.id]
+    if type(override) == "boolean" then return override end
+    return questEv.status ~= "completed"
+end
+
+function L.TogglePrereqs(questId, currentlyExpanded)
+    if not L.db or not L.Integer(questId, 1) then return end
+    L.db.prereqToggle[questId] = not (currentlyExpanded == true)
+    if L.RefreshUI then L.RefreshUI() end
+end
+
+function L.SetFilter(filter)
+    if not L.db or not FILTERS[filter] then return end
+    L.db.filter = filter
+    if L.RefreshUI then L.RefreshUI() end
+end
+
+function L.SetSearch(text)
+    if not L.db then return end
+    L.db.search = L.Text(text) and text or ""
+    if L.RefreshUI then L.RefreshUI() end
+end
+
+function L.SetOption(key, value)
+    if not L.db or not OPTION_KEYS[key] then return end
+    L.db[key] = value == true
+    if L.RefreshUI then L.RefreshUI() end
+end
+
+function L.ToggleDungeon(id)
+    if not L.db or not L.Text(id) then return end
+    L.db.expanded[id] = not L.db.expanded[id]
+    if L.RefreshUI then L.RefreshUI() end
+end
+
+function L.SetAllExpanded(flag)
+    if not L.db then return end
+    for _, d in ipairs(L.DUNGEONS or {}) do
+        L.db.expanded[d.id] = flag == true
+    end
+    if L.RefreshUI then L.RefreshUI() end
+end
+
+local refreshPending = false
+local function QueueRefresh()
+    if refreshPending or not L.db then return end
+    if L.window and not L.window:IsShown() then return end
+    refreshPending = true
+    local function Run()
+        refreshPending = false
+        if L.RefreshUI then L.RefreshUI() end
+    end
+    if C_Timer and type(C_Timer.After) == "function" then C_Timer.After(0.15, Run) else Run() end
+end
+
+local function PrintStatus()
+    local report = L.EvaluateAll()
+    local s = report.summary
+    L.Say(string.format("%s %s (Lv%d): %d/%d Classic dungeon quests completed (%d in progress, %d on quest).",
+        report.faction, report.classToken ~= "" and report.classToken or "Hero", report.level,
+        s.totalDone, s.totalQuests, s.totalInProgress, s.totalOnQuest))
+    for _, d in ipairs(report.dungeons) do
+        if not d.pendingData then
+            local col = d.status == "completed" and "|cff2cd878"
+                or (d.status == "in_progress" and "|cfff5b82e"
+                or (d.status == "on_quest" and "|cff4ca8ff" or "|cff9aa4b5"))
+            L.Say(string.format("  %s (%s): %s%d/%d|r", d.name, d.levelRange, col, d.done, d.total))
+        end
+    end
+end
+
+function L.Command(msg)
+    if not L.db then LoadSettings() end
+    local cmd = (msg or ""):lower():match("^%s*(%S*)") or ""
+    if cmd == "show" then
+        if L.ShowWindow then L.ShowWindow() end
+    elseif cmd == "hide" then
+        if L.window then L.window:Hide() end
+    elseif cmd == "reset" then
+        L.db.x, L.db.y, L.db.filter, L.db.search = 0, 0, "all", ""
+        L.db.showProfession, L.db.showEpic, L.db.showForever = false, false, false
+        L.db.prereqToggle = {}
+        L.SetAllExpanded(false)
+        if L.ResetPosition then L.ResetPosition() end
+        if L.RefreshUI then L.RefreshUI() end
+        L.Say("Window position and filters reset.")
+    elseif cmd == "status" then
+        PrintStatus()
+    elseif cmd == "refresh" then
+        L.EvaluateAll()
+        if L.RefreshUI then L.RefreshUI() end
+        L.Say("Dungeon quest status refreshed.")
+    else
+        if L.ToggleWindow then L.ToggleWindow() end
+    end
+end
+
+SLASH_LOREMASTER1 = "/loremaster"
+SLASH_LOREMASTER2 = "/lm"
+SlashCmdList.LOREMASTER = function(msg) L.Command(msg) end
+
+local function RegisterHub()
+    if not ArchmageX or type(ArchmageX.Register) ~= "function" then return end
+    ArchmageX:Register("Loremaster", {
+        title = L.title,
+        version = L.version,
+        alias = "lm",
+        core = true,
+        cardAction = "open",
+        icon = "Interface\\AddOns\\ArchmageX\\Modules\\Loremaster\\Icon",
+        description = "Track Classic 1-60 dungeon quests, prerequisite lead-up chains, and live progress per character.",
+        open = function() if L.ShowWindow then L.ShowWindow() end end,
+        settings = function() if L.ToggleWindow then L.ToggleWindow() end end,
+    })
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
+for _, name in ipairs({
+    "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
+    "QUEST_ACCEPTED", "QUEST_REMOVED", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP",
+}) do
+    pcall(events.RegisterEvent, events, name)
+end
+events:SetScript("OnEvent", function(_, event, arg1)
+    if event == "ADDON_LOADED" then
+        if arg1 == ADDON then
+            LoadSettings()
+            RegisterHub()
+            if L.SyncTheme then L.SyncTheme() end
+        elseif arg1 == "ArchmageX" then
+            RegisterHub()
+            if L.SyncTheme then L.SyncTheme() end
+        end
+        return
+    end
+    if not L.db then LoadSettings() end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        RegisterHub()
+        if L.SyncTheme then L.SyncTheme() end
+        L.EvaluateAll()
+    end
+    QueueRefresh()
+end)
