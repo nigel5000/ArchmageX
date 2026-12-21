@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.4] - 2026-12-21
+
+### Loremaster (`0.1.3`)
+- **Cleaner Dungeon Subtext & Summary Wording:** Updated dungeon card subtext, the top telemetry bar, and `/lm status` chat output to replace `"on quest"` phrasing with **`X/Y Completed · N Acquired`** (or **`X/Y Completed · N Acquired - M In Progress`** when any acquired quests have objective progress), where **Acquired** reflects the total quests currently held in your quest log.
+
 ## [2.4.3] - 2026-12-21
 
 ### Level Tracker & Journey Replay (`1.0.51`)

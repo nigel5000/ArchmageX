@@ -784,13 +784,18 @@ local function BuildDungeonSubtitle(d)
         return "WoW Forever custom dungeon · Verified quest IDs coming soon"
     end
     if d.done == d.total then
-        return string.format("All %d dungeon quests completed", d.total)
+        return string.format("All %d Dungeon Quests Completed", d.total)
     end
-    local bits = { string.format("%d/%d completed", d.done, d.total) }
-    if d.inProgress > 0 then bits[#bits + 1] = d.inProgress .. " in progress" end
-    if d.onQuest > 0 then bits[#bits + 1] = d.onQuest .. " on quest" end
-    if d.hasActivePrereq and d.inProgress == 0 and d.onQuest == 0 then
-        bits[#bits + 1] = "prerequisite active"
+    local bits = { string.format("%d/%d Completed", d.done, d.total) }
+    local acquired = d.acquired or ((d.onQuest or 0) + (d.inProgress or 0))
+    if acquired > 0 then
+        if d.inProgress > 0 then
+            bits[#bits + 1] = string.format("%d Acquired - %d In Progress", acquired, d.inProgress)
+        else
+            bits[#bits + 1] = string.format("%d Acquired", acquired)
+        end
+    elseif d.hasActivePrereq then
+        bits[#bits + 1] = "Prerequisite Active"
     end
     return table.concat(bits, " · ")
 end
@@ -807,8 +812,8 @@ function L.RefreshUI()
     w.charTag:SetText(tostring(pName) .. " · " .. report.faction .. cls .. " Lv" .. tostring(report.level))
     w.charTag:SetTextColor(unpack(report.faction == "Horde" and C.horde or C.alliance))
 
-    w.summaryText:SetText(string.format("%d / %d CLASSIC DUNGEON QUESTS · %d IN PROGRESS · %d ON QUEST",
-        sum.totalDone, sum.totalQuests, sum.totalInProgress, sum.totalOnQuest))
+    w.summaryText:SetText(string.format("%d / %d CLASSIC DUNGEON QUESTS · %d ACQUIRED - %d IN PROGRESS",
+        sum.totalDone, sum.totalQuests, sum.totalActive, sum.totalInProgress))
     local pct = sum.totalQuests > 0 and floor(sum.totalDone * 100 / sum.totalQuests + 0.5) or 0
     w.summaryPct:SetText(pct .. "%")
     local trackW = max(10, (L.Read(w.progressTrack.GetWidth, w.progressTrack) or 786) - 2)

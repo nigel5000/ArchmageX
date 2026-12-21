@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.4",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.3)",
+                items = {
+                    { indent = 0, text = "|cffffffffCleaner Dungeon Subtext & Summary Wording:|r Updated dungeon card subtext, the top telemetry bar, and /lm status chat output to replace \"on quest\" phrasing with |cffffffffX/Y Completed · N Acquired|r (or |cffffffffX/Y Completed · N Acquired - M In Progress|r when any acquired quests have objective progress), where |cffffffffAcquired|r reflects the total quests currently held in your quest log." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.3",
         date = "2026-12-21",
         sections = {

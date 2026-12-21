@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.2"
+L.version = "0.1.3"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -659,6 +659,7 @@ function L.EvaluateAll()
                     done = dDone,
                     inProgress = dInProg,
                     onQuest = dOnQuest,
+                    acquired = dOnQuest + dInProg,
                     notAcquired = dNotAcq,
                     total = #allEligible,
                     hasActivePrereq = dHasActivePrereq,
@@ -678,6 +679,7 @@ function L.EvaluateAll()
             totalDone = sumDone,
             totalInProgress = sumInProg,
             totalOnQuest = sumOnQuest,
+            totalAcquired = sumInProg + sumOnQuest,
             totalActive = sumInProg + sumOnQuest,
             totalNotAcquired = sumNotAcq,
             totalQuests = sumTotal,
@@ -747,9 +749,9 @@ end
 local function PrintStatus()
     local report = L.EvaluateAll()
     local s = report.summary
-    L.Say(string.format("%s %s (Lv%d): %d/%d Classic dungeon quests completed (%d in progress, %d on quest).",
+    L.Say(string.format("%s %s (Lv%d): %d/%d Classic dungeon quests completed (%d acquired - %d in progress).",
         report.faction, report.classToken ~= "" and report.classToken or "Hero", report.level,
-        s.totalDone, s.totalQuests, s.totalInProgress, s.totalOnQuest))
+        s.totalDone, s.totalQuests, s.totalActive, s.totalInProgress))
     for _, d in ipairs(report.dungeons) do
         if not d.pendingData then
             local col = d.status == "completed" and "|cff2cd878"
