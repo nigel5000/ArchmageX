@@ -1,5 +1,5 @@
 local NAME, _AMX = ...; local Q = _AMX and _AMX.Module and _AMX.Module("QuestFlow") or _AMX
-Q.name,Q.version,Q.title=NAME,"0.1.11","InstantQuestFlow"
+Q.name,Q.version,Q.title=NAME,"0.1.12","InstantQuestFlow"
 local frame=CreateFrame("Frame")
 local ready,session,pending=false,nil,nil
 local leftShiftHeld=false
@@ -390,7 +390,7 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
             Q.db=QuestFlowDB
             if Q.Secret(Q.db.enabled) or type(Q.db.enabled)~="boolean" then Q.db.enabled=true end
             if Q.Secret(Q.db.skipLowLevel) or type(Q.db.skipLowLevel)~="boolean" then Q.db.skipLowLevel=true end
-            if Q.Secret(Q.db.autoGossip) or type(Q.db.autoGossip)~="boolean" then Q.db.autoGossip=true end
+            if Q.Secret(Q.db.autoGossip) or type(Q.db.autoGossip)~="boolean" then Q.db.autoGossip=false end
             if not Q.Number(Q.db.interactionDelay) or Q.db.interactionDelay<0 or Q.db.interactionDelay>2 then Q.db.interactionDelay=0 end
             if Q.Secret(Q.db.showMinimapButton) or type(Q.db.showMinimapButton)~="boolean" then Q.db.showMinimapButton=true end
             if not Q.Number(Q.db.minimapAngle) then Q.db.minimapAngle=220 end

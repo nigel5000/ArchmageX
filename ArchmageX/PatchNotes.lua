@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.18",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "InstantQuestFlow (0.1.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffDefault Off for Single-Option Conversations:|r Changed |cffffffffAdvance Single-Option Conversations|r (autoGossip) to default |cffffffffoff|r (enable anytime in |cffffffffInstantQuestFlow|r settings or via /qf gossip on)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.17",
         date = "2026-12-21",
         sections = {

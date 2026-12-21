@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.18] - 2026-12-21
+
+### InstantQuestFlow (`0.1.12`)
+- **Default Off for Single-Option Conversations:** Changed **Advance Single-Option Conversations** (`autoGossip`) to default **off** (enable anytime in **InstantQuestFlow** settings or via `/qf gossip on`).
+
 ## [2.4.17] - 2026-12-21
 
 ### InstantQuestFlow (`0.1.11`)
