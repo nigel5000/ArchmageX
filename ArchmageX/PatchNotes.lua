@@ -2,6 +2,23 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.7",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey Replay (1.0.53)",
+                items = {
+                    { indent = 0, text = "|cffffffffExact 16:9 Widescreen Journey Replay (1120x630):|r Resized the Journey Replay window from its boxy 820x570 layout to an exact 16:9 widescreen canvas (1084x380 map viewport) with cleanly spaced header, transport, and loop controls." },
+                    { indent = 0, text = "|cffffffffFlight-Deck Telemetry & Timeline Scrubber Console:|r Overhauled the Journey telemetry and scrubber bar into a framed SpaceX / Roadster Flight-Deck console card:" },
+                    { indent = 1, text = "|cffffffffStructured Telemetry Header:|r Matte header strip with crisp zone readout, live milestone-colored active-event indicator pip, docked multi-floor dungeon controls, and a right-aligned gesture hint (Wheel: Zoom · Shift+Wheel: Pan · Drag: Loop)." },
+                    { indent = 1, text = "|cffffffffMulti-Lane Recessed Timeline Well:|r Dedicated top |cffffffffLevel Ruler|r (18px band with unobstructed level numbers, ruler notches, and subtle vertical grid hairlines) cleanly separated from the 22px |cffffffffEvents, Rooms & Logins|r lane below (taller 11px milestone ticks, 4px room markers, and top-aligned cyan login pips with zero overlap)." },
+                    { indent = 1, text = "|cffffffffPrecision Scrubber & Playhead Laser:|r Added a live Spec-Theme elapsed progress fill on the scrubber rail, a full-height 2px playhead laser line extending through both the Event Lane and Level Ruler, and a bright top cap bar on active loop ranges - all live-synced with your active |cffffffffSpec Theme|r." },
+                    { indent = 0, text = "|cffffffffCurated Default Journey Sound Effects:|r Pre-populated 19 curated Journey Replay event sound assignments out of the box (leaving the remaining 20 event types unassigned). Existing custom setups and explicitly cleared/unassigned sounds are preserved untouched across reloads, and a new |cffffffffDefaults|r button in Journey Settings > Sound Effects... lets you restore the curated set anytime." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.6",
         date = "2026-12-21",
         sections = {

@@ -2,6 +2,16 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.7] - 2026-12-21
+
+### Level Tracker & Journey Replay (`1.0.53`)
+- **Exact 16:9 Widescreen Journey Replay (`1120×630`):** Resized the Journey Replay window from its boxy `820×570` layout to an exact `16:9` widescreen canvas (`1084×380` map viewport) with cleanly spaced header, transport, and loop controls.
+- **Flight-Deck Telemetry & Timeline Scrubber Console:** Overhauled the Journey telemetry and scrubber bar into a framed SpaceX / Roadster Flight-Deck console card:
+  - **Structured Telemetry Header:** Matte header strip with crisp zone readout, live milestone-colored active-event indicator pip, docked multi-floor dungeon controls, and a right-aligned gesture hint (`Wheel: Zoom · Shift+Wheel: Pan · Drag: Loop`).
+  - **Multi-Lane Recessed Timeline Well:** Dedicated top **Level Ruler** (`18px` band with unobstructed level numbers, ruler notches, and subtle vertical grid hairlines) cleanly separated from the `22px` **Events, Rooms & Logins** lane below (taller `11px` milestone ticks, `4px` room markers, and top-aligned cyan login pips with zero overlap).
+  - **Precision Scrubber & Playhead Laser:** Added a live Spec-Theme elapsed progress fill on the scrubber rail, a full-height `2px` playhead laser line extending through both the Event Lane and Level Ruler, and a bright top cap bar on active loop ranges — all live-synced with your active **Spec Theme**.
+- **Curated Default Journey Sound Effects:** Pre-populated 19 curated Journey Replay event sound assignments out of the box (leaving the remaining 20 event types unassigned). Existing custom setups and explicitly cleared/unassigned sounds are preserved untouched across reloads, and a new **Defaults** button in `Journey Settings > Sound Effects…` lets you restore the curated set anytime.
+
 ## [2.4.6] - 2026-12-21
 
 ### Loremaster (`0.1.4`) & Gatekeeper (`0.1.7`)

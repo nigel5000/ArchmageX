@@ -20,6 +20,43 @@ function PCS.SetJourneyMapBlendWidth(db,percent)
     db.journeyMapBlendWidth=Step(percent,15,0,30,5)
 end
 
+PCS.defaultJourneyEventSounds = {
+    death           = { id = 316775, name = "Error", volume = 1 },
+    levelUp         = { id = 316769, name = "Fanfare", volume = 1 },
+    rare            = { id = 333048, name = "Housing Endeavors Task Complete Toast", volume = 1 },
+    dungeon         = { id = 325758, name = "Housing Endeavors Reward Tier Complete", volume = 1 },
+    raid            = { id = 325758, name = "Housing Endeavors Reward Tier Complete", volume = 1 },
+    worldBoss       = { id = 325758, name = "Housing Endeavors Reward Tier Complete", volume = 1 },
+    pvp             = { id = 165951, name = "Ui Adventures Death Enemy", volume = 1 },
+    flight          = { id = 316461, name = "Housing Enter Exterior Edit Mode", volume = 1 },
+    enteredInstance = { id = 316776, name = "GateOpen", volume = 1 },
+    exitedInstance  = { id = 8458,   name = "Pvp Enter Queue", volume = 1 },
+    login           = { id = 316773, name = "Bell", volume = 1 },
+    vendorSales     = { id = 316770, name = "Gold", volume = 1 },
+    repairs         = { id = 7994,   name = "Item Repair", volume = 1 },
+    killXP          = { id = 12189,  name = "Guild Vault Close", volume = 1 },
+    killNoXP        = { id = 12189,  name = "Guild Vault Close", volume = 1 },
+    explorationXP   = { id = 3081,   name = "Tell Message", volume = 1 },
+    questXP         = { id = 3081,   name = "Tell Message", volume = 1 },
+    weaponSkill     = { id = 1221,   name = "Pick Up Gems", volume = 1 },
+    classSkill      = { id = 272318, name = "Account Store Close", volume = 1 },
+}
+
+function PCS.CopyDefaultJourneyEventSounds()
+    local copy = {}
+    for key, entry in pairs(PCS.defaultJourneyEventSounds) do
+        copy[key] = { id = entry.id, name = entry.name, volume = entry.volume }
+    end
+    return copy
+end
+
+function PCS.ResetJourneyEventSoundsToDefaults()
+    if not PCS.db then return false end
+    PCS.db.journeyEventSounds = PCS.CopyDefaultJourneyEventSounds()
+    PCS.db.journeyEventSoundsSeeded = true
+    return true
+end
+
 function PCS.NormalizeLevelSettings(db)
     -- Discard the retired third-party atlas preference; preserve all journey data.
     db.journeyUseOpenMapAtlas=nil
@@ -44,16 +81,23 @@ function PCS.NormalizeLevelSettings(db)
     if db.journeySoundChannel~="Master" and db.journeySoundChannel~="SFX" and db.journeySoundChannel~="Dialog" then
         db.journeySoundChannel="Master"
     end
+    local alreadySeeded=PCS.Public(db.journeyEventSoundsSeeded) and db.journeyEventSoundsSeeded==true
     local rawSounds=PCS.Public(db.journeyEventSounds) and type(db.journeyEventSounds)=="table" and db.journeyEventSounds or {}
-    db.journeyEventSounds={}
+    local cleaned={}
     for _,def in ipairs(PCS.levelMilestoneTypes) do
         local entry=rawSounds[def.key]
         if PCS.Public(entry) and type(entry)=="table" and PCS.Number(entry.id) and entry.id>0 and entry.id==math.floor(entry.id) then
             local vol=PCS.Number(entry.volume) and Step(entry.volume,1,0,1,.05) or 1
             local name=PCS.Public(entry.name) and type(entry.name)=="string" and entry.name~="" and entry.name:sub(1,80) or ("SoundKit #"..entry.id)
-            db.journeyEventSounds[def.key]={id=entry.id,name=name,volume=vol}
+            cleaned[def.key]={id=entry.id,name=name,volume=vol}
         end
     end
+    if alreadySeeded or next(cleaned)~=nil then
+        db.journeyEventSounds=cleaned
+    else
+        db.journeyEventSounds=PCS.CopyDefaultJourneyEventSounds()
+    end
+    db.journeyEventSoundsSeeded=true
     local function LegacyPopupDefault(def)
         if def.key=="vendorSales" then return db.journeyVendorSales~=false end
         if def.key=="repairs" then return db.journeyRepairs~=false end

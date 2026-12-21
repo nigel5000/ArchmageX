@@ -74,12 +74,10 @@ function PCS.BuildJourneyReplay(history,filterPopups)
     for kind=1,#PCS.levelMilestoneTypes do visible[kind]=true end
     if filterPopups then
         local pins=PCS.db and PCS.db.journeyLeavePins
-        local sounds=PCS.db and PCS.db.journeyEventSounds
         for kind,def in ipairs(PCS.levelMilestoneTypes) do
             visible[kind]=PCS.JourneyEventAnimated(kind)
                 or PCS.JourneyEventOnTimeline(kind)
                 or (type(pins)=="table" and pins[def.key]==true)
-                or (type(sounds)=="table" and sounds[def.key]~=nil)
         end
     end
     local archivedKills=visible[kinds.killNoXP] and PCS.JourneyArchivedNPCKills and PCS.JourneyArchivedNPCKills() or nil
@@ -256,7 +254,7 @@ end
 
 local window
 local worldMap=947 -- Azeroth, as displayed by the Forever client
-local sizes={width=820,height=570,mapW=784,mapH=346,railW=772}
+local sizes={width=1120,height=630,mapW=1084,mapH=380,railW=1060}
 local speeds={1,2,5,10,30,60,120,300,600,1200}
 local defaultSpeed=120
 local speedIndices={}
@@ -890,11 +888,26 @@ local function PaintLandmarks(frame,boss,room,roomPin)
 end
 
 local function UpdatePlayhead(frame)
+    local span=frame.viewEnd-frame.viewStart
     local within=frame.at>=frame.viewStart and frame.at<=frame.viewEnd
+    local frac=span>0 and math.max(0,math.min(1,(frame.at-frame.viewStart)/span)) or 0
     frame.settingValue=true
-    frame.seek:SetValue(math.max(0,math.min(frame.viewEnd-frame.viewStart,frame.at-frame.viewStart)))
+    frame.seek:SetValue(math.max(0,math.min(span,frame.at-frame.viewStart)))
     frame.settingValue=false
     if frame.seekThumb then frame.seekThumb:SetAlpha(within and 1 or 0) end
+    if frame.seekFill then
+        local fillW=span>0 and (frac*sizes.railW) or 0
+        frame.seekFill:SetShown(fillW>.5)
+        if fillW>.5 then frame.seekFill:SetWidth(fillW) end
+    end
+    if frame.playheadLine then
+        local showLine=within and span>0
+        frame.playheadLine:SetShown(showLine)
+        if showLine then
+            frame.playheadLine:ClearAllPoints()
+            frame.playheadLine:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",frac*sizes.railW,0)
+        end
+    end
 end
 
 local function Render(frame,at,index,animate,batch)
@@ -953,6 +966,16 @@ local function Render(frame,at,index,animate,batch)
     local eventHere=event and (span and event[7]==span or at==event[1])
     frame.displayedEvent=eventHere and event or nil
     PCS.PutUI(frame.eventText,eventHere and EventText(event) or "")
+    if frame.eventDot then
+        if eventHere and event then
+            local def=PCS.levelMilestoneTypes[event[2]]
+            local col=def and def.color or PCS.UI.C.accentBright
+            frame.eventDot:SetColorTexture(col[1],col[2],col[3],1)
+            frame.eventDot:Show()
+        else
+            frame.eventDot:Hide()
+        end
+    end
     if animate==false then ClearPopups(frame) end
     PaintRoute(frame,at,batch)
     if not batch then
@@ -1004,7 +1027,10 @@ local function TogglePlayback(frame,direction)
 end
 
 local function RenderLevelTicks(frame)
-    for _,mark in pairs(frame.levelTicks) do mark.tick:Hide();mark.label:Hide() end
+    for _,mark in pairs(frame.levelTicks) do
+        mark.tick:Hide();mark.label:Hide()
+        if mark.notch then mark.notch:Hide() end
+    end
     local first,last=frame.viewStart,frame.viewEnd
     if not PCS.db.journeyLevelTicks or last<=first then return end
     local lastLabel=-math.huge
@@ -1013,21 +1039,28 @@ local function RenderLevelTicks(frame)
         if at and at>=first and at<=last then
             local mark=frame.levelTicks[level]
             if not mark then
-                local tick=Shade(frame.rail,"OVERLAY",.69,.81,.88,.92)
-                tick:SetSize(1,7)
+                local tick=Shade(frame.rail,"BORDER",.69,.81,.88,.28)
+                tick:SetSize(1,22)
+                local notch=Shade(frame.rail,"OVERLAY",.74,.85,.92,.85)
+                notch:SetSize(1,4)
                 local label=PCS.UIFont(frame.rail,tostring(level),10)
-                label:SetTextColor(.77,.87,.92)
-                mark={tick=tick,label=label}
+                label:SetTextColor(.82,.90,.95)
+                mark={tick=tick,notch=notch,label=label}
                 frame.levelTicks[level]=mark
             end
             local x=(at-first)/(last-first)*sizes.railW
             mark.tick:ClearAllPoints()
-            mark.tick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",x,9)
+            mark.tick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",x,0)
             mark.tick:Show()
+            if mark.notch then
+                mark.notch:ClearAllPoints()
+                mark.notch:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",x,22)
+                mark.notch:Show()
+            end
             local labelX=math.min(sizes.railW-8,math.max(8,x))
-            if labelX-lastLabel>=20 and (labelX<=sizes.railW-28 or at==last) then
+            if labelX-lastLabel>=22 and (labelX<=sizes.railW-28 or at==last) then
                 mark.label:ClearAllPoints()
-                mark.label:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",labelX,17)
+                mark.label:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",labelX,24)
                 mark.label:Show()
                 lastLabel=labelX
             end
@@ -1068,26 +1101,26 @@ local function RenderTicks(frame)
             local color=PCS.levelMilestoneTypes[event[2]].color
             tick:SetColorTexture(color[1],color[2],color[3],.95)
             tick:ClearAllPoints()
-            tick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",Ratio(event[1])*sizes.railW,0)
-            tick:SetSize(2,7);tick:Show()
+            tick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",Ratio(event[1])*sizes.railW,1)
+            tick:SetSize(2,11);tick:Show()
         elseif tick then tick:Hide() end
         local at,roomTick=roomBins[i],frame.roomTicks[i]
         if at then
             if not roomTick then roomTick=Shade(frame.rail,"ARTWORK",.45,.84,.83,.9);frame.roomTicks[i]=roomTick end
             roomTick:ClearAllPoints()
-            roomTick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",(at-first)/duration*sizes.railW,7)
-            roomTick:SetSize(2,3);roomTick:Show()
+            roomTick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",(at-first)/duration*sizes.railW,13)
+            roomTick:SetSize(2,4);roomTick:Show()
         elseif roomTick then roomTick:Hide() end
         local loginEvent,loginTick=loginBins[i],frame.loginTicks[i]
         if loginEvent then
             if not loginTick then
                 local color=PCS.levelMilestoneTypes[login].color
                 loginTick=Shade(frame.rail,"OVERLAY",color[1],color[2],color[3],1)
-                loginTick:SetSize(3,4)
+                loginTick:SetSize(4,3)
                 frame.loginTicks[i]=loginTick
             end
             loginTick:ClearAllPoints()
-            loginTick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",Ratio(loginEvent[1])*sizes.railW,10)
+            loginTick:SetPoint("BOTTOM",frame.rail,"BOTTOMLEFT",Ratio(loginEvent[1])*sizes.railW,18)
             loginTick:Show()
         elseif loginTick then loginTick:Hide() end
     end
@@ -1119,9 +1152,17 @@ local function RefreshLoop(frame)
     if visible then
         frame.loopShade:ClearAllPoints()
         frame.loopShade:SetPoint("BOTTOMLEFT",frame.rail,"BOTTOMLEFT",X(a),0)
-        frame.loopShade:SetSize(math.max(1,X(b)-X(a)),7)
+        frame.loopShade:SetSize(math.max(1,X(b)-X(a)),22)
     end
     frame.loopShade:SetShown(visible)
+    if frame.loopTop then
+        if visible then
+            frame.loopTop:ClearAllPoints()
+            frame.loopTop:SetPoint("BOTTOMLEFT",frame.rail,"BOTTOMLEFT",X(a),20)
+            frame.loopTop:SetSize(math.max(1,X(b)-X(a)),2)
+        end
+        frame.loopTop:SetShown(visible)
+    end
     local function Time(at)
         if not at then return "--" end
         local seconds=math.floor(at-data.first)
@@ -1186,37 +1227,39 @@ end
 local function SetupTimeline(frame,Button)
     local rail=frame.rail
     local C=PCS.UI.C
-    frame.loopShade=Shade(rail,"BORDER",C.accent[1],C.accent[2],C.accent[3],.34)
-    frame.inMark=Shade(rail,"OVERLAY",C.accentBright[1],C.accentBright[2],C.accentBright[3],1);frame.inMark:SetSize(2,17)
-    frame.outMark=Shade(rail,"OVERLAY",C.accentBright[1],C.accentBright[2],C.accentBright[3],1);frame.outMark:SetSize(2,17)
+    frame.loopShade=Shade(rail,"BORDER",C.accent[1],C.accent[2],C.accent[3],.22)
+    frame.loopTop=Shade(rail,"ARTWORK",C.accentBright[1],C.accentBright[2],C.accentBright[3],.92);frame.loopTop:Hide()
+    frame.inMark=Shade(rail,"OVERLAY",C.accentBright[1],C.accentBright[2],C.accentBright[3],1);frame.inMark:SetSize(2,40)
+    frame.outMark=Shade(rail,"OVERLAY",C.accentBright[1],C.accentBright[2],C.accentBright[3],1);frame.outMark:SetSize(2,40)
     PCS.UI.OnTheme(function()
-        frame.loopShade:SetColorTexture(C.accent[1],C.accent[2],C.accent[3],.34)
+        frame.loopShade:SetColorTexture(C.accent[1],C.accent[2],C.accent[3],.22)
+        frame.loopTop:SetColorTexture(C.accentBright[1],C.accentBright[2],C.accentBright[3],.92)
         frame.inMark:SetColorTexture(C.accentBright[1],C.accentBright[2],C.accentBright[3],1)
         frame.outMark:SetColorTexture(C.accentBright[1],C.accentBright[2],C.accentBright[3],1)
     end)
-    frame.loopStatus=PCS.LevelTrackerLabel(frame,"",11,559,-542,240,muted)
-    Button("Set In",18,-538,48,function()
+    frame.loopStatus=PCS.LevelTrackerLabel(frame,"",11,752,-603,342,muted,"RIGHT")
+    Button("Set In",18,-598,58,function()
         local at=frame.at
         if at<frame.data.last then SetLoop(frame,at,frame.outPoint and frame.outPoint>at and frame.outPoint or nil) end
     end)
-    Button("Set Out",68,-538,53,function()
+    Button("Set Out",80,-598,62,function()
         local at=frame.at
         if at>frame.data.first then SetLoop(frame,frame.inPoint and frame.inPoint<at and frame.inPoint or nil,at) end
     end)
-    Button("Clear Loop",192,-538,70,function() SetLoop(frame,nil,nil) end)
-    Button("Loop View",123,-538,67,function()
+    Button("Loop View",146,-598,76,function()
         if frame.viewEnd>frame.viewStart then SetLoop(frame,frame.viewStart,frame.viewEnd) end
     end)
-    frame.skipAFK=Button("Skip AFK: Off",279,-538,119,function()
+    Button("Clear Loop",226,-598,80,function() SetLoop(frame,nil,nil) end)
+    frame.skipAFK=Button("Skip AFK: Off",320,-598,126,function()
         PCS.db.journeySkipAFK=not PCS.db.journeySkipAFK
         RefreshPlaybackSkips(frame)
     end)
-    frame.skipInstances=Button("Skip Instances: Off",400,-538,121,function()
+    frame.skipInstances=Button("Skip Instances: Off",450,-598,132,function()
         PCS.db.journeySkipInstances=not PCS.db.journeySkipInstances
         RefreshPlaybackSkips(frame)
     end)
-    Button("Fit Timeline",438,-511,80,function() SetView(frame,frame.data.first,frame.data.last) end)
-    PCS.LevelTrackerLabel(frame,"Wheel: Zoom  |  Shift+Wheel: Pan  |  Drag: Set Loop",10,450,-437,346,muted,"RIGHT")
+    Button("Fit Timeline",456,-570,88,function() SetView(frame,frame.data.first,frame.data.last) end)
+    PCS.LevelTrackerLabel(frame.timelineDeck,"Wheel: Zoom  ·  Shift+Wheel: Pan  ·  Drag: Loop",10,660,-25,412,muted,"RIGHT")
     local selection=Shade(rail,"OVERLAY",.31,.71,.88,.40)
     selection:Hide()
     local start
@@ -1225,7 +1268,7 @@ local function SetupTimeline(frame,Button)
         if not finish or not start then return end
         selection:ClearAllPoints()
         selection:SetPoint("BOTTOMLEFT",rail,"BOTTOMLEFT",math.min(start,finish)*sizes.railW,0)
-        selection:SetSize(math.max(1,math.abs(finish-start)*sizes.railW),19)
+        selection:SetSize(math.max(1,math.abs(finish-start)*sizes.railW),22)
         return finish
     end
     local function CancelSelection()
@@ -1285,7 +1328,7 @@ local function Create()
     -- The main dashboard and its plot controls occupy DIALOG strata.
     -- A separate dialog above that layer keeps the replay clickable.
     f:SetFrameStrata("FULLSCREEN_DIALOG");f:SetMovable(true);f:EnableMouse(true)
-    PCS.UIPanel(f,.98,{crown=true,corners=true,headerH=54,emblem=false,bandY=-410,bandH=156})
+    PCS.UIPanel(f,.98,{crown=true,corners=true,headerH=54,emblem=false,bandY=-447,bandH=179})
     local iconSock=CreateFrame("Frame",nil,f)
     iconSock:SetPoint("TOPLEFT",f,"TOPLEFT",12,-10);iconSock:SetSize(26,26)
     PCS.UI.Level(iconSock,f,4)
@@ -1297,37 +1340,39 @@ local function Create()
     if iconTex.SetTexCoord then iconTex:SetTexCoord(0.03,0.97,0.03,0.97) end
     f.headerIcon=iconSock
     PCS.UI.OnTheme(function() iconSock.border:SetColor(C.accentDim) end)
-    local drag=CreateFrame("Frame",nil,f);drag:SetSize(250,40);drag:SetPoint("TOPLEFT",f)
+    local drag=CreateFrame("Frame",nil,f);drag:SetSize(280,40);drag:SetPoint("TOPLEFT",f)
     drag:EnableMouse(true);drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart",function() f:StartMoving() end)
     drag:SetScript("OnDragStop",function() f:StopMovingOrSizing();PCS.SaveJourneyReplayPosition(f) end)
     local function Button(label,x,y,width,action)
-        local b=PCS.ToolbarButton(f,label,width,action);b:SetHeight(20);b:SetPoint("TOPLEFT",f,"TOPLEFT",x,y);return b
+        local b=PCS.ToolbarButton(f,label,width,action);b:SetHeight(22);b:SetPoint("TOPLEFT",f,"TOPLEFT",x,y);return b
     end
-    Label(f,"JOURNEY REPLAY",15,46,-13,198)
-    f.coverage=Label(f,"",10,18,-39,399,muted)
-    f.heatLegend=Label(f,PCS.journeyHeatLegend,10,250,-15,143,muted,"LEFT")
-    f.zoomHint=Label(f,"",10,396,-15,120,muted,"RIGHT")
-    f.follow=Button("Follow Player: Off",459,-36,108,function()
+    Label(f,"JOURNEY REPLAY",15,46,-13,206)
+    f.coverage=Label(f,"",10,18,-39,560,muted)
+    f.heatLegend=Label(f,PCS.journeyHeatLegend,10,260,-15,220,muted,"LEFT")
+    f.zoomHint=Label(f,"",10,716,-15,162,muted,"RIGHT")
+    f.follow=Button("Follow Player: Off",763,-36,110,function()
         PCS.SetJourneyReplayFollow(f,not PCS.db.journeyReplayFollow)
     end)
     f.follow:SetHeight(19)
-    Button("Fit Map",569,-36,62,function() PCS.FitJourneyReplayMap(f) end):SetHeight(19)
-    f.heatButton=Button("Heatmap: Off",645,-36,85,function()
+    Button("Fit Map",877,-36,62,function() PCS.FitJourneyReplayMap(f) end):SetHeight(19)
+    f.heatButton=Button("Heatmap: Off",943,-36,85,function()
         PCS.SetJourneyHeatmap(f,not PCS.db.journeyHeatmap)
     end);f.heatButton:SetHeight(19)
-    f.hideMap=Button("Hide Map",732,-36,70,function()
+    f.hideMap=Button("Hide Map",1032,-36,70,function()
         PCS.SetJourneyMapHidden(f,not PCS.db.journeyHideMap)
     end);f.hideMap:SetHeight(19)
-    local close=Button("Close",752,-11,50,function() f:Hide() end)
-    close:SetUIStyle("close")
-    f.settings=Button("Settings",678,-11,70,function() PCS.ToggleJourneySettings(f) end)
-    f.mapMode=Button("Map: World",578,-11,86,function()
+    local close=Button("Close",1052,-11,50,function() f:Hide() end)
+    close:SetHeight(20);close:SetUIStyle("close")
+    f.settings=Button("Settings",978,-11,70,function() PCS.ToggleJourneySettings(f) end)
+    f.settings:SetHeight(20)
+    f.mapMode=Button("Map: World",886,-11,88,function()
         PCS.db.journeyReplayZoneView=not PCS.db.journeyReplayZoneView
         PCS.UpdateJourneySettings(f)
         f.painted=false
         Render(f,f.at,f.index,false)
     end)
+    f.mapMode:SetHeight(20)
     local mapFrameL=Shade(f,"BORDER",C.border[1],C.border[2],C.border[3],C.border[4],2);mapFrameL:SetPoint("TOPLEFT",f,"TOPLEFT",17,-59);mapFrameL:SetSize(1,sizes.mapH+2)
     local mapFrameR=Shade(f,"BORDER",C.border[1],C.border[2],C.border[3],C.border[4],2);mapFrameR:SetPoint("TOPLEFT",f,"TOPLEFT",18+sizes.mapW,-59);mapFrameR:SetSize(1,sizes.mapH+2)
     local mapFrameT=Shade(f,"BORDER",C.border[1],C.border[2],C.border[3],C.border[4],2);mapFrameT:SetPoint("TOPLEFT",f,"TOPLEFT",17,-59);mapFrameT:SetSize(sizes.mapW+2,1)
@@ -1360,12 +1405,46 @@ local function Create()
     PCS.UI.OnTheme(function()
         f.progressFill:SetColorTexture(C.accent[1],C.accent[2],C.accent[3],.92)
     end)
-    f.zone=Label(f,"",14,22,-415,445)
+    local mapOverlay=CreateFrame("Frame",nil,f.mapViewport)
+    mapOverlay:SetAllPoints(f.mapViewport);mapOverlay:SetFrameLevel(f.map:GetFrameLevel()+2)
+    f.mapCaption=Label(mapOverlay,"",12,8,-175,sizes.mapW-16,muted,"CENTER")
+    f.landmarkLabel=Label(mapOverlay,"",11,8,-26,sizes.mapW-16,{.52,.83,.88})
+    f.mapOverlay=mapOverlay
+    PCS.InitJourneySettings(f,function(keepPosition) Rebuild(f,keepPosition) end)
+    f.popups,f.mapPopupPool,f.fallbackPopupPool,f.popupSequence={},{},{},0
+    -- SpaceX / Roadster Flight-Deck Telemetry & Timeline Console
+    local deck=CreateFrame("Frame",nil,f)
+    deck:SetSize(sizes.mapW,112)
+    deck:SetPoint("TOPLEFT",f,"TOPLEFT",18,-451)
+    PCS.UI.Level(deck,f,1)
+    PCS.UI.Fill(deck,"BACKGROUND",C.card):SetAllPoints(deck)
+    PCS.UI.Border(deck,C.border,1,"BORDER",0)
+    local deckSheen=PCS.UI.Fill(deck,"BORDER",C.sheen,1)
+    deckSheen:SetPoint("TOPLEFT",deck,"TOPLEFT",1,-1);deckSheen:SetPoint("TOPRIGHT",deck,"TOPRIGHT",-1,-1);deckSheen:SetHeight(1)
+    local deckAccent=PCS.UI.Fill(deck,"ARTWORK",C.accent,2)
+    deckAccent:SetPoint("TOPLEFT",deck,"TOPLEFT",1,-1);deckAccent:SetPoint("BOTTOMLEFT",deck,"BOTTOMLEFT",1,1);deckAccent:SetWidth(2)
+    local deckHeaderBg=PCS.UI.Fill(deck,"BACKGROUND",C.chrome,1)
+    deckHeaderBg:SetPoint("TOPLEFT",deck,"TOPLEFT",3,-1);deckHeaderBg:SetPoint("TOPRIGHT",deck,"TOPRIGHT",-1,-1);deckHeaderBg:SetHeight(41)
+    local deckHeaderDiv=PCS.UI.Fill(deck,"BORDER",C.hairline,1)
+    deckHeaderDiv:SetPoint("TOPLEFT",deck,"TOPLEFT",3,-42);deckHeaderDiv:SetPoint("TOPRIGHT",deck,"TOPRIGHT",-1,-42);deckHeaderDiv:SetHeight(1)
+    f.timelineDeck=deck
+    f.timelineDeckAccent=deckAccent
+    local function DeckButton(label,x,y,width,action)
+        local b=PCS.ToolbarButton(deck,label,width,action);b:SetHeight(20);b:SetPoint("TOPLEFT",deck,"TOPLEFT",x,y)
+        PCS.UI.Level(b,deck,2)
+        return b
+    end
+    f.zone=Label(deck,"",13.5,12,-6,560,C.text)
+    f.eventDot=deck:CreateTexture(nil,"OVERLAY")
+    f.eventDot:SetSize(6,6)
+    f.eventDot:SetPoint("TOPLEFT",deck,"TOPLEFT",12,-28)
+    f.eventDot:Hide()
+    f.eventText=Label(deck,"",10.5,24,-24,560,{.80,.86,.92})
     local function RedrawFloor()
         f.painted=false
         Render(f,f.at,f.index,false)
     end
-    f.floorBrowse=Button("Browse Floors",475,-412,100,function()
+    f.floorBrowse=DeckButton("Browse Floors",740,-6,104,function()
         f.browseFloors=not f.browseFloors and not f.instanceAtlas
         RedrawFloor()
     end)
@@ -1376,45 +1455,61 @@ local function Create()
         f.manualLandmarkFloor=true
         RedrawFloor()
     end
-    f.floorBack=Button("<",581,-412,24,function() StepFloor(-1) end)
-    f.floorLabel=Label(f,"",10,608,-418,166,muted,"CENTER")
-    f.floorNext=Button(">",778,-412,24,function() StepFloor(1) end)
-    local mapOverlay=CreateFrame("Frame",nil,f.mapViewport)
-    mapOverlay:SetAllPoints(f.mapViewport);mapOverlay:SetFrameLevel(f.map:GetFrameLevel()+2)
-    f.mapCaption=Label(mapOverlay,"",12,8,-155,sizes.mapW-16,muted,"CENTER")
-    f.landmarkLabel=Label(mapOverlay,"",11,8,-26,sizes.mapW-16,{.52,.83,.88})
-    f.mapOverlay=mapOverlay
-    PCS.InitJourneySettings(f,function(keepPosition) Rebuild(f,keepPosition) end)
-    f.popups,f.mapPopupPool,f.fallbackPopupPool,f.popupSequence={},{},{},0
-    f.eventText=Label(f,"",11,22,-435,420,muted)
-    f.rail=CreateFrame("Frame",nil,f);f.rail:SetSize(sizes.railW,22);f.rail:SetPoint("TOPLEFT",f,"TOPLEFT",24,-465)
-    local railBack=Shade(f.rail,"BACKGROUND",C.well[1],C.well[2],C.well[3],1);railBack:SetSize(sizes.railW,7)
-    railBack:SetPoint("BOTTOMLEFT",f.rail,"BOTTOMLEFT")
-    local railLine=Shade(f.rail,"BORDER",C.hairline[1],C.hairline[2],C.hairline[3],.85)
-    railLine:SetPoint("TOPLEFT",railBack,"TOPLEFT");railLine:SetSize(sizes.railW,1)
-    f.seek=CreateFrame("Slider",nil,f);f.seek:SetSize(sizes.railW,16)
-    f.seek:SetPoint("TOPLEFT",f,"TOPLEFT",24,-486)
+    f.floorBack=DeckButton("<",848,-6,24,function() StepFloor(-1) end)
+    f.floorLabel=Label(deck,"",10,876,-11,168,muted,"CENTER")
+    f.floorNext=DeckButton(">",1048,-6,24,function() StepFloor(1) end)
+    local well=CreateFrame("Frame",nil,deck)
+    well:SetSize(sizes.railW,58)
+    well:SetPoint("TOPLEFT",deck,"TOPLEFT",12,-47)
+    PCS.UI.Level(well,deck,1)
+    PCS.UI.Fill(well,"BACKGROUND",C.well):SetAllPoints(well)
+    PCS.UI.Border(well,C.hairline,1,"BORDER",0)
+    f.timelineWell=well
+    f.rail=CreateFrame("Frame",nil,well);f.rail:SetSize(sizes.railW,40);f.rail:SetPoint("TOPLEFT",well,"TOPLEFT",0,0)
+    PCS.UI.Level(f.rail,well,1)
+    local railRulerBg=Shade(f.rail,"BACKGROUND",.055,.066,.085,.95)
+    railRulerBg:SetPoint("TOPLEFT",f.rail,"TOPLEFT",0,0);railRulerBg:SetSize(sizes.railW,18)
+    local railRulerLine=Shade(f.rail,"BORDER",C.hairline[1],C.hairline[2],C.hairline[3],.85)
+    railRulerLine:SetPoint("TOPLEFT",f.rail,"TOPLEFT",0,-18);railRulerLine:SetSize(sizes.railW,1)
+    f.playheadLine=f.rail:CreateTexture(nil,"OVERLAY",nil,7)
+    f.playheadLine:SetColorTexture(C.accentBright[1],C.accentBright[2],C.accentBright[3],C.accentBright[4])
+    f.playheadLine:SetSize(2,40)
+    f.playheadLine:Hide()
+    f.seek=CreateFrame("Slider",nil,well);f.seek:SetSize(sizes.railW,18)
+    f.seek:SetPoint("TOPLEFT",well,"TOPLEFT",0,-40)
+    PCS.UI.Level(f.seek,well,1)
     f.seek:SetOrientation("HORIZONTAL");f.seek:SetMinMaxValues(0,1);f.seek:SetValueStep(1)
     if f.seek.SetObeyStepOnDrag then f.seek:SetObeyStepOnDrag(true) end
-    local seekTrack=PCS.UI.Fill(f.seek,"BACKGROUND",C.well)
+    local seekShelfBg=Shade(f.seek,"BACKGROUND",.048,.056,.070,.95);seekShelfBg:SetAllPoints(f.seek)
+    local seekSep=Shade(f.seek,"BORDER",C.hairline[1],C.hairline[2],C.hairline[3],.85)
+    seekSep:SetPoint("TOPLEFT",f.seek,"TOPLEFT",0,0);seekSep:SetSize(sizes.railW,1)
+    local seekTrack=PCS.UI.Fill(f.seek,"ARTWORK",C.chrome,0)
     seekTrack:SetPoint("LEFT",f.seek,"LEFT",0,0);seekTrack:SetPoint("RIGHT",f.seek,"RIGHT",0,0);seekTrack:SetHeight(4)
-    local seekTop=PCS.UI.Fill(f.seek,"BORDER",C.hairline)
+    local seekTop=PCS.UI.Fill(f.seek,"ARTWORK",C.hairline,1)
     seekTop:SetPoint("LEFT",f.seek,"LEFT",0,2);seekTop:SetPoint("RIGHT",f.seek,"RIGHT",0,2);seekTop:SetHeight(1)
-    local seekBot=PCS.UI.Fill(f.seek,"BORDER",C.hairline)
+    local seekBot=PCS.UI.Fill(f.seek,"ARTWORK",C.hairline,1)
     seekBot:SetPoint("LEFT",f.seek,"LEFT",0,-2);seekBot:SetPoint("RIGHT",f.seek,"RIGHT",0,-2);seekBot:SetHeight(1)
+    f.seekFill=f.seek:CreateTexture(nil,"ARTWORK",nil,2)
+    f.seekFill:SetColorTexture(C.accent[1],C.accent[2],C.accent[3],.95)
+    f.seekFill:SetPoint("LEFT",f.seek,"LEFT",0,0)
+    f.seekFill:SetSize(1,4)
+    f.seekFill:Hide()
     local seekThumb=PCS.UI.Fill(f.seek,"OVERLAY",C.accentBright)
-    seekThumb:SetSize(6,14)
+    seekThumb:SetSize(8,14)
     f.seek:SetThumbTexture(seekThumb)
     f.seekThumb=seekThumb
     PCS.UI.OnTheme(function()
+        deckAccent:SetColorTexture(C.accent[1],C.accent[2],C.accent[3],C.accent[4])
+        f.playheadLine:SetColorTexture(C.accentBright[1],C.accentBright[2],C.accentBright[3],C.accentBright[4])
+        f.seekFill:SetColorTexture(C.accent[1],C.accent[2],C.accent[3],.95)
         seekThumb:SetColorTexture(C.accentBright[1],C.accentBright[2],C.accentBright[3],C.accentBright[4])
     end)
     f.seek:SetScript("OnValueChanged",function(_,value)
         if f.settingValue or not f.data or not Seconds(value) then return end
         SetPlaying(f,0);Seek(f,f.viewStart+value)
     end)
-    f.reverse=Button("Reverse",18,-511,61,function() TogglePlayback(f,-1) end)
-    f.play=Button("Play",81,-511,54,function() TogglePlayback(f,1) end)
+    f.reverse=Button("Reverse",18,-570,68,function() TogglePlayback(f,-1) end)
+    f.play=Button("Play",90,-570,62,function() TogglePlayback(f,1) end)
     local function Step(direction)
         local events=f.data.events
         local first,last=1,#events
@@ -1430,8 +1525,8 @@ local function Create()
         end
         Render(f,at,f.index,true)
     end
-    Button("< Event",147,-511,62,function() Step(-1) end)
-    Button("Event >",211,-511,62,function() Step(1) end)
+    Button("< Event",164,-570,68,function() Step(-1) end)
+    Button("Event >",236,-570,68,function() Step(1) end)
     local menu=CreateFrame("Frame",nil,f)
     menu:SetSize(147,146)
     menu:SetFrameLevel(f.mapOverlay:GetFrameLevel()+10)
@@ -1440,7 +1535,7 @@ local function Create()
     Label(menu,"Playback Speed",11,9,-8,128,muted)
     menu:Hide()
     f.speedMenu=menu
-    f.speed=Button(Speed().."x",311,-511,60,function()
+    f.speed=Button(Speed().."x",348,-570,64,function()
         if menu:IsShown() then menu:Hide() else menu:Show() end
     end)
     menu:SetPoint("BOTTOMLEFT",f.speed,"TOPLEFT",0,3)
@@ -1455,8 +1550,8 @@ local function Create()
         local _,index=Speed()
         SelectSpeed(speeds[index+delta])
     end
-    f.speedDown=Button("-",285,-511,24,function() StepSpeed(-1) end)
-    f.speedUp=Button("+",373,-511,24,function() StepSpeed(1) end)
+    f.speedDown=Button("-",318,-570,26,function() StepSpeed(-1) end)
+    f.speedUp=Button("+",416,-570,26,function() StepSpeed(1) end)
     f.speedChoices={}
     for i,speed in ipairs(speeds) do
         local rate=speed
@@ -1465,9 +1560,9 @@ local function Create()
         b:SetPoint("TOPLEFT",menu,"TOPLEFT",8+(i-1)%2*67,-24-math.floor((i-1)/2)*23)
         f.speedChoices[rate]=b
     end
-    Button("Refresh",520,-511,67,function() PCS.PollHistory();Rebuild(f) end)
+    Button("Refresh",548,-570,74,function() PCS.PollHistory();Rebuild(f) end)
     SetupTimeline(f,Button)
-    f.time=Label(f,"",10,605,-517,194,muted,"RIGHT")
+    f.time=Label(f,"",11,752,-575,342,muted,"RIGHT")
     f:SetScript("OnHide",function()
         SetPlaying(f,0)
         PCS.StopJourneyKillModels()

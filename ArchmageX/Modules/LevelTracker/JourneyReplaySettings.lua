@@ -219,6 +219,7 @@ function PCS.SetJourneyEventSound(eventKey, soundID, soundName, volume)
     local name = (PCS.Public(soundName) and type(soundName) == "string" and soundName ~= "")
         and soundName:sub(1, 80) or ("SoundKit #" .. soundID)
     PCS.db.journeyEventSounds[eventKey] = {id = soundID, name = name, volume = vol}
+    PCS.db.journeyEventSoundsSeeded = true
     return true
 end
 
@@ -234,12 +235,14 @@ function PCS.ClearJourneyEventSound(eventKey)
     if not (PCS.db and type(PCS.db.journeyEventSounds) == "table") then return false end
     if PCS.db.journeyEventSounds[eventKey] == nil then return false end
     PCS.db.journeyEventSounds[eventKey] = nil
+    PCS.db.journeyEventSoundsSeeded = true
     return true
 end
 
 function PCS.ClearAllJourneyEventSounds()
     if not PCS.db then return end
     PCS.db.journeyEventSounds = {}
+    PCS.db.journeyEventSoundsSeeded = true
 end
 
 function PCS.CycleJourneySoundChannel()
@@ -596,22 +599,27 @@ function PCS.InitJourneySettings(frame,rebuild)
 
     local soundsTitle = PCS.UIFont(sounds, "JOURNEY SOUND EFFECTS", 15)
     soundsTitle:SetPoint("TOPLEFT", sounds, "TOPLEFT", 46, -15)
-    soundsTitle:SetWidth(215)
-    frame.soundAssignedCount = Label(sounds, "0 / " .. #PCS.levelMilestoneTypes .. " assigned", 11, 266, -16, 158)
-    frame.soundChannelBtn = SmallBtn(sounds, "Channel: Master", 430, -12, 126, 23, function()
+    soundsTitle:SetWidth(192)
+    frame.soundAssignedCount = Label(sounds, "0 / " .. #PCS.levelMilestoneTypes .. " assigned", 11, 242, -16, 112)
+    frame.soundChannelBtn = SmallBtn(sounds, "Channel: Master", 360, -12, 120, 23, function()
         PCS.CycleJourneySoundChannel()
         PCS.RefreshJourneySoundPanel(frame)
     end)
-    frame.soundClearAllBtn = SmallBtn(sounds, "Clear All", 564, -12, 78, 23, function()
+    frame.soundDefaultsBtn = SmallBtn(sounds, "Defaults", 486, -12, 74, 23, function()
+        PCS.StopJourneyPreviewSound()
+        PCS.ResetJourneyEventSoundsToDefaults()
+        PCS.RefreshJourneySoundPanel(frame)
+    end)
+    frame.soundClearAllBtn = SmallBtn(sounds, "Clear All", 566, -12, 76, 23, function()
         PCS.StopJourneyPreviewSound()
         PCS.ClearAllJourneyEventSounds()
         PCS.RefreshJourneySoundPanel(frame)
     end)
-    SmallBtn(sounds, "Back", 650, -12, 52, 23, function()
+    SmallBtn(sounds, "Back", 648, -12, 52, 23, function()
         PCS.StopJourneyPreviewSound()
         sounds:Hide(); main:Show()
     end)
-    SmallBtn(sounds, "Close", 708, -12, 54, 23, function()
+    SmallBtn(sounds, "Close", 706, -12, 56, 23, function()
         PCS.StopJourneyPreviewSound()
         sounds:Hide()
     end):SetUIStyle("close")
