@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.9] - 2026-12-21
+
+### Level Tracker & Journey Replay (`1.0.54`)
+- **Expanded Map Viewport (`1092×456`, +21% Map Area):** Reclaimed `76px` of vertical height and `8px` of horizontal width for the Journey Replay map inside the exact `16:9` (`1120×630`) window by condensing all three surrounding chrome bars into single streamlined rows:
+  - **Single-Row Top Header (`34px`):** Moved event/XY sample coverage up beside `JOURNEY REPLAY`, shifted the zoom hint left, and aligned all 7 map/settings controls (`Follow Player`, `Fit Map`, `Heatmap`, `Hide Map`, `Map: World`, `Settings`, `Close`) onto one row (docking the heatmap legend cleanly in the map overlay top-right when enabled).
+  - **Single-Line Telemetry Header (`88px` Flight-Deck Console):** Combined the active zone name, colored active-event pip + description, elapsed/total played time + level, and gesture hints (or docked dungeon floor controls) onto one clean `24px` strip above the full-height `58px` **Level Ruler** + **Events/Rooms/Logins** + **Scrubber** well.
+  - **Single-Row Bottom Controls:** Merged `Set In`, `Set Out`, `Loop View`, `Clear Loop`, `Skip AFK`, and `Skip Instances` up onto the main transport row and shifted `Fit Timeline` and `Refresh` to the right alongside the compact loop status readout.
+
 ## [2.4.8] - 2026-12-21
 
 ### Gatekeeper (`0.1.8`) & Loremaster (`0.1.5`)

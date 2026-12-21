@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.9",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey Replay (1.0.54)",
+                items = {
+                    { indent = 0, text = "|cffffffffExpanded Map Viewport (1092x456, +21% Map Area):|r Reclaimed 76px of vertical height and 8px of horizontal width for the Journey Replay map inside the exact 16:9 (1120x630) window by condensing all three surrounding chrome bars into single streamlined rows:" },
+                    { indent = 1, text = "|cffffffffSingle-Row Top Header (34px):|r Moved event/XY sample coverage up beside JOURNEY REPLAY, shifted the zoom hint left, and aligned all 7 map/settings controls (Follow Player, Fit Map, Heatmap, Hide Map, Map: World, Settings, Close) onto one row (docking the heatmap legend cleanly in the map overlay top-right when enabled)." },
+                    { indent = 1, text = "|cffffffffSingle-Line Telemetry Header (88px Flight-Deck Console):|r Combined the active zone name, colored active-event pip + description, elapsed/total played time + level, and gesture hints (or docked dungeon floor controls) onto one clean 24px strip above the full-height 58px |cffffffffLevel Ruler|r + |cffffffffEvents/Rooms/Logins|r + |cffffffffScrubber|r well." },
+                    { indent = 1, text = "|cffffffffSingle-Row Bottom Controls:|r Merged Set In, Set Out, Loop View, Clear Loop, Skip AFK, and Skip Instances up onto the main transport row and shifted Fit Timeline and Refresh to the right alongside the compact loop status readout." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.8",
         date = "2026-12-21",
         sections = {
