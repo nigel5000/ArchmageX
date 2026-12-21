@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.2] - 2026-12-21
+
+### Loremaster (`0.1.2`)
+- **`SKIPPED` Status for Bypassed Optional Breadcrumbs:** Optional/breadcrumb prerequisite quests that were not completed now display a muted **`SKIPPED`** badge instead of `NOT ACQUIRED` whenever a later step in the chain or the main dungeon quest is already acquired or completed.
+
 ## [2.4.1] - 2026-12-21
 
 ### ArchmageX Hub (`2.4.1`)

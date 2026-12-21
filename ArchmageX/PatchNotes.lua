@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.2",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.2)",
+                items = {
+                    { indent = 0, text = "|cffffffffSKIPPED Status for Bypassed Optional Breadcrumbs:|r Optional/breadcrumb prerequisite quests that were not completed now display a muted |cffffffffSKIPPED|r badge instead of NOT ACQUIRED whenever a later step in the chain or the main dungeon quest is already acquired or completed." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.1",
         date = "2026-12-21",
         sections = {

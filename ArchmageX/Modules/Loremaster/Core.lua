@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.1"
+L.version = "0.1.2"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -535,13 +535,15 @@ function L.EvaluateAll()
                         end
                     end
 
-                    -- Implicit completion inference for earlier mandatory prereqs
+                    -- Implicit completion / skipped-breadcrumb inference for earlier prerequisites
                     local prereqDone, prereqTotal = 0, 0
                     local nextPrereq = nil
                     local hasActivePrereq = false
                     for idx, pr in ipairs(prereqsEv) do
-                        if pr.status == "not_acquired" and not pr.optional then
-                            if mainStatus ~= "not_acquired" or idx < highestActiveOrDone then
+                        if pr.status == "not_acquired" and (mainStatus ~= "not_acquired" or idx < highestActiveOrDone) then
+                            if pr.optional then
+                                pr.status = "skipped"
+                            else
                                 pr.status = "completed"
                                 pr.inferred = true
                             end

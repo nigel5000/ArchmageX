@@ -48,6 +48,9 @@ local C = {
     slate        = { 0.630, 0.670, 0.735, 1.00 },
     slateBg      = { 0.082, 0.090, 0.110, 0.96 },
     slateBorder  = { 0.240, 0.265, 0.315, 0.85 },
+    skipped      = { 0.500, 0.530, 0.590, 1.00 },
+    skippedBg    = { 0.048, 0.052, 0.064, 0.90 },
+    skippedBorder = { 0.165, 0.180, 0.215, 0.75 },
     red          = { 0.910, 0.231, 0.271, 1.00 },
     alliance     = { 0.310, 0.620, 1.000, 1.00 },
     horde        = { 0.920, 0.260, 0.260, 1.00 },
@@ -278,6 +281,7 @@ local function QuestStatusPalette(status)
     if status == "completed" then return C.green, C.greenBg, C.greenBorder, "COMPLETED" end
     if status == "in_progress" then return C.amber, C.amberBg, C.amberBorder, "IN PROGRESS" end
     if status == "on_quest" then return C.blue, C.blueBg, C.blueBorder, "ON QUEST" end
+    if status == "skipped" then return C.skipped, C.skippedBg, C.skippedBorder, "SKIPPED" end
     return C.slate, C.slateBg, C.slateBorder, "NOT ACQUIRED"
 end
 
@@ -1016,7 +1020,7 @@ function L.RefreshUI()
                                 pTitle = pTitle .. " (" .. pr.progress.summaryText .. ")"
                             end
                             prow.title:SetText(pTitle)
-                            prow.title:SetTextColor(unpack(pr.status == "completed" and C.muted or C.text))
+                            prow.title:SetTextColor(unpack((pr.status == "completed" or pr.status == "skipped") and C.muted or C.text))
 
                             local pLoc = L.ParseLocation(pr.giver, d, pr.name)
                             prow.giverBtn.loc = pLoc
