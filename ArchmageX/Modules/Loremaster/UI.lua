@@ -568,7 +568,7 @@ local function EnsureWindow()
     local w = CreateFrame("Frame", "LoremasterWindow", UIParent)
     L.window = w
     w:Hide()
-    w:SetSize(840, 640)
+    w:SetSize(1200, 675)
     w:SetFrameStrata("DIALOG")
     w:SetClampedToScreen(true)
     w:SetMovable(true)
@@ -650,7 +650,7 @@ local function EnsureWindow()
     w.progressTrack = track
 
     -- Row 2: Search + Optional Category Toggles
-    w.searchBox = CreateSearchBox(deck, 340, 22)
+    w.searchBox = CreateSearchBox(deck, 520, 22)
     w.searchBox:SetPoint("TOPLEFT", 12, -38)
 
     w.optBtns = {}
@@ -704,11 +704,11 @@ local function EnsureWindow()
 
     local content = CreateFrame("Frame", nil, clip)
     content:SetPoint("TOPLEFT", 0, 0)
-    content:SetWidth(778)
+    content:SetWidth(1146)
     content:SetHeight(100)
     w.content = content
 
-    local scroll = ScrollBar(well, 10, 420, function(_, val)
+    local scroll = ScrollBar(well, 10, 469, function(_, val)
         local off = floor((val or 0) + 0.5)
         content:ClearAllPoints()
         content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, off)
@@ -786,15 +786,15 @@ local function BuildDungeonSubtitle(d)
     if d.done == d.total then
         return string.format("All %d Dungeon Quests Completed", d.total)
     end
-    local bits = { string.format("%d/%d Completed", d.done, d.total) }
+    local remaining = max(0, (d.total or 0) - (d.done or 0))
     local acquired = d.acquired or ((d.onQuest or 0) + (d.inProgress or 0))
-    if acquired > 0 then
-        if d.inProgress > 0 then
-            bits[#bits + 1] = string.format("%d Acquired - %d In Progress", acquired, d.inProgress)
-        else
-            bits[#bits + 1] = string.format("%d Acquired", acquired)
-        end
-    elseif d.hasActivePrereq then
+    local bits = { string.format("%d/%d Completed", d.done, d.total) }
+    if d.inProgress > 0 then
+        bits[#bits + 1] = string.format("%d/%d Acquired - %d In Progress", acquired, remaining, d.inProgress)
+    else
+        bits[#bits + 1] = string.format("%d/%d Acquired", acquired, remaining)
+    end
+    if d.hasActivePrereq and acquired == 0 then
         bits[#bits + 1] = "Prerequisite Active"
     end
     return table.concat(bits, " · ")
@@ -812,11 +812,12 @@ function L.RefreshUI()
     w.charTag:SetText(tostring(pName) .. " · " .. report.faction .. cls .. " Lv" .. tostring(report.level))
     w.charTag:SetTextColor(unpack(report.faction == "Horde" and C.horde or C.alliance))
 
-    w.summaryText:SetText(string.format("%d / %d CLASSIC DUNGEON QUESTS · %d ACQUIRED - %d IN PROGRESS",
-        sum.totalDone, sum.totalQuests, sum.totalActive, sum.totalInProgress))
+    local sumRem = max(0, sum.totalQuests - sum.totalDone)
+    w.summaryText:SetText(string.format("%d / %d CLASSIC DUNGEON QUESTS · %d/%d ACQUIRED - %d IN PROGRESS",
+        sum.totalDone, sum.totalQuests, sum.totalActive, sumRem, sum.totalInProgress))
     local pct = sum.totalQuests > 0 and floor(sum.totalDone * 100 / sum.totalQuests + 0.5) or 0
     w.summaryPct:SetText(pct .. "%")
-    local trackW = max(10, (L.Read(w.progressTrack.GetWidth, w.progressTrack) or 786) - 2)
+    local trackW = max(10, (L.Read(w.progressTrack.GetWidth, w.progressTrack) or 1148) - 2)
     w.progressFill:SetWidth(max(1, floor(trackW * sum.totalDone / max(1, sum.totalQuests))))
 
     -- Sync search box if reset externally
@@ -861,7 +862,7 @@ function L.RefreshUI()
     local y = 0
     local hdrIdx, lastGroup = 0, nil
     local qCursor, pCursor = 0, 0
-    local contentW = max(360, L.Read(w.clip.GetWidth, w.clip) or 778)
+    local contentW = max(360, L.Read(w.clip.GetWidth, w.clip) or 1146)
     w.content:SetWidth(contentW)
 
     for idx, d in ipairs(shown) do
@@ -990,9 +991,10 @@ function L.RefreshUI()
                     end
                     qr.note:SetText(noteLine)
 
-                    local giverLines = max(1, ceil(#giverLine / 95))
+                    local visGiver = giverLine:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                    local giverLines = max(1, ceil(#visGiver / 145))
                     qr.giverBtn:SetHeight(max(13, giverLines * 12))
-                    local noteLines = max(1, ceil(#noteLine / 95))
+                    local noteLines = max(1, ceil(#noteLine / 145))
                     local qrH = 26 + giverLines * 12 + noteLines * 12
                     qr:ClearAllPoints()
                     qr:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -h)
@@ -1036,7 +1038,7 @@ function L.RefreshUI()
                             local pNote = pr.note or ""
                             prow.note:SetText(pNote)
 
-                            local pLines = (pNote ~= "" and max(1, ceil(#pNote / 90)) or 0)
+                            local pLines = (pNote ~= "" and max(1, ceil(#pNote / 138)) or 0)
                             local prH = 24 + (pGiver ~= "" and 12 or 0) + pLines * 11
                             prow:ClearAllPoints()
                             prow:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -h)
@@ -1058,7 +1060,7 @@ function L.RefreshUI()
 
     local totalH = max(10, y)
     w.content:SetHeight(totalH)
-    local viewH = max(100, L.Read(w.clip.GetHeight, w.clip) or 420)
+    local viewH = max(100, L.Read(w.clip.GetHeight, w.clip) or 469)
     local maxScroll = max(0, totalH - viewH)
     w.scroll:SetMinMaxValues(0, maxScroll)
     w.scroll:UpdateThumb(viewH, totalH)

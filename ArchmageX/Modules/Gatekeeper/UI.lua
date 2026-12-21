@@ -408,7 +408,7 @@ local function EnsureWindow()
     local w = CreateFrame("Frame", "GatekeeperWindow", UIParent)
     G.window = w
     w:Hide()
-    w:SetSize(760, 620)
+    w:SetSize(1200, 675)
     w:SetFrameStrata("DIALOG")
     w:SetClampedToScreen(true)
     w:SetMovable(true)
@@ -521,11 +521,11 @@ local function EnsureWindow()
 
     local content = CreateFrame("Frame", nil, clip)
     content:SetPoint("TOPLEFT", 0, 0)
-    content:SetWidth(698)
+    content:SetWidth(1146)
     content:SetHeight(100)
     w.content = content
 
-    local scroll = ScrollBar(well, 10, 444, function(_, val)
+    local scroll = ScrollBar(well, 10, 505, function(_, val)
         local off = floor((val or 0) + 0.5)
         content:ClearAllPoints()
         content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, off)
@@ -586,7 +586,7 @@ function G.RefreshUI()
         sum.coreDone, sum.coreTotal, sum.upDone, sum.upTotal))
     local pct = sum.coreTotal > 0 and floor(sum.coreDone * 100 / sum.coreTotal + 0.5) or 0
     w.summaryPct:SetText(pct .. "% CORE")
-    local trackW = max(10, (G.Read(w.progressTrack.GetWidth, w.progressTrack) or 706) - 2)
+    local trackW = max(10, (G.Read(w.progressTrack.GetWidth, w.progressTrack) or 1148) - 2)
     w.progressFill:SetWidth(max(1, floor(trackW * sum.coreDone / max(1, sum.coreTotal))))
 
     local filter = (G.db and G.db.filter) or "all"
@@ -615,7 +615,7 @@ function G.RefreshUI()
 
     local y = 0
     local hdrIdx, lastGroup = 0, nil
-    local contentW = max(300, (G.Read(w.clip.GetWidth, w.clip) or 698))
+    local contentW = max(300, (G.Read(w.clip.GetWidth, w.clip) or 1146))
     w.content:SetWidth(contentW)
     w.emptyText:SetShown(#shown == 0)
     if #shown == 0 then
@@ -682,7 +682,7 @@ function G.RefreshUI()
                 row.title:SetTextColor(unpack(step.state == "done" and C.muted or C.text))
                 row.giver:SetText(step.giver or "")
                 row.note:SetText(step.note or "")
-                local noteLines = max(1, ceil(#(step.note or "") / 82))
+                local noteLines = max(1, ceil(#(step.note or "") / 140))
                 local rowH = 38 + noteLines * 12
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -h)
@@ -700,7 +700,7 @@ function G.RefreshUI()
 
     local totalH = max(10, y)
     w.content:SetHeight(totalH)
-    local viewH = max(100, G.Read(w.clip.GetHeight, w.clip) or 444)
+    local viewH = max(100, G.Read(w.clip.GetHeight, w.clip) or 505)
     local maxScroll = max(0, totalH - viewH)
     w.scroll:SetMinMaxValues(0, maxScroll)
     w.scroll:UpdateThumb(viewH, totalH)

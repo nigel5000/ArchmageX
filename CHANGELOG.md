@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.6] - 2026-12-21
+
+### Loremaster (`0.1.4`) & Gatekeeper (`0.1.7`)
+- **Spacious 16:9 Widescreen Windows (`1200×675`, Unscaled):** Resized both **Loremaster** and **Gatekeeper** from their previous 4:3 proportions (`840×640` / `760×620`) to a matching `1200×675` 16:9 widescreen layout at native `1.0` scale — giving every dungeon card, quest row, prerequisite chain, and attunement step significantly more real horizontal and vertical room (plus a wider Loremaster search bar and recalibrated row wrapping).
+- **Always-Visible `X/Y Acquired` Subtext (Loremaster):** Updated dungeon card subtext, the top telemetry bar, and `/lm status` to always display **`<acquired>/<remaining> Acquired`** (e.g. `0/6 Completed · 0/6 Acquired`, `1/7 Completed · 0/6 Acquired`, or `0/7 Completed · 6/7 Acquired - 1 In Progress`, where `remaining = total - completed`).
+
 ## [2.4.5] - 2026-12-21
 
 ### Level Tracker & Journey Replay (`1.0.52`)

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.3"
+L.version = "0.1.4"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -749,9 +749,10 @@ end
 local function PrintStatus()
     local report = L.EvaluateAll()
     local s = report.summary
-    L.Say(string.format("%s %s (Lv%d): %d/%d Classic dungeon quests completed (%d acquired - %d in progress).",
+    local rem = math.max(0, s.totalQuests - s.totalDone)
+    L.Say(string.format("%s %s (Lv%d): %d/%d Classic dungeon quests completed (%d/%d acquired - %d in progress).",
         report.faction, report.classToken ~= "" and report.classToken or "Hero", report.level,
-        s.totalDone, s.totalQuests, s.totalActive, s.totalInProgress))
+        s.totalDone, s.totalQuests, s.totalActive, rem, s.totalInProgress))
     for _, d in ipairs(report.dungeons) do
         if not d.pendingData then
             local col = d.status == "completed" and "|cff2cd878"

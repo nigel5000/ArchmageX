@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.6",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.4) & Gatekeeper (0.1.7)",
+                items = {
+                    { indent = 0, text = "|cffffffffSpacious 16:9 Widescreen Windows (1200x675, Unscaled):|r Resized both |cffffffffLoremaster|r and |cffffffffGatekeeper|r from their previous 4:3 proportions (840x640 / 760x620) to a matching 1200x675 16:9 widescreen layout at native 1.0 scale - giving every dungeon card, quest row, prerequisite chain, and attunement step significantly more real horizontal and vertical room (plus a wider Loremaster search bar and recalibrated row wrapping)." },
+                    { indent = 0, text = "|cffffffffAlways-Visible X/Y Acquired Subtext (Loremaster):|r Updated dungeon card subtext, the top telemetry bar, and /lm status to always display |cffffffff<acquired>/<remaining> Acquired|r (e.g. 0/6 Completed · 0/6 Acquired, 1/7 Completed · 0/6 Acquired, or 0/7 Completed · 6/7 Acquired - 1 In Progress, where remaining = total - completed)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.5",
         date = "2026-12-21",
         sections = {
