@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.19] - 2026-12-21
+
+### Loremaster (`0.1.9`)
+- **In Progress vs. Done Differentiation:** Separated active quests with partial progress (**In Progress**) from quests with all objectives finished and ready for turn-in (**Done**).
+  - Dungeon cards, the top summary bar, and `/lm status` now show `P/A In Progress` and emerald-green `D/A Done` counts (matching the **Completed** green) out of your acquired quests (e.g., `6/8 In Progress - 2/8 Done`, or `8/8 Done` when all acquired quests are ready to turn in).
+  - Expanded quest and prerequisite rows ready for turn-in now display a green **`DONE`** status pill and green `Ready to Turn In` text.
+
 ## [2.4.18] - 2026-12-21
 
 ### InstantQuestFlow (`0.1.12`)

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.8"
+L.version = "0.1.9"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -325,10 +325,17 @@ local function ReadQuestProgress(qid, logIndex)
     if C_QuestLog and type(C_QuestLog.IsComplete) == "function" then
         isComplete = L.Read(C_QuestLog.IsComplete, qid) == true
     end
+    if not isComplete and logIndex and type(GetQuestLogTitle) == "function" then
+        local ok, _, _, _, _, _, comp = pcall(GetQuestLogTitle, logIndex)
+        if ok and L.Public(comp) and (comp == 1 or comp == true) then
+            isComplete = true
+        end
+    end
 
     local fulfilled, required = 0, 0
     local hasProgress = isComplete
     local allFinished = true
+    local objCount = 0
     local lines = {}
 
     if C_QuestLog and type(C_QuestLog.GetQuestObjectives) == "function" then
@@ -336,6 +343,7 @@ local function ReadQuestProgress(qid, logIndex)
         if L.Table(objs) and #objs > 0 then
             for _, obj in ipairs(objs) do
                 if L.Table(obj) then
+                    objCount = objCount + 1
                     local f = L.Number(obj.numFulfilled) and obj.numFulfilled or 0
                     local r = L.Number(obj.numRequired) and obj.numRequired or 0
                     local fin = obj.finished == true or (r > 0 and f >= r)
@@ -359,6 +367,7 @@ local function ReadQuestProgress(qid, logIndex)
             for j = 1, num do
                 local ok, text, _, fin = pcall(GetQuestLogLeaderBoard, j, logIndex)
                 if ok and L.Text(text) then
+                    objCount = objCount + 1
                     lines[#lines + 1] = text
                     local a, b = text:match("(%d+)%s*/%s*(%d+)")
                     local f, r = tonumber(a) or 0, tonumber(b) or 0
@@ -378,8 +387,11 @@ local function ReadQuestProgress(qid, logIndex)
         allFinished = isComplete
     end
 
-    if #lines > 0 and allFinished then
+    if objCount > 0 and allFinished then
         isComplete = true
+        hasProgress = true
+    end
+    if isComplete then
         hasProgress = true
     end
 
@@ -442,6 +454,9 @@ local function ClassifyQuest(qid, altIds, scan)
         if scan.done[id] then return "completed", nil end
         if scan.active[id] then
             local prog = scan.progress[id]
+            if prog and prog.isComplete then
+                return "done", prog
+            end
             if prog and prog.hasProgress then
                 return "in_progress", prog
             end
@@ -480,7 +495,7 @@ local function QuestMatchesStatus(qEv, filter)
     if filter == "all" then return true end
     if filter == "completed" then return qEv.status == "completed" end
     if filter == "active" then
-        return qEv.status == "on_quest" or qEv.status == "in_progress" or qEv.hasActivePrereq == true
+        return qEv.status == "on_quest" or qEv.status == "in_progress" or qEv.status == "done" or qEv.hasActivePrereq == true
     end
     if filter == "not_acquired" then
         return qEv.status == "not_acquired"
@@ -502,7 +517,7 @@ function L.EvaluateAll()
     local needle = (L.db.search or ""):lower():match("^%s*(.-)%s*$") or ""
 
     local dungeonsOut = {}
-    local sumDone, sumInProg, sumOnQuest, sumNotAcq, sumTotal = 0, 0, 0, 0, 0
+    local sumDone, sumReady, sumInProg, sumOnQuest, sumNotAcq, sumTotal = 0, 0, 0, 0, 0, 0
     local filterCounts = { all = 0, not_acquired = 0, active = 0, completed = 0 }
 
     for _, d in ipairs(L.DUNGEONS or {}) do
@@ -510,7 +525,7 @@ function L.EvaluateAll()
         if (not isForever or showForever) and MatchesFaction(d.faction, faction) then
             local allEligible = {}
             local visibleQuests = {}
-            local dDone, dInProg, dOnQuest, dNotAcq = 0, 0, 0, 0
+            local dDone, dReady, dInProg, dOnQuest, dNotAcq = 0, 0, 0, 0, 0
             local dHasActivePrereq = false
 
             for _, q in ipairs(d.quests or {}) do
@@ -556,7 +571,7 @@ function L.EvaluateAll()
                                 pr.inferred = true
                             end
                         end
-                        if pr.status == "on_quest" or pr.status == "in_progress" then
+                        if pr.status == "on_quest" or pr.status == "in_progress" or pr.status == "done" then
                             hasActivePrereq = true
                         end
                         if not pr.optional then
@@ -600,6 +615,7 @@ function L.EvaluateAll()
 
                     allEligible[#allEligible + 1] = qEv
                     if mainStatus == "completed" then dDone = dDone + 1
+                    elseif mainStatus == "done" then dReady = dReady + 1
                     elseif mainStatus == "in_progress" then dInProg = dInProg + 1
                     elseif mainStatus == "on_quest" then dOnQuest = dOnQuest + 1
                     else dNotAcq = dNotAcq + 1 end
@@ -609,7 +625,7 @@ function L.EvaluateAll()
                         filterCounts.all = filterCounts.all + 1
                         if mainStatus == "completed" then filterCounts.completed = filterCounts.completed + 1 end
                         if mainStatus == "not_acquired" then filterCounts.not_acquired = filterCounts.not_acquired + 1 end
-                        if mainStatus == "on_quest" or mainStatus == "in_progress" or hasActivePrereq then
+                        if mainStatus == "on_quest" or mainStatus == "in_progress" or mainStatus == "done" or hasActivePrereq then
                             filterCounts.active = filterCounts.active + 1
                         end
                     end
@@ -622,6 +638,7 @@ function L.EvaluateAll()
 
             if not (isForever and d.pendingData) then
                 sumDone = sumDone + dDone
+                sumReady = sumReady + dReady
                 sumInProg = sumInProg + dInProg
                 sumOnQuest = sumOnQuest + dOnQuest
                 sumNotAcq = sumNotAcq + dNotAcq
@@ -643,7 +660,7 @@ function L.EvaluateAll()
                     status = "pending"
                 elseif dDone == #allEligible then
                     status = "completed"
-                elseif dInProg > 0 or dDone > 0 then
+                elseif dInProg > 0 or dReady > 0 or dDone > 0 then
                     status = "in_progress"
                 elseif dOnQuest > 0 or dHasActivePrereq then
                     status = "on_quest"
@@ -666,9 +683,10 @@ function L.EvaluateAll()
                     pendingNote = d.pendingNote,
                     status = status,
                     done = dDone,
+                    ready = dReady,
                     inProgress = dInProg,
                     onQuest = dOnQuest,
-                    acquired = dOnQuest + dInProg,
+                    acquired = dOnQuest + dInProg + dReady,
                     notAcquired = dNotAcq,
                     total = #allEligible,
                     hasActivePrereq = dHasActivePrereq,
@@ -686,10 +704,11 @@ function L.EvaluateAll()
         filterCounts = filterCounts,
         summary = {
             totalDone = sumDone,
+            totalReady = sumReady,
             totalInProgress = sumInProg,
             totalOnQuest = sumOnQuest,
-            totalAcquired = sumInProg + sumOnQuest,
-            totalActive = sumInProg + sumOnQuest,
+            totalAcquired = sumReady + sumInProg + sumOnQuest,
+            totalActive = sumReady + sumInProg + sumOnQuest,
             totalNotAcquired = sumNotAcq,
             totalQuests = sumTotal,
         },
@@ -759,9 +778,19 @@ local function PrintStatus()
     local report = L.EvaluateAll()
     local s = report.summary
     local rem = math.max(0, s.totalQuests - s.totalDone)
-    L.Say(string.format("%s %s (Lv%d): %d/%d Classic dungeon quests completed (%d/%d acquired - %d in progress).",
+    local scope = (L.db and L.db.showForever) and "dungeon" or "Classic dungeon"
+    local acqStr = string.format("%d/%d acquired", s.totalActive, rem)
+    if s.totalActive > 0 then
+        if s.totalInProgress > 0 then
+            acqStr = acqStr .. string.format(" - %d/%d in progress", s.totalInProgress, s.totalActive)
+        end
+        if s.totalReady > 0 then
+            acqStr = acqStr .. string.format(" - |cff2cd878%d/%d done|r", s.totalReady, s.totalActive)
+        end
+    end
+    L.Say(string.format("%s %s (Lv%d): %d/%d %s quests completed (%s).",
         report.faction, report.classToken ~= "" and report.classToken or "Hero", report.level,
-        s.totalDone, s.totalQuests, s.totalActive, rem, s.totalInProgress))
+        s.totalDone, s.totalQuests, scope, acqStr))
     for _, d in ipairs(report.dungeons) do
         if not d.pendingData then
             local col = d.status == "completed" and "|cff2cd878"

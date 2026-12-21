@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.19",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.9)",
+                items = {
+                    { indent = 0, text = "|cffffffffIn Progress vs. Done Differentiation:|r Separated active quests with partial progress (|cffffffffIn Progress|r) from quests with all objectives finished and ready for turn-in (|cffffffffDone|r)." },
+                    { indent = 1, text = "Dungeon cards, the top summary bar, and /lm status now show P/A In Progress and emerald-green D/A Done counts (matching the |cffffffffCompleted|r green) out of your acquired quests (e.g., 6/8 In Progress - 2/8 Done, or 8/8 Done when all acquired quests are ready to turn in)." },
+                    { indent = 1, text = "Expanded quest and prerequisite rows ready for turn-in now display a green |cffffffffDONE|r status pill and green Ready to Turn In text." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.18",
         date = "2026-12-21",
         sections = {

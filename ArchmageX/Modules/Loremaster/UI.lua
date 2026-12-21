@@ -438,6 +438,7 @@ end
 
 local function QuestStatusPalette(status)
     if status == "completed" then return C.green, C.greenBg, C.greenBorder, "COMPLETED" end
+    if status == "done" then return C.green, C.greenBg, C.greenBorder, "DONE" end
     if status == "in_progress" then return C.amber, C.amberBg, C.amberBorder, "IN PROGRESS" end
     if status == "on_quest" then return C.blue, C.blueBg, C.blueBorder, "ON QUEST" end
     if status == "skipped" then return C.skipped, C.skippedBg, C.skippedBorder, "SKIPPED" end
@@ -890,7 +891,7 @@ local function EnsureWindow()
     footer:SetPoint("BOTTOMLEFT", 14, 8); footer:SetPoint("BOTTOMRIGHT", -14, 8); footer:SetHeight(18)
     local leftFoot = Font(footer, 9.5, C.dim, "LEFT")
     leftFoot:SetPoint("LEFT", 0, 0)
-    leftFoot:SetText("Status: Not Acquired · On Quest (0 progress) · In Progress (>0) · Completed")
+    leftFoot:SetText("Status: Not Acquired · On Quest (0 progress) · In Progress (>0) · Done (Turn-in) · Completed")
     local rightFoot = Font(footer, 9.5, C.muted, "RIGHT")
     rightFoot:SetPoint("RIGHT", 0, 0)
     rightFoot:SetText("/loremaster · /lm")
@@ -991,13 +992,20 @@ local function BuildDungeonSubtitle(d)
         return string.format("All %d Dungeon Quests Completed", d.total)
     end
     local remaining = max(0, (d.total or 0) - (d.done or 0))
-    local acquired = d.acquired or ((d.onQuest or 0) + (d.inProgress or 0))
+    local ready = d.ready or 0
+    local inProg = d.inProgress or 0
+    local acquired = d.acquired or ((d.onQuest or 0) + inProg + ready)
     local bits = { string.format("%d/%d Completed", d.done, d.total) }
-    if d.inProgress > 0 then
-        bits[#bits + 1] = string.format("%d/%d Acquired - %d In Progress", acquired, remaining, d.inProgress)
-    else
-        bits[#bits + 1] = string.format("%d/%d Acquired", acquired, remaining)
+    local activeText = string.format("%d/%d Acquired", acquired, remaining)
+    if acquired > 0 then
+        if inProg > 0 then
+            activeText = activeText .. string.format(" - %d/%d In Progress", inProg, acquired)
+        end
+        if ready > 0 then
+            activeText = activeText .. string.format(" - |cff2cd878%d/%d Done|r", ready, acquired)
+        end
     end
+    bits[#bits + 1] = activeText
     if d.hasActivePrereq and acquired == 0 then
         bits[#bits + 1] = "Prerequisite Active"
     end
@@ -1018,8 +1026,17 @@ function L.RefreshUI()
 
     local sumRem = max(0, sum.totalQuests - sum.totalDone)
     local sumScope = (L.db and L.db.showForever) and "DUNGEON QUESTS" or "CLASSIC DUNGEON QUESTS"
-    w.summaryText:SetText(string.format("%d / %d %s · %d/%d ACQUIRED - %d IN PROGRESS",
-        sum.totalDone, sum.totalQuests, sumScope, sum.totalActive, sumRem, sum.totalInProgress))
+    local sumAcq = string.format("%d/%d ACQUIRED", sum.totalActive, sumRem)
+    if sum.totalActive > 0 then
+        if sum.totalInProgress > 0 then
+            sumAcq = sumAcq .. string.format(" - %d/%d IN PROGRESS", sum.totalInProgress, sum.totalActive)
+        end
+        if sum.totalReady > 0 then
+            sumAcq = sumAcq .. string.format(" - |cff2cd878%d/%d DONE|r", sum.totalReady, sum.totalActive)
+        end
+    end
+    w.summaryText:SetText(string.format("%d / %d %s · %s",
+        sum.totalDone, sum.totalQuests, sumScope, sumAcq))
     local pct = sum.totalQuests > 0 and floor(sum.totalDone * 100 / sum.totalQuests + 0.5) or 0
     w.summaryPct:SetText(pct .. "%")
     local trackW = max(10, (L.Read(w.progressTrack.GetWidth, w.progressTrack) or 1148) - 2)
@@ -1160,7 +1177,7 @@ function L.RefreshUI()
 
                     local progStr = (qEv.progress and qEv.progress.summaryText) or ""
                     qr.progText:SetText(progStr)
-                    qr.progText:SetTextColor(unpack(qEv.status == "in_progress" and C.amber or C.blue))
+                    qr.progText:SetTextColor(unpack(qEv.status == "done" and C.green or (qEv.status == "in_progress" and C.amber or C.blue)))
                     qr.progText:ClearAllPoints()
                     if hasPrereqs then
                         qr.progText:SetPoint("RIGHT", qr.prereqBtn, "LEFT", -8, 0)
@@ -1191,7 +1208,7 @@ function L.RefreshUI()
                     qr.giver:SetText(giverLine)
 
                     local noteLine = qEv.note or ""
-                    if (qEv.status == "on_quest" or qEv.status == "in_progress") and qEv.progress and #qEv.progress.lines > 0 then
+                    if (qEv.status == "on_quest" or qEv.status == "in_progress" or qEv.status == "done") and qEv.progress and #qEv.progress.lines > 0 then
                         noteLine = table.concat(qEv.progress.lines, " · ")
                     end
                     qr.note:SetText(noteLine)
