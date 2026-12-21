@@ -916,6 +916,45 @@ local function EnsureWindow()
     return w
 end
 
+local FALLBACK_CLASS_HEX = {
+    WARRIOR = "ffc69b6d",
+    PALADIN = "fff48cba",
+    HUNTER  = "ffaad372",
+    ROGUE   = "fffff468",
+    PRIEST  = "ffffffff",
+    SHAMAN  = "ff0070dd",
+    MAGE    = "ff3fc7eb",
+    WARLOCK = "ff8788ee",
+    DRUID   = "ffff7c0a",
+}
+
+local function ClassColorHex(token)
+    local key = type(token) == "string" and token:upper() or ""
+    local rc = _G.RAID_CLASS_COLORS
+    if L.Table(rc) and L.Table(rc[key]) then
+        local c = rc[key]
+        if L.Text(c.colorStr) and c.colorStr:match("^%x%x%x%x%x%x%x%x$") then
+            return c.colorStr:lower()
+        end
+        if L.Number(c.r) and L.Number(c.g) and L.Number(c.b) then
+            return string.format("ff%02x%02x%02x",
+                floor(max(0, min(1, c.r)) * 255 + 0.5),
+                floor(max(0, min(1, c.g)) * 255 + 0.5),
+                floor(max(0, min(1, c.b)) * 255 + 0.5))
+        end
+    end
+    return FALLBACK_CLASS_HEX[key]
+end
+
+local function FormatClassTag(token)
+    local label = tostring(token or "")
+    local hex = ClassColorHex(label)
+    if hex then
+        return "|c" .. hex .. "[" .. label .. "]|r"
+    end
+    return "[" .. label .. "]"
+end
+
 local function FormatQuestTitle(qEv)
     local parts = { qEv.name or "Unknown Quest" }
     if qEv.wing then parts[#parts + 1] = "[" .. qEv.wing .. "]" end
@@ -933,8 +972,13 @@ local function FormatQuestTitle(qEv)
         parts[#parts + 1] = "[T0.5/Epic]"
     end
     if qEv.class then
-        local clsLabel = type(qEv.class) == "table" and table.concat(qEv.class, "/") or tostring(qEv.class)
-        parts[#parts + 1] = "[" .. clsLabel .. "]"
+        if type(qEv.class) == "table" then
+            for _, tok in ipairs(qEv.class) do
+                parts[#parts + 1] = FormatClassTag(tok)
+            end
+        else
+            parts[#parts + 1] = FormatClassTag(qEv.class)
+        end
     end
     return table.concat(parts, " ")
 end

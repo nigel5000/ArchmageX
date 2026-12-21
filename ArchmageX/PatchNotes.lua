@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.11",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.7)",
+                items = {
+                    { indent = 0, text = "|cffffffffOfficial Raid Class Colors on [CLASS] Tags:|r Colored all single-class (e.g. [PALADIN], [MAGE], [WARRIOR]) and multi-class (e.g. T0.5 Amulet) quest tags in Loremaster using WoW's official default RAID_CLASS_COLORS." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.10",
         date = "2026-12-21",
         sections = {

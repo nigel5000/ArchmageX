@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.11] - 2026-12-21
+
+### Loremaster (`0.1.7`)
+- **Official Raid Class Colors on `[CLASS]` Tags:** Colored all single-class (e.g. `[PALADIN]`, `[MAGE]`, `[WARRIOR]`) and multi-class (e.g. T0.5 Amulet) quest tags in Loremaster using WoW's official default `RAID_CLASS_COLORS`.
+
 ## [2.4.10] - 2026-12-21
 
 ### Loremaster (`0.1.6`)
