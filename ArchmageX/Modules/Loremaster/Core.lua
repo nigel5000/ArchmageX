@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.7"
+L.version = "0.1.8"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end

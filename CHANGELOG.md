@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.15] - 2026-12-21
+
+### Loremaster (`0.1.8`)
+- **Subheading Polish:** Renamed the Forever dungeon group subheading from `"WOW FOREVER CUSTOM DUNGEONS"` to `"WOW FOREVER DUNGEONS"`.
+
 ## [2.4.14] - 2026-12-21
 
 ### Level Tracker & Journey View (`1.0.57`)

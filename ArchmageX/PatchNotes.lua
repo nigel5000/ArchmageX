@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.15",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Loremaster (0.1.8)",
+                items = {
+                    { indent = 0, text = "|cffffffffSubheading Polish:|r Renamed the Forever dungeon group subheading from \"WOW FOREVER CUSTOM DUNGEONS\" to \"WOW FOREVER DUNGEONS\"." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.14",
         date = "2026-12-21",
         sections = {

@@ -1079,7 +1079,7 @@ function L.RefreshUI()
                 hdr:ClearAllPoints()
                 hdr:SetPoint("TOPLEFT", w.content, "TOPLEFT", 0, -y)
                 hdr:SetWidth(contentW)
-                hdr.text:SetText(d.group == "forever" and "WOW FOREVER CUSTOM DUNGEONS" or "CLASSIC DUNGEONS (1-60)")
+                hdr.text:SetText(d.group == "forever" and "WOW FOREVER DUNGEONS" or "CLASSIC DUNGEONS (1-60)")
                 hdr:Show()
                 y = y + 28
             end
