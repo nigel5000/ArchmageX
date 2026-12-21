@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.13] - 2026-12-21
+
+### Level Tracker & Journey View (`1.0.56`)
+- **Retroactive Historical Mount & Dismount Animations:** Journey View now automatically synthesizes earlier **Mounted** and **Dismounted** animations (plus timeline ticks, optional map pins, and sounds) directly from your already-recorded mounted movement intervals across all characters — strictly read-only in memory without modifying saved data, deduplicated against live-recorded mount events, and cleanly skipping level-up continuations, login-mounted starts, and loading-screen gaps.
+
 ## [2.4.12] - 2026-12-21
 
 ### Level Tracker & Journey View (`1.0.55`)

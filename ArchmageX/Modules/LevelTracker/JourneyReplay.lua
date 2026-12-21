@@ -229,6 +229,52 @@ function PCS.BuildJourneyReplay(history,filterPopups)
                     end
                 end
             end
+            if (visible[kinds.mounted] or visible[kinds.dismounted]) and Table(record.journeyMountedV1) and #record.journeyMountedV1>0 then
+                local mspans=record.journeyMountedV1
+                local lev=Table(record.levelEvents) and record.levelEvents or nil
+                local eMounted=lev and Table(lev[kinds.mounted]) and lev[kinds.mounted] or nil
+                local eDismounted=lev and Table(lev[kinds.dismounted]) and lev[kinds.dismounted] or nil
+                local eLogin=lev and Table(lev[kinds.login]) and lev[kinds.login] or nil
+                local zspans=Table(record[key]) and record[key] or nil
+                local function HasNearby(ev,at,tol)
+                    if not ev then return false end
+                    for j=1,#ev,3 do
+                        if Seconds(ev[j]) and math.abs(ev[j]-at)<=tol then return true end
+                    end
+                    return false
+                end
+                local function HasRecordedTimeBetween(a,b)
+                    if not zspans or #zspans==0 then return true end
+                    if b<=a+.1 then return false end
+                    for _,z in ipairs(zspans) do
+                        if Table(z) and Seconds(z[1]) and Seconds(z[2]) then
+                            if math.min(z[2],b)-math.max(z[1],a)>.25 then return true end
+                        end
+                    end
+                    return false
+                end
+                local prevRec=level>1 and history.levels[level-1]
+                local prevM=prevRec and Table(prevRec.journeyMountedV1) and prevRec.journeyMountedV1
+                local prevEndedMounted=prevM and #prevM>0 and Seconds(prevRec.elapsed) and Seconds(prevM[#prevM][2]) and prevM[#prevM][2]>=prevRec.elapsed-.5
+                local nextRec=level<cap and history.levels[level+1]
+                local nextM=nextRec and Table(nextRec.journeyMountedV1) and nextRec.journeyMountedV1
+                local nextStartsMounted=nextM and #nextM>0 and Seconds(nextM[1][1]) and nextM[1][1]<=.5
+                for i,ms in ipairs(mspans) do
+                    if Table(ms) and Seconds(ms[1]) and Seconds(ms[2]) and ms[2]>ms[1] then
+                        local a,b=ms[1],math.min(ms[2],record.elapsed)
+                        if visible[kinds.mounted] and not (a<=.5 and (prevEndedMounted or not prevRec))
+                            and not (i>1 and Table(mspans[i-1]) and Seconds(mspans[i-1][2]) and not HasRecordedTimeBetween(mspans[i-1][2],a))
+                            and not HasNearby(eLogin,a,2.0) and not HasNearby(eMounted,a,2.0) then
+                            Add(a,kinds.mounted,"")
+                        end
+                        if visible[kinds.dismounted] and not (b>=record.elapsed-.5 and (nextStartsMounted or level==history.activeLevel))
+                            and not (i<#mspans and Table(mspans[i+1]) and Seconds(mspans[i+1][1]) and not HasRecordedTimeBetween(b,mspans[i+1][1]))
+                            and not HasNearby(eDismounted,b,2.0) then
+                            Add(b,kinds.dismounted,"")
+                        end
+                    end
+                end
+            end
             if record[key] or record.journeyRouteV1 then reachedMeasured=true end
             base=base+record.elapsed
         end

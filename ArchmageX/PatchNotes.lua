@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.13",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey View (1.0.56)",
+                items = {
+                    { indent = 0, text = "|cffffffffRetroactive Historical Mount & Dismount Animations:|r Journey View now automatically synthesizes earlier |cffffffffMounted|r and |cffffffffDismounted|r animations (plus timeline ticks, optional map pins, and sounds) directly from your already-recorded mounted movement intervals across all characters - strictly read-only in memory without modifying saved data, deduplicated against live-recorded mount events, and cleanly skipping level-up continuations, login-mounted starts, and loading-screen gaps." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.12",
         date = "2026-12-21",
         sections = {
