@@ -34,6 +34,7 @@ PCS.defaultJourneyEventSounds = {
     login           = { id = 316773, name = "Bell", volume = 1 },
     vendorSales     = { id = 316770, name = "Gold", volume = 1 },
     repairs         = { id = 7994,   name = "Item Repair", volume = 1 },
+    classTrainer    = { id = 316770, name = "Gold", volume = 1 },
     killXP          = { id = 12189,  name = "Guild Vault Close", volume = 1 },
     killNoXP        = { id = 12189,  name = "Guild Vault Close", volume = 1 },
     explorationXP   = { id = 3081,   name = "Tell Message", volume = 1 },
@@ -54,6 +55,7 @@ function PCS.ResetJourneyEventSoundsToDefaults()
     if not PCS.db then return false end
     PCS.db.journeyEventSounds = PCS.CopyDefaultJourneyEventSounds()
     PCS.db.journeyEventSoundsSeeded = true
+    PCS.db.journeyClassTrainerSoundSeeded = true
     return true
 end
 
@@ -82,6 +84,7 @@ function PCS.NormalizeLevelSettings(db)
         db.journeySoundChannel="Master"
     end
     local alreadySeeded=PCS.Public(db.journeyEventSoundsSeeded) and db.journeyEventSoundsSeeded==true
+    local ctSeeded=PCS.Public(db.journeyClassTrainerSoundSeeded) and db.journeyClassTrainerSoundSeeded==true
     local rawSounds=PCS.Public(db.journeyEventSounds) and type(db.journeyEventSounds)=="table" and db.journeyEventSounds or {}
     local cleaned={}
     for _,def in ipairs(PCS.levelMilestoneTypes) do
@@ -94,10 +97,15 @@ function PCS.NormalizeLevelSettings(db)
     end
     if alreadySeeded or next(cleaned)~=nil then
         db.journeyEventSounds=cleaned
+        if alreadySeeded and not ctSeeded and next(cleaned)~=nil and cleaned.classTrainer==nil then
+            local ct=PCS.defaultJourneyEventSounds.classTrainer
+            if ct then cleaned.classTrainer={id=ct.id,name=ct.name,volume=ct.volume} end
+        end
     else
         db.journeyEventSounds=PCS.CopyDefaultJourneyEventSounds()
     end
     db.journeyEventSoundsSeeded=true
+    db.journeyClassTrainerSoundSeeded=true
     local function LegacyPopupDefault(def)
         if def.key=="vendorSales" then return db.journeyVendorSales~=false end
         if def.key=="repairs" then return db.journeyRepairs~=false end

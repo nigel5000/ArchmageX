@@ -220,6 +220,7 @@ function PCS.SetJourneyEventSound(eventKey, soundID, soundName, volume)
         and soundName:sub(1, 80) or ("SoundKit #" .. soundID)
     PCS.db.journeyEventSounds[eventKey] = {id = soundID, name = name, volume = vol}
     PCS.db.journeyEventSoundsSeeded = true
+    PCS.db.journeyClassTrainerSoundSeeded = true
     return true
 end
 
@@ -236,6 +237,7 @@ function PCS.ClearJourneyEventSound(eventKey)
     if PCS.db.journeyEventSounds[eventKey] == nil then return false end
     PCS.db.journeyEventSounds[eventKey] = nil
     PCS.db.journeyEventSoundsSeeded = true
+    PCS.db.journeyClassTrainerSoundSeeded = true
     return true
 end
 
@@ -243,6 +245,7 @@ function PCS.ClearAllJourneyEventSounds()
     if not PCS.db then return end
     PCS.db.journeyEventSounds = {}
     PCS.db.journeyEventSoundsSeeded = true
+    PCS.db.journeyClassTrainerSoundSeeded = true
 end
 
 function PCS.CycleJourneySoundChannel()

@@ -71,8 +71,9 @@ local function ShowTip(button)
     for i=first,math.min(last,eventCount) do
         local event=MilestoneAt(events,i)
         local label,detail=MilestoneText(event,button.timeline)
-        if types[event[1]].skillEvent then
-            local icon="|T"..PCS.SkillMilestoneIcon(event[1],event[5])..":12:12|t "
+        if types[event[1]].skillEvent or types[event[1]].trainerEvent then
+            local tex=types[event[1]].skillEvent and PCS.SkillMilestoneIcon(event[1],event[5]) or PCS.ClassTrainerIcon(event[5])
+            local icon="|T"..tex..":12:12|t "
             if count==1 then detail=icon..detail else label=icon..label end
         end
         local location=event[1]==1 and event[5]
@@ -428,7 +429,7 @@ local function DrawGlyphs(plot,state,onLine,size)
             glyph:SetSize(size,size);glyph.kind=kind;SetIcon(glyph,kind,event[5])
             glyph.eventName=event[5]
             layer.icons[index]=glyph
-        elseif (kind==PCS.levelMilestoneKind.specSwitch or types[kind].skillEvent) and glyph.eventName~=event[5] then
+        elseif (kind==PCS.levelMilestoneKind.specSwitch or types[kind].skillEvent or types[kind].trainerEvent) and glyph.eventName~=event[5] then
             SetIcon(glyph,kind,event[5]);glyph.eventName=event[5]
         end
         Place(glyph,plot,x,y)

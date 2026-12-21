@@ -165,7 +165,7 @@ function PCS.UpdateJourneyPins(frame)
                     local k=Cell((x-frame.artX)/frame.artW)+grid*Cell((-y-frame.artY)/frame.artH)
                     local bin=cache.bins[k]
                     if not bin then bin={};cache.bins[k]=bin end
-                    local detailIcon=event[2]==PCS.levelMilestoneKind.specSwitch or PCS.levelMilestoneTypes[event[2]].skillEvent
+                    local detailIcon=event[2]==PCS.levelMilestoneKind.specSwitch or PCS.levelMilestoneTypes[event[2]].skillEvent or PCS.levelMilestoneTypes[event[2]].trainerEvent
                     bin[#bin+1]={event[1],x,y,event[2],detailIcon and event[4] or nil,event.portrait}
                     frame.pinDirty=true
                 end

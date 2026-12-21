@@ -1,7 +1,7 @@
 local _, _AMX = ...; local PCS = _AMX and _AMX.Module and _AMX.Module("LevelTracker") or _AMX
 -- Recovery is a replay-only view of the existing archive. No historical
 -- XP/milestone records or timestamps are rewritten.
-local cached,portraitCache,questieCache,archivedKillsCache={},{},{},{}
+local cached,portraitCache,questieCache,archivedKillsCache,archivedTrainingCache={},{},{},{},{}
 local models,modelUnavailable={},false
 local maxModels,modelWait=4,1.25
 local function Table(value) return PCS.Public(value) and type(value)=="table" end
@@ -293,6 +293,68 @@ function PCS.JourneyArchivedNPCKills()
         end
     end
     archivedKillsCache={archive=archive,count=count,last=last,stamp=stamp,byLevel=byLevel}
+    return byLevel
+end
+
+local function IsPreClassTrainerVersion(ver)
+    if not (PCS.Public(ver) and type(ver)=="string") or ver=="" then return true end
+    local maj,min,patch=ver:match("^(%d+)%.(%d+)%.(%d+)")
+    if not maj then return true end
+    maj,min,patch=tonumber(maj),tonumber(min),tonumber(patch)
+    return maj<1 or (maj==1 and (min<0 or (min==0 and patch<57)))
+end
+
+function PCS.JourneyArchivedTraining()
+    local archive=PCS.db and PCS.db.eventHistory
+    if not Table(archive) or archive.schema~=1 or not Table(archive.blocks) then return {} end
+    local blocks=archive.blocks
+    local count=#blocks
+    local last=blocks[count]
+    local stamp=Table(last) and (type(last.data)=="string" and #last.data or Table(last.pending) and #last.pending or 0) or 0
+    if archivedTrainingCache.archive==archive and archivedTrainingCache.count==count and
+        archivedTrainingCache.last==last and archivedTrainingCache.stamp==stamp then
+        return archivedTrainingCache.byLevel
+    end
+    local byLevel={}
+    local function ScanRow(block,moneyKindID,row)
+        if not PCS.Public(row) or type(row)~="string" then return end
+        local lvlStr,msStr,kindStr=row:match("^[^,]*,[^,]*,([^,]*),([^,]*),[^,]*,([^,]+),")
+        if tonumber(kindStr)~=moneyKindID then return end
+        local lvl=Number(tonumber(lvlStr))
+        local ms=Number(tonumber(msStr))
+        if not lvl or not ms or ms<0 then return end
+        local fields={}
+        for field in (row..","):gmatch("([^,]*),") do fields[#fields+1]=field end
+        if Value(block,fields[8])~="moneyTraining" then return end
+        local copper=Number(Value(block,fields[9]))
+        if not copper or copper<=0 or copper~=math.floor(copper) then return end
+        if Value(block,fields[10])~="lost" then return end
+        local list=byLevel[lvl]
+        if not list then list={};byLevel[lvl]=list end
+        list[#list+1]={at=ms/1000,copper=copper}
+    end
+    for i=1,count do
+        local block=blocks[i]
+        if Table(block) and Table(block.text) and IsPreClassTrainerVersion(block.trackerVersion) then
+            local moneyKindID,hasTraining
+            for idx,value in ipairs(block.text) do
+                if value=="money_source" then moneyKindID=idx
+                elseif value=="moneyTraining" then hasTraining=true end
+                if moneyKindID and hasTraining then break end
+            end
+            if moneyKindID and hasTraining then
+                if PCS.Public(block.data) and type(block.data)=="string" then
+                    for row in block.data:gmatch("[^\n]+") do ScanRow(block,moneyKindID,row) end
+                elseif Table(block.pending) then
+                    for _,row in ipairs(block.pending) do ScanRow(block,moneyKindID,row) end
+                end
+            end
+        end
+    end
+    for _,list in pairs(byLevel) do
+        table.sort(list,function(a,b) return a.at<b.at end)
+    end
+    archivedTrainingCache={archive=archive,count=count,last=last,stamp=stamp,byLevel=byLevel}
     return byLevel
 end
 

@@ -112,6 +112,20 @@ namedKinds[#namedKinds+1]=dismountedID
 defaultOrder[#defaultOrder+1]=dismountedID
 insertAfter[dismountedID]=mountedID
 
+local classTrainerID=#PCS.levelMilestoneTypes+1
+PCS.levelMilestoneTypes[classTrainerID]={
+    key="classTrainer",
+    label="Class Trainer",
+    short="Trained",
+    color={.64,.56,1},
+    icon="Interface\\Icons\\INV_Misc_Book_11",
+    trainerEvent=true,
+}
+kinds.classTrainer=classTrainerID
+namedKinds[#namedKinds+1]=classTrainerID
+defaultOrder[#defaultOrder+1]=classTrainerID
+insertAfter[classTrainerID]=kinds.specSwitch
+
 local function SkillDetail(payload)
     if not payload then return end
     local tag,id,icon,title=payload:match("^(%a+):(%d+):(%d+):%d+:(.+)$")
@@ -137,9 +151,52 @@ function PCS.SkillMilestoneIcon(kind,payload)
     return PCS.levelMilestoneTypes[kind].icon
 end
 
+function PCS.FormatCopper(copper)
+    if not PCS.Number(copper) or copper<=0 then return end
+    copper=math.floor(copper+.5)
+    local gold=math.floor(copper/10000)
+    local silver=math.floor(copper/100)%100
+    local coins=copper%100
+    return gold>0 and (PCS.FormatNumber(gold).."g "..silver.."s "..coins.."c")
+        or silver>0 and (silver.."s "..coins.."c") or coins.."c"
+end
+
+function PCS.ClassTrainerDetail(payload)
+    if not (PCS.Public(payload) and type(payload)=="string") then return end
+    local tag,spellID,iconID,copper,title=payload:match("^(%a+):(%d+):(%d+):(%d+):(.*)$")
+    if not tag or (tag~="spell" and tag~="train") then return end
+    return tag,tonumber(spellID),tonumber(iconID),tonumber(copper),title
+end
+
+function PCS.ClassTrainerIcon(payload)
+    local _,spellID,iconID=PCS.ClassTrainerDetail(payload)
+    if iconID and iconID>0 then return iconID end
+    if spellID and spellID>0 then
+        local texture=PCS.Read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,spellID)
+        if PCS.Number(texture) and texture>0 then return texture end
+    end
+    return PCS.levelMilestoneTypes[kinds.classTrainer].icon
+end
+
+function PCS.ClassTrainerTitle(payload)
+    local tag,_,_,copper,title=PCS.ClassTrainerDetail(payload)
+    local cost=copper and copper>0 and PCS.FormatCopper(copper) or nil
+    if title and title~="" then
+        return cost and ("Trained: "..title.." (-"..cost..")") or ("Trained: "..title)
+    end
+    if cost then return "Class Trainer (-"..cost..")" end
+    if PCS.Public(payload) and type(payload)=="string" and payload~="" and not tag then
+        return "Trained: "..payload
+    end
+    return "Class Trainer"
+end
+
 function PCS.SetLevelMilestoneTexture(icon,kind,name)
     local def=PCS.levelMilestoneTypes[kind]
-    local texture=def.skillEvent and PCS.SkillMilestoneIcon(kind,name) or kind==kinds.specSwitch and PCS.SpecSwitchTexture(name) or def.icon
+    local texture=def.skillEvent and PCS.SkillMilestoneIcon(kind,name)
+        or def.trainerEvent and PCS.ClassTrainerIcon(name)
+        or kind==kinds.specSwitch and PCS.SpecSwitchTexture(name)
+        or def.icon
     if not texture then return false end
     icon:SetTexture(texture)
     icon:SetTexCoord(0,1,0,1)
@@ -148,15 +205,17 @@ function PCS.SetLevelMilestoneTexture(icon,kind,name)
 end
 
 function PCS.LevelMilestoneTitle(kind,name)
-    if PCS.levelMilestoneTypes[kind].skillEvent then
+    local def=PCS.levelMilestoneTypes[kind]
+    if def.skillEvent then
         local _,_,_,title=SkillDetail(name)
-        return title or PCS.levelMilestoneTypes[kind].label
+        return title or def.label
     end
+    if def.trainerEvent then return PCS.ClassTrainerTitle(name) end
     if kind==kinds.specSwitch then return PCS.SpecSwitchTitle(name) end
-    if kind==kinds.mageTravel then return name or PCS.levelMilestoneTypes[kind].label end
+    if kind==kinds.mageTravel then return name or def.label end
     if kind==kinds.hearthstone then return name and name~="" and name~="Hearthstone" and "Hearthstone: "..name or "Hearthstone" end
     if kind==kinds.mounted or kind==kinds.dismounted then
-        local label=PCS.levelMilestoneTypes[kind].label
+        local label=def.label
         return name and name~="" and (label..": "..name) or label
     end
 end
@@ -257,7 +316,7 @@ end
 -- existing per-level budget. The visible window never controls retention.
 local function Limit(record,kind)
     if PCS.levelMilestoneTypes[kind] and PCS.levelMilestoneTypes[kind].skillEvent then return nil end
-    if kind==kinds.vendorSales or kind==kinds.repairs or kind==kinds.specSwitch or kind==kinds.killNoXP or kind==kinds.mounted or kind==kinds.dismounted then return nil end
+    if kind==kinds.vendorSales or kind==kinds.repairs or kind==kinds.specSwitch or kind==kinds.killNoXP or kind==kinds.mounted or kind==kinds.dismounted or kind==kinds.classTrainer then return nil end
     return record.level~=PCS.levelTripCap and kind~=kinds.flight and kind~=kinds.flightEnded and kind~=kinds.login and eventLimit or nil
 end
 
@@ -392,7 +451,9 @@ function PCS.RecordLevelMilestone(kind,name,stamp,portrait)
     local index=Append(log,3,stamp.at,stamp.progress,name,Limit(record,kind),sidecar)
     if portrait then sidecar[index]=portrait end
     if stamp.event then
-        local detail=kind==kinds.specSwitch and PCS.SpecSwitchTitle(name) or name
+        local detail=kind==kinds.specSwitch and PCS.SpecSwitchTitle(name)
+            or kind==kinds.classTrainer and PCS.ClassTrainerTitle(name)
+            or name
         if portrait then PCS.ArchiveGameEvent("milestone",stamp.event,nil,def.key,detail,stamp.progress,portrait)
         else PCS.ArchiveGameEvent("milestone",stamp.event,nil,def.key,detail,stamp.progress) end
     end
@@ -402,12 +463,8 @@ end
 function PCS.RecordMerchantMilestone(source,copper)
     local kind=source=="moneyVendorSales" and kinds.vendorSales or source=="moneyRepairs" and kinds.repairs
     if not kind or not PCS.Number(copper) or copper<=0 or copper~=math.floor(copper) then return end
-    local gold=math.floor(copper/10000)
-    local silver=math.floor(copper/100)%100
-    local coins=copper%100
-    local amount=gold>0 and (PCS.FormatNumber(gold).."g "..silver.."s "..coins.."c")
-        or silver>0 and (silver.."s "..coins.."c") or coins.."c"
-    PCS.RecordLevelMilestone(kind,(kind==kinds.repairs and "-" or "+")..amount)
+    local amount=PCS.FormatCopper(copper)
+    if amount then PCS.RecordLevelMilestone(kind,(kind==kinds.repairs and "-" or "+")..amount) end
 end
 
 local function Boundary(log,stride,at,afterEqual,offset,first,stop)
@@ -422,6 +479,69 @@ local function Boundary(log,stride,at,afterEqual,offset,first,stop)
     return 1+low*stride
 end
 
+local archivedTrainerMergedCache={}
+local function ArchivedClassTrainerMergedLog(record)
+    local live=record and record.levelEvents and record.levelEvents[kinds.classTrainer] or nil
+    local archivedByLevel=PCS.JourneyArchivedTraining and PCS.JourneyArchivedTraining() or nil
+    local archived=record and record.level and archivedByLevel and archivedByLevel[record.level] or nil
+    if not archived or #archived==0 or not Seconds(record.elapsed) then return live end
+    local liveLen=live and #live or 0
+    local key=record.level
+    local cached=archivedTrainerMergedCache[key]
+    if cached and cached.archivedRef==archived and cached.archivedCount==#archived and
+        cached.liveRef==live and cached.liveCount==liveLen and cached.elapsed==record.elapsed then
+        return cached.merged
+    end
+    local liveItems,items={},{}
+    if live then
+        for i=1,liveLen-2,3 do
+            local item={at=live[i],progress=live[i+1],payload=live[i+2],used=false,seq=#items+1}
+            liveItems[#liveItems+1]=item
+            items[#items+1]=item
+        end
+    end
+    local trip=record.level<PCS.levelTripCap and Table(record.levelProgress) and
+        Seconds(record.levelProgress.maximum) and record.levelProgress.maximum>0 and
+        Table(record.levelProgress.points) and record.levelProgress or nil
+    local function EstimateProgress(at)
+        if not trip then return -1 end
+        local pts=trip.points
+        local lo,hi=0,#pts
+        while lo<hi do
+            local mid=math.floor((lo+hi+1)/2)
+            if pts[mid][1]<=at then lo=mid else hi=mid-1 end
+        end
+        if lo>0 then return math.max(0,math.min(1,pts[lo][2]/trip.maximum)) end
+        return -1
+    end
+    for _,entry in ipairs(archived) do
+        if entry.at<=record.elapsed+.5 then
+            local at=math.min(entry.at,record.elapsed)
+            local best,bestD
+            for idx,item in ipairs(liveItems) do
+                if not item.used then
+                    local d=math.abs(item.at-at)
+                    if d<=2.5 and (not bestD or d<bestD) then best,bestD=idx,d end
+                end
+            end
+            if best then
+                liveItems[best].used=true
+            else
+                items[#items+1]={at=at,progress=EstimateProgress(at),payload="train:0:0:"..entry.copper..":",seq=#items+1}
+            end
+        end
+    end
+    table.sort(items,function(a,b) return a.at==b.at and a.seq<b.seq or a.at<b.at end)
+    local merged={}
+    for _,item in ipairs(items) do
+        merged[#merged+1]=item.at
+        merged[#merged+1]=item.progress
+        merged[#merged+1]=item.payload
+    end
+    archivedTrainerMergedCache[key]={archivedRef=archived,archivedCount=#archived,liveRef=live,liveCount=liveLen,elapsed=record.elapsed,merged=#merged>0 and merged or nil}
+    return #merged>0 and merged or nil
+end
+
 local function VisitRecordedRanges(record,visible,visit,first,last,includeLast,offset)
     if not record then return end
     local function Range(log,stride,kind,locations)
@@ -432,7 +552,12 @@ local function VisitRecordedRanges(record,visible,visit,first,last,includeLast,o
     end
     Range(record.levelDeaths,2,1,record.levelDeathLocations)
     if record.levelEvents then
-        for _,kind in ipairs(namedKinds) do Range(record.levelEvents[kind],3,kind) end
+        for _,kind in ipairs(namedKinds) do
+            if kind~=kinds.classTrainer then Range(record.levelEvents[kind],3,kind) end
+        end
+    end
+    if visible[kinds.classTrainer] then
+        Range(ArchivedClassTrainerMergedLog(record),3,kinds.classTrainer)
     end
 end
 

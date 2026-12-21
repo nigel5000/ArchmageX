@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.14",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey View (1.0.57)",
+                items = {
+                    { indent = 0, text = "|cffffffffNew \"Class Trainer\" Milestone:|r Added a dedicated |cffffffffClass Trainer|r milestone (default |cffffffffMajor|r, visible by default, |cffffffffJourney View Animated|r and |cffffffffTimeline Bar|r enabled by default, sorted in the middle of the milestone list directly below |cffffffffSpec Switch|r, with |cffffffffGold|r copied from Vendor Sales as its default Journey View sound effect)." },
+                    { indent = 0, text = "|cffffffffLive Spell & Ability Training Capture:|r Every spell, rank, ability, or passive trained at a class trainer is now recorded with its spell name, rank, native spell icon, and coin cost - animating each learned spell in Journey View and on Level Tracker charts while cleanly excluding profession recipes and Dual Spec switches." },
+                    { indent = 0, text = "|cffffffffRetroactive Historical Training Recovery:|r Earlier trainer purchases already logged in your eventHistory archive are automatically surfaced under |cffffffffClass Trainer|r in Journey View and Level Tracker charts strictly read-only in memory (zero SavedVariables changes) and deduplicated against live records." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.13",
         date = "2026-12-21",
         sections = {

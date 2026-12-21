@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.14] - 2026-12-21
+
+### Level Tracker & Journey View (`1.0.57`)
+- **New "Class Trainer" Milestone:** Added a dedicated **Class Trainer** milestone (default **Major**, visible by default, **Journey View Animated** and **Timeline Bar** enabled by default, sorted in the middle of the milestone list directly below **Spec Switch**, with **Gold** copied from Vendor Sales as its default Journey View sound effect).
+- **Live Spell & Ability Training Capture:** Every spell, rank, ability, or passive trained at a class trainer is now recorded with its spell name, rank, native spell icon, and coin cost — animating each learned spell in Journey View and on Level Tracker charts while cleanly excluding profession recipes and Dual Spec switches.
+- **Retroactive Historical Training Recovery:** Earlier trainer purchases already logged in your `eventHistory` archive are automatically surfaced under **Class Trainer** in Journey View and Level Tracker charts strictly read-only in memory (zero SavedVariables changes) and deduplicated against live records.
+
 ## [2.4.13] - 2026-12-21
 
 ### Level Tracker & Journey View (`1.0.56`)

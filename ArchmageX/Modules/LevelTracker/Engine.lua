@@ -274,6 +274,7 @@ f:SetScript("OnEvent",function(self,event,first,...)
             return
         end
         Initialize()
+        if PCS.InitializeClassTrainerHook then PCS.InitializeClassTrainerHook() end
         for _,name in ipairs(travelEvents) do
             local ok,registered=pcall(self.RegisterUnitEvent,self,name,"player")
             if not ok or (PCS.Public(registered) and registered==false) then pcall(self.RegisterEvent,self,name) end
@@ -284,6 +285,7 @@ f:SetScript("OnEvent",function(self,event,first,...)
             "ZONE_CHANGED","ZONE_CHANGED_NEW_AREA","ZONE_CHANGED_INDOORS","PARTY_KILL","PLAYER_TARGET_CHANGED","NAME_PLATE_UNIT_ADDED","LOOT_OPENED",
             "QUEST_TURNED_IN","CHAT_MSG_COMBAT_XP_GAIN","CHAT_MSG_SYSTEM","UI_INFO_MESSAGE","PLAYER_REGEN_DISABLED",
             "PLAYER_REGEN_ENABLED","MERCHANT_SHOW","MERCHANT_CLOSED","ACTIVE_TALENT_GROUP_CHANGED","PLAYER_TALENT_UPDATE",
+            "TRAINER_SHOW","TRAINER_CLOSED","LEARNED_SPELL_IN_SKILL_LINE","LEARNED_SPELL_IN_TAB",
             "CHAT_MSG_SKILL","SKILL_LINES_CHANGED","CHAT_MSG_LOOT","TRADE_SKILL_ITEM_CRAFTED_RESULT","LOOT_READY","LOOT_CLOSED"}) do
             pcall(self.RegisterEvent,self,name)
         end
@@ -295,7 +297,10 @@ f:SetScript("OnEvent",function(self,event,first,...)
         if PCS.Public(first) and first=="player" then
             if online and not loading then PCS.TradeCast(event,cast,spell,CaptureSkillMilestone) end
             PCS.ArchiveGameEvent("cast",nil,nil,event,spell,cast)
-            if event=="UNIT_SPELLCAST_SUCCEEDED" and PCS.Number(spell) and (spell==63645 or spell==63644) and online and not loading then
+            if event=="UNIT_SPELLCAST_START" and PCS.Number(spell) and (spell==63645 or spell==63644) and online and not loading then
+                PCS.SuppressClassTrainer(6)
+            elseif event=="UNIT_SPELLCAST_SUCCEEDED" and PCS.Number(spell) and (spell==63645 or spell==63644) and online and not loading then
+                PCS.SuppressClassTrainer(3)
                 PCS.CheckLevelSpecGroupSoon()
             end
         end
@@ -303,7 +308,7 @@ f:SetScript("OnEvent",function(self,event,first,...)
             PCS.LevelTravelCastEvent(event,first,cast,spell,CaptureLocatedMilestone)
         end
     elseif event=="ACTIVE_TALENT_GROUP_CHANGED" then
-        if online and not loading then PCS.LevelSpecGroupChanged(first,(...),CaptureLocatedMilestone) end
+        if online and not loading then PCS.SuppressClassTrainer(3);PCS.LevelSpecGroupChanged(first,(...),CaptureLocatedMilestone) end
     elseif event=="PLAYER_TALENT_UPDATE" then
         if online and not loading then PCS.CheckLevelSpecGroupSoon() end
     elseif event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" or event=="LOADING_SCREEN_DISABLED" then
@@ -382,6 +387,14 @@ f:SetScript("OnEvent",function(self,event,first,...)
     elseif event=="LOOT_READY" or event=="LOOT_CLOSED" or event=="CHAT_MSG_LOOT" or event=="CHAT_MSG_SKILL"
         or event=="SKILL_LINES_CHANGED" or event=="TRADE_SKILL_ITEM_CRAFTED_RESULT" then
         if online and not loading then PCS.TradeEvent(event,first,CaptureSkillMilestone) end
+    elseif event=="TRAINER_SHOW" or event=="TRAINER_CLOSED" or event=="LEARNED_SPELL_IN_SKILL_LINE" or event=="LEARNED_SPELL_IN_TAB" then
+        if online and not loading then
+            local a2,a3=...
+            PCS.ClassTrainerEvent(event,first,a2,a3,CaptureSkillMilestone)
+        end
+    elseif event=="CHAT_MSG_SYSTEM" then
+        PCS.LevelXPSource(event,first,...)
+        if online and not loading then PCS.ClassTrainerEvent(event,first,nil,nil,CaptureSkillMilestone) end
     else PCS.LevelXPSource(event,first,...) end
 end)
 local time=0
