@@ -2,6 +2,16 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.22] - 2026-12-21
+
+### Power Cast Bar (`0.1.72`)
+- **Proc Icon Visibility Toggles:** Added two settings in `/pcb` to control the upper proc icons row:
+  - **Show proc icons** (default **on**): Master visibility toggle that hides proc icons everywhere (including preview) when turned off, overriding and dimming the secondary toggle.
+  - **Hide procs on centered & crafting** (default **on**): Hides proc icons automatically during centered utility and crafting casts while keeping them visible on normal combat casts and preview.
+
+### Settings Sync (`0.1.18`)
+- Added Power Cast Bar's `showProcIcons`, `hideProcsOnCentered`, and `buffSize` preferences to synced suite profiles.
+
 ## [2.4.21] - 2026-12-21
 
 ### Power Cast Bar (`0.1.71`)

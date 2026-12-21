@@ -1,5 +1,5 @@
 local _, _AMX = ...; local S = _AMX and _AMX.Module and _AMX.Module("SettingsSync") or _AMX
-S.version="0.1.17"
+S.version="0.1.18"
 S.icon="Interface\\AddOns\\ArchmageX\\Modules\\SettingsSync\\Icon"
 function S.Public(v)return not (issecretvalue and issecretvalue(v))end
 function S.Table(v)return S.Public(v) and type(v)=="table"end

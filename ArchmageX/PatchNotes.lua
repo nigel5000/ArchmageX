@@ -2,6 +2,26 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.22",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Power Cast Bar (0.1.72)",
+                items = {
+                    { indent = 0, text = "|cffffffffProc Icon Visibility Toggles:|r Added two settings in /pcb to control the upper proc icons row:" },
+                    { indent = 1, text = "|cffffffffShow proc icons|r (default |cffffffffon|r): Master visibility toggle that hides proc icons everywhere (including preview) when turned off, overriding and dimming the secondary toggle." },
+                    { indent = 1, text = "|cffffffffHide procs on centered & crafting|r (default |cffffffffon|r): Hides proc icons automatically during centered utility and crafting casts while keeping them visible on normal combat casts and preview." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.18)",
+                items = {
+                    { indent = 0, text = "Added Power Cast Bar's showProcIcons, hideProcsOnCentered, and buffSize preferences to synced suite profiles." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.21",
         date = "2026-12-21",
         sections = {

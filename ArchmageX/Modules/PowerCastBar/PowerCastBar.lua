@@ -670,16 +670,29 @@ local function ApplyProcSocketMetrics(slot, size)
     end
 end
 
+local function ShouldShowProcIcons()
+    if not M.db or not M.db.enabled or not M.db.showProcIcons then return false end
+    if M.db.hideProcsOnCentered then
+        local current = cast or (finishing and finishing.cast)
+        if current then
+            local layout = current.layout or (current.utility and "centered" or "normal")
+            if layout == "centered" or layout == "crafting" then return false end
+        end
+    end
+    return true
+end
+
 local function PositionProcRow(used, size)
     local column = frame and frame.castBuffColumn
     if not column then return end
     used = used ~= nil and used or (frame.procUsed or 0)
     size = size or BuffIconSize()
     frame.procUsed, frame.procSize = used, size
+    local allow = ShouldShowProcIcons()
     local rowW = used > 0 and (used * (size + PROC_GAP) - PROC_GAP) or 0
     column:SetSize(math.max(1, rowW), size)
     Put(column, "BOTTOM", frame, "TOP", 0, PROC_GAP_Y)
-    column:SetShown(used > 0)
+    column:SetShown(allow and used > 0)
     local host = frame.nativeBuffHost
     if host then
         if host.size ~= size then
@@ -690,7 +703,7 @@ local function PositionProcRow(used, size)
             end
         end
         host.used = used
-        host:SetShown(not preview and used > 0)
+        host:SetShown(allow and not preview and used > 0)
     end
 end
 
@@ -799,7 +812,7 @@ end
 function M.DrawCastBuffs()
     local column = frame.castBuffColumn
     local host = frame.nativeBuffHost
-    if not M.db.enabled then
+    if not ShouldShowProcIcons() then
         frame.procUsed = 0
         column:Hide()
         if host then host:Hide() end
@@ -2747,6 +2760,7 @@ function M.RefreshActiveCastLayout(key)
     if current.layout == "crafting" then EnsureCraftBatch(current) end
     PaintCastColor(current)
     M.Layout()
+    M.DrawCastBuffs()
     PaintTotal(current)
     if current.layout == "crafting" then
         PaintCraftBatch(current, GetTime(), finishing and finishing.result or nil)

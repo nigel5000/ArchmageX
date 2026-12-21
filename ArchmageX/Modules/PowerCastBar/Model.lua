@@ -1,9 +1,9 @@
 local _, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("PowerCastBar") or _AMX
-M.version = "0.1.71"
+M.version = "0.1.72"
 M.icon = "Interface\\AddOns\\ArchmageX\\Modules\\PowerCastBar\\Icon"
 M.defaults = {
     enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, globalColorCentered = false, spellColor = false, latency = true,
-    width = 360, height = 28, budgetWidth = 283, budgetHeight = 5, edgePadding = 4, buffSize = 28,
+    width = 360, height = 28, budgetWidth = 283, budgetHeight = 5, edgePadding = 4, buffSize = 28, showProcIcons = true, hideProcsOnCentered = true,
     budgetMatchWidth = true, budgetBlocks = false, budgetProgress = false, budgetSeparateProgress = false, dividerWidth = 2, locked = false,
     capReagents = true, fractional = true, percent = false, hideFree = false,
     powerColor = false, blizzardBorder = false, silverBorder = false, blizzardTexture = false, blizzardGlow = false, linger = .5, fade = .25, x = 0, y = -160,
