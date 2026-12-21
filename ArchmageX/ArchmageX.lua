@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.4.0"
+N.version="2.4.1"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={
@@ -16,6 +16,14 @@ N.CORE_MODULES={
     Loremaster=true,
     PersonalCombatStats=true,
     SettingsSync=true,
+}
+N.CORE_ORDER={
+    Loremaster=1,
+    LevelTracker=2,
+    ErrorCollector=3,
+    Gatekeeper=4,
+    PersonalCombatStats=5,
+    SettingsSync=6,
 }
 N.EXPERIMENTAL_MODULES={
     BagUpgradeHighlight=true,

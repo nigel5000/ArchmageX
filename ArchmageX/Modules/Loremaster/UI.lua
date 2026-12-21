@@ -320,6 +320,41 @@ local function CreateSectionHeader(parent)
     return row
 end
 
+local function ShowLocationTooltip(owner, loc)
+    if not loc or not GameTooltip then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(loc.npc or loc.zone, 1, 1, 1)
+    local sub = string.format("%s (%.1f, %.1f)", loc.zone, loc.x, loc.y)
+    if loc.isEntrance then sub = sub .. " (Dungeon Entrance)" end
+    GameTooltip:AddLine(sub, 0.72, 0.78, 0.88, true)
+    GameTooltip:AddLine("Left-Click: Open World Map & set TomTom waypoint", 0.173, 0.847, 0.471, true)
+    GameTooltip:AddLine("Right-Click / Shift-Click: Copy /way command", 0.961, 0.722, 0.180, true)
+    GameTooltip:Show()
+end
+
+local function HideLocationTooltip()
+    if GameTooltip then GameTooltip:Hide() end
+end
+
+local function BindLocationClick(btn, textFS)
+    btn:EnableMouse(true)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:SetScript("OnEnter", function(self)
+        if not self.loc then return end
+        textFS:SetTextColor(unpack(C.accentBright))
+        ShowLocationTooltip(self, self.loc)
+    end)
+    btn:SetScript("OnLeave", function(self)
+        textFS:SetTextColor(unpack(C.muted))
+        HideLocationTooltip()
+    end)
+    btn:SetScript("OnClick", function(self, button)
+        if not self.loc then return end
+        local forcePopup = (button == "RightButton") or (type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true)
+        L.NavigateLocation(self.loc, forcePopup)
+    end)
+end
+
 local function CreatePrereqRow(parent)
     local row = CreateFrame("Frame", nil, parent)
     row.bg = Fill(row, "BACKGROUND", C.subDrawer); row.bg:SetAllPoints()
@@ -340,12 +375,18 @@ local function CreatePrereqRow(parent)
     row.title:SetPoint("TOPLEFT", row.pill, "TOPRIGHT", 8, 0)
     row.title:SetPoint("RIGHT", -16, 0)
 
-    row.giver = Font(row, 9, C.muted, "LEFT", true)
-    row.giver:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -2)
-    row.giver:SetPoint("RIGHT", -16, 0)
+    row.giverBtn = CreateFrame("Button", nil, row)
+    row.giverBtn:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -2)
+    row.giverBtn:SetPoint("RIGHT", -16, 0)
+    row.giverBtn:SetHeight(13)
+
+    row.giver = Font(row.giverBtn, 9, C.muted, "LEFT", true)
+    row.giver:SetPoint("TOPLEFT", 0, 0)
+    row.giver:SetPoint("RIGHT", 0, 0)
+    BindLocationClick(row.giverBtn, row.giver)
 
     row.note = Font(row, 9, C.dim, "LEFT", true)
-    row.note:SetPoint("TOPLEFT", row.giver, "BOTTOMLEFT", 0, -1)
+    row.note:SetPoint("TOPLEFT", row.giverBtn, "BOTTOMLEFT", 0, -1)
     row.note:SetPoint("RIGHT", -16, 0)
     return row
 end
@@ -364,7 +405,7 @@ local function CreateQuestRow(parent)
     row.pillBorder = Border(row.pill, C.slateBorder, 1, "BORDER", 0)
     row.pillText = Font(row.pill, 8.5, C.slate, "CENTER"); row.pillText:SetAllPoints()
 
-    row.prereqBtn = AlloyButton(row, "", 104, 17, function()
+    row.prereqBtn = AlloyButton(row, "", 138, 17, function()
         if row.questId then L.TogglePrereqs(row.questId, row.prereqsExpanded) end
     end, nil, 8.5)
     row.prereqBtn:SetPoint("TOPRIGHT", -10, -6)
@@ -375,14 +416,20 @@ local function CreateQuestRow(parent)
 
     row.title = Font(row, 11, C.text, "LEFT")
     row.title:SetPoint("TOPLEFT", row.pill, "TOPRIGHT", 8, -1)
-    row.title:SetPoint("RIGHT", -124, 0)
+    row.title:SetPoint("RIGHT", -160, 0)
 
-    row.giver = Font(row, 9.5, C.muted, "LEFT", true)
-    row.giver:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -2)
-    row.giver:SetPoint("RIGHT", -14, 0)
+    row.giverBtn = CreateFrame("Button", nil, row)
+    row.giverBtn:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -2)
+    row.giverBtn:SetPoint("RIGHT", -14, 0)
+    row.giverBtn:SetHeight(14)
+
+    row.giver = Font(row.giverBtn, 9.5, C.muted, "LEFT", true)
+    row.giver:SetPoint("TOPLEFT", 0, 0)
+    row.giver:SetPoint("RIGHT", 0, 0)
+    BindLocationClick(row.giverBtn, row.giver)
 
     row.note = Font(row, 9.5, C.dim, "LEFT", true)
-    row.note:SetPoint("TOPLEFT", row.giver, "BOTTOMLEFT", 0, -2)
+    row.note:SetPoint("TOPLEFT", row.giverBtn, "BOTTOMLEFT", 0, -2)
     row.note:SetPoint("RIGHT", -14, 0)
     return row
 end
@@ -469,7 +516,7 @@ local function CreateSearchBox(parent, width, height)
 
     local ph = Font(box, 10, C.dim, "LEFT")
     ph:SetPoint("LEFT", 8, 0)
-    ph:SetText("Search dungeon, quest, NPC, or prereq...")
+    ph:SetText("Search dungeon, quest, NPC, or prerequisite...")
 
     local clr = CreateFrame("Button", nil, box)
     clr:SetSize(16, 16)
@@ -739,7 +786,7 @@ local function BuildDungeonSubtitle(d)
     if d.inProgress > 0 then bits[#bits + 1] = d.inProgress .. " in progress" end
     if d.onQuest > 0 then bits[#bits + 1] = d.onQuest .. " on quest" end
     if d.hasActivePrereq and d.inProgress == 0 and d.onQuest == 0 then
-        bits[#bits + 1] = "prereq active"
+        bits[#bits + 1] = "prerequisite active"
     end
     return table.concat(bits, " · ")
 end
@@ -889,7 +936,7 @@ function L.RefreshUI()
 
                     if hasPrereqs then
                         local countStr = qEv.prereqTotal > 0 and (qEv.prereqDone .. "/" .. qEv.prereqTotal) or tostring(#qEv.prereqs)
-                        qr.prereqBtn:SetText("Prereqs " .. countStr .. (prExpanded and " [-]" or " [+]"))
+                        qr.prereqBtn:SetText("Prerequisites " .. countStr .. (prExpanded and " [-]" or " [+]"))
                         qr.prereqBtn:SetActive(prExpanded and not qEv.prereqsMet)
                         qr.prereqBtn:Show()
                     else
@@ -906,17 +953,20 @@ function L.RefreshUI()
                         qr.progText:SetPoint("TOPRIGHT", qr, "TOPRIGHT", -12, -8)
                     end
 
-                    local rightPad = hasPrereqs and 126 or (progStr ~= "" and 112 or 14)
+                    local rightPad = hasPrereqs and 160 or (progStr ~= "" and 112 or 14)
                     qr.title:ClearAllPoints()
                     qr.title:SetPoint("TOPLEFT", qr.pill, "TOPRIGHT", 8, -1)
                     qr.title:SetPoint("RIGHT", -rightPad, 0)
                     qr.title:SetText(FormatQuestTitle(qEv))
                     qr.title:SetTextColor(unpack(qEv.status == "completed" and C.muted or C.text))
 
-                    local giverLine = "Giver: " .. (qEv.giver or "Unknown")
+                    local qLoc = L.ParseLocation(qEv.giver, d, qEv.name)
+                    qr.giverBtn.loc = qLoc
+                    local mapPrefix = qLoc and "|cff4ca8ff[Map]|r " or ""
+                    local giverLine = mapPrefix .. "Giver: " .. (qEv.giver or "Unknown")
                     if qEv.status == "not_acquired" then
                         if not qEv.prereqsMet and qEv.nextPrereq then
-                            giverLine = giverLine .. "  |cfff5b82e· Needs prereq: " .. qEv.nextPrereq.name .. "|r"
+                            giverLine = giverLine .. "  |cfff5b82e· Needs prerequisite: " .. qEv.nextPrereq.name .. "|r"
                         elseif not qEv.levelReady and qEv.minLevel then
                             giverLine = giverLine .. "  |cfff5b82e· Req Lv " .. qEv.minLevel .. "|r"
                         else
@@ -932,6 +982,7 @@ function L.RefreshUI()
                     qr.note:SetText(noteLine)
 
                     local giverLines = max(1, ceil(#giverLine / 95))
+                    qr.giverBtn:SetHeight(max(13, giverLines * 12))
                     local noteLines = max(1, ceil(#noteLine / 95))
                     local qrH = 26 + giverLines * 12 + noteLines * 12
                     qr:ClearAllPoints()
@@ -958,7 +1009,7 @@ function L.RefreshUI()
                             prow.pillText:SetTextColor(unpack(pCol))
                             prow.pillText:SetText(pTxt)
 
-                            local pTitle = pr.index .. ". " .. (pr.name or "Prereq")
+                            local pTitle = pr.index .. ". " .. (pr.name or "Prerequisite")
                             if pr.minLevel and pr.minLevel > 0 then pTitle = pTitle .. " [Lv " .. pr.minLevel .. "+]" end
                             if pr.optional then pTitle = pTitle .. " [Optional]" end
                             if pr.progress and pr.progress.summaryText then
@@ -967,8 +1018,12 @@ function L.RefreshUI()
                             prow.title:SetText(pTitle)
                             prow.title:SetTextColor(unpack(pr.status == "completed" and C.muted or C.text))
 
-                            local pGiver = pr.giver or ""
+                            local pLoc = L.ParseLocation(pr.giver, d, pr.name)
+                            prow.giverBtn.loc = pLoc
+                            local pPrefix = pLoc and "|cff4ca8ff[Map]|r " or ""
+                            local pGiver = (pr.giver and pr.giver ~= "") and (pPrefix .. pr.giver) or ""
                             prow.giver:SetText(pGiver)
+                            prow.giverBtn:SetHeight(pGiver ~= "" and 12 or 1)
                             local pNote = pr.note or ""
                             prow.note:SetText(pNote)
 
@@ -1001,6 +1056,99 @@ function L.RefreshUI()
     local cur = w.scroll:GetValue() or 0
     if cur > maxScroll then w.scroll:SetValue(maxScroll) end
     w.scroll:SetShown(maxScroll > 0)
+end
+
+local function EnsureWaypointPopup()
+    if L.waypointPopup then return L.waypointPopup end
+    local p = CreateFrame("Frame", "LoremasterWaypointPopup", UIParent)
+    L.waypointPopup = p
+    p:Hide()
+    p:SetSize(480, 176)
+    p:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    p:SetFrameStrata("DIALOG")
+    p:SetClampedToScreen(true)
+    p:SetMovable(true)
+    p:EnableMouse(true)
+    p:RegisterForDrag("LeftButton")
+    p:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    p:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "LoremasterWaypointPopup" end
+
+    p.bg = Fill(p, "BACKGROUND", C.hull); p.bg:SetAllPoints()
+    p.outerBorder = Border(p, C.black, 1, "BORDER", 0)
+    p.innerBorder = Border(p, C.border, 1, "BORDER", 1)
+    p.topStripe = Fill(p, "OVERLAY", C.accent)
+    p.topStripe:SetPoint("TOPLEFT", 2, -2); p.topStripe:SetPoint("TOPRIGHT", -2, -2); p.topStripe:SetHeight(2)
+    p.cornerTicks = CornerTicks(p, C.accentDim, 9, 7, 1, 2, 10)
+
+    local hdr = CreateFrame("Frame", nil, p)
+    Level(hdr, p, 1)
+    hdr:SetPoint("TOPLEFT", 2, -4); hdr:SetPoint("TOPRIGHT", -2, -4); hdr:SetHeight(34)
+    hdr.bg = Fill(hdr, "BACKGROUND", C.chrome); hdr.bg:SetAllPoints()
+    local hDiv = Fill(hdr, "BORDER", C.hairline)
+    hDiv:SetPoint("BOTTOMLEFT", 0, 0); hDiv:SetPoint("BOTTOMRIGHT", 0, 0); hDiv:SetHeight(1)
+    local hTitle = Font(hdr, 12, C.text, "LEFT")
+    hTitle:SetPoint("LEFT", 12, 0); hTitle:SetText("WAYPOINT / TOMTOM COMMAND")
+    p.closeBtn = CloseButton(hdr, 20, function() p:Hide() end)
+    p.closeBtn:SetPoint("RIGHT", -8, 0)
+
+    p.locLabel = Font(p, 10.5, C.text, "LEFT", false)
+    p.locLabel:SetPoint("TOPLEFT", hdr, "BOTTOMLEFT", 12, -10)
+    p.locLabel:SetPoint("TOPRIGHT", hdr, "BOTTOMRIGHT", -12, -10)
+
+    p.subLabel = Font(p, 9.5, C.muted, "LEFT", false)
+    p.subLabel:SetPoint("TOPLEFT", p.locLabel, "BOTTOMLEFT", 0, -4)
+    p.subLabel:SetPoint("TOPRIGHT", p.locLabel, "BOTTOMRIGHT", 0, -4)
+
+    local ebWrap = CreateFrame("Frame", nil, p)
+    ebWrap:SetPoint("TOPLEFT", p.subLabel, "BOTTOMLEFT", 0, -10)
+    ebWrap:SetPoint("TOPRIGHT", p.subLabel, "BOTTOMRIGHT", 0, -10)
+    ebWrap:SetHeight(26)
+    ebWrap.bg = Fill(ebWrap, "BACKGROUND", C.well); ebWrap.bg:SetAllPoints()
+    ebWrap.border = Border(ebWrap, C.accentDim, 1, "BORDER", 0)
+
+    local eb = CreateFrame("EditBox", nil, ebWrap)
+    eb:SetPoint("TOPLEFT", 8, -2); eb:SetPoint("BOTTOMRIGHT", -8, 2)
+    eb:SetAutoFocus(false)
+    if eb.SetFont then eb:SetFont(FONT_PATH, 10, "") end
+    if eb.SetTextColor then eb:SetTextColor(unpack(C.text)) end
+    eb:SetScript("OnEscapePressed", function() p:Hide() end)
+    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    p.editBox = eb
+
+    local hint = Font(p, 9, C.dim, "LEFT")
+    hint:SetPoint("TOPLEFT", ebWrap, "BOTTOMLEFT", 0, -6)
+    hint:SetText("Press Ctrl+C to copy the /way command.")
+
+    p.closeAction = AlloyButton(p, "Close", 70, 22, function() p:Hide() end)
+    p.closeAction:SetPoint("BOTTOMRIGHT", -12, 10)
+
+    p.openMapBtn = AlloyButton(p, "Open Map & Waypoint", 142, 22, function()
+        if p.loc then L.NavigateLocation(p.loc, false) end
+    end, "accent")
+    p.openMapBtn:SetPoint("RIGHT", p.closeAction, "LEFT", -8, 0)
+
+    OnTheme(function()
+        p.topStripe:SetColorTexture(unpack(C.accent))
+        p.cornerTicks:SetColor(C.accentDim)
+        ebWrap.border:SetColor(C.accentDim)
+    end)
+    return p
+end
+
+function L.ShowWaypointPopup(loc)
+    if not L.Table(loc) then return end
+    local p = EnsureWaypointPopup()
+    p.loc = loc
+    p.locLabel:SetText(loc.title or loc.zone or "Waypoint")
+    local detail = string.format("%s (%.1f, %.1f)", loc.zone or "?", loc.x or 0, loc.y or 0)
+    if loc.isEntrance then detail = detail .. " · Dungeon Entrance" end
+    p.subLabel:SetText(detail)
+    p.editBox:SetText(loc.wayCommand or "")
+    p:Show()
+    p:Raise()
+    if p.editBox.SetFocus then p.editBox:SetFocus() end
+    if p.editBox.HighlightText then p.editBox:HighlightText() end
 end
 
 function L.ShowWindow()

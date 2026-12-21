@@ -1364,6 +1364,14 @@ function N:RefreshList()
     -- 1. Pinned full-width CORE bay directly on frame (stays fixed while bottom scrolls).
     local coreList = buckets.core
     if #coreList > 0 then
+        table.sort(coreList, function(a, b)
+            local oa = (N.CORE_ORDER and N.CORE_ORDER[a]) or 999
+            local ob = (N.CORE_ORDER and N.CORE_ORDER[b]) or 999
+            if oa ~= ob then return oa < ob end
+            local ma, mb = self.modules[a], self.modules[b]
+            local ta, tb = (ma and ma.title or a):lower(), (mb and mb.title or b):lower()
+            return ta == tb and a < b or ta < tb
+        end)
         local bay = frame.bays.core or CreateBay(frame, "core", frame)
         frame.bays.core = bay
         if bay:GetParent() ~= frame then bay:SetParent(frame) end

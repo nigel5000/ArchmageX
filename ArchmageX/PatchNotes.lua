@@ -2,6 +2,30 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.1",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "ArchmageX Hub (2.4.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffOrganized 3x2 Core Bay Columns:|r Grouped the 6 Core modules into logical columns in /amx:" },
+                    { indent = 1, text = "|cffffffffLeft Column:|r |cffffffffLoremaster|r (top) & |cffffffffGatekeeper|r (bottom)." },
+                    { indent = 1, text = "|cffffffffCenter Column:|r |cffffffffLevel Tracker|r (top) & |cffffffffPersonal Stats|r (bottom)." },
+                    { indent = 1, text = "|cffffffffRight Column:|r |cffffffffError Collector|r (top) & |cffffffffSettings Sync|r (bottom)." },
+                },
+            },
+            {
+                title = "Loremaster (0.1.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffClickable Map & TomTom Waypoints ([Map]):|r Every quest and prerequisite giver location line is now clickable:" },
+                    { indent = 1, text = "|cffffffffLeft-Click|r opens the World Map directly to that zone (out of combat) and drops a live |cffffffffTomTom|r waypoint + crazy arrow (and native Blizzard map pin when supported). Inside-dungeon quests fall back cleanly to their dungeon entrance coordinates." },
+                    { indent = 1, text = "|cffffffffRight-Click / Shift-Click|r (or clicking during combat) opens a sleek Flight Deck |cffffffffWaypoint Popup|r with a pre-selected, copyable /way TomTom command and an |cffffffffOpen Map & Waypoint|r button." },
+                    { indent = 0, text = "|cffffffffFull \"Prerequisite(s)\" Wording:|r Replaced abbreviated \"Prereq\" / \"Prereqs\" labels throughout Loremaster with \"Prerequisite\" / \"Prerequisites\"." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.0",
         date = "2026-12-21",
         sections = {

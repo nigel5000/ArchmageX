@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.0"
+L.version = "0.1.1"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -24,6 +24,213 @@ end
 
 local FILTERS = { all = true, not_acquired = true, active = true, completed = true }
 local OPTION_KEYS = { showProfession = true, showEpic = true, showForever = true }
+
+-- Classic outdoor & capital city uiMapIDs (verified for WoW Forever 1.60.1).
+L.ZONE_MAP_IDS = {
+    ["durotar"] = 1411,
+    ["mulgore"] = 1412,
+    ["the barrens"] = 1413,
+    ["barrens"] = 1413,
+    ["alterac mountains"] = 1416,
+    ["arathi highlands"] = 1417,
+    ["badlands"] = 1418,
+    ["blasted lands"] = 1419,
+    ["tirisfal glades"] = 1420,
+    ["silverpine forest"] = 1421,
+    ["western plaguelands"] = 1422,
+    ["eastern plaguelands"] = 1423,
+    ["hillsbrad foothills"] = 1424,
+    ["the hinterlands"] = 1425,
+    ["hinterlands"] = 1425,
+    ["dun morogh"] = 1426,
+    ["searing gorge"] = 1427,
+    ["burning steppes"] = 1428,
+    ["elwynn forest"] = 1429,
+    ["deadwind pass"] = 1430,
+    ["duskwood"] = 1431,
+    ["loch modan"] = 1432,
+    ["redridge mountains"] = 1433,
+    ["stranglethorn vale"] = 1434,
+    ["swamp of sorrows"] = 1435,
+    ["westfall"] = 1436,
+    ["wetlands"] = 1437,
+    ["teldrassil"] = 1438,
+    ["darkshore"] = 1439,
+    ["ashenvale"] = 1440,
+    ["thousand needles"] = 1441,
+    ["stonetalon mountains"] = 1442,
+    ["desolace"] = 1443,
+    ["feralas"] = 1444,
+    ["dustwallow marsh"] = 1445,
+    ["tanaris"] = 1446,
+    ["azshara"] = 1447,
+    ["felwood"] = 1448,
+    ["un'goro crater"] = 1449,
+    ["moonglade"] = 1450,
+    ["silithus"] = 1451,
+    ["winterspring"] = 1452,
+    ["stormwind city"] = 1453,
+    ["stormwind"] = 1453,
+    ["orgrimmar"] = 1454,
+    ["ironforge"] = 1455,
+    ["thunder bluff"] = 1456,
+    ["darnassus"] = 1457,
+    ["undercity"] = 1458,
+}
+
+local function Trim(s)
+    return type(s) == "string" and (s:match("^%s*(.-)%s*$") or "") or ""
+end
+
+local function LookupZoneMapID(zoneName)
+    local key = Trim(zoneName):lower()
+    if key == "" then return nil end
+    return L.ZONE_MAP_IDS[key]
+end
+
+local function ExtractZoneCoords(text)
+    if type(text) ~= "string" or text == "" then return nil end
+    -- Try "NPC · Zone (xx.x, yy.y)" first
+    local left, right = text:match("^(.-)\194\183(.+)$")
+    local npc, tail
+    if left and right then
+        npc = Trim(left)
+        tail = Trim(right)
+    else
+        tail = Trim(text)
+    end
+    local zoneRaw, xs, ys = tail:match("^([^(]+)%((%d+%.?%d*)%s*,%s*(%d+%.?%d*)%)")
+    if not zoneRaw or not xs or not ys then return nil end
+    local zone = Trim(zoneRaw)
+    local x, y = tonumber(xs), tonumber(ys)
+    if not x or not y or x < 0 or x > 100 or y < 0 or y > 100 then return nil end
+    -- Handle "Zone · Subzone (x, y)" in dungeon entrance strings
+    local mapID = LookupZoneMapID(zone)
+    if not mapID and npc then
+        mapID = LookupZoneMapID(npc)
+        if mapID then
+            zone = npc
+            npc = nil
+        end
+    end
+    if not mapID then return nil end
+    return npc, zone, x, y, mapID
+end
+
+function L.ParseLocation(giverText, dungeon, questName)
+    local npc, zone, x, y, mapID = ExtractZoneCoords(giverText)
+    local isEntrance = false
+    if not mapID and dungeon then
+        isEntrance = true
+        local ent = dungeon.entrance or ""
+        local _, ez, ex, ey, em = ExtractZoneCoords(ent)
+        if em then
+            zone, x, y, mapID = ez, ex, ey, em
+        elseif ent:lower():find("blackrock mountain", 1, true)
+            or (type(giverText) == "string" and giverText:lower():find("blackrock", 1, true)) then
+            zone, x, y, mapID = "Burning Steppes", 29.4, 38.3, 1428
+        end
+        if mapID then
+            npc = (dungeon.name or "Dungeon") .. " Entrance"
+        end
+    end
+    if not mapID then return nil end
+    local label = npc and npc ~= "" and npc or zone
+    if questName and questName ~= "" then
+        label = label .. " (" .. questName .. ")"
+    end
+    return {
+        npc = npc,
+        zone = zone,
+        x = x,
+        y = y,
+        mapID = mapID,
+        title = label,
+        questName = questName,
+        isEntrance = isEntrance,
+        wayCommand = string.format("/way %s %.1f %.1f %s", zone, x, y, label),
+    }
+end
+
+function L.NavigateLocation(loc, forcePopup)
+    if not L.Table(loc) or not L.Number(loc.x) or not L.Number(loc.y) or not L.Text(loc.zone) then
+        return false
+    end
+    if forcePopup == true then
+        if L.ShowWaypointPopup then L.ShowWaypointPopup(loc) end
+        return true
+    end
+
+    local tomtomSet, nativeSet, mapOpened = false, false, false
+    local nx, ny = loc.x / 100, loc.y / 100
+
+    -- 1. TomTom waypoint (if TomTom is installed)
+    if _G.TomTom and type(_G.TomTom.AddWaypoint) == "function" and L.Integer(loc.mapID, 1) then
+        local ok = pcall(_G.TomTom.AddWaypoint, _G.TomTom, loc.mapID, nx, ny, {
+            title = loc.title,
+            persistent = false,
+            minimap = true,
+            world = true,
+            crazy = true,
+            from = "Loremaster",
+        })
+        if ok then tomtomSet = true end
+    end
+
+    -- 2. Native Blizzard user waypoint pin (when supported on map)
+    if C_Map and type(C_Map.SetUserWaypoint) == "function"
+        and UiMapPoint and type(UiMapPoint.CreateFromCoordinates) == "function"
+        and L.Integer(loc.mapID, 1) then
+        local canPin = true
+        if type(C_Map.CanSetUserWaypointOnMap) == "function" then
+            canPin = L.Read(C_Map.CanSetUserWaypointOnMap, loc.mapID) == true
+        end
+        if canPin then
+            local okPt, pt = pcall(UiMapPoint.CreateFromCoordinates, loc.mapID, nx, ny)
+            if okPt and pt then
+                local okSet = pcall(C_Map.SetUserWaypoint, pt)
+                if okSet then
+                    nativeSet = true
+                    if C_SuperTrack and type(C_SuperTrack.SetSuperTrackedUserWaypoint) == "function" then
+                        pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+                    end
+                end
+            end
+        end
+    end
+
+    -- 3. Open World Map directly to zone (strictly out of combat)
+    local inCombat = type(InCombatLockdown) == "function" and (L.Read(InCombatLockdown) == true)
+    if not inCombat and L.Integer(loc.mapID, 1) then
+        if type(OpenWorldMap) == "function" then
+            if pcall(OpenWorldMap, loc.mapID) then mapOpened = true end
+        elseif WorldMapFrame then
+            if not (WorldMapFrame.IsShown and WorldMapFrame:IsShown()) and type(ToggleWorldMap) == "function" then
+                pcall(ToggleWorldMap)
+            end
+            if type(WorldMapFrame.SetMapID) == "function" and pcall(WorldMapFrame.SetMapID, WorldMapFrame, loc.mapID) then
+                mapOpened = true
+            end
+        end
+        if mapOpened and WorldMapFrame and WorldMapFrame.Raise then
+            pcall(WorldMapFrame.Raise, WorldMapFrame)
+        end
+    end
+
+    if tomtomSet and mapOpened then
+        L.Say(string.format("Opened map & set TomTom waypoint: %s (%.1f, %.1f) - %s", loc.zone, loc.x, loc.y, loc.title))
+    elseif tomtomSet then
+        L.Say(string.format("TomTom waypoint set: %s (%.1f, %.1f) - %s", loc.zone, loc.x, loc.y, loc.title))
+    elseif mapOpened then
+        L.Say(string.format("Opened map: %s (%.1f, %.1f) - %s", loc.zone, loc.x, loc.y, loc.title))
+    end
+
+    -- In combat (map blocked) or if neither map nor TomTom could act, show copyable /way popup
+    if inCombat or (not mapOpened and not tomtomSet and not nativeSet) then
+        if L.ShowWaypointPopup then L.ShowWaypointPopup(loc) end
+    end
+    return true
+end
 
 local function LoadSettings()
     if not L.Table(LoremasterDB) then LoremasterDB = {} end

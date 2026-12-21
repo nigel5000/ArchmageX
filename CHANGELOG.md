@@ -2,6 +2,20 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.1] - 2026-12-21
+
+### ArchmageX Hub (`2.4.1`)
+- **Organized 3×2 Core Bay Columns:** Grouped the 6 Core modules into logical columns in `/amx`:
+  - **Left Column:** **Loremaster** (top) & **Gatekeeper** (bottom).
+  - **Center Column:** **Level Tracker** (top) & **Personal Stats** (bottom).
+  - **Right Column:** **Error Collector** (top) & **Settings Sync** (bottom).
+
+### Loremaster (`0.1.1`)
+- **Clickable Map & TomTom Waypoints (`[Map]`):** Every quest and prerequisite giver location line is now clickable:
+  - **Left-Click** opens the World Map directly to that zone (out of combat) and drops a live **TomTom** waypoint + crazy arrow (and native Blizzard map pin when supported). Inside-dungeon quests fall back cleanly to their dungeon entrance coordinates.
+  - **Right-Click / Shift-Click** (or clicking during combat) opens a sleek Flight Deck **Waypoint Popup** with a pre-selected, copyable `/way` TomTom command and an **Open Map & Waypoint** button.
+- **Full `"Prerequisite(s)"` Wording:** Replaced abbreviated `"Prereq"` / `"Prereqs"` labels throughout Loremaster with `"Prerequisite"` / `"Prerequisites"`.
+
 ## [2.4.0] - 2026-12-21
 
 ### New Core Module: Loremaster (`0.1.0`)
