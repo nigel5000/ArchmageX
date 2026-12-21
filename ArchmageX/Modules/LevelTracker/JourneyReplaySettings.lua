@@ -301,12 +301,13 @@ local function SetArtworkRow(row,text,down,up)
 end
 
 function PCS.InitJourneySettings(frame,rebuild)
-    local main=Panel(frame,542,198)
+    local main=Panel(frame,542,162)
+    local events=Panel(frame,580,520)
     local pins=Panel(frame,542,110+math.ceil(#PCS.levelMilestoneTypes/3)*31)
     local trail=Panel(frame,430,246)
     local artwork=Panel(frame,502,339)
     local sounds=Panel(frame,776,486)
-    frame.artworkPanel=artwork
+    frame.artworkPanel,frame.eventsPanel=artwork,events
     frame.settingsPanel,frame.pinsPanel,frame.trailPanel,frame.soundsPanel=main,pins,trail,sounds
     local mainTitle=PCS.UIFont(main,"JOURNEY SETTINGS",15);mainTitle:SetPoint("TOPLEFT",main,"TOPLEFT",46,-15);mainTitle:SetWidth(340)
     Button(main,"Close",462,-12,64,function() main:Hide() end):SetUIStyle("close")
@@ -315,14 +316,20 @@ function PCS.InitJourneySettings(frame,rebuild)
         frame.detailDirty=true
         PCS.ApplyJourneyReplayMapView(frame)
     end
-    Button(main,"Map Artwork…",16,-51,121,function() main:Hide();artwork:Show() end)
-    Button(main,"Map Pin Events…",145,-51,122,function() main:Hide();pins:Show() end)
-    Button(main,"Trail Settings…",275,-51,121,function() main:Hide();trail:Show() end)
-    Button(main,"Sound Effects…",404,-51,122,function()
+    Button(main,"Map Artwork…",16,-51,164,function() main:Hide();artwork:Show() end)
+    Button(main,"Events & Timeline…",188,-51,165,function()
+        main:Hide()
+        PCS.RefreshJourneyEventsPanel(frame)
+        events:Show()
+    end)
+    Button(main,"Map Pin Events…",361,-51,165,function() main:Hide();pins:Show() end)
+    Button(main,"Trail Settings…",16,-82,164,function() main:Hide();trail:Show() end)
+    Button(main,"Sound Effects…",188,-82,165,function()
         main:Hide()
         PCS.RefreshJourneySoundPanel(frame)
         sounds:Show()
     end)
+    Button(main,"Export All Data",361,-82,165,PCS.OpenPersonalStatsExport)
     local artTitle=PCS.UIFont(artwork,"MAP ARTWORK",15);artTitle:SetPoint("TOPLEFT",artwork,"TOPLEFT",46,-15);artTitle:SetWidth(340)
     Button(artwork,"Back",422,-12,64,function() artwork:Hide();main:Show() end)
     frame.artworkLayerCount=ArtworkRow(artwork,"Maximum zoom layers",-51,function(delta)
@@ -358,36 +365,14 @@ function PCS.InitJourneySettings(frame,rebuild)
     end)
     Label(artwork,"Higher thresholds move transitions closer to maximum zoom.",11,16,-303,470)
 
-    frame.recordStatus=Label(main,"",11,16,-93,328)
+    frame.recordStatus=Label(main,"",11,16,-127,328)
     local function Interval(delta)
         PCS.SetJourneyRouteInterval(PCS.db.journeyRouteInterval+delta)
         PCS.UpdateJourneySettings(frame)
     end
-    Button(main,"-",350,-87,24,function() Interval(-1) end)
-    frame.interval=Label(main,"",11,382,-93,94)
-    frame.intervalUp=Button(main,"+",499,-87,26,function() Interval(1) end)
-
-    frame.levelTicksToggle=Button(main,"Level Ticks: On",16,-126,164,function()
-        PCS.db.journeyLevelTicks=not PCS.db.journeyLevelTicks
-        PCS.UpdateJourneySettings(frame)
-        frame.refreshLevelTicks()
-    end)
-    Button(main,"Export All Data",16,-157,164,PCS.OpenPersonalStatsExport)
-    frame.popupToggles={}
-    for i,option in ipairs(PCS.journeyPopupOptions) do
-        local kind,setting=unpack(option)
-        local x,y=188+((i-1)%2)*173,-126-math.floor((i-1)/2)*31
-        frame.popupToggles[kind]=Button(main,"",x,y,165,function()
-            PCS.db[setting]=not PCS.db[setting]
-            PCS.UpdateJourneySettings(frame)
-            rebuild(true)
-        end)
-    end
-
-    frame.skillPopups=Button(main,"",361,-157,165,function()
-        PCS.db.journeySkillEvents=not PCS.db.journeySkillEvents
-        PCS.UpdateJourneySettings(frame);rebuild(true)
-    end)
+    Button(main,"-",350,-121,24,function() Interval(-1) end)
+    frame.interval=Label(main,"",11,382,-127,94)
+    frame.intervalUp=Button(main,"+",499,-121,26,function() Interval(1) end)
 
     local trailTitle=PCS.UIFont(trail,"JOURNEY TRAIL",15);trailTitle:SetPoint("TOPLEFT",trail,"TOPLEFT",46,-15);trailTitle:SetWidth(295)
     Button(trail,"Back",350,-12,64,function() trail:Hide();main:Show() end)
@@ -423,30 +408,20 @@ function PCS.InitJourneySettings(frame,rebuild)
     Label(pins,"Visible events still animate. Pins require a recorded route position.",11,16,-65,508)
     frame.pinChoices={}
     for kind,def in ipairs(PCS.levelMilestoneTypes) do
+        local k=kind
         local choice=Button(pins,def.label,16,-93,166,function()
             local map=PCS.db.journeyLeavePins
             map[def.key]=not map[def.key] or nil
             PCS.UpdateJourneySettings(frame)
+            if not PCS.JourneyEventAnimated(k) and not PCS.JourneyEventOnTimeline(k) then
+                rebuild(true)
+            end
             PCS.InvalidateJourneyPins(frame)
             PCS.UpdateJourneyPins(frame)
         end)
         frame.pinChoices[def.key]=choice
     end
     LayoutPinChoices(frame)
-
-    -- JOURNEY SOUND EFFECTS sub-panel (776 x 486): per-event assignment, volume slider, unassign & searchable library.
-    local EVENT_ROWS = 9
-    local LIB_ROWS = 10
-    local firstOrdered = OrderedMilestoneKinds()[1]
-    local firstDef = (firstOrdered and PCS.levelMilestoneTypes[firstOrdered]) or PCS.levelMilestoneTypes[1]
-    local soundState = {
-        selectedKey = firstDef and firstDef.key or "death",
-        eventQuery = "",
-        eventOffset = 0,
-        libQuery = "",
-        libOffset = 0,
-    }
-    frame.soundState = soundState
 
     local function MakeEditBox(parent, x, y, w, h, numeric, onChanged)
         local wrap = CreateFrame("Frame", nil, parent)
@@ -484,6 +459,140 @@ function PCS.InitJourneySettings(frame,rebuild)
         b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
         return b
     end
+
+    -- JOURNEY EVENTS & TIMELINE sub-panel (580 x 520): per-event Animated popup & Timeline Bar toggles + Level/Room ticks.
+    local EVENTS_PER_PAGE = 12
+    local eventsState = { query = "", offset = 0 }
+    frame.eventsState = eventsState
+
+    local evPanelTitle = PCS.UIFont(events, "JOURNEY EVENTS & TIMELINE", 15)
+    evPanelTitle:SetPoint("TOPLEFT", events, "TOPLEFT", 46, -15)
+    evPanelTitle:SetWidth(340)
+    SmallBtn(events, "Back", 448, -12, 56, 23, function() events:Hide(); main:Show() end)
+    SmallBtn(events, "Close", 510, -12, 54, 23, function() events:Hide() end):SetUIStyle("close")
+
+    local extras = CreateFrame("Frame", nil, events)
+    extras:SetSize(548, 32)
+    extras:SetPoint("TOPLEFT", events, "TOPLEFT", 16, -46)
+    PCS.UI.Fill(extras, "BACKGROUND", C.well):SetAllPoints()
+    PCS.UI.Border(extras, C.hairline, 1, "BORDER", 0)
+    Label(extras, "TIMELINE:", 9.5, 8, -10, 64)
+    frame.levelTicksToggle = SmallBtn(extras, "Level Ticks: On", 74, -5, 118, 22, function()
+        PCS.db.journeyLevelTicks = not PCS.db.journeyLevelTicks
+        PCS.UpdateJourneySettings(frame)
+        frame.refreshLevelTicks()
+    end)
+    frame.roomTicksToggle = SmallBtn(extras, "Room Ticks: On", 198, -5, 118, 22, function()
+        PCS.db.journeyRoomTicks = not PCS.db.journeyRoomTicks
+        PCS.UpdateJourneySettings(frame)
+        if frame.refreshTimelineTicks then frame.refreshTimelineTicks() end
+    end)
+    frame.eventsSummaryCount = Label(extras, "", 10, 322, -10, 218)
+    frame.eventsSummaryCount:SetJustifyH("RIGHT")
+
+    local function FilteredEvents()
+        local q = (eventsState.query or ""):lower()
+        local out = {}
+        for _, kind in ipairs(OrderedMilestoneKinds()) do
+            local def = PCS.levelMilestoneTypes[kind]
+            if def and (q == "" or def.label:lower():find(q, 1, true) or def.key:lower():find(q, 1, true)) then
+                out[#out + 1] = { kind = kind, def = def }
+            end
+        end
+        return out
+    end
+
+    frame.eventsFilter = MakeEditBox(events, 16, -86, 222, 22, false, function(txt)
+        eventsState.query = txt:gsub("^%s+", ""):gsub("%s+$", "")
+        eventsState.offset = 0
+        PCS.RefreshJourneyEventsPanel(frame)
+    end)
+    SmallBtn(events, "x", 242, -86, 20, 22, function()
+        frame.eventsFilter:SetText("")
+        eventsState.query = ""
+        eventsState.offset = 0
+        PCS.RefreshJourneyEventsPanel(frame)
+    end)
+    local function BulkSet(which, flag)
+        for _, item in ipairs(FilteredEvents()) do
+            if which == "anim" then PCS.SetJourneyEventAnimated(item.def.key, flag)
+            else PCS.SetJourneyEventOnTimeline(item.def.key, flag) end
+        end
+        PCS.RefreshJourneyEventsPanel(frame)
+        rebuild(true)
+    end
+    frame.eventsAnimAll = SmallBtn(events, "Anim: All", 274, -86, 68, 22, function() BulkSet("anim", true) end)
+    frame.eventsAnimOff = SmallBtn(events, "Anim: Off", 346, -86, 68, 22, function() BulkSet("anim", false) end)
+    frame.eventsBarAll = SmallBtn(events, "Bar: All", 424, -86, 66, 22, function() BulkSet("bar", true) end)
+    frame.eventsBarOff = SmallBtn(events, "Bar: Off", 494, -86, 70, 22, function() BulkSet("bar", false) end)
+
+    Label(events, "EVENT", 9.5, 24, -114, 260)
+    local animHdr = Label(events, "ANIMATED", 9.5, 368, -114, 88); animHdr:SetJustifyH("CENTER")
+    local barHdr = Label(events, "TIMELINE BAR", 9.5, 466, -114, 88); barHdr:SetJustifyH("CENTER")
+    local evRule = PCS.UI.Fill(events, "BORDER", C.hairline)
+    evRule:SetPoint("TOPLEFT", events, "TOPLEFT", 16, -130)
+    evRule:SetSize(548, 1)
+
+    frame.eventFilterRows = {}
+    for i = 1, EVENTS_PER_PAGE do
+        local row = CreateFrame("Frame", nil, events)
+        row:SetSize(548, 25)
+        row:SetPoint("TOPLEFT", events, "TOPLEFT", 16, -134 - (i - 1) * 27)
+        row.bg = PCS.UI.Fill(row, "BACKGROUND", i % 2 == 0 and C.card or C.surface); row.bg:SetAllPoints()
+        row.rule = PCS.UI.Fill(row, "BORDER", C.hairline)
+        row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+        row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+        row.rule:SetHeight(1)
+        row.swatch = PCS.UI.Fill(row, "ARTWORK", C.accent, 2)
+        row.swatch:SetPoint("TOPLEFT", row, "TOPLEFT", 1, -1)
+        row.swatch:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 1, 1)
+        row.swatch:SetWidth(3)
+        row.name = PCS.UIFont(row, "", 10.5)
+        row.name:SetPoint("LEFT", row, "LEFT", 12, 0); row.name:SetWidth(326); row.name:SetJustifyH("LEFT")
+        row.animBtn = SmallBtn(row, "On", 352, -2, 88, 20, function()
+            if not row.eventKey then return end
+            PCS.SetJourneyEventAnimated(row.eventKey, not PCS.JourneyEventAnimated(row.eventKind))
+            PCS.RefreshJourneyEventsPanel(frame)
+            rebuild(true)
+        end)
+        row.tickBtn = SmallBtn(row, "On", 450, -2, 88, 20, function()
+            if not row.eventKey then return end
+            PCS.SetJourneyEventOnTimeline(row.eventKey, not PCS.JourneyEventOnTimeline(row.eventKind))
+            PCS.RefreshJourneyEventsPanel(frame)
+            rebuild(true)
+        end)
+        frame.eventFilterRows[i] = row
+    end
+
+    frame.eventsPrev = SmallBtn(events, "<", 16, -464, 28, 22, function()
+        eventsState.offset = math.max(0, eventsState.offset - EVENTS_PER_PAGE)
+        PCS.RefreshJourneyEventsPanel(frame)
+    end)
+    frame.eventsPageText = Label(events, "1-12 of " .. #PCS.levelMilestoneTypes, 10, 52, -469, 476)
+    frame.eventsPageText:SetJustifyH("CENTER")
+    frame.eventsNext = SmallBtn(events, ">", 536, -464, 28, 22, function()
+        eventsState.offset = eventsState.offset + EVENTS_PER_PAGE
+        PCS.RefreshJourneyEventsPanel(frame)
+    end)
+    events:SetScript("OnMouseWheel", function(_, delta)
+        eventsState.offset = math.max(0, eventsState.offset - (delta > 0 and 2 or -2))
+        PCS.RefreshJourneyEventsPanel(frame)
+    end)
+    Label(events, "Animated: floating map popups during replay.  Timeline Bar: colored ticks on scrubber.", 10, 16, -494, 548)
+
+    -- JOURNEY SOUND EFFECTS sub-panel (776 x 486): per-event assignment, volume slider, unassign & searchable library.
+    local EVENT_ROWS = 9
+    local LIB_ROWS = 10
+    local firstOrdered = OrderedMilestoneKinds()[1]
+    local firstDef = (firstOrdered and PCS.levelMilestoneTypes[firstOrdered]) or PCS.levelMilestoneTypes[1]
+    local soundState = {
+        selectedKey = firstDef and firstDef.key or "death",
+        eventQuery = "",
+        eventOffset = 0,
+        libQuery = "",
+        libOffset = 0,
+    }
+    frame.soundState = soundState
 
     local soundsTitle = PCS.UIFont(sounds, "JOURNEY SOUND EFFECTS", 15)
     soundsTitle:SetPoint("TOPLEFT", sounds, "TOPLEFT", 46, -15)
@@ -780,9 +889,63 @@ function PCS.InitJourneySettings(frame,rebuild)
         if frame.soundsPanel and frame.soundsPanel:IsShown() then
             PCS.RefreshJourneySoundPanel(frame)
         end
+        if frame.eventsPanel and frame.eventsPanel:IsShown() then
+            PCS.RefreshJourneyEventsPanel(frame)
+        end
     end)
 
     PCS.UpdateJourneySettings(frame)
+end
+
+function PCS.RefreshJourneyEventsPanel(frame)
+    if not (frame and frame.eventsPanel and PCS.db) then return end
+    local st = frame.eventsState or { query = "", offset = 0 }
+    local total = #PCS.levelMilestoneTypes
+    local animOn, barOn = 0, 0
+    for kind = 1, total do
+        if PCS.JourneyEventAnimated(kind) then animOn = animOn + 1 end
+        if PCS.JourneyEventOnTimeline(kind) then barOn = barOn + 1 end
+    end
+    PCS.PutUI(frame.eventsSummaryCount, animOn .. "/" .. total .. " Anim  ·  " .. barOn .. "/" .. total .. " Bar")
+    PCS.PutUI(frame.levelTicksToggle.label, PCS.db.journeyLevelTicks and "Level Ticks: On" or "Level Ticks: Off")
+    PCS.HighlightTrackerButton(frame.levelTicksToggle, PCS.db.journeyLevelTicks == true)
+    PCS.PutUI(frame.roomTicksToggle.label, PCS.db.journeyRoomTicks ~= false and "Room Ticks: On" or "Room Ticks: Off")
+    PCS.HighlightTrackerButton(frame.roomTicksToggle, PCS.db.journeyRoomTicks ~= false)
+
+    local q = (st.query or ""):lower()
+    local list = {}
+    for _, kind in ipairs(OrderedMilestoneKinds()) do
+        local def = PCS.levelMilestoneTypes[kind]
+        if def and (q == "" or def.label:lower():find(q, 1, true) or def.key:lower():find(q, 1, true)) then
+            list[#list + 1] = { kind = kind, def = def }
+        end
+    end
+    local rows = frame.eventFilterRows or {}
+    local maxOffset = math.max(0, #list - #rows)
+    st.offset = math.max(0, math.min(st.offset or 0, maxOffset))
+    for i, row in ipairs(rows) do
+        local item = list[st.offset + i]
+        row.eventKind = item and item.kind or nil
+        row.eventKey = item and item.def.key or nil
+        row:SetShown(item ~= nil)
+        if item then
+            local def = item.def
+            local a = PCS.JourneyEventAnimated(item.kind)
+            local t = PCS.JourneyEventOnTimeline(item.kind)
+            row.swatch:SetColorTexture(def.color[1], def.color[2], def.color[3], 1)
+            row.name:SetTextColor(def.color[1], def.color[2], def.color[3], 1)
+            PCS.PutUI(row.name, def.label)
+            PCS.PutUI(row.animBtn.label, a and "On" or "Off")
+            PCS.HighlightTrackerButton(row.animBtn, a)
+            PCS.PutUI(row.tickBtn.label, t and "On" or "Off")
+            PCS.HighlightTrackerButton(row.tickBtn, t)
+        end
+    end
+    local fromIdx = #list > 0 and (st.offset + 1) or 0
+    local toIdx = math.min(#list, st.offset + #rows)
+    PCS.PutUI(frame.eventsPageText, fromIdx .. "-" .. toIdx .. " of " .. #list)
+    frame.eventsPrev:SetEnabled(st.offset > 0)
+    frame.eventsNext:SetEnabled(st.offset < maxOffset)
 end
 
 function PCS.RefreshJourneySoundPanel(frame)
@@ -941,19 +1104,18 @@ function PCS.UpdateJourneySettings(frame)
     PCS.HighlightTrackerButton(frame.trailKeep,db.journeyKeepThinTrail==true)
     PCS.PutUI(frame.trailYards,PCS.FormatNumber(db.journeyTrailYards).." yd")
     PCS.PutUI(frame.levelTicksToggle.label,db.journeyLevelTicks and "Level Ticks: On" or "Level Ticks: Off")
-    PCS.PutUI(frame.skillPopups.label,db.journeySkillEvents and "Trades & Skills: On" or "Trades & Skills: Off")
     PCS.HighlightTrackerButton(frame.levelTicksToggle,db.journeyLevelTicks==true)
-    PCS.HighlightTrackerButton(frame.skillPopups,db.journeySkillEvents==true)
-    for _,option in ipairs(PCS.journeyPopupOptions) do
-        local kind,key=unpack(option)
-        local def=PCS.levelMilestoneTypes[kind]
-        PCS.PutUI(frame.popupToggles[kind].label,def.label..(db[key] and ": On" or ": Off"))
-        PCS.HighlightTrackerButton(frame.popupToggles[kind],db[key]==true)
+    if frame.roomTicksToggle then
+        PCS.PutUI(frame.roomTicksToggle.label,db.journeyRoomTicks~=false and "Room Ticks: On" or "Room Ticks: Off")
+        PCS.HighlightTrackerButton(frame.roomTicksToggle,db.journeyRoomTicks~=false)
     end
     LayoutPinChoices(frame)
     for _,def in ipairs(PCS.levelMilestoneTypes) do
         PCS.PutUI(frame.pinChoices[def.key].label,(db.journeyLeavePins[def.key] and "On  |  " or "Off  |  ")..def.label)
         PCS.HighlightTrackerButton(frame.pinChoices[def.key],db.journeyLeavePins[def.key]==true)
+    end
+    if frame.eventsPanel and frame.eventsPanel:IsShown() then
+        PCS.RefreshJourneyEventsPanel(frame)
     end
     if frame.soundsPanel and frame.soundsPanel:IsShown() then
         PCS.RefreshJourneySoundPanel(frame)
@@ -961,9 +1123,10 @@ function PCS.UpdateJourneySettings(frame)
 end
 
 function PCS.ToggleJourneySettings(frame)
-    if frame.settingsPanel:IsShown() or frame.pinsPanel:IsShown() or frame.trailPanel:IsShown() or frame.artworkPanel:IsShown() or (frame.soundsPanel and frame.soundsPanel:IsShown()) then
+    if frame.settingsPanel:IsShown() or (frame.eventsPanel and frame.eventsPanel:IsShown()) or frame.pinsPanel:IsShown() or frame.trailPanel:IsShown() or frame.artworkPanel:IsShown() or (frame.soundsPanel and frame.soundsPanel:IsShown()) then
         PCS.StopJourneyPreviewSound()
         frame.settingsPanel:Hide();frame.pinsPanel:Hide();frame.trailPanel:Hide();frame.artworkPanel:Hide()
+        if frame.eventsPanel then frame.eventsPanel:Hide() end
         if frame.soundsPanel then frame.soundsPanel:Hide() end
     else
         PCS.UpdateJourneySettings(frame)

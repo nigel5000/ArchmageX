@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.5] - 2026-12-21
+
+### Level Tracker & Journey Replay (`1.0.52`)
+- **Journey Events & Timeline Sub-Setting Window (`Journey Settings > Events & Timeline…`):** Replaced the piecemeal Journey Settings toggles with a dedicated Flight Deck drawer controlling every Journey milestone and play-bar mark in one place:
+  - **Per-Event Animated & Timeline Bar Toggles (All 39 Milestones):** Independently toggle **Animated** (floating map popups during replay) and **Timeline Bar** (colored scrubber ticks — including the cyan **Login** markers) for every milestone type, listed in your Milestone Settings order with live search and bulk `Anim: All / Off` and `Bar: All / Off` buttons.
+  - **Timeline Extras:** Toggle **Level Ticks** and **Room Ticks** right at the top of the same drawer.
+  - **Existing Settings Preserved:** Automatically migrates your saved `Vendor Sales`, `Repairs`, `Spec Switch`, `Trades & Skills`, and `Level Ticks` preferences while keeping all **Map Pin Events** and **Sound Effects** settings intact.
+
 ## [2.4.4] - 2026-12-21
 
 ### Loremaster (`0.1.3`)

@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.5",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey Replay (1.0.52)",
+                items = {
+                    { indent = 0, text = "|cffffffffJourney Events & Timeline Sub-Setting Window (Journey Settings > Events & Timeline...):|r Replaced the piecemeal Journey Settings toggles with a dedicated Flight Deck drawer controlling every Journey milestone and play-bar mark in one place:" },
+                    { indent = 1, text = "|cffffffffPer-Event Animated & Timeline Bar Toggles (All 39 Milestones):|r Independently toggle |cffffffffAnimated|r (floating map popups during replay) and |cffffffffTimeline Bar|r (colored scrubber ticks - including the cyan |cffffffffLogin|r markers) for every milestone type, listed in your Milestone Settings order with live search and bulk Anim: All / Off and Bar: All / Off buttons." },
+                    { indent = 1, text = "|cffffffffTimeline Extras:|r Toggle |cffffffffLevel Ticks|r and |cffffffffRoom Ticks|r right at the top of the same drawer." },
+                    { indent = 1, text = "|cffffffffExisting Settings Preserved:|r Automatically migrates your saved Vendor Sales, Repairs, Spec Switch, Trades & Skills, and Level Ticks preferences while keeping all |cffffffffMap Pin Events|r and |cffffffffSound Effects|r settings intact." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.4",
         date = "2026-12-21",
         sections = {

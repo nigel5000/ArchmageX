@@ -29,7 +29,7 @@ function PCS.NormalizeLevelSettings(db)
         levelTrackerRefresh=1, levelForecastRefresh=10, levelEndgameRefresh=1, levelPopoutOpen=false, levelPopoutScale=1,
         levelXPMarkers=true, levelXPMarkersTop=false, levelXPLabelsAlways=false, levelMilestones=true,
         journeyReplayRecording=true, journeyReplayZoneView=false, journeyReplayFollow=false, journeyTerrainAlways=true, journeyTerrainThreshold=50, journeyLimitTrail=true, journeyFadeTrail=true, journeyTrailYards=2000, journeyReplaySpeed=120, journeyRouteInterval=3, journeyReplayScale=1,
-        journeyLevelTicks=true, journeySkipAFK=false, journeySkipInstances=false, journeyKeepThinTrail=false,
+        journeyLevelTicks=true, journeyRoomTicks=true, journeySkipAFK=false, journeySkipInstances=false, journeyKeepThinTrail=false,
         journeyVendorSales=true, journeyRepairs=true, journeySpecSwitches=true, journeySkillEvents=true,
         journeyHeatmap=false,journeyHideMap=false,journeySoundChannel="Master"}
     for key, value in pairs(defaults) do
@@ -54,6 +54,30 @@ function PCS.NormalizeLevelSettings(db)
             db.journeyEventSounds[def.key]={id=entry.id,name=name,volume=vol}
         end
     end
+    local function LegacyPopupDefault(def)
+        if def.key=="vendorSales" then return db.journeyVendorSales~=false end
+        if def.key=="repairs" then return db.journeyRepairs~=false end
+        if def.key=="specSwitch" then return db.journeySpecSwitches~=false end
+        if def.skillEvent then return db.journeySkillEvents~=false end
+        return true
+    end
+    local rawPopups=PCS.Public(db.journeyEventPopups) and type(db.journeyEventPopups)=="table" and db.journeyEventPopups or nil
+    local rawTicks=PCS.Public(db.journeyTimelineTicks) and type(db.journeyTimelineTicks)=="table" and db.journeyTimelineTicks or nil
+    db.journeyEventPopups,db.journeyTimelineTicks={},{}
+    for _,def in ipairs(PCS.levelMilestoneTypes) do
+        local pv=rawPopups and rawPopups[def.key]
+        if PCS.Public(pv) and type(pv)=="boolean" then
+            db.journeyEventPopups[def.key]=pv
+        else
+            db.journeyEventPopups[def.key]=LegacyPopupDefault(def)
+        end
+        local tv=rawTicks and rawTicks[def.key]
+        if PCS.Public(tv) and type(tv)=="boolean" then
+            db.journeyTimelineTicks[def.key]=tv
+        else
+            db.journeyTimelineTicks[def.key]=db.journeyEventPopups[def.key]
+        end
+    end
     PCS.SetJourneyTerrainThreshold(db,db.journeyTerrainThreshold)
     PCS.SetJourneyZoneThreshold(db,db.journeyZoneThreshold)
     PCS.SetJourneyMapLayerCount(db,db.journeyMapLayerCount)
@@ -68,4 +92,55 @@ function PCS.NormalizeLevelSettings(db)
         db[key]=math.max(range[1],math.min(range[2],math.floor(v/range[3]+.5)*range[3]))
     end
     if not PCS.Public(db.levelPopoutCurrent) or type(db.levelPopoutCurrent)~="boolean" then db.levelPopoutCurrent=nil end
+end
+
+function PCS.JourneyEventAnimated(kind)
+    local def=PCS.levelMilestoneTypes[kind]
+    if not def then return false end
+    local map=PCS.db and PCS.db.journeyEventPopups
+    if type(map)=="table" and map[def.key]~=nil then return map[def.key]==true end
+    return true
+end
+
+function PCS.JourneyEventOnTimeline(kind)
+    local def=PCS.levelMilestoneTypes[kind]
+    if not def then return false end
+    local map=PCS.db and PCS.db.journeyTimelineTicks
+    if type(map)=="table" and map[def.key]~=nil then return map[def.key]==true end
+    return true
+end
+
+function PCS.SetJourneyEventAnimated(key,enabled)
+    if not (PCS.db and PCS.Public(key) and type(key)=="string" and key~="") then return false end
+    local def
+    for _,d in ipairs(PCS.levelMilestoneTypes) do
+        if d.key==key then def=d;break end
+    end
+    if not def then return false end
+    if type(PCS.db.journeyEventPopups)~="table" then PCS.db.journeyEventPopups={} end
+    local flag=enabled==true
+    PCS.db.journeyEventPopups[key]=flag
+    if key=="vendorSales" then PCS.db.journeyVendorSales=flag
+    elseif key=="repairs" then PCS.db.journeyRepairs=flag
+    elseif key=="specSwitch" then PCS.db.journeySpecSwitches=flag
+    elseif def.skillEvent then
+        local anySkill=false
+        for _,d in ipairs(PCS.levelMilestoneTypes) do
+            if d.skillEvent and PCS.db.journeyEventPopups[d.key]~=false then anySkill=true;break end
+        end
+        PCS.db.journeySkillEvents=anySkill
+    end
+    return true
+end
+
+function PCS.SetJourneyEventOnTimeline(key,enabled)
+    if not (PCS.db and PCS.Public(key) and type(key)=="string" and key~="") then return false end
+    local valid=false
+    for _,d in ipairs(PCS.levelMilestoneTypes) do
+        if d.key==key then valid=true;break end
+    end
+    if not valid then return false end
+    if type(PCS.db.journeyTimelineTicks)~="table" then PCS.db.journeyTimelineTicks={} end
+    PCS.db.journeyTimelineTicks[key]=(enabled==true)
+    return true
 end

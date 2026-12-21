@@ -73,9 +73,13 @@ function PCS.BuildJourneyReplay(history,filterPopups)
     local visible={}
     for kind=1,#PCS.levelMilestoneTypes do visible[kind]=true end
     if filterPopups then
-        for _,option in ipairs(PCS.journeyPopupOptions) do visible[option[1]]=PCS.db[option[2]] end
-        if not PCS.db.journeySkillEvents then
-            for kind,def in ipairs(PCS.levelMilestoneTypes) do if def.skillEvent then visible[kind]=false end end
+        local pins=PCS.db and PCS.db.journeyLeavePins
+        local sounds=PCS.db and PCS.db.journeyEventSounds
+        for kind,def in ipairs(PCS.levelMilestoneTypes) do
+            visible[kind]=PCS.JourneyEventAnimated(kind)
+                or PCS.JourneyEventOnTimeline(kind)
+                or (type(pins)=="table" and pins[def.key]==true)
+                or (type(sounds)=="table" and sounds[def.key]~=nil)
         end
     end
     local archivedKills=visible[kinds.killNoXP] and PCS.JourneyArchivedNPCKills and PCS.JourneyArchivedNPCKills() or nil
@@ -132,16 +136,19 @@ function PCS.BuildJourneyReplay(history,filterPopups)
             end
             PCS.VisitLevelRecordedMilestones(record,visible,function(at,_,kind,name,portrait) Add(at,kind,name,nil,portrait) end)
             if Seconds(record.levelUpAt) and level<cap then
-                Add(record.levelUpAt,2)
+                if visible[2] then Add(record.levelUpAt,2) end
                 levels[level+1]=base+math.min(record.levelUpAt,record.elapsed)
                 AddProgress(record.levelUpAt,level+1,0)
             end
             local awards=record.levelXPAwards
             if awards then
                 for i=1,#awards-stride+1,stride do
-                    local kill=awards[i+2]==1 and record.levelXPKills and record.levelXPKills[i]
-                    local killKey=awards[i+2]==1 and PCS.JourneyKillAwardKey(level,awards[i],awards[i+1],awards[i+3],awards[i+4])
-                    Add(awards[i],minor+awards[i+2]-1,kill and kill.name or nil,awards[i+3],kill and kill.display or nil,killKey)
+                    local xpKind=minor+awards[i+2]-1
+                    if visible[xpKind] then
+                        local kill=awards[i+2]==1 and record.levelXPKills and record.levelXPKills[i]
+                        local killKey=awards[i+2]==1 and PCS.JourneyKillAwardKey(level,awards[i],awards[i+1],awards[i+3],awards[i+4])
+                        Add(awards[i],xpKind,kill and kill.name or nil,awards[i+3],kill and kill.display or nil,killKey)
+                    end
                     AddProgress(awards[i],level,awards[i+1])
                 end
             end
@@ -952,7 +959,7 @@ local function Render(frame,at,index,animate,batch)
         PCS.ApplyJourneyReplayMapView(frame)
         PaintLandmarks(frame,boss,room,roomPin)
     end
-    if animate and eventHere then SpawnPopup(frame,event) end
+    if animate and eventHere and PCS.JourneyEventAnimated(event[2]) then SpawnPopup(frame,event) end
     if batch then return end
     UpdatePopups(frame,0)
     local progress=data.progress[Upper(data.progress,at)]
@@ -1037,15 +1044,17 @@ local function RenderTicks(frame)
     local function Ratio(at) return duration>0 and (at-first)/duration or 0 end
     for i=Upper(data.events,first,true)+1,Upper(data.events,last) do
         local event=data.events[i]
-        local slot=math.min(n,math.floor(Ratio(event[1])*n)+1)
-        if event[2]==login then
-            loginBins[slot]=event
-        elseif duration>0 then
-            local def=PCS.levelMilestoneTypes[event[2]]
-            if not bins[slot] or not (def.xp or def.noXPKill or def.key=="mounted" or def.key=="dismounted") then bins[slot]=event end
+        if PCS.JourneyEventOnTimeline(event[2]) then
+            local slot=math.min(n,math.floor(Ratio(event[1])*n)+1)
+            if event[2]==login then
+                loginBins[slot]=event
+            elseif duration>0 then
+                local def=PCS.levelMilestoneTypes[event[2]]
+                if not bins[slot] or not (def.xp or def.noXPKill or def.key=="mounted" or def.key=="dismounted") then bins[slot]=event end
+            end
         end
     end
-    if duration>0 then
+    if duration>0 and PCS.db.journeyRoomTicks~=false then
         for i=Upper(data.rooms,first,true)+1,Upper(data.rooms,last) do
             local room=data.rooms[i]
             local slot=math.min(n,math.floor((room[1]-first)/duration*n)+1)
@@ -1329,6 +1338,7 @@ local function Create()
     f.tiles,f.ticks,f.routeLines,f.routeUsed={},{},{},0
     f.roomTicks,f.levelTicks,f.loginTicks={},{},{}
     f.refreshLevelTicks=function() if f.data then RenderLevelTicks(f) end end
+    f.refreshTimelineTicks=function() if f.data then RenderTicks(f) end end
     f.mapPinPool,f.projectPin={},OnArt
     local back=Shade(f.mapViewport,"BACKGROUND",.022,.026,.034,1);back:SetAllPoints()
     f.mapBackground=back
@@ -1464,6 +1474,7 @@ local function Create()
         PCS.HideJourneyHeatmap(f);f.heatCache=nil
         PCS.ReleaseJourneyNativeTerrain(f);PCS.ReleaseJourneyPaintedMap(f);f.detailDirty=true
         menu:Hide();f.settingsPanel:Hide();f.pinsPanel:Hide();f.trailPanel:Hide();f.artworkPanel:Hide()
+        if f.eventsPanel then f.eventsPanel:Hide() end
         if f.soundsPanel then f.soundsPanel:Hide() end
         if PCS.StopJourneyPreviewSound then PCS.StopJourneyPreviewSound() end
         if PCS.ResetJourneySoundThrottle then PCS.ResetJourneySoundThrottle() end
