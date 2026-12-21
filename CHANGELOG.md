@@ -2,6 +2,16 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.17] - 2026-12-21
+
+### InstantQuestFlow (`0.1.11`)
+- **Advance Single-Option Conversations:** Automatically progresses NPC chat-bubble conversations (such as quest and lore dialogues like the Stone Watcher of Norgannon) when only a single dialogue option is present, using your configured **Interaction Delay**.
+  - Enabled by default; toggle in **InstantQuestFlow** settings (**Advance Single-Option Conversations**) or via `/qf gossip on|off`.
+  - Strictly whitelists chat-bubble dialogue options so service NPCs (vendors, flight masters, trainers, innkeepers, bankers, talent reset, etc.), multi-option choices, and pages with skipped low-level quests remain manual, with anti-loop protection and full Left/Right Shift override support.
+
+### Settings Sync (`0.1.17`)
+- Added InstantQuestFlow's `autoGossip` preference to synced suite profiles.
+
 ## [2.4.16] - 2026-12-21
 
 ### Level Tracker & Journey View (`1.0.58`)

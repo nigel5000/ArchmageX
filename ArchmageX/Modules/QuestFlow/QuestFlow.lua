@@ -1,5 +1,5 @@
 local NAME, _AMX = ...; local Q = _AMX and _AMX.Module and _AMX.Module("QuestFlow") or _AMX
-Q.name,Q.version,Q.title=NAME,"0.1.10","InstantQuestFlow"
+Q.name,Q.version,Q.title=NAME,"0.1.11","InstantQuestFlow"
 local frame=CreateFrame("Frame")
 local ready,session,pending=false,nil,nil
 local leftShiftHeld=false
@@ -124,6 +124,22 @@ local function GreetingOfferAllowed(index)
     return ok and MayAccept(id,flag)
 end
 
+local function IsDialogueGossipOption(opt)
+    if not Q.Table(opt) then return false end
+    if opt.status~=nil and not Q.Secret(opt.status) and opt.status~=0 then return false end
+    local icon=(not Q.Secret(opt.overrideIconID) and opt.overrideIconID) or (not Q.Secret(opt.icon) and opt.icon) or nil
+    if Q.Number(icon) then
+        return icon==132053 or icon==1019848
+    elseif Q.Text(icon) then
+        return icon:lower():find("gossipgossipicon",1,true)~=nil
+    end
+    return Q.Text(opt.type) and opt.type:lower()=="gossip"
+end
+
+local function IsGossipOptionFlight(flight)
+    return flight and flight.key and flight.key:sub(1,13)=="gossip-option"
+end
+
 local function Gossip()
     if session.selecting or session.choice then return end
     local gossip=C_GossipInfo
@@ -142,6 +158,32 @@ local function Gossip()
             if Q.Table(quest) and Q.Integer(quest.questID,1) and not session.accepted[quest.questID] and
                 not session.turnedIn[quest.questID] and not session.tries["reward:"..quest.questID] and MayAccept(quest.questID,quest.isTrivial) and
                 Pick("gossip-available:"..quest.questID,gossip.SelectAvailableQuest,quest.questID) then return end
+        end
+    end
+    if Q.db.autoGossip and (not Q.Table(available) or #available==0) and (session.gossipSteps or 0)<16 then
+        local options=Q.Call(gossip.GetOptions)
+        if Q.Table(options) and #options==1 and IsDialogueGossipOption(options[1]) then
+            local opt=options[1]
+            local optID=Q.Integer(opt.gossipOptionID,1) and opt.gossipOptionID or nil
+            local orderIdx=Q.Integer(opt.orderIndex,0) and opt.orderIndex or nil
+            local optName=Q.Text(opt.name) and opt.name or ""
+            if optID and type(gossip.SelectOption)=="function" then
+                local key="gossip-option:"..optID..":"..optName
+                if Pick(key,gossip.SelectOption,optID,optName) then
+                    session.gossipSteps=(session.gossipSteps or 0)+1
+                    Status("Advancing conversation.")
+                    return
+                end
+            elseif orderIdx and type(gossip.SelectOptionByIndex)=="function" then
+                local body=gossip.GetText and Q.Call(gossip.GetText) or nil
+                local snippet=Q.Text(body) and body:sub(1,64) or ""
+                local key="gossip-option-idx:"..orderIdx..":"..optName..":"..snippet
+                if Pick(key,gossip.SelectOptionByIndex,orderIdx,optName) then
+                    session.gossipSteps=(session.gossipSteps or 0)+1
+                    Status("Advancing conversation.")
+                    return
+                end
+            end
         end
     end
     Status("Ready for the next quest giver.")
@@ -318,6 +360,12 @@ SlashCmdList.QUESTFLOW=function(message)
             if session and session.page then StartWatch();Q.Queue() end
         elseif argument~="" then Q.Say("Use /qf skiplow on or /qf skiplow off.");return end
         Q.Say("Skip low-level quests: "..(Q.db.skipLowLevel and "on." or "off."))
+    elseif command=="gossip" then
+        if argument=="on" or argument=="off" then
+            Q.db.autoGossip=argument=="on"
+            if session and session.page=="gossip" then StartWatch();Q.Queue() end
+        elseif argument~="" then Q.Say("Use /qf gossip on or /qf gossip off.");return end
+        Q.Say("Advance single-option conversations: "..(Q.db.autoGossip and "on." or "off."))
     elseif command=="delay" then
         if argument=="" then Q.Say("Interaction delay = "..Q.db.interactionDelay.." seconds. /qf delay 0 is fastest.")
         else Q.SetInteractionDelay(tonumber(argument)) end
@@ -330,7 +378,7 @@ SlashCmdList.QUESTFLOW=function(message)
         elseif argument=="" or argument=="toggle" then Q.db.showMinimapButton=not Q.db.showMinimapButton
         else Q.Say("/qf minimap [show|hide]: show or hide the minimap button.");return end
         if Q.RefreshMinimap then Q.RefreshMinimap() end
-    else Q.Say("/qf [on|off|status] | /qf skiplow [on|off] | /qf delay [0-2 seconds] | /qf minimap [show|hide]. Hold Left Shift to pause. Release to resume.") end
+    else Q.Say("/qf [on|off|status] | /qf skiplow [on|off] | /qf gossip [on|off] | /qf delay [0-2 seconds] | /qf minimap [show|hide]. Hold Left Shift to pause. Release to resume.") end
 end
 
 local pages={GOSSIP_SHOW="gossip",QUEST_GREETING="greeting",QUEST_DETAIL="detail",QUEST_PROGRESS="progress",QUEST_COMPLETE="reward"}
@@ -342,6 +390,7 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
             Q.db=QuestFlowDB
             if Q.Secret(Q.db.enabled) or type(Q.db.enabled)~="boolean" then Q.db.enabled=true end
             if Q.Secret(Q.db.skipLowLevel) or type(Q.db.skipLowLevel)~="boolean" then Q.db.skipLowLevel=true end
+            if Q.Secret(Q.db.autoGossip) or type(Q.db.autoGossip)~="boolean" then Q.db.autoGossip=true end
             if not Q.Number(Q.db.interactionDelay) or Q.db.interactionDelay<0 or Q.db.interactionDelay>2 then Q.db.interactionDelay=0 end
             if Q.Secret(Q.db.showMinimapButton) or type(Q.db.showMinimapButton)~="boolean" then Q.db.showMinimapButton=true end
             if not Q.Number(Q.db.minimapAngle) then Q.db.minimapAngle=220 end
@@ -372,7 +421,8 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
         if not Q.True(arg1) then session,pending=nil,nil;StopWatch() end
     elseif pages[event] then
         local s=Context();local previous=s.page;s.page=pages[event];s.pageAt=Now()
-        if s.flight and (previous~=s.page or s.page~="gossip" and s.page~="greeting" and s.flight.id~=QuestID()) then
+        if s.flight and (previous~=s.page or IsGossipOptionFlight(s.flight) or s.page~="gossip" and s.page~="greeting" and s.flight.id~=QuestID()) then
+            if IsGossipOptionFlight(s.flight) then s.selecting=nil end
             s.flight=nil;pending=nil
         end
         if s.page=="gossip" or s.page=="greeting" then s.menu=s.page
@@ -419,6 +469,9 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
     elseif (event=="GOSSIP_OPTIONS_REFRESHED" or event=="QUEST_LOG_UPDATE") and session and not session.manual then
         local page=VisiblePage()
         if page=="gossip" or page=="greeting" then
+            if event=="GOSSIP_OPTIONS_REFRESHED" and IsGossipOptionFlight(session.flight) then
+                session.flight=nil;session.selecting=nil;pending=nil
+            end
             session.page=page;session.menu=page;session.pageAt=Now();StartWatch();Q.Queue()
         end
     elseif event=="QUEST_ITEM_UPDATE" and session and session.page=="reward" and not session.manual then Q.Queue() end

@@ -2,6 +2,26 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.17",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "InstantQuestFlow (0.1.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffAdvance Single-Option Conversations:|r Automatically progresses NPC chat-bubble conversations (such as quest and lore dialogues like the Stone Watcher of Norgannon) when only a single dialogue option is present, using your configured |cffffffffInteraction Delay|r." },
+                    { indent = 1, text = "Enabled by default; toggle in |cffffffffInstantQuestFlow|r settings (|cffffffffAdvance Single-Option Conversations|r) or via /qf gossip on|off." },
+                    { indent = 1, text = "Strictly whitelists chat-bubble dialogue options so service NPCs (vendors, flight masters, trainers, innkeepers, bankers, talent reset, etc.), multi-option choices, and pages with skipped low-level quests remain manual, with anti-loop protection and full Left/Right Shift override support." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.17)",
+                items = {
+                    { indent = 0, text = "Added InstantQuestFlow's autoGossip preference to synced suite profiles." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.16",
         date = "2026-12-21",
         sections = {

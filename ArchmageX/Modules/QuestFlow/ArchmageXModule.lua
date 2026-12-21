@@ -28,12 +28,13 @@ end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
     title=M.title,version=M.version,alias="qf",icon="Interface\\AddOns\\ArchmageX\\Modules\\QuestFlow\\Icon",
-    description="Automatically accept and turn in quests. Multiple reward choices always stay manual.",
+    description="Automatically accept and turn in quests and advance single-option conversations. Multiple reward choices always stay manual.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) M.SetEnabled(v) end,
     suppressMinimap=function() if M.minimapButton then M.minimapButton:Hide() end end,
     options={
         Check("Automatically Accept and Turn In Quests","enabled"),
         Check("Skip Low-Level Quests","skipLowLevel","skiplow"),
+        Check("Advance Single-Option Conversations","autoGossip","gossip"),
         Number("Interaction Delay","interactionDelay","delay",0,2,"seconds"),
         Note("0 is fastest. Adds a pause before each automatic action. Stalled requests also have bounded, latency-aware recovery; successful replies advance immediately.",64),
         Note("Open the quest giver yourself. With multiple reward choices, choose the item and complete the quest manually. A sole reward is claimed automatically.",64),
