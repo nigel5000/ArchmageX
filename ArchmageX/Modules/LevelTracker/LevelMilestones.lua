@@ -161,19 +161,192 @@ function PCS.FormatCopper(copper)
         or silver>0 and (silver.."s "..coins.."c") or coins.."c"
 end
 
+local function ValidSpellTexture(value)
+    if PCS.Number(value) and value>0 and value==math.floor(value) and value~=134400 then
+        return value
+    end
+    if PCS.Public(value) and type(value)=="string" and value~="" and not value:find("[|:%c]") and not value:match("^%d+$") then
+        if not value:lower():find("inv_misc_questionmark",1,true) then return value end
+    end
+end
+PCS.ValidSpellTexture=ValidSpellTexture
+
+local spellBookCache,requestedSpellLoads=nil,{}
+
+function PCS.InvalidateSpellBookCache()
+    spellBookCache=nil
+end
+
+local function BuildSpellBookCache()
+    if spellBookCache then return spellBookCache end
+    local cache={byID={},byFull={},byName={}}
+    local function Store(id,name,sub,icon)
+        if not (PCS.Public(name) and type(name)=="string" and name~="") then return end
+        local sid=PCS.Number(id) and id>0 and id==math.floor(id) and id or 0
+        local tex=ValidSpellTexture(icon)
+        local subStr=PCS.Public(sub) and type(sub)=="string" and sub or ""
+        local entry={id=sid,name=name,subtext=subStr,icon=tex}
+        if sid>0 and (not cache.byID[sid] or (tex and not cache.byID[sid].icon)) then
+            cache.byID[sid]=entry
+        end
+        local nk=name:lower()
+        if subStr~="" then
+            local fk=nk.."\0"..subStr:lower()
+            if not cache.byFull[fk] or (tex and not cache.byFull[fk].icon) then
+                cache.byFull[fk]=entry
+            end
+        end
+        local prev=cache.byName[nk]
+        if not prev or (tex and not prev.icon) or (tex and prev.icon and sid>prev.id) then
+            cache.byName[nk]=entry
+        end
+    end
+    local book=C_SpellBook
+    if book and type(book.GetNumSpellBookSkillLines)=="function" and
+        type(book.GetSpellBookSkillLineInfo)=="function" and
+        type(book.GetSpellBookItemInfo)=="function" then
+        local bank=Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        local spellKind=Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell or 1
+        local lines=PCS.Read(book.GetNumSpellBookSkillLines)
+        if PCS.Number(lines) and lines>0 and lines<=1000 then
+            for tab=1,lines do
+                local info=PCS.Read(book.GetSpellBookSkillLineInfo,tab)
+                if PCS.Public(info) and type(info)=="table" and not info.offSpecID and not info.isGuild and
+                    PCS.Number(info.itemIndexOffset) and PCS.Number(info.numSpellBookItems) and
+                    info.itemIndexOffset>=0 and info.numSpellBookItems>=0 and info.numSpellBookItems<=10000 then
+                    for slot=info.itemIndexOffset+1,info.itemIndexOffset+info.numSpellBookItems do
+                        local item=PCS.Read(book.GetSpellBookItemInfo,slot,bank)
+                        if PCS.Public(item) and type(item)=="table" and PCS.Public(item.itemType) and
+                            item.itemType==spellKind and not item.isOffSpec then
+                            local id=PCS.Number(item.spellID) and item.spellID>0 and item.spellID
+                                or (PCS.Number(item.actionID) and item.actionID>0 and item.actionID) or 0
+                            local name=PCS.Public(item.name) and type(item.name)=="string" and item.name or nil
+                            local sub=PCS.Public(item.subName) and type(item.subName)=="string" and item.subName or nil
+                            local icon=ValidSpellTexture(item.iconID)
+                            if id>0 and (not name or not icon) then
+                                local sinfo=C_Spell and type(C_Spell.GetSpellInfo)=="function" and PCS.Read(C_Spell.GetSpellInfo,id)
+                                if PCS.Public(sinfo) and type(sinfo)=="table" then
+                                    name=name or (PCS.Public(sinfo.name) and type(sinfo.name)=="string" and sinfo.name or nil)
+                                    icon=icon or ValidSpellTexture(sinfo.iconID) or ValidSpellTexture(sinfo.originalIconID)
+                                elseif type(GetSpellInfo)=="function" then
+                                    local legacy=PCS.CatalogCall(GetSpellInfo,id)
+                                    if legacy then
+                                        name=name or (PCS.Public(legacy[1]) and type(legacy[1])=="string" and legacy[1] or nil)
+                                        icon=icon or ValidSpellTexture(legacy[3])
+                                    end
+                                end
+                                if not icon then
+                                    icon=ValidSpellTexture(PCS.Read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,id))
+                                end
+                            end
+                            if id>0 and (not sub or sub=="") then
+                                local st=PCS.Read(C_Spell and C_Spell.GetSpellSubtext or GetSpellSubtext,id)
+                                if PCS.Public(st) and type(st)=="string" and st~="" then sub=st end
+                            end
+                            Store(id,name,sub,icon)
+                        end
+                    end
+                end
+            end
+        end
+    elseif type(GetNumSpellTabs)=="function" and type(GetSpellTabInfo)=="function" and type(GetSpellBookItemInfo)=="function" then
+        local bank=BOOKTYPE_SPELL or "spell"
+        local lines=PCS.Read(GetNumSpellTabs)
+        if PCS.Number(lines) and lines>0 and lines<=1000 then
+            for tab=1,lines do
+                local tinfo=PCS.CatalogCall(GetSpellTabInfo,tab)
+                local offset=tinfo and PCS.Number(tinfo[3]) and tinfo[3]
+                local count=tinfo and PCS.Number(tinfo[4]) and tinfo[4]
+                if offset and count and offset>=0 and count>=0 and count<=10000 then
+                    for slot=offset+1,offset+count do
+                        local sinfo=PCS.CatalogCall(GetSpellBookItemInfo,slot,bank)
+                        if sinfo and PCS.Public(sinfo[1]) and sinfo[1]=="SPELL" then
+                            local id=PCS.Number(sinfo[2]) and sinfo[2]>0 and sinfo[2] or 0
+                            local ninfo=type(GetSpellBookItemName)=="function" and PCS.CatalogCall(GetSpellBookItemName,slot,bank) or nil
+                            local name=ninfo and PCS.Public(ninfo[1]) and type(ninfo[1])=="string" and ninfo[1] or nil
+                            local sub=ninfo and PCS.Public(ninfo[2]) and type(ninfo[2])=="string" and ninfo[2] or nil
+                            local icon=type(GetSpellBookItemTexture)=="function" and ValidSpellTexture(PCS.Read(GetSpellBookItemTexture,slot,bank)) or nil
+                            Store(id,name,sub,icon)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    spellBookCache=cache
+    return cache
+end
+
+function PCS.LookupSpellBookSpell(baseName,subtext,spellID)
+    local cache=BuildSpellBookCache()
+    if PCS.Number(spellID) and spellID>0 and cache.byID[spellID] then
+        return cache.byID[spellID]
+    end
+    if PCS.Public(baseName) and type(baseName)=="string" and baseName~="" then
+        local nk=baseName:lower()
+        if PCS.Public(subtext) and type(subtext)=="string" and subtext~="" then
+            local exact=cache.byFull[nk.."\0"..subtext:lower()]
+            if exact then return exact end
+        end
+        if cache.byName[nk] then return cache.byName[nk] end
+    end
+end
+
 function PCS.ClassTrainerDetail(payload)
     if not (PCS.Public(payload) and type(payload)=="string") then return end
-    local tag,spellID,iconID,copper,title=payload:match("^(%a+):(%d+):(%d+):(%d+):(.*)$")
+    local tag,spellID,iconStr,copper,title=payload:match("^(%a+):(%d+):([^:]*):(%d+):(.*)$")
     if not tag or (tag~="spell" and tag~="train") then return end
-    return tag,tonumber(spellID),tonumber(iconID),tonumber(copper),title
+    local icon
+    local iconNum=tonumber(iconStr)
+    if iconNum then
+        icon=iconNum>0 and iconNum or nil
+    elseif iconStr~="" then
+        icon=iconStr
+    end
+    return tag,tonumber(spellID),icon,tonumber(copper),title
+end
+
+local function LookupSpellTexture(query)
+    if not query then return end
+    local tex=ValidSpellTexture(PCS.Read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,query))
+    if tex then return tex end
+    if C_Spell and type(C_Spell.GetSpellInfo)=="function" then
+        local info=PCS.Read(C_Spell.GetSpellInfo,query)
+        if PCS.Public(info) and type(info)=="table" then
+            tex=ValidSpellTexture(info.iconID) or ValidSpellTexture(info.originalIconID)
+            if tex then return tex end
+        end
+    end
+    if type(GetSpellInfo)=="function" then
+        local legacy=PCS.CatalogCall(GetSpellInfo,query)
+        if legacy then
+            tex=ValidSpellTexture(legacy[3])
+            if tex then return tex end
+        end
+    end
 end
 
 function PCS.ClassTrainerIcon(payload)
-    local _,spellID,iconID=PCS.ClassTrainerDetail(payload)
-    if iconID and iconID>0 then return iconID end
+    local _,spellID,icon,_,title=PCS.ClassTrainerDetail(payload)
+    local direct=ValidSpellTexture(icon)
+    if direct then return direct end
     if spellID and spellID>0 then
-        local texture=PCS.Read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,spellID)
-        if PCS.Number(texture) and texture>0 then return texture end
+        local tex=LookupSpellTexture(spellID)
+        if tex then return tex end
+        local sb=PCS.LookupSpellBookSpell(nil,nil,spellID)
+        if sb and sb.icon then return sb.icon end
+        if not requestedSpellLoads[spellID] and C_Spell and type(C_Spell.RequestLoadSpellData)=="function" then
+            requestedSpellLoads[spellID]=true
+            pcall(C_Spell.RequestLoadSpellData,spellID)
+        end
+    end
+    if PCS.Public(title) and type(title)=="string" and title~="" then
+        local baseName,subtext=title:match("^(.-)%s*%(([^%(%)]+)%)$")
+        if not baseName or baseName=="" then baseName,subtext=title,nil end
+        local sb=PCS.LookupSpellBookSpell(baseName,subtext,spellID)
+        if sb and sb.icon then return sb.icon end
+        local tex=LookupSpellTexture(baseName)
+        if tex then return tex end
     end
     return PCS.levelMilestoneTypes[kinds.classTrainer].icon
 end

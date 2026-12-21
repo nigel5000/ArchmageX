@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.16",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Level Tracker & Journey View (1.0.58)",
+                items = {
+                    { indent = 0, text = "|cffffffffReliable Class Trainer Spell Icons & Full Metadata:|r Hardened Class Trainer icon resolution so trained spells, ranks, abilities, and passives display their actual spell icons instead of falling back to the default Class Trainer book icon:" },
+                    { indent = 1, text = "Supports both numeric FileDataIDs and string texture paths while filtering out 134400 question-mark placeholders." },
+                    { indent = 1, text = "Retroactively resolves missing icons on already-recorded live trained spell entries at render time via spellID, stripped base spell name, and a cached C_SpellBook lookup (including passives)." },
+                    { indent = 1, text = "Snapshots the trainer service catalog on TRAINER_SHOW / TRAINER_UPDATE (capturing icon, rank, coin cost, skill line, spell link ID, and trainer NPC name), backfills uncached spells automatically on SPELL_DATA_LOAD_RESULT / SPELLS_CHANGED, and archives a structured class_trainer record in eventHistory." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.15",
         date = "2026-12-21",
         sections = {

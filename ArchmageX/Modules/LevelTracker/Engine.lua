@@ -285,7 +285,7 @@ f:SetScript("OnEvent",function(self,event,first,...)
             "ZONE_CHANGED","ZONE_CHANGED_NEW_AREA","ZONE_CHANGED_INDOORS","PARTY_KILL","PLAYER_TARGET_CHANGED","NAME_PLATE_UNIT_ADDED","LOOT_OPENED",
             "QUEST_TURNED_IN","CHAT_MSG_COMBAT_XP_GAIN","CHAT_MSG_SYSTEM","UI_INFO_MESSAGE","PLAYER_REGEN_DISABLED",
             "PLAYER_REGEN_ENABLED","MERCHANT_SHOW","MERCHANT_CLOSED","ACTIVE_TALENT_GROUP_CHANGED","PLAYER_TALENT_UPDATE",
-            "TRAINER_SHOW","TRAINER_CLOSED","LEARNED_SPELL_IN_SKILL_LINE","LEARNED_SPELL_IN_TAB",
+            "TRAINER_SHOW","TRAINER_UPDATE","TRAINER_CLOSED","LEARNED_SPELL_IN_SKILL_LINE","LEARNED_SPELL_IN_TAB","SPELLS_CHANGED","SPELL_DATA_LOAD_RESULT",
             "CHAT_MSG_SKILL","SKILL_LINES_CHANGED","CHAT_MSG_LOOT","TRADE_SKILL_ITEM_CRAFTED_RESULT","LOOT_READY","LOOT_CLOSED"}) do
             pcall(self.RegisterEvent,self,name)
         end
@@ -387,7 +387,9 @@ f:SetScript("OnEvent",function(self,event,first,...)
     elseif event=="LOOT_READY" or event=="LOOT_CLOSED" or event=="CHAT_MSG_LOOT" or event=="CHAT_MSG_SKILL"
         or event=="SKILL_LINES_CHANGED" or event=="TRADE_SKILL_ITEM_CRAFTED_RESULT" then
         if online and not loading then PCS.TradeEvent(event,first,CaptureSkillMilestone) end
-    elseif event=="TRAINER_SHOW" or event=="TRAINER_CLOSED" or event=="LEARNED_SPELL_IN_SKILL_LINE" or event=="LEARNED_SPELL_IN_TAB" then
+    elseif event=="TRAINER_SHOW" or event=="TRAINER_UPDATE" or event=="TRAINER_CLOSED"
+        or event=="LEARNED_SPELL_IN_SKILL_LINE" or event=="LEARNED_SPELL_IN_TAB"
+        or event=="SPELLS_CHANGED" or event=="SPELL_DATA_LOAD_RESULT" then
         if online and not loading then
             local a2,a3=...
             PCS.ClassTrainerEvent(event,first,a2,a3,CaptureSkillMilestone)

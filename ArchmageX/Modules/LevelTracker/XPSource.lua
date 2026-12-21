@@ -191,8 +191,9 @@ local gather,loot,craft
 local Output
 local receipts,nativeResults={},{}
 local trainerOpen,trainerClosedAt,trainerTradeskill=false,nil,false
+local trainerName,trainerCatalog=nil,{}
 local trainerSuppressUntil=0
-local pendingTrainerBuys,recentTrained={},{}
+local pendingTrainerBuys,recentTrained,pendingSpellEnrich={},{},{}
 local trainerHooked=false
 
 function PCS.SuppressClassTrainer(seconds)
@@ -204,8 +205,10 @@ function PCS.ResetTradeContext(seed)
     gather,loot,craft,scanPending=nil,nil,nil,nil
     receipts,nativeResults={},{}
     trainerOpen,trainerClosedAt,trainerTradeskill=false,nil,false
-    pendingTrainerBuys,recentTrained={},{}
+    trainerName,trainerCatalog=nil,{}
+    pendingTrainerBuys,recentTrained,pendingSpellEnrich={},{},{}
     if seed then
+        if PCS.InvalidateSpellBookCache then PCS.InvalidateSpellBookCache() end
         PCS.SuppressClassTrainer(2.5)
         ranks,rankChat={},{};ScanSkills(nil)
         for id,kind in pairs(gatherSpells) do
@@ -420,6 +423,13 @@ local function IsTradeSkillKind(kind)
     return kind~=nil and kind~=kinds.weaponSkill and kind~=kinds.classSkill
 end
 
+local function SplitRankName(text)
+    if not Text(text) then return nil,nil end
+    local base,paren=text:match("^(.-)%s*%(([^%(%)]+)%)$")
+    if base and base~="" and paren and paren~="" then return base,paren end
+    return text,nil
+end
+
 local function PruneTrainerQueues(now)
     local i=1
     while i<=#pendingTrainerBuys do
@@ -429,6 +439,56 @@ local function PruneTrainerQueues(now)
     while i<=#recentTrained do
         if now-recentTrained[i].at>2.5 then table.remove(recentTrained,i) else i=i+1 end
     end
+    i=1
+    while i<=#pendingSpellEnrich do
+        if now-pendingSpellEnrich[i].at>15 then table.remove(pendingSpellEnrich,i) else i=i+1 end
+    end
+end
+
+local function ValidIcon(v)
+    if PCS.ValidSpellTexture then return PCS.ValidSpellTexture(v) end
+    return Positive(v)
+end
+
+local function ReadTrainerServiceEntry(index)
+    local info=PCS.CatalogCall(GetTrainerServiceInfo,index)
+    if not info then return nil end
+    local serviceType=Text(info[3])
+    if serviceType=="header" then return nil end
+    local baseName,embeddedSub=SplitRankName(info[1])
+    if not baseName then return nil end
+    local subtext=Text(info[2]) or embeddedSub
+    local cost=Positive(PCS.Read(GetTrainerServiceCost,index)) or 0
+    local icon=ValidIcon(PCS.Read(GetTrainerServiceIcon,index))
+    local link=type(GetTrainerServiceItemLink)=="function" and Text(PCS.Read(GetTrainerServiceItemLink,index)) or nil
+    local linkSpellID=link and tonumber(link:match("Hspell:(%d+)")) or nil
+    local skillLine=type(GetTrainerServiceSkillLine)=="function" and Text(PCS.Read(GetTrainerServiceSkillLine,index)) or nil
+    local ts=trainerTradeskill or (PCS.Read(IsTradeskillTrainer)==true)
+    if not ts and skillLine and IsTradeSkillKind(SkillKind(skillLine)) then ts=true end
+    return {
+        name=baseName,subtext=subtext,cost=cost,icon=icon,spellID=Positive(linkSpellID),
+        skillLine=skillLine,tradeskill=ts,
+    }
+end
+
+local function ScanTrainerCatalog()
+    trainerName=Text(PCS.Read(UnitName,"npc")) or trainerName
+    trainerTradeskill=(PCS.Read(IsTradeskillTrainer)==true)
+    if type(GetNumTrainerServices)~="function" then return end
+    local count=Positive(PCS.Read(GetNumTrainerServices))
+    if not count then return end
+    for i=1,math.min(count,256) do
+        local entry=ReadTrainerServiceEntry(i)
+        if entry and entry.name then
+            local nk=entry.name:lower()
+            if entry.subtext then
+                trainerCatalog[nk.."\0"..entry.subtext:lower()]=entry
+            end
+            if not trainerCatalog[nk] or (entry.icon and not trainerCatalog[nk].icon) then
+                trainerCatalog[nk]=entry
+            end
+        end
+    end
 end
 
 function PCS.InitializeClassTrainerHook()
@@ -436,67 +496,77 @@ function PCS.InitializeClassTrainerHook()
     trainerHooked=true
     if type(hooksecurefunc)~="function" or type(BuyTrainerService)~="function" then return end
     hooksecurefunc("BuyTrainerService",function(index)
-        if not Positive(index) then return end
+        local idx=Positive(index) or (type(GetTrainerSelectionIndex)=="function" and Positive(PCS.Read(GetTrainerSelectionIndex)) or nil)
+        if not idx then return end
         local now=At()
         if now<trainerSuppressUntil then return end
-        local info=PCS.CatalogCall(GetTrainerServiceInfo,index)
-        local serviceName=info and Text(info[1]) or nil
-        local serviceSubtext=info and Text(info[2]) or nil
-        local cost=Positive(PCS.Read(GetTrainerServiceCost,index)) or 0
-        local icon=Positive(PCS.Read(GetTrainerServiceIcon,index))
-        local ts=trainerTradeskill or (PCS.Read(IsTradeskillTrainer)==true)
-        if not ts and type(GetTrainerServiceSkillLine)=="function" then
-            local skillLine=Text(PCS.Read(GetTrainerServiceSkillLine,index))
-            if skillLine and IsTradeSkillKind(SkillKind(skillLine)) then ts=true end
-        end
+        trainerName=Text(PCS.Read(UnitName,"npc")) or trainerName
+        local entry=ReadTrainerServiceEntry(idx)
+        if not entry then return end
+        entry.at=now
         PruneTrainerQueues(now)
-        pendingTrainerBuys[#pendingTrainerBuys+1]={
-            at=now,name=serviceName,subtext=serviceSubtext,cost=cost,icon=icon,tradeskill=ts,
-        }
+        pendingTrainerBuys[#pendingTrainerBuys+1]=entry
     end)
 end
 
-local function ResolveTrainedSpellMeta(spellID,rawName,buy)
-    local sid=Positive(spellID)
-    local name,iconID,subtext
+local function ResolveTrainedSpellMeta(spellID,rawName,buy,catEntry)
+    local rawBase,rawSub=SplitRankName(rawName)
+    local sid=Positive(spellID) or (buy and Positive(buy.spellID)) or (catEntry and Positive(catEntry.spellID))
+    local name,icon,subtext
     if sid then
         local info=C_Spell and type(C_Spell.GetSpellInfo)=="function" and Info(PCS.Read(C_Spell.GetSpellInfo,sid))
         if info then
             name=Text(info.name)
-            iconID=Positive(info.iconID) or Positive(info.originalIconID)
+            icon=ValidIcon(info.iconID) or ValidIcon(info.originalIconID)
         elseif type(GetSpellInfo)=="function" then
             local legacy=PCS.CatalogCall(GetSpellInfo,sid)
             if legacy then
                 name=Text(legacy[1])
-                iconID=Positive(legacy[3])
+                icon=ValidIcon(legacy[3])
             end
         end
         subtext=Text(PCS.Read(C_Spell and C_Spell.GetSpellSubtext or GetSpellSubtext,sid))
-    elseif Text(rawName) and C_Spell and type(C_Spell.GetSpellInfo)=="function" then
-        local info=Info(PCS.Read(C_Spell.GetSpellInfo,rawName))
+    end
+    if not sid and rawBase and C_Spell and type(C_Spell.GetSpellInfo)=="function" then
+        local info=Info(PCS.Read(C_Spell.GetSpellInfo,rawBase))
         if info then
             sid=Positive(info.spellID)
-            name=Text(info.name)
-            iconID=Positive(info.iconID) or Positive(info.originalIconID)
-            if sid then subtext=Text(PCS.Read(C_Spell.GetSpellSubtext or GetSpellSubtext,sid)) end
+            name=name or Text(info.name)
+            icon=icon or ValidIcon(info.iconID) or ValidIcon(info.originalIconID)
+            if sid and not subtext then subtext=Text(PCS.Read(C_Spell.GetSpellSubtext or GetSpellSubtext,sid)) end
         end
     end
-    local baseName=name or Text(rawName) or (buy and Text(buy.name))
-    if baseName then
-        local stripped,paren=baseName:match("^(.-)%s*%(([^%(%)]+)%)$")
-        if stripped and stripped~="" and paren and paren~="" then
-            baseName=stripped
-            if not subtext then subtext=paren end
+    local baseName=name or rawBase or (buy and Text(buy.name)) or (catEntry and Text(catEntry.name))
+    local strippedBase,embeddedSub=SplitRankName(baseName)
+    if strippedBase then baseName=strippedBase end
+    subtext=subtext or embeddedSub or rawSub or (buy and Text(buy.subtext)) or (catEntry and Text(catEntry.subtext))
+    local sb=PCS.LookupSpellBookSpell and PCS.LookupSpellBookSpell(baseName,subtext,sid) or nil
+    if sb then
+        if not sid and Positive(sb.id) then sid=sb.id end
+        if not subtext and Text(sb.subtext) then subtext=sb.subtext end
+        if not icon and ValidIcon(sb.icon) then icon=sb.icon end
+    end
+    if not icon and sid then
+        icon=ValidIcon(PCS.Read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,sid))
+    end
+    if not icon and buy and ValidIcon(buy.icon) then icon=buy.icon end
+    if not icon and catEntry and ValidIcon(catEntry.icon) then icon=catEntry.icon end
+    if not icon and baseName then
+        icon=ValidIcon(PCS.Read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,baseName))
+        if not icon and C_Spell and type(C_Spell.GetSpellInfo)=="function" then
+            local info=Info(PCS.Read(C_Spell.GetSpellInfo,baseName))
+            if info then icon=ValidIcon(info.iconID) or ValidIcon(info.originalIconID) end
+        elseif not icon and type(GetSpellInfo)=="function" then
+            local legacy=PCS.CatalogCall(GetSpellInfo,baseName)
+            if legacy then icon=ValidIcon(legacy[3]) end
         end
     end
-    if not subtext and buy and Text(buy.subtext) then subtext=buy.subtext end
-    if not iconID and buy and Positive(buy.icon) then iconID=buy.icon end
-    if not iconID and sid then
-        iconID=Positive(PCS.Read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,sid))
+    if sid and (not icon or not subtext) and C_Spell and type(C_Spell.RequestLoadSpellData)=="function" then
+        pcall(C_Spell.RequestLoadSpellData,sid)
     end
     local displayName=baseName
     if baseName and Text(subtext) then displayName=baseName.." ("..subtext..")" end
-    return sid or 0,iconID or 0,baseName,displayName
+    return sid or 0,icon,baseName,subtext,displayName
 end
 
 local function FindPendingBuyIndex(now,baseName)
@@ -513,9 +583,26 @@ local function FindPendingBuyIndex(now,baseName)
     end
 end
 
-local function FormatTrainerPayload(sid,iconID,cost,displayName)
+local function FindCatalogEntry(baseName,subtext)
+    if not Text(baseName) then return nil end
+    local nk=baseName:lower()
+    if Text(subtext) then
+        local exact=trainerCatalog[nk.."\0"..subtext:lower()]
+        if exact then return exact end
+    end
+    return trainerCatalog[nk]
+end
+
+local function FormatTrainerPayload(sid,icon,cost,displayName)
     local clean=PCS.LevelMilestoneName(displayName) or ""
-    local prefix=string.format("spell:%d:%d:%d:",sid or 0,iconID or 0,cost or 0)
+    local iconToken="0"
+    if Positive(icon) then
+        iconToken=tostring(icon)
+    elseif ValidIcon(icon) and type(icon)=="string" then
+        iconToken=icon:gsub("[:|%c]","")
+        if iconToken=="" then iconToken="0" end
+    end
+    local prefix=string.format("spell:%d:%s:%d:",sid or 0,iconToken,cost or 0)
     local maxLen=160-#prefix
     if #clean>maxLen then clean=clean:sub(1,math.max(0,maxLen)) end
     return prefix..clean
@@ -527,23 +614,24 @@ local function RecordTrainedSpell(channel,spellID,rawName,capture)
     PruneTrainerQueues(now)
     local atTrainer=trainerOpen or (trainerClosedAt and now-trainerClosedAt<=2.5) or (#pendingTrainerBuys>0)
     if not atTrainer then return end
-    local preName=Text(rawName)
-    if not preName and Positive(spellID) then
+    if PCS.InvalidateSpellBookCache then PCS.InvalidateSpellBookCache() end
+    local preBase,preSub=SplitRankName(rawName)
+    if not preBase and Positive(spellID) then
         local info=C_Spell and type(C_Spell.GetSpellInfo)=="function" and Info(PCS.Read(C_Spell.GetSpellInfo,spellID))
-        preName=info and Text(info.name) or Text(PCS.Read(GetSpellInfo,spellID))
+        preBase=info and Text(info.name) or Text(PCS.Read(GetSpellInfo,spellID))
+        preBase=SplitRankName(preBase)
+        preSub=Text(PCS.Read(C_Spell and C_Spell.GetSpellSubtext or GetSpellSubtext,spellID))
     end
-    if preName then
-        local stripped=preName:match("^(.-)%s*%([^%(%)]+%)$")
-        if stripped and stripped~="" then preName=stripped end
-    end
-    local buyIndex=FindPendingBuyIndex(now,preName)
+    local buyIndex=FindPendingBuyIndex(now,preBase)
     local buy=buyIndex and pendingTrainerBuys[buyIndex] or nil
-    if (buy and buy.tradeskill) or (not buy and trainerTradeskill) then
+    local catEntry=FindCatalogEntry(preBase or (buy and buy.name),preSub or (buy and buy.subtext))
+    if (buy and buy.tradeskill) or (not buy and catEntry and catEntry.tradeskill) or (not buy and not catEntry and trainerTradeskill) then
         if buyIndex and buy and buy.tradeskill then table.remove(pendingTrainerBuys,buyIndex) end
         return
     end
-    local sid,iconID,baseName,displayName=ResolveTrainedSpellMeta(spellID,rawName,buy)
+    local sid,icon,baseName,subtext,displayName=ResolveTrainedSpellMeta(spellID,rawName,buy,catEntry)
     if not Text(baseName) or not Text(displayName) then return end
+    if not catEntry then catEntry=FindCatalogEntry(baseName,subtext) end
     local baseKey,fullKey=baseName:lower(),displayName:lower()
     local hasRank=(fullKey~=baseKey)
     for _,r in ipairs(recentTrained) do
@@ -553,20 +641,20 @@ local function RecordTrainedSpell(channel,spellID,rawName,capture)
             local sameBase=(r.channel~=channel and r.baseKey==baseKey and now-r.at<=1.2 and (not hasRank or r.fullKey==r.baseKey))
             if sameID or sameFull or sameBase then
                 local betterSid=(sid>0 and r.spellID==0) and sid or r.spellID
-                local betterIcon=(iconID>0 and r.iconID==0) and iconID or r.iconID
+                local betterIcon=(icon and not r.icon) and icon or r.icon
                 local betterDisplay=(hasRank and r.fullKey==r.baseKey) and displayName or r.displayName
                 local betterCopper=r.copper
                 if betterCopper==0 and buy and buy.cost>0 then
                     betterCopper=buy.cost
                     table.remove(pendingTrainerBuys,buyIndex)
                 end
-                if (betterSid~=r.spellID or betterIcon~=r.iconID or betterDisplay~=r.displayName or betterCopper~=r.copper)
+                if (betterSid~=r.spellID or betterIcon~=r.icon or betterDisplay~=r.displayName or betterCopper~=r.copper)
                     and r.record and r.record.levelEvents and r.record.levelEvents[kinds.classTrainer] then
                     local log=r.record.levelEvents[kinds.classTrainer]
                     if r.logIndex and log[r.logIndex+2] then
                         log[r.logIndex+2]=FormatTrainerPayload(betterSid,betterIcon,betterCopper,betterDisplay)
                         PCS.levelMilestoneRevision=PCS.levelMilestoneRevision+1
-                        r.spellID,r.iconID,r.displayName,r.fullKey,r.copper=betterSid,betterIcon,betterDisplay,betterDisplay:lower(),betterCopper
+                        r.spellID,r.icon,r.displayName,r.fullKey,r.copper=betterSid,betterIcon,betterDisplay,betterDisplay:lower(),betterCopper
                     end
                 end
                 return
@@ -577,16 +665,66 @@ local function RecordTrainedSpell(channel,spellID,rawName,capture)
     if buyIndex then
         cost=buy.cost or 0
         table.remove(pendingTrainerBuys,buyIndex)
+    elseif catEntry and Positive(catEntry.cost) then
+        cost=catEntry.cost
     end
+    local skillLine=(buy and buy.skillLine) or (catEntry and catEntry.skillLine) or ""
     local stamp=capture and capture()
     if not stamp then return end
-    local payload=FormatTrainerPayload(sid,iconID,cost,displayName)
+    local payload=FormatTrainerPayload(sid,icon,cost,displayName)
     if PCS.RecordLevelMilestone(kinds.classTrainer,payload,stamp) then
+        if stamp.event then
+            PCS.ArchiveGameEvent("class_trainer",stamp.event,nil,sid,baseName,subtext or "",icon or 0,cost,skillLine,trainerName or "")
+        end
         local log=stamp.record and stamp.record.levelEvents and stamp.record.levelEvents[kinds.classTrainer]
+        local logIndex=log and (#log-2) or nil
         recentTrained[#recentTrained+1]={
-            at=now,spellID=sid,iconID=iconID,baseKey=baseKey,fullKey=fullKey,displayName=displayName,
-            channel=channel,record=stamp.record,logIndex=log and (#log-2) or nil,copper=cost,
+            at=now,spellID=sid,icon=icon,baseKey=baseKey,fullKey=fullKey,displayName=displayName,
+            channel=channel,record=stamp.record,logIndex=logIndex,copper=cost,
         }
+        if logIndex and (not icon or sid==0 or not subtext) then
+            if #pendingSpellEnrich>=32 then table.remove(pendingSpellEnrich,1) end
+            pendingSpellEnrich[#pendingSpellEnrich+1]={
+                at=now,record=stamp.record,logIndex=logIndex,spellID=sid,baseName=baseName,
+                subtext=subtext,icon=icon,copper=cost,
+            }
+        end
+    end
+end
+
+function PCS.PollClassTrainerEnrich(loadedSpellID)
+    if PCS.InvalidateSpellBookCache then PCS.InvalidateSpellBookCache() end
+    if #pendingSpellEnrich==0 then return end
+    local now=At()
+    PruneTrainerQueues(now)
+    local i=1
+    while i<=#pendingSpellEnrich do
+        local e=pendingSpellEnrich[i]
+        if not loadedSpellID or e.spellID==0 or e.spellID==loadedSpellID then
+            local catEntry=FindCatalogEntry(e.baseName,e.subtext)
+            local sid,icon,baseName,subtext,displayName=ResolveTrainedSpellMeta(e.spellID>0 and e.spellID or nil,e.baseName,nil,catEntry)
+            local newSid=sid>0 and sid or e.spellID
+            local newIcon=icon or e.icon
+            local newSub=subtext or e.subtext
+            local newBase=baseName or e.baseName
+            local newDisplay=Text(newSub) and (newBase.." ("..newSub..")") or newBase
+            if (newSid~=e.spellID or newIcon~=e.icon or newSub~=e.subtext)
+                and e.record and e.record.levelEvents and e.record.levelEvents[kinds.classTrainer] then
+                local log=e.record.levelEvents[kinds.classTrainer]
+                if e.logIndex and log[e.logIndex+2] then
+                    log[e.logIndex+2]=FormatTrainerPayload(newSid,newIcon,e.copper,newDisplay)
+                    PCS.levelMilestoneRevision=PCS.levelMilestoneRevision+1
+                    e.spellID,e.icon,e.subtext=newSid,newIcon,newSub
+                end
+            end
+            if e.icon and e.spellID>0 and Text(e.subtext) then
+                table.remove(pendingSpellEnrich,i)
+            else
+                i=i+1
+            end
+        else
+            i=i+1
+        end
     end
 end
 
@@ -594,9 +732,18 @@ local learnTemplates={"ERR_LEARN_SPELL_S","ERR_LEARN_ABILITY_S","ERR_LEARN_PASSI
 function PCS.ClassTrainerEvent(event,arg1,arg2,arg3,capture)
     if event=="TRAINER_SHOW" then
         trainerOpen=true;trainerClosedAt=nil
-        trainerTradeskill=(PCS.Read(IsTradeskillTrainer)==true)
+        trainerCatalog={}
+        ScanTrainerCatalog()
+    elseif event=="TRAINER_UPDATE" then
+        if trainerOpen then ScanTrainerCatalog() end
     elseif event=="TRAINER_CLOSED" then
         trainerOpen=false;trainerClosedAt=At()
+    elseif event=="SPELL_DATA_LOAD_RESULT" then
+        if Positive(arg1) and (not PCS.Public(arg2) or arg2~=false) then
+            PCS.PollClassTrainerEnrich(arg1)
+        end
+    elseif event=="SPELLS_CHANGED" then
+        PCS.PollClassTrainerEnrich(nil)
     elseif event=="LEARNED_SPELL_IN_SKILL_LINE" or event=="LEARNED_SPELL_IN_TAB" then
         local guildPerk=PCS.Public(arg3) and (arg3==true or arg3==1)
         if Positive(arg1) and not guildPerk then

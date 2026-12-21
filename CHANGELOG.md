@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.16] - 2026-12-21
+
+### Level Tracker & Journey View (`1.0.58`)
+- **Reliable Class Trainer Spell Icons & Full Metadata:** Hardened Class Trainer icon resolution so trained spells, ranks, abilities, and passives display their actual spell icons instead of falling back to the default Class Trainer book icon:
+  - Supports both numeric FileDataIDs and string texture paths while filtering out `134400` question-mark placeholders.
+  - Retroactively resolves missing icons on already-recorded live trained spell entries at render time via `spellID`, stripped base spell name, and a cached `C_SpellBook` lookup (including passives).
+  - Snapshots the trainer service catalog on `TRAINER_SHOW` / `TRAINER_UPDATE` (capturing icon, rank, coin cost, skill line, spell link ID, and trainer NPC name), backfills uncached spells automatically on `SPELL_DATA_LOAD_RESULT` / `SPELLS_CHANGED`, and archives a structured `class_trainer` record in `eventHistory`.
+
 ## [2.4.15] - 2026-12-21
 
 ### Loremaster (`0.1.8`)
