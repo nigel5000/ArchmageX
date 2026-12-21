@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("Gatekeeper") or _AMX
 G.title = "Gatekeeper"
-G.version = "0.1.7"
+G.version = "0.1.8"
 
 function G.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function G.Table(v) return G.Public(v) and type(v) == "table" end

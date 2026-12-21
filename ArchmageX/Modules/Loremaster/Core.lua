@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.4"
+L.version = "0.1.5"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -76,6 +76,7 @@ L.ZONE_MAP_IDS = {
     ["thunder bluff"] = 1456,
     ["darnassus"] = 1457,
     ["undercity"] = 1458,
+    ["shen'dralas"] = 2652,
 }
 
 local function Trim(s)
@@ -576,6 +577,7 @@ function L.EvaluateAll()
                         wing = q.wing,
                         halfInside = q.halfInside == true,
                         itemDrop = q.itemDrop == true,
+                        forever = q.forever == true,
                         giver = q.giver,
                         note = q.note,
                         status = mainStatus,

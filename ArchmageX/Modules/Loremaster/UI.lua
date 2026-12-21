@@ -244,37 +244,196 @@ local function CloseButton(parent, size, click)
 end
 
 local function ScrollBar(parent, width, height, changed)
-    local slider = CreateFrame("Slider", nil, parent)
-    slider:SetSize(width, height)
-    slider:SetOrientation("VERTICAL")
-    slider.bg = Fill(slider, "BACKGROUND", C.well); slider.bg:SetAllPoints()
-    slider.border = Border(slider, C.hairline, 1, "BORDER", 0)
-    local thumb = Fill(slider, "OVERLAY", C.thumbScroll)
-    thumb:SetSize(max(4, width - 2), 36)
-    slider:SetThumbTexture(thumb)
-    slider.thumb = thumb
-    slider:SetMinMaxValues(0, 0)
-    slider:SetValueStep(1)
-    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
-    slider:SetValue(0)
-    slider:EnableMouse(true)
-    slider:SetScript("OnValueChanged", changed)
-    slider.hovered = false
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetSize(width, height)
+    bar:EnableMouse(true)
+    bar.orientation = "VERTICAL"
+    bar.bg = Fill(bar, "BACKGROUND", C.well); bar.bg:SetAllPoints()
+    bar.border = Border(bar, C.hairline, 1, "BORDER", 0)
+
+    local thumb = CreateFrame("Button", nil, bar)
+    thumb:EnableMouse(true)
+    if thumb.SetFrameLevel then
+        local lvl = L.Read(bar.GetFrameLevel, bar)
+        thumb:SetFrameLevel((L.Number(lvl) and lvl or 1) + 1)
+    end
+    thumb.fill = Fill(thumb, "OVERLAY", C.thumbScroll)
+    thumb.fill:SetAllPoints()
+    bar.thumb = thumb
+
+    local minVal, maxVal, curVal, stepVal = 0, 0, 0, 1
+    local thumbLen = 36
+    local thumbOffset = 0
+    local onValueChanged = changed
+    local dragging = false
+    local dragStartY, dragStartOffset = 0, 0
+    bar.hovered = false
+    thumb.hovered = false
+    bar.thumbOffset = 0
+
+    local function BarSpan()
+        local span = L.Read(bar.GetHeight, bar) or height
+        return max(30, span or 30)
+    end
+    local function BarCross()
+        local cross = L.Read(bar.GetWidth, bar) or width
+        return max(4, (cross or 8) - 2)
+    end
+    local function InnerSpan()
+        return max(28, BarSpan() - 2)
+    end
+    local function Travel()
+        return max(0, InnerSpan() - thumbLen)
+    end
+
     local function Paint()
-        thumb:SetColorTexture(unpack(slider.hovered and C.thumbScrollH or C.thumbScroll))
-        slider.border:SetColor(slider.hovered and C.border or C.hairline)
+        local lit = bar.hovered or thumb.hovered or dragging
+        thumb.fill:SetColorTexture(unpack(lit and C.thumbScrollH or C.thumbScroll))
+        bar.border:SetColor(lit and C.border or C.hairline)
     end
-    function slider:UpdateThumb(viewSpan, contentSpan)
+
+    local function PositionThumb()
+        local inner = InnerSpan()
+        local cross = BarCross()
+        local clampedLen = max(24, min(inner, thumbLen))
+        thumbLen = clampedLen
+        local travel = max(0, inner - clampedLen)
+        local range = maxVal - minVal
+        local frac = (range > 0) and ((curVal - minVal) / range) or 0
+        thumbOffset = floor(max(0, min(1, frac)) * travel + 0.5)
+        bar.thumbOffset = thumbOffset
+        thumb:ClearAllPoints()
+        thumb:SetSize(cross, clampedLen)
+        thumb:SetPoint("TOP", bar, "TOP", 0, -(1 + thumbOffset))
+    end
+
+    local function CursorY()
+        if type(GetCursorPosition) ~= "function" then return 0 end
+        local _, cy = GetCursorPosition()
+        local scale = L.Read(bar.GetEffectiveScale, bar)
+        if not L.Number(scale) or scale <= 0 then scale = 1 end
+        return (cy or 0) / scale
+    end
+
+    local function StopDrag()
+        if not dragging then return end
+        dragging = false
+        bar:SetScript("OnUpdate", nil)
+        Paint()
+    end
+
+    local function BeginDrag(startY, startOffset)
+        if maxVal <= minVal or Travel() <= 0 then return end
+        dragging = true
+        dragStartY = startY
+        dragStartOffset = startOffset
+        Paint()
+        bar:SetScript("OnUpdate", function()
+            if type(IsMouseButtonDown) == "function" and not IsMouseButtonDown("LeftButton") then
+                StopDrag()
+                return
+            end
+            local travel = Travel()
+            local range = maxVal - minVal
+            if travel <= 0 or range <= 0 then
+                StopDrag()
+                return
+            end
+            local cy = CursorY()
+            local delta = dragStartY - cy
+            local nextOffset = max(0, min(travel, dragStartOffset + delta))
+            bar:SetValue(minVal + (nextOffset / travel) * range)
+        end)
+    end
+
+    function bar:SetOrientation(o) bar.orientation = o end
+    function bar:GetThumbTexture() return thumb.fill end
+    function bar:SetValueStep(s) if L.Number(s) and s >= 0 then stepVal = s end end
+    function bar:SetObeyStepOnDrag() end
+    function bar:GetMinMaxValues() return minVal, maxVal end
+    function bar:GetValue() return curVal end
+
+    function bar:SetMinMaxValues(lo, hi)
+        minVal = L.Number(lo) and lo or 0
+        maxVal = L.Number(hi) and max(minVal, hi) or minVal
+        if curVal < minVal then curVal = minVal
+        elseif curVal > maxVal then curVal = maxVal end
+        PositionThumb()
+    end
+
+    function bar:SetValue(v)
+        local nextVal = L.Number(v) and v or minVal
+        nextVal = max(minVal, min(maxVal, nextVal))
+        if stepVal and stepVal > 0 then
+            nextVal = minVal + floor((nextVal - minVal) / stepVal + 0.5) * stepVal
+            nextVal = max(minVal, min(maxVal, nextVal))
+        end
+        local prev = curVal
+        curVal = nextVal
+        PositionThumb()
+        if prev ~= curVal and type(onValueChanged) == "function" then
+            onValueChanged(bar, curVal)
+        end
+    end
+
+    function bar:UpdateThumb(viewSpan, contentSpan)
         local ratio = max(0.12, min(0.85, (viewSpan or 1) / max(1, contentSpan or 1)))
-        local barLen = L.Read(slider.GetHeight, slider) or height or viewSpan
-        thumb:SetHeight(max(24, floor(barLen * ratio)))
-        thumb:SetWidth(max(4, (L.Read(slider.GetWidth, slider) or width) - 2))
+        local inner = InnerSpan()
+        local maxThumb = max(24, inner - 16)
+        thumbLen = max(24, min(maxThumb, floor(inner * ratio)))
+        PositionThumb()
     end
-    slider:SetScript("OnEnter", function() slider.hovered = true; Paint() end)
-    slider:SetScript("OnLeave", function() slider.hovered = false; Paint() end)
+
+    local origSetScript = bar.SetScript
+    function bar:SetScript(event, fn)
+        if event == "OnValueChanged" then
+            onValueChanged = fn
+            return
+        end
+        return origSetScript(self, event, fn)
+    end
+
+    local function OnWheel(_, delta)
+        bar:SetValue(curVal - (delta or 0) * 44)
+    end
+    bar:EnableMouseWheel(true)
+    thumb:EnableMouseWheel(true)
+    origSetScript(bar, "OnMouseWheel", OnWheel)
+    thumb:SetScript("OnMouseWheel", OnWheel)
+
+    thumb:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        BeginDrag(CursorY(), thumbOffset)
+    end)
+    thumb:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then StopDrag() end
+    end)
+    thumb:SetScript("OnEnter", function() thumb.hovered = true; Paint() end)
+    thumb:SetScript("OnLeave", function() thumb.hovered = false; Paint() end)
+
+    origSetScript(bar, "OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        local travel = Travel()
+        local range = maxVal - minVal
+        if travel <= 0 or range <= 0 then return end
+        local top = L.Read(bar.GetTop, bar)
+        if not L.Number(top) then return end
+        local cy = CursorY()
+        local targetOffset = max(0, min(travel, (top - cy - 1) - thumbLen * 0.5))
+        bar:SetValue(minVal + (targetOffset / travel) * range)
+        BeginDrag(cy, thumbOffset)
+    end)
+    origSetScript(bar, "OnMouseUp", function(_, button)
+        if button == "LeftButton" then StopDrag() end
+    end)
+    origSetScript(bar, "OnHide", StopDrag)
+    origSetScript(bar, "OnEnter", function() bar.hovered = true; Paint() end)
+    origSetScript(bar, "OnLeave", function() bar.hovered = false; Paint() end)
+
     OnTheme(Paint)
+    PositionThumb()
     Paint()
-    return slider
+    return bar
 end
 
 local function QuestStatusPalette(status)
@@ -767,6 +926,7 @@ local function FormatQuestTitle(qEv)
     end
     if qEv.halfInside then parts[#parts + 1] = "[In/Out]" end
     if qEv.itemDrop then parts[#parts + 1] = "[Drop]" end
+    if qEv.forever then parts[#parts + 1] = "[Forever]" end
     if qEv.category == "profession" and qEv.profession then
         parts[#parts + 1] = "[" .. qEv.profession .. "]"
     elseif qEv.category == "epic" then

@@ -2,6 +2,28 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.8",
+        date = "2026-12-21",
+        sections = {
+            {
+                title = "Gatekeeper (0.1.8) & Loremaster (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Inverted Vertical Scrollbar Drag:|r Replaced WoW's native vertical Slider widget in |cffffffffGatekeeper|r (and proactively in |cffffffffLoremaster|r) with a custom 1:1 relative-drag procedural vertical scrollbar. Dragging the scrollbar thumb down now smoothly scrolls down and dragging up scrolls up at all content heights, with full track-click jumping and mouse-wheel support." },
+                },
+            },
+            {
+                title = "Loremaster (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffFull Classic & WoW Forever Dungeon Quest Audit:|r Audited all 19 Classic 1-60 dungeons plus WoW Forever custom dungeons against live 1.60.1 server data:" },
+                    { indent = 1, text = "|cffffffffMissing Classic Dungeon, Class, Profession & T0.5 Quests Added:|r Added |cffffffffThe Test of Righteousness|r (1654, Paladin) to Blackfathom Deeps, |cffffffffAn Unholy Alliance|r (6522, Horde Small Scroll) to Razorfen Kraul (fixing its swap with 6521 in Razorfen Downs), |cffffffffPower in Uldaman|r (1956, Mage) and |cffffffffRestoring the Necklace|r (2204, Alliance) to Uldaman, |cffffffffThe Green Drake|r (8232, Hunter) and |cffffffffA Better Ingredient|r (9053, Druid) to Sunken Temple (plus optional Alliance breadcrumb 3445), |cffffffffThree Kings of Flame|r (8961, T0.5) to BRD & UBRS, |cffffffffEye of the Emberseer|r (6821, UBRS) and |cffffffffSnakestone of the Shadow Huntress|r (5306, LBRS Blacksmithing) to Blackrock Spire, |cffffffffShards of the Felvine|r (5526) and |cffffffffThe Prison's Bindings|r (7581, Warlock) to Dire Maul East, |cffffffffImp Delivery|r (7629, Warlock) and |cffffffffThe Darkreaver Menace|r (8258, Horde Shaman) to Scholomance, and |cffffffffSweet Serenity|r (5305) & |cffffffffCorruption|r (5307, Blacksmithing) to Stratholme." },
+                    { indent = 1, text = "|cffffffffVerified WoW Forever Quests ([Forever]):|r Added live WoW Forever dungeon quests including |cffffffffPast Due|r (96800, Alliance SM Library), |cffffffffDestruction in Deadmines|r (92753), |cffffffffElemental Aid|r (96264, Alliance Shaman RFK), |cffffffffAgamaggan's Blood|r (93604, Shen'dralas RFD), |cffffffffThe Coldbringer's Eye|r (96773 / 97196, RFD), |cffffffffThe Witch Doctor's Head|r / |cffffffffZum'rah's Head|r (96770 / 96775, ZF), |cffffffffRot and Regret|r (93404) & |cffffffffAn'she's Radiance|r (96776, Maraudon), |cffffffffFragment of the Firelands|r (97197, Horde BRD), |cffffffffThe Darkreaver Menace|r (97169, Alliance Shaman Scholo), |cffffffffJustice and Retribution|r (97185, Horde Paladin Scholo), and |cffffffffShen'dralas|r (uiMapID 2652) waypoint support." },
+                    { indent = 1, text = "|cffffffffPopulated WoW Forever Custom Dungeons:|r Replaced placeholder data on |cffffffffThe Hall of Thanes|r (5 live quests) and |cffffffffRuins of Lordaeron|r (4 Alliance + 6 Horde live quests) with verified quest IDs, givers, and prerequisites." },
+                    { indent = 1, text = "|cffffffffData & Prerequisite Cleanup:|r Added exact per-class filtering and non-circular prerequisites to all |cffffffffT0.5 Lord Valthalak's Amulet|r quests across LBRS, Dire Maul, Scholomance, and Stratholme (fixing Stratholme wing tag to Live), added missing Horde T0.5 prerequisite 8930, made Dire Maul Paladin/Shaman class books (7501/7505) cross-faction for WoW Forever, and corrected minimum level gates on 971, 2904, and 7066." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.7",
         date = "2026-12-21",
         sections = {

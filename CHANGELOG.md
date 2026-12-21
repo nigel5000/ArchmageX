@@ -2,6 +2,18 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.8] - 2026-12-21
+
+### Gatekeeper (`0.1.8`) & Loremaster (`0.1.5`)
+- **Fixed Inverted Vertical Scrollbar Drag:** Replaced WoW's native vertical `Slider` widget in **Gatekeeper** (and proactively in **Loremaster**) with a custom 1:1 relative-drag procedural vertical scrollbar. Dragging the scrollbar thumb down now smoothly scrolls down and dragging up scrolls up at all content heights, with full track-click jumping and mouse-wheel support.
+
+### Loremaster (`0.1.5`)
+- **Full Classic & WoW Forever Dungeon Quest Audit:** Audited all 19 Classic 1–60 dungeons plus WoW Forever custom dungeons against live `1.60.1` server data:
+  - **Missing Classic Dungeon, Class, Profession & T0.5 Quests Added:** Added **The Test of Righteousness** (`1654`, Paladin) to Blackfathom Deeps, **An Unholy Alliance** (`6522`, Horde Small Scroll) to Razorfen Kraul (fixing its swap with `6521` in Razorfen Downs), **Power in Uldaman** (`1956`, Mage) and **Restoring the Necklace** (`2204`, Alliance) to Uldaman, **The Green Drake** (`8232`, Hunter) and **A Better Ingredient** (`9053`, Druid) to Sunken Temple (plus optional Alliance breadcrumb `3445`), **Three Kings of Flame** (`8961`, T0.5) to BRD & UBRS, **Eye of the Emberseer** (`6821`, UBRS) and **Snakestone of the Shadow Huntress** (`5306`, LBRS Blacksmithing) to Blackrock Spire, **Shards of the Felvine** (`5526`) and **The Prison's Bindings** (`7581`, Warlock) to Dire Maul East, **Imp Delivery** (`7629`, Warlock) and **The Darkreaver Menace** (`8258`, Horde Shaman) to Scholomance, and **Sweet Serenity** (`5305`) & **Corruption** (`5307`, Blacksmithing) to Stratholme.
+  - **Verified WoW Forever Quests (`[Forever]`):** Added live WoW Forever dungeon quests including **Past Due** (`96800`, Alliance SM Library), **Destruction in Deadmines** (`92753`), **Elemental Aid** (`96264`, Alliance Shaman RFK), **Agamaggan's Blood** (`93604`, Shen'dralas RFD), **The Coldbringer's Eye** (`96773` / `97196`, RFD), **The Witch Doctor's Head** / **Zum'rah's Head** (`96770` / `96775`, ZF), **Rot and Regret** (`93404`) & **An'she's Radiance** (`96776`, Maraudon), **Fragment of the Firelands** (`97197`, Horde BRD), **The Darkreaver Menace** (`97169`, Alliance Shaman Scholo), **Justice and Retribution** (`97185`, Horde Paladin Scholo), and **Shen'dralas** (`uiMapID 2652`) waypoint support.
+  - **Populated WoW Forever Custom Dungeons:** Replaced placeholder data on **The Hall of Thanes** (5 live quests) and **Ruins of Lordaeron** (4 Alliance + 6 Horde live quests) with verified quest IDs, givers, and prerequisites.
+  - **Data & Prerequisite Cleanup:** Added exact per-class filtering and non-circular prerequisites to all **T0.5 Lord Valthalak's Amulet** quests across LBRS, Dire Maul, Scholomance, and Stratholme (fixing Stratholme wing tag to `Live`), added missing Horde T0.5 prerequisite `8930`, made Dire Maul Paladin/Shaman class books (`7501`/`7505`) cross-faction for WoW Forever, and corrected minimum level gates on `971`, `2904`, and `7066`.
+
 ## [2.4.7] - 2026-12-21
 
 ### Level Tracker & Journey Replay (`1.0.53`)
