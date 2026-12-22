@@ -413,11 +413,16 @@ function G.ShowPopout()
 end
 
 -- Settings Window
-local function SliderRow(parent, label, y, minV, maxV, step, getVal, fmt, onChange)
+local function SliderRow(parent, label, y, minV, maxV, step, getVal, fmt, onChange, x, colW)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, y)
-    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -14, y)
-    row:SetHeight(24)
+    if x and colW then
+        row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+        row:SetSize(colW, 24)
+    else
+        row:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, y)
+        row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -14, y)
+        row:SetHeight(24)
+    end
     local lbl = Font(row, 9.5, C.text, "LEFT")
     lbl:SetPoint("LEFT", row, "LEFT", 0, 0)
     lbl:SetText(label)
@@ -445,11 +450,16 @@ local function SliderRow(parent, label, y, minV, maxV, step, getVal, fmt, onChan
     return row
 end
 
-local function ToggleRow(parent, label, y, getVal, onToggle)
+local function ToggleRow(parent, label, y, getVal, onToggle, x, colW)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, y)
-    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -14, y)
-    row:SetHeight(22)
+    if x and colW then
+        row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+        row:SetSize(colW, 22)
+    else
+        row:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, y)
+        row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -14, y)
+        row:SetHeight(22)
+    end
     local lbl = Font(row, 9.5, C.text, "LEFT")
     lbl:SetPoint("LEFT", row, "LEFT", 0, 0)
     lbl:SetText(label)
@@ -467,6 +477,140 @@ local function ToggleRow(parent, label, y, getVal, onToggle)
     return row
 end
 
+local function OpenColorPicker(colorKey)
+    if not G.DEFAULT_COLORS or not G.DEFAULT_COLORS[colorKey] then return end
+    if not ColorPickerFrame then
+        local loader = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+        if type(loader) == "function" then pcall(loader, "Blizzard_ColorPickerFrame") end
+    end
+    local picker = ColorPickerFrame
+    if not picker or type(picker.GetColorRGB) ~= "function" then
+        G.Say("Color picker unavailable. You can still type a 6-digit hex code.")
+        return
+    end
+    local original = G.GetChartColor(colorKey)
+    local r0, g0, b0 = G.HexToRGB(original)
+    local function OnPick()
+        local ok, r, g, b = pcall(picker.GetColorRGB, picker)
+        if not ok or not G.Number(r) or not G.Number(g) or not G.Number(b) then return end
+        local function Byte(v) return math.floor(G.Clamp(v, 0, 1) * 255 + 0.5) end
+        G.SetChartColor(colorKey, string.format("#%02X%02X%02X", Byte(r), Byte(g), Byte(b)))
+    end
+    local function OnCancel()
+        G.SetChartColor(colorKey, original)
+    end
+    local info = {
+        r = r0, g = g0, b = b0,
+        hasOpacity = false,
+        swatchFunc = OnPick,
+        cancelFunc = OnCancel,
+        previousValues = { r = r0, g = g0, b = b0 },
+    }
+    if type(picker.SetupColorPickerAndShow) == "function" then
+        local ok = pcall(picker.SetupColorPickerAndShow, picker, info)
+        if not ok then G.Say("Color picker unavailable. You can still type a 6-digit hex code.") end
+    elseif type(picker.SetColorRGB) == "function" then
+        picker:Hide()
+        picker.func, picker.swatchFunc, picker.opacityFunc, picker.cancelFunc = OnPick, OnPick, nil, OnCancel
+        picker.hasOpacity = false
+        picker.previousValues = { r0, g0, b0 }
+        picker:SetColorRGB(r0, g0, b0)
+        picker:Show()
+    else
+        G.Say("Color picker unavailable. You can still type a 6-digit hex code.")
+    end
+end
+
+local function ColorRow(parent, label, y, colorKey, x, colW)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    row:SetSize(colW, 22)
+    row.colorKey = colorKey
+
+    local lbl = Font(row, 9.5, C.text, "LEFT")
+    lbl:SetPoint("LEFT", row, "LEFT", 0, 0)
+    lbl:SetText(label)
+
+    local hexBox = CreateFrame("EditBox", nil, row)
+    hexBox:SetSize(58, 16)
+    hexBox:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    hexBox:SetAutoFocus(false)
+    hexBox:SetMaxLetters(7)
+    hexBox:SetFont(FONT, 8.5, "")
+    hexBox:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+    hexBox:SetJustifyH("CENTER")
+    if hexBox.SetTextInsets then hexBox:SetTextInsets(2, 2, 0, 0) end
+    hexBox.bg = Fill(hexBox, "BACKGROUND", { 0.024, 0.027, 0.035, 1 })
+    hexBox.bg:SetAllPoints()
+    hexBox.border = Border(hexBox, C.hairline)
+
+    local function CommitHex(self)
+        local text = self:GetText() or ""
+        if not G.SetChartColor(colorKey, text) then
+            local cur = G.GetChartColor(colorKey)
+            self:SetText(cur:gsub("^#", ""))
+        end
+    end
+    hexBox:SetScript("OnEditFocusGained", function(self)
+        self._focused = true
+        self.border:SetColor(C.accent)
+        if self.HighlightText then self:HighlightText() end
+    end)
+    hexBox:SetScript("OnEditFocusLost", function(self)
+        self._focused = false
+        self.border:SetColor(C.hairline)
+        CommitHex(self)
+    end)
+    hexBox:SetScript("OnEnterPressed", function(self)
+        CommitHex(self)
+        if self.ClearFocus then self:ClearFocus() end
+    end)
+    hexBox:SetScript("OnEscapePressed", function(self)
+        local cur = G.GetChartColor(colorKey)
+        self:SetText(cur:gsub("^#", ""))
+        if self.ClearFocus then self:ClearFocus() end
+    end)
+
+    local swatch = CreateFrame("Button", nil, row)
+    swatch:SetSize(26, 16)
+    swatch:SetPoint("RIGHT", hexBox, "LEFT", -4, 0)
+    swatch.bg = Fill(swatch, "BACKGROUND", { 0.024, 0.027, 0.035, 1 })
+    swatch.bg:SetAllPoints()
+    swatch.border = Border(swatch, C.border)
+    local chip = swatch:CreateTexture(nil, "ARTWORK")
+    chip:SetPoint("TOPLEFT", swatch, "TOPLEFT", 2, -2)
+    chip:SetPoint("BOTTOMRIGHT", swatch, "BOTTOMRIGHT", -2, 2)
+    swatch.chip = chip
+
+    swatch:SetScript("OnEnter", function(self)
+        self.border:SetColor(C.accentBright)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(label, 1, 1, 1)
+            GameTooltip:AddLine("Click to open color picker, or type a 6-digit hex code.", 0.72, 0.76, 0.82, true)
+            GameTooltip:Show()
+        end
+    end)
+    swatch:SetScript("OnLeave", function(self)
+        self.border:SetColor(C.border)
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    swatch:SetScript("OnClick", function() OpenColorPicker(colorKey) end)
+
+    row.swatch = swatch
+    row.chip = chip
+    row.hexBox = hexBox
+    row.Sync = function()
+        local hex = G.GetChartColor(colorKey)
+        local r, g, b = G.HexToRGB(hex)
+        chip:SetColorTexture(r, g, b, 1)
+        if not hexBox._focused then
+            hexBox:SetText(hex:gsub("^#", ""))
+        end
+    end
+    return row
+end
+
 function G.OpenSettings()
     if G.settingsWin then
         G.settingsWin:Show()
@@ -475,7 +619,7 @@ function G.OpenSettings()
     end
     local f = CreateFrame("Frame", "GreedIsGoodSettings", UIParent)
     G.settingsWin = f
-    f:SetSize(420, 520)
+    f:SetSize(780, 540)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
@@ -503,138 +647,176 @@ function G.OpenSettings()
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10)
 
     local controls = {}
-    local y = -40
-    local function Sec(text)
+    local COL_W = 364
+    local LEFT_X = 14
+    local RIGHT_X = 402
+    local yL, yR = -40, -40
+
+    local function SecL(text)
         local fs = Font(f, 8.5, C.muted, "LEFT")
-        fs:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y)
+        fs:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT_X, yL)
         fs:SetText(text)
-        y = y - 16
+        yL = yL - 16
     end
-    local function Add(ctrl)
+    local function AddL(ctrl)
         controls[#controls + 1] = ctrl
-        y = y - 24
+        yL = yL - 24
+    end
+    local function SecR(text)
+        local fs = Font(f, 8.5, C.muted, "LEFT")
+        fs:SetPoint("TOPLEFT", f, "TOPLEFT", RIGHT_X, yR)
+        fs:SetText(text)
+        yR = yR - 16
+        return fs
+    end
+    local function AddR(ctrl)
+        controls[#controls + 1] = ctrl
+        yR = yR - 24
     end
 
-    Sec("CHART & TRADINGVIEW DISPLAY")
-    Add(ToggleRow(f, "Candlestick Mode (OFF = Line)", y,
+    -- Left Column: Display, Hero Overlay, Popout Scale & Position
+    SecL("CHART & TRADINGVIEW DISPLAY")
+    AddL(ToggleRow(f, "Candlestick Mode (OFF = Line)", yL,
         function() return G.db.chartMode == "candles" end,
-        function(v) G.SetOption("chartMode", v and "candles" or "line") end))
-    Add(ToggleRow(f, "Fancy Candles", y,
+        function(v) G.SetOption("chartMode", v and "candles" or "line") end, LEFT_X, COL_W))
+    AddL(ToggleRow(f, "Fancy Candles", yL,
         function() return G.db.fancyCandles ~= false end,
-        function(v) G.SetOption("fancyCandles", v) end))
-    Add(ToggleRow(f, "Hero Shows GPH (OFF = Cumulative Net)", y,
+        function(v) G.SetOption("fancyCandles", v) end, LEFT_X, COL_W))
+    AddL(ToggleRow(f, "Hero Shows GPH (OFF = Cumulative Net)", yL,
         function() return G.db.metric == "gph" end,
-        function(v) G.SetOption("metric", v and "gph" or "net") end))
-    Add(ToggleRow(f, "Forecast Projection & Confidence Cone", y,
+        function(v) G.SetOption("metric", v and "gph" or "net") end, LEFT_X, COL_W))
+    AddL(ToggleRow(f, "Forecast Projection & Confidence Cone", yL,
         function() return G.db.showForecast end,
-        function(v) G.SetOption("showForecast", v); G.SetOption("showCone", v) end))
-    Add(ToggleRow(f, "Rolling Popout Window", y,
+        function(v) G.SetOption("showForecast", v); G.SetOption("showCone", v) end, LEFT_X, COL_W))
+    AddL(ToggleRow(f, "Rolling Popout Window", yL,
         function() return G.db.popoutRollingHour ~= false end,
-        function(v) G.SetOption("popoutRollingHour", v) end))
-    Add(SliderRow(f, "Rolling Window (min)", y, 5, 360, 5,
+        function(v) G.SetOption("popoutRollingHour", v) end, LEFT_X, COL_W))
+    AddL(SliderRow(f, "Rolling Window (min)", yL, 5, 360, 5,
         function() return G.db.popoutWindowMinutes or 60 end,
         function(v) return v .. "m" end,
-        function(v) G.SetOption("popoutWindowMinutes", v) end))
-    Add(SliderRow(f, "Popout Forecast (min)", y, 5, 180, 5,
+        function(v) G.SetOption("popoutWindowMinutes", v) end, LEFT_X, COL_W))
+    AddL(SliderRow(f, "Popout Forecast (min)", yL, 5, 180, 5,
         function() return G.db.popoutForecastMinutes or 15 end,
         function(v) return v .. "m" end,
-        function(v) G.SetOption("popoutForecastMinutes", v) end))
-    Add(ToggleRow(f, "EMA Trend Line & Volume Bars", y,
+        function(v) G.SetOption("popoutForecastMinutes", v) end, LEFT_X, COL_W))
+    AddL(ToggleRow(f, "EMA Trend Line & Volume Bars", yL,
         function() return G.db.showEMA end,
-        function(v) G.SetOption("showEMA", v); G.SetOption("showVolume", v) end))
+        function(v) G.SetOption("showEMA", v); G.SetOption("showVolume", v) end, LEFT_X, COL_W))
 
-    y = y - 6
-    Sec("HERO VALUE OVERLAY (TOP-LEFT)")
-    Add(SliderRow(f, "Hero Text Size", y, 16, 64, 2,
+    yL = yL - 6
+    SecL("HERO VALUE OVERLAY (TOP-LEFT)")
+    AddL(SliderRow(f, "Hero Text Size", yL, 16, 64, 2,
         function() return G.db.heroFontSize end,
         function(v) return v .. "px" end,
-        function(v) G.SetOption("heroFontSize", v) end))
-    Add(SliderRow(f, "Hero Padding X", y, 0, 60, 2,
+        function(v) G.SetOption("heroFontSize", v) end, LEFT_X, COL_W))
+    AddL(SliderRow(f, "Hero Padding X", yL, 0, 60, 2,
         function() return G.db.heroPadX end,
         function(v) return v .. "px" end,
-        function(v) G.SetOption("heroPadX", v) end))
-    Add(SliderRow(f, "Hero Padding Y", y, 0, 60, 2,
+        function(v) G.SetOption("heroPadX", v) end, LEFT_X, COL_W))
+    AddL(SliderRow(f, "Hero Padding Y", yL, 0, 60, 2,
         function() return G.db.heroPadY end,
         function(v) return v .. "px" end,
-        function(v) G.SetOption("heroPadY", v) end))
-    Add(ToggleRow(f, "Show Decimals (e.g. 20.4g vs 20g)", y,
+        function(v) G.SetOption("heroPadY", v) end, LEFT_X, COL_W))
+    AddL(ToggleRow(f, "Show Decimals (e.g. 20.4g vs 20g)", yL,
         function() return G.db.heroDecimals end,
-        function(v) G.SetOption("heroDecimals", v) end))
+        function(v) G.SetOption("heroDecimals", v) end, LEFT_X, COL_W))
 
-    y = y - 6
-    Sec("ACCOUNTING & FORECASTING")
-    Add(ToggleRow(f, "Include Loot Bag Value (OFF = Liquid Only)", y,
-        function() return G.db.valuationMode == "combined" end,
-        function(v) G.SetOption("valuationMode", v and "combined" or "liquid") end))
-    Add(ToggleRow(f, "Use Auctionator Prices (-5% AH Cut)", y,
-        function() return G.db.useAuctionator end,
-        function(v) G.SetOption("useAuctionator", v) end))
-    Add(ToggleRow(f, "Auto-Pause on AFK (Auto-Resume)", y,
-        function() return G.db.pauseOnAFK end,
-        function(v) G.SetOption("pauseOnAFK", v) end))
-    Add(ToggleRow(f, "Reset Session on Login", y,
-        function() return G.db.resetOnLogin end,
-        function(v) G.SetOption("resetOnLogin", v) end))
-    Add(ToggleRow(f, "Prompt Reset on Instance Entry", y,
-        function() return G.db.promptInstanceReset end,
-        function(v) G.SetOption("promptInstanceReset", v) end))
-    Add(ToggleRow(f, "Ignore Bank Transfers", y,
-        function() return G.db.ignoreBankTransfers end,
-        function(v) G.SetOption("ignoreBankTransfers", v) end))
-    Add(ToggleRow(f, "Ignore Mail / AH / Trade Transfers", y,
-        function() return G.db.ignoreMailTradeTransfers end,
-        function(v) G.SetOption("ignoreMailTradeTransfers", v) end))
-    Add(ToggleRow(f, "Dampen Jackpot Outliers in Forecast", y,
-        function() return G.db.dampenOutliers end,
-        function(v) G.SetOption("dampenOutliers", v) end))
-
-    y = y - 6
-    Sec("POPOUT SCALE & POSITION (SHIFT + CORNER DRAG = 5% STRETCH)")
-    Add(ToggleRow(f, "Lock Popout Position", y,
+    yL = yL - 6
+    SecL("POPOUT SCALE & POSITION (SHIFT + DRAG = 5% STRETCH)")
+    AddL(ToggleRow(f, "Lock Popout Position", yL,
         function() return G.db.locked end,
-        function(v) G.SetOption("locked", v) end))
-    Add(SliderRow(f, "Uniform Scale", y, 0.50, 2.50, 0.05,
+        function(v) G.SetOption("locked", v) end, LEFT_X, COL_W))
+    AddL(SliderRow(f, "Uniform Scale", yL, 0.50, 2.50, 0.05,
         function() return G.db.popoutScale end,
         function(v) return math.floor(v * 100 + 0.5) .. "%" end,
-        function(v) G.SetOption("popoutScale", v) end))
-    Add(SliderRow(f, "Width Stretch (5% ticks)", y, 60, 300, 5,
+        function(v) G.SetOption("popoutScale", v) end, LEFT_X, COL_W))
+    AddL(SliderRow(f, "Width Stretch (5% ticks)", yL, 60, 300, 5,
         function() return G.db.popoutWidthPct end,
         function(v) return v .. "%" end,
-        function(v) G.SetOption("popoutWidthPct", v) end))
-    Add(SliderRow(f, "Height Stretch (5% ticks)", y, 60, 300, 5,
+        function(v) G.SetOption("popoutWidthPct", v) end, LEFT_X, COL_W))
+    AddL(SliderRow(f, "Height Stretch (5% ticks)", yL, 60, 300, 5,
         function() return G.db.popoutHeightPct end,
         function(v) return v .. "%" end,
-        function(v) G.SetOption("popoutHeightPct", v) end))
+        function(v) G.SetOption("popoutHeightPct", v) end, LEFT_X, COL_W))
 
-    f._lastRowBottomY = y
+    -- Right Column: Accounting & Forecasting + Chart Colors
+    SecR("ACCOUNTING & FORECASTING")
+    AddR(ToggleRow(f, "Include Loot Bag Value (OFF = Liquid Only)", yR,
+        function() return G.db.valuationMode == "combined" end,
+        function(v) G.SetOption("valuationMode", v and "combined" or "liquid") end, RIGHT_X, COL_W))
+    AddR(ToggleRow(f, "Use Auctionator Prices (-5% AH Cut)", yR,
+        function() return G.db.useAuctionator end,
+        function(v) G.SetOption("useAuctionator", v) end, RIGHT_X, COL_W))
+    AddR(ToggleRow(f, "Auto-Pause on AFK (Auto-Resume)", yR,
+        function() return G.db.pauseOnAFK end,
+        function(v) G.SetOption("pauseOnAFK", v) end, RIGHT_X, COL_W))
+    AddR(ToggleRow(f, "Reset Session on Login", yR,
+        function() return G.db.resetOnLogin end,
+        function(v) G.SetOption("resetOnLogin", v) end, RIGHT_X, COL_W))
+    AddR(ToggleRow(f, "Prompt Reset on Instance Entry", yR,
+        function() return G.db.promptInstanceReset end,
+        function(v) G.SetOption("promptInstanceReset", v) end, RIGHT_X, COL_W))
+    AddR(ToggleRow(f, "Ignore Bank Transfers", yR,
+        function() return G.db.ignoreBankTransfers end,
+        function(v) G.SetOption("ignoreBankTransfers", v) end, RIGHT_X, COL_W))
+    AddR(ToggleRow(f, "Ignore Mail / AH / Trade Transfers", yR,
+        function() return G.db.ignoreMailTradeTransfers end,
+        function(v) G.SetOption("ignoreMailTradeTransfers", v) end, RIGHT_X, COL_W))
+    AddR(ToggleRow(f, "Dampen Jackpot Outliers in Forecast", yR,
+        function() return G.db.dampenOutliers end,
+        function(v) G.SetOption("dampenOutliers", v) end, RIGHT_X, COL_W))
+
+    yR = yR - 6
+    local colorSecY = yR
+    SecR("CHART COLORS")
+    local resetColorsBtn = MicroBtn(f, "Reset Defaults", 86, 15, function()
+        G.ResetChartColors()
+    end, "Reset Chart Colors", "Restore all candle and line colors to their factory defaults.")
+    resetColorsBtn:SetPoint("TOPRIGHT", f, "TOPLEFT", RIGHT_X + COL_W, colorSecY + 2)
+    f.resetColorsBtn = resetColorsBtn
+
+    f.colorRows = {}
+    for _, opt in ipairs(G.COLOR_OPTIONS or {}) do
+        local crow = ColorRow(f, opt.label, yR, opt.key, RIGHT_X, COL_W)
+        f.colorRows[opt.key] = crow
+        AddR(crow)
+    end
+
+    local lowestY = math.min(yL, yR)
+    f._lastRowBottomY = lowestY
     f._footerHeight = 46
-    local totalH = math.abs(y) + 56
-    f:SetSize(440, totalH)
+    local totalH = math.abs(lowestY) + 56
+    f:SetSize(780, totalH)
+
+    local colDiv = Fill(f, "BORDER", C.hairline)
+    colDiv:SetPoint("TOPLEFT", f, "TOPLEFT", 390, -38)
+    colDiv:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 390, 48)
+    colDiv:SetWidth(1)
 
     local footerSep = Fill(f, "BORDER", C.hairline)
     footerSep:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 42)
     footerSep:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 42)
     footerSep:SetHeight(1)
 
-    -- Evenly spaced bottom action strip (4 x 96px + 3 x 9px + 28px margins = 439px)
-    local demoBtn = MicroBtn(f, "Demo Preview", 96, 22, function()
+    -- Evenly spaced bottom action strip across 780px (4 x 178px + 3 x 13px + 28px margins = 779px)
+    local demoBtn = MicroBtn(f, "Demo Preview", 178, 22, function()
         G.SetDemoMode(not G.demoMode)
         if G.ShowPopout then G.ShowPopout() end
     end)
     demoBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
     f.demoBtn = demoBtn
 
-    local resetSize = MicroBtn(f, "Reset Size", 96, 22, function()
+    local resetSize = MicroBtn(f, "Reset Size", 178, 22, function()
         G.Command("resetsize")
     end)
-    resetSize:SetPoint("LEFT", demoBtn, "RIGHT", 9, 0)
+    resetSize:SetPoint("LEFT", demoBtn, "RIGHT", 13, 0)
 
-    local resetSess = MicroBtn(f, "New Session", 96, 22, function()
+    local resetSess = MicroBtn(f, "New Session", 178, 22, function()
         G.ResetSession(true)
     end)
-    resetSess:SetPoint("LEFT", resetSize, "RIGHT", 9, 0)
+    resetSess:SetPoint("LEFT", resetSize, "RIGHT", 13, 0)
 
-    local fullBtn = MicroBtn(f, "Full Ledger", 96, 22, function()
+    local fullBtn = MicroBtn(f, "Full Ledger", 178, 22, function()
         if G.OpenFull then G.OpenFull() end
     end)
     fullBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.13"
+G.version = "0.1.14"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -180,6 +180,80 @@ local DEFAULTS = {
     outlierGold = 25,
 }
 
+G.DEFAULT_COLORS = {
+    bullCandle = "#22C55E",
+    bearCandle = "#E82127",
+    dojiCandle = "#737D8F",
+    livePos    = "#22C55E",
+    liveNeg    = "#FF6A00",
+    forecast   = "#BDCFE8",
+    emaLine    = "#E0B866",
+    lineSeries = "#22C55E",
+    zeroLine   = "#ADC0DB",
+}
+
+G.COLOR_OPTIONS = {
+    { key = "bullCandle", label = "Gain Candle (Up)" },
+    { key = "bearCandle", label = "Loss Candle (Down)" },
+    { key = "dojiCandle", label = "Flat Candle (Doji)" },
+    { key = "livePos",    label = "Live Arrow & Line (+)" },
+    { key = "liveNeg",    label = "Live Arrow & Line (-)" },
+    { key = "forecast",   label = "Forecast Line & Arrow" },
+    { key = "emaLine",    label = "EMA Trend Line" },
+    { key = "lineSeries", label = "Line Mode Curve" },
+    { key = "zeroLine",   label = "Zero Baseline (0g)" },
+}
+
+G._colorRev = 1
+
+function G.NormalizeHex(value)
+    if not G.Text(value) then return nil end
+    local hex = value:match("^%s*#?(%x%x%x%x%x%x)%s*$")
+    if hex then return "#" .. hex:upper() end
+    return nil
+end
+
+function G.HexToRGB(hex)
+    local norm = G.NormalizeHex(hex) or "#FFFFFF"
+    return tonumber(norm:sub(2, 3), 16) / 255,
+           tonumber(norm:sub(4, 5), 16) / 255,
+           tonumber(norm:sub(6, 7), 16) / 255
+end
+
+function G.GetChartColor(key)
+    local def = G.DEFAULT_COLORS[key]
+    if not def then return "#FFFFFF" end
+    local db = G.db
+    local saved = db and type(db.colors) == "table" and db.colors[key]
+    return G.NormalizeHex(saved) or def
+end
+
+function G.GetChartColorRGB(key)
+    return G.HexToRGB(G.GetChartColor(key))
+end
+
+function G.SetChartColor(key, hex)
+    if not G.DEFAULT_COLORS[key] then return false end
+    local norm = G.NormalizeHex(hex)
+    if not norm then return false end
+    local db = G.db or G.EnsureDB()
+    if type(db.colors) ~= "table" then db.colors = {} end
+    db.colors[key] = norm
+    G._colorRev = (G._colorRev or 0) + 1
+    if G.RefreshAll then G.RefreshAll() end
+    return true
+end
+
+function G.ResetChartColors()
+    local db = G.db or G.EnsureDB()
+    db.colors = {}
+    for k, def in pairs(G.DEFAULT_COLORS) do
+        db.colors[k] = def
+    end
+    G._colorRev = (G._colorRev or 0) + 1
+    if G.RefreshAll then G.RefreshAll() end
+end
+
 local function NowStamp()
     return G.Read(time) or 0
 end
@@ -256,6 +330,11 @@ local function EnsureDB()
     if type(db.history) ~= "table" then db.history = {} end
     if type(db.itemRules) ~= "table" then db.itemRules = {} end
     if type(db.lootHistory) ~= "table" then db.lootHistory = {} end
+    if type(db.colors) ~= "table" then db.colors = {} end
+    for k, def in pairs(G.DEFAULT_COLORS) do
+        db.colors[k] = G.NormalizeHex(db.colors[k]) or def
+    end
+    G._colorRev = (G._colorRev or 0) + 1
     if type(db.session) ~= "table" or type(db.session.candles) ~= "table" then
         db.session = NewSession()
     end

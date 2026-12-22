@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.41",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.14)",
+                items = {
+                    { indent = 0, text = "|cffffffffProfit/Loss Colored Live Arrow & Guide Line:|r Decoupled the live net pointer (━━▶) and horizontal guide line from Spec Theme so red/pink class themes never look like a gold loss. By default, positive/zero session net now uses the exact same emerald green as Gain Candles (#22C55E) and negative session net shifts to vibrant fire orange (#FF6A00), while Loss Candles remain red (#E82127)." },
+                    { indent = 0, text = "|cffffffffFull On-the-Fly Chart Color Customization:|r Upgraded |cffffffffGreed is Good -> Settings|r into a balanced twin-column Flight Deck console with live color pickers (and 6-digit hex inputs + one-click |cffffffffReset Defaults|r) for all 9 chart series and markers: |cffffffffGain Candle|r, |cffffffffLoss Candle|r, |cffffffffFlat Candle (Doji)|r (automatically deriving Fancy Candle gradients, rims, glows, wicks, and volume bars), |cffffffffLive Arrow & Line (+)|r, |cffffffffLive Arrow & Line (-)|r, |cffffffffForecast Line & Arrow|r (and confidence cone tint), |cffffffffEMA Trend Line|r, |cffffffffLine Mode Curve|r, and |cffffffffZero Baseline (0g)|r." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.40",
         date = "2026-12-22",
         sections = {

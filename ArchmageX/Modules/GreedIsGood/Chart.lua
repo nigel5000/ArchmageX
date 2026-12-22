@@ -42,6 +42,10 @@ local C = {
     capDoji   = { 1.000, 1.000, 1.000, 0.22 },
     accent    = { 0.910, 0.129, 0.153, 1.00 },
     accentDim = { 0.910, 0.129, 0.153, 0.16 },
+    livePos   = { 0.133, 0.773, 0.369, 1.00 },
+    liveNeg   = { 1.000, 0.416, 0.000, 1.00 },
+    emaLine   = { 0.878, 0.722, 0.400, 0.85 },
+    lineSeries= { 0.133, 0.773, 0.369, 1.00 },
     cone      = { 0.550, 0.640, 0.850, 0.12 },
     forecast  = { 0.740, 0.810, 0.920, 0.85 },
     crosshair = { 0.850, 0.880, 0.940, 0.35 },
@@ -55,8 +59,56 @@ local function ApplyThemeAccent()
     if theme and theme.r and theme.g and theme.b then
         C.accent[1], C.accent[2], C.accent[3] = theme.r, theme.g, theme.b
         C.accentDim[1], C.accentDim[2], C.accentDim[3] = theme.r, theme.g, theme.b
-        C.cone[1], C.cone[2], C.cone[3] = theme.r * 0.6 + 0.3, theme.g * 0.6 + 0.3, theme.b * 0.6 + 0.3
     end
+end
+
+local function SetRGB(dst, r, g, b, a)
+    dst[1], dst[2], dst[3] = r, g, b
+    if a ~= nil then dst[4] = a end
+end
+
+local function DeriveCandle(r, g, b, flat, top, bot, rim, glow, wick, vol, volTop, volBot, isDoji)
+    local topBoost = isDoji and 0.12 or 0.05
+    local botScale = isDoji and 0.85 or 0.58
+    SetRGB(flat, r, g, b, isDoji and 0.90 or 1.00)
+    SetRGB(top, math.min(1, r * 1.12 + topBoost), math.min(1, g * 1.12 + topBoost), math.min(1, b * 1.12 + topBoost), isDoji and 0.95 or 0.98)
+    SetRGB(bot, r * botScale, g * botScale, b * botScale, isDoji and 0.92 or 0.96)
+    SetRGB(rim, math.min(1, r + (1 - r) * 0.28), math.min(1, g + (1 - g) * 0.28), math.min(1, b + (1 - b) * 0.28), isDoji and 0.90 or 0.92)
+    SetRGB(glow, r, g, b, isDoji and 0.10 or 0.13)
+    if wick then
+        SetRGB(wick, math.min(1, r + (1 - r) * 0.16), math.min(1, g + (1 - g) * 0.16), math.min(1, b + (1 - b) * 0.16), 0.95)
+    end
+    if vol then
+        SetRGB(vol, r, g, b, 0.22)
+        SetRGB(volTop, math.min(1, r * 1.06 + 0.02), math.min(1, g * 1.06 + 0.02), math.min(1, b * 1.06 + 0.02), 0.26)
+        SetRGB(volBot, r * 0.58, g * 0.58, b * 0.58, 0.04)
+    end
+end
+
+local function ApplyChartColors()
+    if type(G.GetChartColorRGB) ~= "function" then return end
+    local r, g, b
+    r, g, b = G.GetChartColorRGB("bullCandle")
+    DeriveCandle(r, g, b, C.bull, C.bullTop, C.bullBot, C.bullRim, C.bullGlow, C.bullWick, C.bullVol, C.bullVolTop, C.bullVolBot, false)
+    r, g, b = G.GetChartColorRGB("bearCandle")
+    DeriveCandle(r, g, b, C.bear, C.bearTop, C.bearBot, C.bearRim, C.bearGlow, C.bearWick, C.bearVol, C.bearVolTop, C.bearVolBot, false)
+    r, g, b = G.GetChartColorRGB("dojiCandle")
+    DeriveCandle(r, g, b, C.doji, C.dojiTop, C.dojiBot, C.dojiRim, C.dojiGlow, nil, nil, nil, nil, true)
+    r, g, b = G.GetChartColorRGB("livePos")
+    SetRGB(C.livePos, r, g, b, 1.00)
+    r, g, b = G.GetChartColorRGB("liveNeg")
+    SetRGB(C.liveNeg, r, g, b, 1.00)
+    SetRGB(C.negArea, r, g, b, 0.20)
+    r, g, b = G.GetChartColorRGB("forecast")
+    SetRGB(C.forecast, r, g, b, 0.85)
+    SetRGB(C.cone, math.min(1, r * 0.75 + 0.12), math.min(1, g * 0.75 + 0.12), math.min(1, b * 0.75 + 0.12), 0.12)
+    r, g, b = G.GetChartColorRGB("emaLine")
+    SetRGB(C.emaLine, r, g, b, 0.85)
+    r, g, b = G.GetChartColorRGB("lineSeries")
+    SetRGB(C.lineSeries, r, g, b, 1.00)
+    r, g, b = G.GetChartColorRGB("zeroLine")
+    SetRGB(C.zeroLine, r, g, b, 0.28)
+    SetRGB(C.zeroPillBorder, r * 0.78, g * 0.78, b * 0.78, 0.58)
 end
 
 local function Solid(parent, layer, color, sub)
@@ -229,6 +281,7 @@ end
 function G.CreateChart(parent, opts)
     opts = opts or {}
     ApplyThemeAccent()
+    ApplyChartColors()
 
     local chart = CreateFrame("Frame", nil, parent)
     chart.opts = opts
@@ -344,6 +397,7 @@ function G.CreateChart(parent, opts)
     local zpB = Solid(zeroPill, "BORDER", C.zeroPillBorder); zpB:SetPoint("BOTTOMLEFT"); zpB:SetPoint("BOTTOMRIGHT"); zpB:SetHeight(1)
     local zpL = Solid(zeroPill, "BORDER", C.zeroPillBorder); zpL:SetPoint("TOPLEFT"); zpL:SetPoint("BOTTOMLEFT"); zpL:SetWidth(1)
     local zpR = Solid(zeroPill, "BORDER", C.zeroPillBorder); zpR:SetPoint("TOPRIGHT"); zpR:SetPoint("BOTTOMRIGHT"); zpR:SetWidth(1)
+    zeroPill.borders = { zpT, zpB, zpL, zpR }
     zeroPill.text = Label(zeroPill, 8.5, C.zeroText[1], C.zeroText[2], C.zeroText[3], "RIGHT")
     zeroPill.text:SetPoint("LEFT", zeroPill, "LEFT", 2, 0)
     zeroPill.text:SetPoint("RIGHT", zeroPill, "RIGHT", -3, 0)
@@ -445,13 +499,30 @@ function G.CreateChart(parent, opts)
         self.heroSub:SetShown(db.heroSubline ~= false)
     end
 
+    function chart:ApplyColors()
+        ApplyChartColors()
+        self._colorRev = G._colorRev or 0
+        self.zeroLine:SetColorTexture(C.zeroLine[1], C.zeroLine[2], C.zeroLine[3], C.zeroLine[4])
+        self.zeroNotch:SetColorTexture(C.zeroPillBorder[1], C.zeroPillBorder[2], C.zeroPillBorder[3], C.zeroPillBorder[4])
+        if self.zeroPill and self.zeroPill.borders then
+            for _, bTex in ipairs(self.zeroPill.borders) do
+                bTex:SetColorTexture(C.zeroPillBorder[1], C.zeroPillBorder[2], C.zeroPillBorder[3], C.zeroPillBorder[4])
+            end
+        end
+    end
+    chart:ApplyColors()
+
     function chart:SyncTheme()
         ApplyThemeAccent()
+        self:ApplyColors()
         if self.Refresh then self:Refresh() end
     end
 
     function chart:Refresh()
         local db = G.db or G.EnsureDB()
+        if self._colorRev ~= (G._colorRev or 0) then
+            self:ApplyColors()
+        end
         local sess = G.GetActiveSession()
         local fc = G.ComputeForecast(sess)
         self:ApplyHeroLayout()
@@ -792,7 +863,7 @@ function G.CreateChart(parent, opts)
         local lastX, lastY = 4, MapY(fc.net or 0)
 
         local function ApplyAreaGradient(tex, negative)
-            local r, g, b = C.accent[1], C.accent[2], C.accent[3]
+            local r, g, b = C.lineSeries[1], C.lineSeries[2], C.lineSeries[3]
             if negative then r, g, b = C.negArea[1], C.negArea[2], C.negArea[3] end
             if type(CreateColor) == "function" and tex.SetGradient then
                 tex:SetColorTexture(1, 1, 1, 1)
@@ -869,10 +940,10 @@ function G.CreateChart(parent, opts)
                     ShadeSegment(px, py, cx, cy)
                     usedGlow = usedGlow + 1
                     local gln = GetLine(self.glowLines, usedGlow, plot, "ARTWORK", 2)
-                    DrawSegment(gln, plot, px, py, cx, cy, 4.8, C.accent[1], C.accent[2], C.accent[3], 0.18)
+                    DrawSegment(gln, plot, px, py, cx, cy, 4.8, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 0.18)
                     usedMain = usedMain + 1
                     local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
-                    DrawSegment(ln, plot, px, py, cx, cy, 2.2, C.accent[1], C.accent[2], C.accent[3], 1.0)
+                    DrawSegment(ln, plot, px, py, cx, cy, 2.2, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 1.0)
                     px, py = cx, cy
                     lastX, lastY = cx, cy
                 end
@@ -880,7 +951,7 @@ function G.CreateChart(parent, opts)
                 local cy = MapY(linePts[1].v or 0)
                 usedMain = usedMain + 1
                 local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
-                DrawSegment(ln, plot, 0, cy, dataW, cy, 2.0, C.accent[1], C.accent[2], C.accent[3], 0.9)
+                DrawSegment(ln, plot, 0, cy, dataW, cy, 2.0, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 0.9)
                 lastX, lastY = dataW, cy
             end
         elseif visCount > 0 then
@@ -957,7 +1028,7 @@ function G.CreateChart(parent, opts)
                         usedEMA = usedEMA + 1
                         local ln = GetLine(self.emaLines, usedEMA, plot, "OVERLAY", 1)
                         DrawSegment(ln, plot, px, MapY(ema[pSrc]), cx, MapY(ema[cSrc]),
-                            1.4, C.accent[1], C.accent[2], C.accent[3], 0.85)
+                            1.4, C.emaLine[1], C.emaLine[2], C.emaLine[3], C.emaLine[4] or 0.85)
                     end
                 end
             end
@@ -1077,17 +1148,18 @@ function G.CreateChart(parent, opts)
         }
 
         if liveShown then
-            self.liveGuide:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.48)
+            local liveC = ((fc.net or 0) < -0.5) and C.liveNeg or C.livePos
+            self.liveGuide:SetColorTexture(liveC[1], liveC[2], liveC[3], 0.48)
             Rect(self.liveGuide, plot, lastX, ly, math.max(1, pw - lastX), 1)
-            self.liveDot:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
+            self.liveDot:SetColorTexture(liveC[1], liveC[2], liveC[3], 1)
             Rect(self.liveDot, plot, lastX - 2, lastY - 2, 4, 4)
 
-            self.liveDotRail:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
+            self.liveDotRail:SetColorTexture(liveC[1], liveC[2], liveC[3], 1)
             self.liveDotRail:ClearAllPoints()
             self.liveDotRail:SetPoint("CENTER", self.axisSep1, "BOTTOMLEFT", 0, ly)
             self.liveDotRail:Show()
 
-            self.liveMarker:SetColor(C.accent[1], C.accent[2], C.accent[3], 1)
+            self.liveMarker:SetColor(liveC[1], liveC[2], liveC[3], 1)
             self.liveMarker:ClearAllPoints()
             self.liveMarker:SetPoint("RIGHT", self.axisSep2, "BOTTOMLEFT", -1, ly)
             self.liveMarker:Show()

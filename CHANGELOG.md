@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.41] - 2026-12-22
+
+### Greed is Good (`0.1.14`)
+- **Profit/Loss Colored Live Arrow & Guide Line:** Decoupled the live net pointer (`━━▶`) and horizontal guide line from Spec Theme so red/pink class themes never look like a gold loss. By default, positive/zero session net now uses the exact same emerald green as Gain Candles (`#22C55E`) and negative session net shifts to vibrant fire orange (`#FF6A00`), while Loss Candles remain red (`#E82127`).
+- **Full On-the-Fly Chart Color Customization:** Upgraded **Greed is Good → Settings** into a balanced twin-column Flight Deck console with live color pickers (and 6-digit hex inputs + one-click **Reset Defaults**) for all 9 chart series and markers: **Gain Candle**, **Loss Candle**, **Flat Candle (Doji)** (automatically deriving Fancy Candle gradients, rims, glows, wicks, and volume bars), **Live Arrow & Line (+)**, **Live Arrow & Line (-)**, **Forecast Line & Arrow** (and confidence cone tint), **EMA Trend Line**, **Line Mode Curve**, and **Zero Baseline (`0g`)**.
+
 ## [2.4.40] - 2026-12-22
 
 ### Greed is Good (`0.1.13`)
