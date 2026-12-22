@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.6"
+G.version = "0.1.7"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -11,6 +11,7 @@ local BASE_TF = 60
 local MAX_BASE_CANDLES = 720
 local MAX_CANDLES = 240
 local MAX_HISTORY = 40
+local MAX_LOOT_HISTORY = 200
 local PRICE_CACHE_TTL = 60
 
 local unpack = unpack or table.unpack
@@ -248,10 +249,21 @@ local function EnsureDB()
     db.outlierGold = G.Clamp(db.outlierGold or 25, 1, 10000)
     db.maxAuctionAgeDays = G.Clamp(db.maxAuctionAgeDays or 14, 1, 365)
     if type(db.history) ~= "table" then db.history = {} end
+    if type(db.itemRules) ~= "table" then db.itemRules = {} end
+    if type(db.lootHistory) ~= "table" then db.lootHistory = {} end
     if type(db.session) ~= "table" or type(db.session.candles) ~= "table" then
         db.session = NewSession()
     end
     if type(db.session.items) ~= "table" then db.session.items = {} end
+    for _, rec in pairs(db.session.items) do
+        if type(rec) == "table" then
+            if rec.lootedCount == nil then rec.lootedCount = rec.count or 0 end
+            if rec.heldCount == nil then rec.heldCount = rec.count or 0 end
+            if rec.heldCopper == nil then rec.heldCopper = rec.totalCopper or 0 end
+            if rec.firstLootedElapsed == nil then rec.firstLootedElapsed = 0 end
+            if rec.lastLootedAt == nil then rec.lastLootedAt = db.session.startedAt or 0 end
+        end
+    end
     if type(db.session.costBasis) ~= "table" then db.session.costBasis = {} end
     if type(db.session.baseCandles) ~= "table" then
         local bc = {}
@@ -500,6 +512,186 @@ function G.GetCandles(sess, tf)
     return out
 end
 
+function G.GetItemDisposition(itemID)
+    if not G.Number(itemID) then return "sell" end
+    local db = G.db
+    if db and type(db.itemRules) == "table" and db.itemRules[itemID] == "keep" then
+        return "keep"
+    end
+    return "sell"
+end
+
+local function RecordLootHistory(itemID, link, name, icon, source, unitPrice, addCount)
+    if not G.Number(itemID) then return end
+    local db = G.db or EnsureDB()
+    local hist = db.lootHistory
+    local now = NowStamp()
+    local zone = CurrentZoneLabel()
+    local foundIdx, existing
+    for i = 1, #hist do
+        if hist[i] and hist[i].itemID == itemID then
+            foundIdx = i
+            existing = hist[i]
+            break
+        end
+    end
+    if existing then
+        table.remove(hist, foundIdx)
+        existing.link = link or existing.link
+        existing.name = name or existing.name
+        existing.icon = icon or existing.icon
+        existing.source = source or existing.source
+        existing.unitPrice = G.Number(unitPrice) and unitPrice or existing.unitPrice or 0
+        existing.totalCount = (existing.totalCount or 0) + (addCount or 1)
+        existing.lastLootedAt = now
+        existing.lastZone = zone
+        table.insert(hist, 1, existing)
+    else
+        table.insert(hist, 1, {
+            itemID = itemID,
+            link = link,
+            name = name or ("Item " .. itemID),
+            icon = icon,
+            source = source or "Vendor",
+            unitPrice = G.Number(unitPrice) and unitPrice or 0,
+            totalCount = addCount or 1,
+            lastLootedAt = now,
+            lastZone = zone,
+        })
+        while #hist > MAX_LOOT_HISTORY do
+            table.remove(hist)
+        end
+    end
+end
+
+local function ShiftSessionSeries(sess, fromElapsed, delta)
+    if not sess or not G.Number(delta) or delta == 0 then return end
+    local startEl = math.max(0, fromElapsed or 0)
+    local bucketStart = math.floor(startEl / BASE_TF) * BASE_TF
+    local bc = sess.baseCandles
+    if type(bc) == "table" then
+        for i = 1, #bc do
+            local b = bc[i]
+            if b then
+                local bt = b.t or 0
+                if bt == bucketStart then
+                    b.c = (b.c or 0) + delta
+                    b.h = math.max((b.h or 0) + delta, b.o or 0, b.c)
+                    b.l = math.min((b.l or 0) + delta, b.o or 0, b.c)
+                elseif bt > bucketStart then
+                    b.o = (b.o or 0) + delta
+                    b.h = (b.h or 0) + delta
+                    b.l = (b.l or 0) + delta
+                    b.c = (b.c or 0) + delta
+                end
+            end
+        end
+    end
+    local pts = sess.points
+    if type(pts) == "table" then
+        for i = 1, #pts do
+            local pt = pts[i]
+            if pt then
+                local t = pt.t or 0
+                if (startEl == 0 and i > 1) or (startEl > 0 and t >= startEl) then
+                    pt.v = (pt.v or 0) + delta
+                elseif startEl == 0 and #pts == 1 then
+                    pt.v = (pt.v or 0) + delta
+                end
+            end
+        end
+    end
+end
+
+function G.SetItemDisposition(itemID, mode)
+    if not G.Number(itemID) then return end
+    local db = G.db or EnsureDB()
+    mode = (mode == "keep") and "keep" or "sell"
+    local prev = G.GetItemDisposition(itemID)
+    if prev == mode then return end
+    db.itemRules[itemID] = (mode == "keep") and "keep" or nil
+
+    local sess = G.GetActiveSession()
+    if sess and type(sess.items) == "table" then
+        local heldSum = 0
+        local earliest = nil
+        for _, rec in pairs(sess.items) do
+            if type(rec) == "table" and rec.itemID == itemID then
+                local hc = rec.heldCopper or 0
+                if hc > 0 then
+                    heldSum = heldSum + hc
+                    local fe = rec.firstLootedElapsed or 0
+                    if earliest == nil or fe < earliest then earliest = fe end
+                end
+            end
+        end
+        if heldSum > 0 then
+            local delta = (mode == "keep") and -heldSum or heldSum
+            sess.lootNet = (sess.lootNet or 0) + delta
+            if db.valuationMode ~= "liquid" then
+                ShiftSessionSeries(sess, earliest or 0, delta)
+            end
+        end
+    end
+    if G.RefreshAll then G.RefreshAll() end
+end
+
+function G.ToggleItemDisposition(itemID)
+    local cur = G.GetItemDisposition(itemID)
+    G.SetItemDisposition(itemID, cur == "keep" and "sell" or "keep")
+end
+
+function G.GetSessionLootItems(sess)
+    sess = sess or G.GetActiveSession()
+    local list = {}
+    if sess and type(sess.items) == "table" then
+        for _, rec in pairs(sess.items) do
+            if type(rec) == "table" and G.Number(rec.itemID) then
+                list[#list + 1] = rec
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        local ta, tb = a.lastLootedAt or 0, b.lastLootedAt or 0
+        if ta ~= tb then return ta > tb end
+        local va, vb = a.totalCopper or 0, b.totalCopper or 0
+        if va ~= vb then return va > vb end
+        return (a.name or "") < (b.name or "")
+    end)
+    return list
+end
+
+function G.GetAllLootHistory()
+    local db = G.db or EnsureDB()
+    local out = {}
+    local seen = {}
+    for _, h in ipairs(db.lootHistory or {}) do
+        if type(h) == "table" and G.Number(h.itemID) then
+            out[#out + 1] = h
+            seen[h.itemID] = true
+        end
+    end
+    local sess = G.GetActiveSession()
+    if sess and type(sess.items) == "table" then
+        for _, rec in pairs(sess.items) do
+            if type(rec) == "table" and G.Number(rec.itemID) and not seen[rec.itemID] then
+                seen[rec.itemID] = true
+                out[#out + 1] = {
+                    itemID = rec.itemID,
+                    link = rec.link,
+                    name = rec.name,
+                    icon = rec.icon,
+                    source = rec.source or "Vendor",
+                    unitPrice = rec.unitPrice or (rec.lootedCount and rec.lootedCount > 0 and math.floor((rec.totalCopper or 0) / rec.lootedCount + 0.5) or 0),
+                    totalCount = rec.lootedCount or rec.count or 1,
+                    lastLootedAt = rec.lastLootedAt or 0,
+                }
+            end
+        end
+    end
+    return out
+end
+
 local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
     local db = G.db or EnsureDB()
     local sess = db.session
@@ -520,37 +712,50 @@ local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
         sess.lootNet = (sess.lootNet or 0) + bagDelta
     end
 
+    local now = NowStamp()
+    local elapsed = sess.activeElapsed or 0
     local topName, topVal = nil, 0
     if gainedItems then
         for key, g in pairs(gainedItems) do
-            if g.deltaVal > 0 then
-                local rec = sess.items[key]
-                if not rec then
-                    rec = {
-                        itemID = g.itemID,
-                        link = g.link,
-                        name = g.name,
-                        icon = g.icon,
-                        count = 0,
-                        totalCopper = 0,
-                        source = g.source,
-                    }
-                    sess.items[key] = rec
-                end
-                rec.count = rec.count + g.deltaCount
-                rec.totalCopper = rec.totalCopper + g.deltaVal
-                rec.source = g.source or rec.source
-                if g.deltaVal > topVal then
-                    topVal = g.deltaVal
-                    topName = g.name
-                end
+            local rec = sess.items[key]
+            if not rec then
+                rec = {
+                    itemID = g.itemID,
+                    link = g.link,
+                    name = g.name,
+                    icon = g.icon,
+                    count = 0,
+                    lootedCount = 0,
+                    heldCount = 0,
+                    heldCopper = 0,
+                    totalCopper = 0,
+                    unitPrice = g.unitPrice or 0,
+                    source = g.source,
+                    firstLootedElapsed = elapsed,
+                    lastLootedAt = now,
+                }
+                sess.items[key] = rec
+            end
+            rec.link = g.link or rec.link
+            rec.icon = g.icon or rec.icon
+            rec.unitPrice = g.unitPrice or rec.unitPrice
+            rec.lootedCount = (rec.lootedCount or rec.count or 0) + (g.deltaCount or 0)
+            rec.count = rec.lootedCount
+            rec.heldCount = (rec.heldCount or 0) + (g.deltaCount or 0)
+            rec.heldCopper = (rec.heldCopper or 0) + (g.deltaVal or 0)
+            rec.totalCopper = (rec.totalCopper or 0) + (g.deltaVal or 0)
+            rec.source = g.source or rec.source
+            rec.lastLootedAt = now
+            if (not g.kept) and (g.deltaVal or 0) > topVal then
+                topVal = g.deltaVal
+                topName = g.name
             end
         end
     end
 
     local netVal = G.SessionNet(sess)
     local cur = EnsureActiveCandle(sess, netVal)
-    RecordPoint(sess, sess.activeElapsed or 0, netVal)
+    RecordPoint(sess, elapsed, netVal)
     local volAdd = math.abs(coinDelta) + (db.valuationMode == "combined" and math.abs(bagDelta) or 0)
     cur.vol = (cur.vol or 0) + volAdd
     if topName and (not cur.topVal or topVal > cur.topVal) then
@@ -611,10 +816,36 @@ function G.PollBags()
         sess.costBasis = costBasis
     end
 
-    -- Strict count-delta accounting: only items whose stack quantity actually changed
-    -- affect lootNet. Untouched items finishing login cache or changing AH price contribute 0c.
+    -- Strict session-held count-delta accounting:
+    -- 1. Only items whose stack quantity actually changed affect lootNet (untouched items = 0c).
+    -- 2. Items marked KEEP are logged to Looted Items History but contribute 0c on both gain and removal.
+    -- 3. Removals (destroying junk, equipping, consuming) only unwind quantities actually looted
+    --    during THIS session (heldCount); destroying/using pre-session items contributes 0c.
     local bagDelta = 0
     local gained
+    local touchedItems = false
+
+    local function UnwindRemoved(key, removed)
+        if not sess or not sess.items or removed <= 0 then return end
+        local rec = sess.items[key]
+        if not rec then return end
+        local held = rec.heldCount or 0
+        local fromSession = math.min(removed, held)
+        if fromSession <= 0 then return end
+        local deductVal
+        if fromSession >= held then
+            deductVal = rec.heldCopper or 0
+        else
+            deductVal = math.floor(((rec.heldCopper or 0) / held) * fromSession + 0.5)
+        end
+        rec.heldCount = math.max(0, held - fromSession)
+        rec.heldCopper = math.max(0, (rec.heldCopper or 0) - deductVal)
+        touchedItems = true
+        if G.GetItemDisposition(rec.itemID) ~= "keep" then
+            bagDelta = bagDelta - deductVal
+        end
+    end
+
     for key, cur in pairs(items) do
         local prev = lastBagItems[key]
         local prevCount = prev and prev.count or 0
@@ -622,32 +853,33 @@ function G.PollBags()
         if dc > 0 then
             local unitPrice = cur.unitPrice or 0
             local dv = dc * unitPrice
-            bagDelta = bagDelta + dv
-            if costBasis then costBasis[key] = unitPrice end
-            if dv > 0 then
-                gained = gained or {}
-                gained[key] = {
-                    itemID = cur.itemID,
-                    link = cur.link,
-                    name = cur.name,
-                    icon = cur.icon,
-                    source = cur.source,
-                    deltaCount = dc,
-                    deltaVal = dv,
-                }
+            local kept = (G.GetItemDisposition(cur.itemID) == "keep")
+            if not kept then
+                bagDelta = bagDelta + dv
             end
+            if costBasis then costBasis[key] = unitPrice end
+            RecordLootHistory(cur.itemID, cur.link, cur.name, cur.icon, cur.source, unitPrice, dc)
+            gained = gained or {}
+            gained[key] = {
+                itemID = cur.itemID,
+                link = cur.link,
+                name = cur.name,
+                icon = cur.icon,
+                source = cur.source,
+                unitPrice = unitPrice,
+                deltaCount = dc,
+                deltaVal = dv,
+                kept = kept,
+            }
         elseif dc < 0 then
-            local removed = -dc
-            local basis = (costBasis and costBasis[key]) or cur.unitPrice or (prev and prev.unitPrice) or 0
-            bagDelta = bagDelta - removed * basis
+            UnwindRemoved(key, -dc)
         end
     end
     for key, prev in pairs(lastBagItems) do
         if not items[key] then
             local removed = prev.count or 0
             if removed > 0 then
-                local basis = (costBasis and costBasis[key]) or prev.unitPrice or 0
-                bagDelta = bagDelta - removed * basis
+                UnwindRemoved(key, removed)
             end
         end
     end
@@ -655,6 +887,8 @@ function G.PollBags()
     lastBagValue, lastBagItems = bagVal, items
     if bagDelta ~= 0 or gained then
         RecordLedgerDelta(0, bagDelta, gained)
+    elseif touchedItems and G.RefreshAll then
+        G.RefreshAll()
     end
 end
 
@@ -878,11 +1112,11 @@ function G.BuildDemoSession()
         candles = baseCandles,
         points = points,
         items = {
-            ["13468:t"] = { itemID = 13468, name = "Black Lotus", count = 1, totalCopper = 85000, source = "AH" },
-            ["12811:t"] = { itemID = 12811, name = "Righteous Orb", count = 2, totalCopper = 62000, source = "AH" },
-            ["13466:t"] = { itemID = 13466, name = "Plaguebloom", count = 18, totalCopper = 41500, source = "AH" },
-            ["13463:t"] = { itemID = 13463, name = "Dreamfoil", count = 14, totalCopper = 33000, source = "AH" },
-            ["14047:t"] = { itemID = 14047, name = "Runecloth", count = 64, totalCopper = 19200, source = "Vendor" },
+            ["13468:t"] = { itemID = 13468, name = "Black Lotus", icon = 134214, count = 1, lootedCount = 1, heldCount = 1, heldCopper = 85000, totalCopper = 85000, unitPrice = 85000, source = "AH", firstLootedElapsed = 4500, lastLootedAt = NowStamp() - 600 },
+            ["12811:t"] = { itemID = 12811, name = "Righteous Orb", icon = 135241, count = 2, lootedCount = 2, heldCount = 2, heldCopper = 62000, totalCopper = 62000, unitPrice = 31000, source = "AH", firstLootedElapsed = 1200, lastLootedAt = NowStamp() - 1200 },
+            ["13466:t"] = { itemID = 13466, name = "Plaguebloom", icon = 134220, count = 18, lootedCount = 18, heldCount = 18, heldCopper = 41500, totalCopper = 41500, unitPrice = 2306, source = "AH", firstLootedElapsed = 900, lastLootedAt = NowStamp() - 300 },
+            ["13463:t"] = { itemID = 13463, name = "Dreamfoil", icon = 134204, count = 14, lootedCount = 14, heldCount = 14, heldCopper = 33000, totalCopper = 33000, unitPrice = 2357, source = "AH", firstLootedElapsed = 300, lastLootedAt = NowStamp() - 180 },
+            ["14047:t"] = { itemID = 14047, name = "Runecloth", icon = 132903, count = 64, lootedCount = 64, heldCount = 64, heldCopper = 19200, totalCopper = 19200, unitPrice = 300, source = "Vendor", firstLootedElapsed = 60, lastLootedAt = NowStamp() - 60 },
         },
     }
 end
@@ -1018,7 +1252,7 @@ function G.Command(msg)
         G.Say("Chart mode: Candlesticks.")
     elseif cmd == "settings" or cmd == "config" or cmd == "options" then
         if G.OpenSettings then G.OpenSettings() end
-    elseif cmd == "full" or cmd == "ledger" then
+    elseif cmd == "full" or cmd == "ledger" or cmd == "items" or cmd == "loot" then
         if G.OpenFull then G.OpenFull() end
     elseif cmd == "demo" or cmd == "preview" then
         G.SetDemoMode(not G.demoMode)

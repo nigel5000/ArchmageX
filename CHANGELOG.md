@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.34] - 2026-12-22
+
+### Greed is Good (`0.1.7`)
+- **Looted Items History & Sell / Keep Toggle (Default Sell):** Upgraded the Full Ledger (`+` button or `/gig items`) with a scrollable **LOOTED ITEMS** history panel (`Session` and `All History` tabs) with item icons, hover tooltips, and a 1-click **`SELL` / `KEEP`** button on every item. Everything defaults to **`SELL`**; clicking **`KEEP`** marks loot you plan to wear or save as ignored (`0c`), immediately stripping its held value from the current session's net gold, GPH, and chart (without a fake crash candle) and ignoring future drops/removals of that item across sessions until toggled back to **`SELL`**.
+- **Pre-Session Junk Destruction Fix:** Destroying, equipping, or consuming items that were already in your bags *before* the session started now contributes `0c` instead of subtracting against your gold meter, while destroying or vendoring items looted during the current session accurately unwinds only the session-held quantity.
+
 ## [2.4.33] - 2026-12-22
 
 ### Greed is Good (`0.1.6`)

@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.34",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.7)",
+                items = {
+                    { indent = 0, text = "|cffffffffLooted Items History & Sell / Keep Toggle (Default Sell):|r Upgraded the Full Ledger (+ button or /gig items) with a scrollable |cffffffffLOOTED ITEMS|r history panel (Session and All History tabs) with item icons, hover tooltips, and a 1-click |cffffffffSELL / KEEP|r button on every item. Everything defaults to |cffffffffSELL|r; clicking |cffffffffKEEP|r marks loot you plan to wear or save as ignored (0c), immediately stripping its held value from the current session's net gold, GPH, and chart (without a fake crash candle) and ignoring future drops/removals of that item across sessions until toggled back to |cffffffffSELL|r." },
+                    { indent = 0, text = "|cffffffffPre-Session Junk Destruction Fix:|r Destroying, equipping, or consuming items that were already in your bags before the session started now contributes 0c instead of subtracting against your gold meter, while destroying or vendoring items looted during the current session accurately unwinds only the session-held quantity." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.33",
         date = "2026-12-22",
         sections = {

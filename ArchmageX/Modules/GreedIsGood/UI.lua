@@ -333,7 +333,7 @@ local function CreatePopout()
     f.cfgBtn = MicroBtn(header, "*", 16, 16, function() if G.OpenSettings then G.OpenSettings() end end, "Settings", "Chart mode, hero size/padding, valuation & forecasting.")
     f.cfgBtn:SetPoint("RIGHT", f.closeBtn, "LEFT", -3, 0)
 
-    f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull() end end, "Full Ledger", "Open full 16:9 chart, top loot drivers & session history.")
+    f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull() end end, "Full Ledger & Loot Items", "Open full 16:9 chart, looted items (Sell/Keep) & session history.")
     f.fullBtn:SetPoint("RIGHT", f.cfgBtn, "LEFT", -3, 0)
 
     f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Candle Interval", "1m / 5m / 15m / 30m / 1h per candlestick. GPH & +1h forecast stay identical across timeframes.")
@@ -688,28 +688,115 @@ function G.OpenFull()
     chart:SetHeight(310)
     f.chart = chart
 
-    -- Bottom split: Left = Top Loot Drivers, Right = Session History
+    -- Bottom split: Left = Interactive Looted Items (Sell/Keep), Right = Session History
     local leftBox = CreateFrame("Frame", nil, f)
     leftBox:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -10)
     leftBox:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
-    leftBox:SetWidth(458)
+    leftBox:SetWidth(548)
+    leftBox:EnableMouse(true)
+    if leftBox.EnableMouseWheel then leftBox:EnableMouseWheel(true) end
     leftBox.bg = Fill(leftBox, "BACKGROUND", C.card); leftBox.bg:SetAllPoints()
     leftBox.border = Border(leftBox, C.hairline)
+
     local lt = Font(leftBox, 9.5, C.muted, "LEFT")
-    lt:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 10, -8)
-    lt:SetText("TOP LOOT DRIVERS (CURRENT SESSION)")
-    f.lootLines = {}
-    for i = 1, 7 do
-        local row = Font(leftBox, 9.5, C.text, "LEFT")
-        row:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 10, -24 - (i - 1) * 19)
-        row:SetWidth(438)
-        f.lootLines[i] = row
+    lt:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 10, -7)
+    lt:SetText("LOOTED ITEMS")
+
+    f.lootTab = "session"
+    f.lootScroll = 0
+    f.sessTab = MicroBtn(leftBox, "Session", 52, 15, function()
+        f.lootTab = "session"; f.lootScroll = 0; f.Refresh()
+    end, "Session Loot", "Items looted during the current session (newest first).")
+    f.sessTab:SetPoint("LEFT", lt, "RIGHT", 10, 0)
+
+    f.histTab = MicroBtn(leftBox, "All History", 68, 15, function()
+        f.lootTab = "history"; f.lootScroll = 0; f.Refresh()
+    end, "All Loot History", "Persistent history of looted items & saved Keep rules across sessions.")
+    f.histTab:SetPoint("LEFT", f.sessTab, "RIGHT", 4, 0)
+
+    f.lootStats = Font(leftBox, 8.5, C.muted, "RIGHT")
+    f.lootStats:SetPoint("TOPRIGHT", leftBox, "TOPRIGHT", -10, -8)
+
+    local lootSep = Fill(leftBox, "BORDER", C.hairline)
+    lootSep:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 6, -26)
+    lootSep:SetPoint("TOPRIGHT", leftBox, "TOPRIGHT", -6, -26)
+    lootSep:SetHeight(1)
+
+    local scrollTrack = Fill(leftBox, "BACKGROUND", { 1, 1, 1, 0.05 }, 1)
+    scrollTrack:SetPoint("TOPRIGHT", leftBox, "TOPRIGHT", -4, -30)
+    scrollTrack:SetPoint("BOTTOMRIGHT", leftBox, "BOTTOMRIGHT", -4, 6)
+    scrollTrack:SetWidth(4)
+    scrollTrack:Hide()
+    f.lootScrollTrack = scrollTrack
+
+    local scrollThumb = Fill(leftBox, "ARTWORK", C.border, 2)
+    scrollThumb:SetWidth(4)
+    scrollThumb:Hide()
+    f.lootThumb = scrollThumb
+
+    f.lootEmpty = Font(leftBox, 9.5, C.muted, "CENTER")
+    f.lootEmpty:SetPoint("CENTER", leftBox, "CENTER", 0, -10)
+    f.lootEmpty:Hide()
+
+    local VISIBLE_LOOT_ROWS = 6
+    f.lootRows = {}
+    for i = 1, VISIBLE_LOOT_ROWS do
+        local row = CreateFrame("Frame", nil, leftBox)
+        row:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 6, -30 - (i - 1) * 22)
+        row:SetPoint("TOPRIGHT", leftBox, "TOPRIGHT", -12, -30 - (i - 1) * 22)
+        row:SetHeight(21)
+        row:EnableMouse(true)
+
+        row.hov = Fill(row, "BACKGROUND", { 1, 1, 1, 0.04 }, 1)
+        row.hov:SetAllPoints()
+        row.hov:Hide()
+
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(16, 16)
+        row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+        if row.icon.SetTexCoord then row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+
+        row.nameText = Font(row, 9, C.text, "LEFT")
+        row.nameText:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+        row.nameText:SetWidth(256)
+
+        row.toggleBtn = MicroBtn(row, "SELL", 46, 16, function()
+            if row._itemID then G.ToggleItemDisposition(row._itemID) end
+        end, "Sell / Keep", "SELL counts this item toward GPH & net gold. Click to switch to KEEP (ignored from gold).")
+        row.toggleBtn:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+
+        row.valText = Font(row, 8.5, C.muted, "RIGHT")
+        row.valText:SetPoint("RIGHT", row.toggleBtn, "LEFT", -8, 0)
+        row.valText:SetWidth(174)
+
+        row:SetScript("OnEnter", function(self)
+            self.hov:Show()
+            if self._link and GameTooltip and GameTooltip.SetHyperlink then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                pcall(GameTooltip.SetHyperlink, GameTooltip, self._link)
+                GameTooltip:Show()
+            end
+        end)
+        row:SetScript("OnLeave", function(self)
+            self.hov:Hide()
+            if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        end)
+
+        row:Hide()
+        f.lootRows[i] = row
     end
+
+    leftBox:SetScript("OnMouseWheel", function(_, delta)
+        local list = (f.lootTab == "history") and G.GetAllLootHistory() or G.GetSessionLootItems()
+        local maxScroll = math.max(0, #list - VISIBLE_LOOT_ROWS)
+        f.lootScroll = G.Clamp((f.lootScroll or 0) - delta, 0, maxScroll)
+        f.Refresh()
+    end)
 
     local rightBox = CreateFrame("Frame", nil, f)
     rightBox:SetPoint("TOPRIGHT", chart, "BOTTOMRIGHT", 0, -10)
     rightBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14)
-    rightBox:SetWidth(458)
+    rightBox:SetWidth(372)
     rightBox.bg = Fill(rightBox, "BACKGROUND", C.card); rightBox.bg:SetAllPoints()
     rightBox.border = Border(rightBox, C.hairline)
     local rt = Font(rightBox, 9.5, C.muted, "LEFT")
@@ -717,30 +804,102 @@ function G.OpenFull()
     rt:SetText("RECENT SESSIONS")
     f.histLines = {}
     for i = 1, 7 do
-        local row = Font(rightBox, 9.5, C.text, "LEFT")
-        row:SetPoint("TOPLEFT", rightBox, "TOPLEFT", 10, -24 - (i - 1) * 19)
-        row:SetWidth(438)
+        local row = Font(rightBox, 9, C.text, "LEFT")
+        row:SetPoint("TOPLEFT", rightBox, "TOPLEFT", 10, -26 - (i - 1) * 19)
+        row:SetWidth(352)
         f.histLines[i] = row
     end
 
     f.Refresh = function()
         chart:Refresh()
         demo:SetActive(G.demoMode == true)
-        local drivers = G.TopLootDrivers(nil, 7)
-        for i = 1, 7 do
-            local d = drivers[i]
+        f.sessTab:SetActive(f.lootTab == "session")
+        f.histTab:SetActive(f.lootTab == "history")
+
+        local list = (f.lootTab == "history") and G.GetAllLootHistory() or G.GetSessionLootItems()
+        local total = #list
+        local keptCount = 0
+        for _, item in ipairs(list) do
+            if G.GetItemDisposition(item.itemID) == "keep" then keptCount = keptCount + 1 end
+        end
+        f.lootStats:SetText(string.format("%d %s  |  %d kept", total, total == 1 and "item" or "items", keptCount))
+
+        local maxScroll = math.max(0, total - VISIBLE_LOOT_ROWS)
+        f.lootScroll = G.Clamp(f.lootScroll or 0, 0, maxScroll)
+
+        if total == 0 then
+            f.lootEmpty:SetText(f.lootTab == "history" and "No loot history recorded yet." or "No looted items recorded yet this session.")
+            f.lootEmpty:Show()
+        else
+            f.lootEmpty:Hide()
+        end
+
+        for i = 1, VISIBLE_LOOT_ROWS do
+            local row = f.lootRows[i]
+            local d = list[f.lootScroll + i]
             if d then
-                f.lootLines[i]:SetText(string.format("%dx %s  [%s]  —  %s",
-                    d.count or 1, d.name or "Item", d.source or "Vendor", G.FormatGold(d.totalCopper, true)))
+                local isKeep = (G.GetItemDisposition(d.itemID) == "keep")
+                row._itemID = d.itemID
+                row._link = d.link
+                row.icon:SetTexture(d.icon or 134400)
+                local qty = (f.lootTab == "history") and (d.totalCount or 1) or (d.lootedCount or d.count or 1)
+                row.nameText:SetText(string.format("%dx %s", qty, d.name or ("Item " .. tostring(d.itemID))))
+                if isKeep then
+                    row.nameText:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+                    row.valText:SetTextColor(0.72, 0.62, 0.90, 1)
+                    row.valText:SetText("Ignored (Keep)")
+                    row.toggleBtn.label:SetText("KEEP")
+                    row.toggleBtn:SetActive(false)
+                    row.toggleBtn.bg:SetColorTexture(0.14, 0.11, 0.22, 1)
+                    row.toggleBtn.border:SetColor({ 0.56, 0.42, 0.85, 0.95 })
+                else
+                    if f.lootTab == "session" then
+                        local held = d.heldCount or 0
+                        if held > 0 then
+                            row.nameText:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+                            row.valText:SetTextColor(0.32, 0.86, 0.52, 1)
+                            row.valText:SetText(string.format("[%s] %s", d.source or "Vendor", G.FormatGold(d.heldCopper or d.totalCopper or 0, true)))
+                        else
+                            row.nameText:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+                            row.valText:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
+                            row.valText:SetText(string.format("[Sold/Gone] %s", G.FormatGold(d.totalCopper or 0, true)))
+                        end
+                    else
+                        row.nameText:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+                        row.valText:SetTextColor(0.32, 0.86, 0.52, 1)
+                        row.valText:SetText(string.format("[%s] %s ea", d.source or "Vendor", G.FormatGold(d.unitPrice or 0, true)))
+                    end
+                    row.toggleBtn.label:SetText("SELL")
+                    row.toggleBtn:SetActive(true)
+                end
+                row:Show()
             else
-                f.lootLines[i]:SetText(i == 1 and "No looted items recorded yet this session." or "")
+                row._itemID = nil
+                row._link = nil
+                row:Hide()
             end
         end
+
+        if maxScroll > 0 then
+            local trackH = 128
+            local thumbH = math.max(18, math.floor(trackH * (VISIBLE_LOOT_ROWS / total) + 0.5))
+            local frac = f.lootScroll / maxScroll
+            local yOff = math.floor((trackH - thumbH) * frac + 0.5)
+            f.lootScrollTrack:Show()
+            f.lootThumb:ClearAllPoints()
+            f.lootThumb:SetPoint("TOPRIGHT", leftBox, "TOPRIGHT", -4, -30 - yOff)
+            f.lootThumb:SetHeight(thumbH)
+            f.lootThumb:Show()
+        else
+            f.lootScrollTrack:Hide()
+            f.lootThumb:Hide()
+        end
+
         local hist = (G.db and G.db.history) or {}
         for i = 1, 7 do
             local h = hist[i]
             if h then
-                f.histLines[i]:SetText(string.format("%s  |  %s  |  %s net  |  %s/hr",
+                f.histLines[i]:SetText(string.format("%s  |  %s  |  %s  |  %s/hr",
                     h.zone or "Session", G.FormatDuration(h.activeElapsed),
                     G.FormatGold(h.net, true), G.FormatHeroValue(h.gph, false)))
             else
