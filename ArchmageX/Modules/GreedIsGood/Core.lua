@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.0"
+G.version = "0.1.1"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -165,7 +165,8 @@ local DEFAULTS = {
     useDisenchant = false,
     maxAuctionAgeDays = 14,
     pauseOnAFK = true,
-    ignoreTransfers = true,
+    ignoreBankTransfers = true,
+    ignoreMailTradeTransfers = false,
     dampenOutliers = true,
     outlierGold = 25,
 }
@@ -469,8 +470,16 @@ local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
     if G.RefreshAll then G.RefreshAll() end
 end
 
-function G.PollMoney()
+local function IsTransferSuppressed()
     local db = G.db or EnsureDB()
+    if activeWindows.bank and db.ignoreBankTransfers then return true end
+    if (activeWindows.mail or activeWindows.trade or activeWindows.ah) and db.ignoreMailTradeTransfers then
+        return true
+    end
+    return false
+end
+
+function G.PollMoney()
     local m = G.Read(GetMoney)
     if not G.Number(m) then return end
     if lastMoney == nil then
@@ -480,7 +489,7 @@ function G.PollMoney()
     local delta = m - lastMoney
     lastMoney = m
     if delta == 0 then return end
-    if transferDepth > 0 and db.ignoreTransfers then
+    if IsTransferSuppressed() then
         transferDirty = true
         return
     end
@@ -488,13 +497,12 @@ function G.PollMoney()
 end
 
 function G.PollBags()
-    local db = G.db or EnsureDB()
     local bagVal, items = ScanBags()
     if lastBagValue == nil or lastBagItems == nil then
         lastBagValue, lastBagItems = bagVal, items
         return
     end
-    if transferDepth > 0 and db.ignoreTransfers then
+    if IsTransferSuppressed() then
         lastBagValue, lastBagItems = bagVal, items
         transferDirty = true
         return
@@ -587,7 +595,7 @@ function G.ComputeForecast(sess)
         local dur = tf
         if i == n then
             local partial = elapsed - (candles[i].t or 0)
-            dur = math.max(15, math.min(tf, partial > 0 and partial or tf))
+            dur = math.max(60, math.min(tf, partial > 0 and partial or tf))
         end
         local r = d / dur * 3600
         rates[#rates + 1] = r
@@ -864,6 +872,12 @@ function G.Command(msg)
         G.SetOption("popoutOpen", true)
     elseif cmd == "hide" then
         G.SetOption("popoutOpen", false)
+    elseif cmd == "lock" then
+        G.SetOption("locked", true)
+        G.Say("Popout position locked.")
+    elseif cmd == "unlock" then
+        G.SetOption("locked", false)
+        G.Say("Popout position unlocked. Drag anywhere on the popout to move it.")
     elseif cmd == "resetpos" or cmd == "resetsize" then
         G.db.pos = nil
         G.db.popoutScale = 1.0

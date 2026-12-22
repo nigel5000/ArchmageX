@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.28] - 2026-12-22
+
+### Greed is Good (`0.1.1`)
+- **Fixed Blank Chart & Stuck Popout:** Resolved a Lua 5.1 multi-return truncation bug in `Chart.lua` (`Solid(...)`) that threw a `SetColorTexture` error during chart creation, preventing the chart, hero value overlay, resize grip, and drag handlers from attaching. Added `OnSizeChanged` auto-redraw and full-frame drag forwarding across the header, chart canvas, and footer.
+- **Count AH / Mailbox Gold by Default:** Split transfer isolation into **Ignore Bank Transfers** (default ON) and **Ignore Mail / AH / Trade Transfers** (default OFF) so collecting Auction House sale payouts from the Mailbox immediately records and plots on the chart.
+- **Fixed Settings Window Layout & Lock Toggle:** Sized the Settings console dynamically with a clean footer divider and evenly spaced bottom buttons (eliminating row overlap), ordered `-` / `+` buttons left-to-right, widened the popout pause button, and added a **Lock Popout Position** toggle (`/gig lock` / `/gig unlock`).
+
 ## [2.4.27] - 2026-12-22
 
 ### New Module: Greed is Good (`0.1.0`)

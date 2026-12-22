@@ -336,13 +336,13 @@ local function CreatePopout()
     f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull() end end, "Full Ledger", "Open full 16:9 chart, top loot drivers & session history.")
     f.fullBtn:SetPoint("RIGHT", f.cfgBtn, "LEFT", -3, 0)
 
-    f.pauseBtn = MicroBtn(header, "||", 18, 16, function() G.TogglePause() end, "Pause / Resume", "Pause or resume the active GPH clock.")
+    f.pauseBtn = MicroBtn(header, "||", 22, 16, function() G.TogglePause() end, "Pause / Resume", "Pause or resume the active GPH clock.")
     f.pauseBtn:SetPoint("RIGHT", f.fullBtn, "LEFT", -3, 0)
 
     f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Timeframe", "Cycle candle interval: 1m / 5m / 15m / 30m / 1h.")
     f.tfBtn:SetPoint("RIGHT", f.pauseBtn, "LEFT", -3, 0)
 
-    f.modeBtn = MicroBtn(header, "C", 18, 16, function()
+    f.modeBtn = MicroBtn(header, db.chartMode == "candles" and "C" or "L", 18, 16, function()
         G.SetOption("chartMode", (G.db.chartMode == "candles") and "line" or "candles")
     end, "Chart Mode", "Toggle between Candlesticks (C) and Line (L).")
     f.modeBtn:SetPoint("RIGHT", f.tfBtn, "LEFT", -3, 0)
@@ -363,8 +363,30 @@ local function CreatePopout()
     f.footerRight = Font(footer, 8.5, C.text, "RIGHT")
     f.footerRight:SetPoint("RIGHT", footer, "RIGHT", -18, 0)
 
+    local function SavePopoutPos(self)
+        local point, rel, relPoint, x, y = self:GetPoint(1)
+        if (rel == UIParent or rel == nil) and G.Text(point) and G.Number(x) and G.Number(y) then
+            G.db.pos = { point = point, relativePoint = relPoint or point, x = x, y = y }
+        end
+    end
+
+    local function WireDrag(region)
+        region:EnableMouse(true)
+        region:RegisterForDrag("LeftButton")
+        region:SetScript("OnDragStart", function()
+            if G.db and G.db.locked then return end
+            f:StartMoving()
+        end)
+        region:SetScript("OnDragStop", function()
+            f:StopMovingOrSizing()
+            SavePopoutPos(f)
+        end)
+    end
+    WireDrag(header)
+    WireDrag(footer)
+
     -- Stretched Chart Viewport between fixed header & fixed footer
-    local chart = G.CreateChart(f, { axisWidth = 42 })
+    local chart = G.CreateChart(f, { axisWidth = 42, dragFrame = f, onDragStop = SavePopoutPos })
     chart:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 3, -3)
     chart:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -3, 3)
     f.chart = chart
@@ -377,10 +399,7 @@ local function CreatePopout()
     end)
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        local point, rel, relPoint, x, y = self:GetPoint(1)
-        if (rel == UIParent or rel == nil) and G.Text(point) and G.Number(x) and G.Number(y) then
-            G.db.pos = { point = point, relativePoint = relPoint or point, x = x, y = y }
-        end
+        SavePopoutPos(self)
     end)
 
     G.ApplyPopoutGeometry()
@@ -410,17 +429,17 @@ local function SliderRow(parent, label, y, minV, maxV, step, getVal, fmt, onChan
     valTxt:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     valTxt:SetWidth(52)
 
-    local minus = MicroBtn(row, "-", 18, 16, function()
-        local v = G.Snap(getVal() - step, step, minV, maxV)
-        onChange(v)
-    end)
-    minus:SetPoint("RIGHT", valTxt, "LEFT", -6, 0)
-
     local plus = MicroBtn(row, "+", 18, 16, function()
         local v = G.Snap(getVal() + step, step, minV, maxV)
         onChange(v)
     end)
-    plus:SetPoint("RIGHT", minus, "LEFT", -3, 0)
+    plus:SetPoint("RIGHT", valTxt, "LEFT", -6, 0)
+
+    local minus = MicroBtn(row, "-", 18, 16, function()
+        local v = G.Snap(getVal() - step, step, minV, maxV)
+        onChange(v)
+    end)
+    minus:SetPoint("RIGHT", plus, "LEFT", -3, 0)
 
     row.Sync = function()
         local v = getVal()
@@ -542,15 +561,21 @@ function G.OpenSettings()
     Add(ToggleRow(f, "Pause Clock While AFK", y,
         function() return G.db.pauseOnAFK end,
         function(v) G.SetOption("pauseOnAFK", v) end))
-    Add(ToggleRow(f, "Ignore Bank / Mail / Trade Transfers", y,
-        function() return G.db.ignoreTransfers end,
-        function(v) G.SetOption("ignoreTransfers", v) end))
+    Add(ToggleRow(f, "Ignore Bank Transfers", y,
+        function() return G.db.ignoreBankTransfers end,
+        function(v) G.SetOption("ignoreBankTransfers", v) end))
+    Add(ToggleRow(f, "Ignore Mail / AH / Trade Transfers", y,
+        function() return G.db.ignoreMailTradeTransfers end,
+        function(v) G.SetOption("ignoreMailTradeTransfers", v) end))
     Add(ToggleRow(f, "Dampen Jackpot Outliers in Forecast", y,
         function() return G.db.dampenOutliers end,
         function(v) G.SetOption("dampenOutliers", v) end))
 
     y = y - 6
-    Sec("POPOUT SCALE (SHIFT + CORNER DRAG FOR 5% STRETCH)")
+    Sec("POPOUT SCALE & POSITION (SHIFT + CORNER DRAG = 5% STRETCH)")
+    Add(ToggleRow(f, "Lock Popout Position", y,
+        function() return G.db.locked end,
+        function(v) G.SetOption("locked", v) end))
     Add(SliderRow(f, "Uniform Scale", y, 0.50, 2.50, 0.05,
         function() return G.db.popoutScale end,
         function(v) return math.floor(v * 100 + 0.5) .. "%" end,
@@ -564,25 +589,35 @@ function G.OpenSettings()
         function(v) return v .. "%" end,
         function(v) G.SetOption("popoutHeightPct", v) end))
 
-    -- Bottom action strip
-    local demoBtn = MicroBtn(f, "Demo Preview", 92, 22, function()
+    f._lastRowBottomY = y
+    f._footerHeight = 46
+    local totalH = math.abs(y) + 56
+    f:SetSize(440, totalH)
+
+    local footerSep = Fill(f, "BORDER", C.hairline)
+    footerSep:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 42)
+    footerSep:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 42)
+    footerSep:SetHeight(1)
+
+    -- Evenly spaced bottom action strip (4 x 96px + 3 x 9px + 28px margins = 439px)
+    local demoBtn = MicroBtn(f, "Demo Preview", 96, 22, function()
         G.SetDemoMode(not G.demoMode)
         if G.ShowPopout then G.ShowPopout() end
     end)
     demoBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
     f.demoBtn = demoBtn
 
-    local resetSize = MicroBtn(f, "Reset Size", 82, 22, function()
+    local resetSize = MicroBtn(f, "Reset Size", 96, 22, function()
         G.Command("resetsize")
     end)
-    resetSize:SetPoint("LEFT", demoBtn, "RIGHT", 6, 0)
+    resetSize:SetPoint("LEFT", demoBtn, "RIGHT", 9, 0)
 
-    local resetSess = MicroBtn(f, "New Session", 86, 22, function()
+    local resetSess = MicroBtn(f, "New Session", 96, 22, function()
         G.ResetSession(true)
     end)
-    resetSess:SetPoint("LEFT", resetSize, "RIGHT", 6, 0)
+    resetSess:SetPoint("LEFT", resetSize, "RIGHT", 9, 0)
 
-    local fullBtn = MicroBtn(f, "Full Ledger", 86, 22, function()
+    local fullBtn = MicroBtn(f, "Full Ledger", 96, 22, function()
         if G.OpenFull then G.OpenFull() end
     end)
     fullBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)

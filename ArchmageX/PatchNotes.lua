@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.28",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Blank Chart & Stuck Popout:|r Resolved a Lua 5.1 multi-return truncation bug in Chart.lua (Solid(...)) that threw a SetColorTexture error during chart creation, preventing the chart, hero value overlay, resize grip, and drag handlers from attaching. Added OnSizeChanged auto-redraw and full-frame drag forwarding across the header, chart canvas, and footer." },
+                    { indent = 0, text = "|cffffffffCount AH / Mailbox Gold by Default:|r Split transfer isolation into |cffffffffIgnore Bank Transfers|r (default ON) and |cffffffffIgnore Mail / AH / Trade Transfers|r (default OFF) so collecting Auction House sale payouts from the Mailbox immediately records and plots on the chart." },
+                    { indent = 0, text = "|cffffffffFixed Settings Window Layout & Lock Toggle:|r Sized the Settings console dynamically with a clean footer divider and evenly spaced bottom buttons (eliminating row overlap), ordered - / + buttons left-to-right, widened the popout pause button, and added a |cffffffffLock Popout Position|r toggle (/gig lock / /gig unlock)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.27",
         date = "2026-12-22",
         sections = {

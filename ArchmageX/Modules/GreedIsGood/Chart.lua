@@ -35,9 +35,9 @@ local function ApplyThemeAccent()
     end
 end
 
-local function Solid(parent, layer, r, g, b, a, sub)
+local function Solid(parent, layer, color, sub)
     local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
-    t:SetColorTexture(r, g, b, a or 1)
+    t:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
     return t
 end
 
@@ -90,6 +90,10 @@ local function GetLine(pool, idx, parent, layer, sub)
 end
 
 local function DrawSegment(ln, parent, x1, y1, x2, y2, thickness, r, g, b, a)
+    if x1 == x2 and y1 == y2 then
+        if ln:IsShown() then ln:Hide() end
+        return
+    end
     if ln._isTexFallback then
         local minX, minY = math.min(x1, x2), math.min(y1, y2)
         local w, h = math.max(thickness or 1.5, math.abs(x2 - x1)), math.max(thickness or 1.5, math.abs(y2 - y1))
@@ -124,23 +128,23 @@ function G.CreateChart(parent, opts)
 
     local chart = CreateFrame("Frame", nil, parent)
     chart.opts = opts
-    chart.bg = Solid(chart, "BACKGROUND", unpack(C.well))
+    chart.bg = Solid(chart, "BACKGROUND", C.well)
     chart.bg:SetAllPoints()
 
     -- Crisp 1px inner border around plot
-    chart.borderTop = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderTop = Solid(chart, "BORDER", C.border)
     chart.borderTop:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, 0)
     chart.borderTop:SetPoint("TOPRIGHT", chart, "TOPRIGHT", 0, 0)
     chart.borderTop:SetHeight(1)
-    chart.borderBot = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderBot = Solid(chart, "BORDER", C.border)
     chart.borderBot:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", 0, 0)
     chart.borderBot:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", 0, 0)
     chart.borderBot:SetHeight(1)
-    chart.borderL = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderL = Solid(chart, "BORDER", C.border)
     chart.borderL:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, 0)
     chart.borderL:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", 0, 0)
     chart.borderL:SetWidth(1)
-    chart.borderR = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderR = Solid(chart, "BORDER", C.border)
     chart.borderR:SetPoint("TOPRIGHT", chart, "TOPRIGHT", 0, 0)
     chart.borderR:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", 0, 0)
     chart.borderR:SetWidth(1)
@@ -151,11 +155,22 @@ function G.CreateChart(parent, opts)
     plot:SetPoint("TOPLEFT", chart, "TOPLEFT", 2, -2)
     plot:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -axisW, 2)
     plot:EnableMouse(true)
+    if opts.dragFrame then
+        plot:RegisterForDrag("LeftButton")
+        plot:SetScript("OnDragStart", function()
+            if G.db and G.db.locked then return end
+            opts.dragFrame:StartMoving()
+        end)
+        plot:SetScript("OnDragStop", function()
+            opts.dragFrame:StopMovingOrSizing()
+            if opts.onDragStop then opts.onDragStop(opts.dragFrame) end
+        end)
+    end
     chart.plot = plot
     chart.axisWidth = axisW
 
     -- Axis separator hairline
-    chart.axisSep = Solid(chart, "BORDER", 1, 1, 1, 0.08)
+    chart.axisSep = Solid(chart, "BORDER", { 1, 1, 1, 0.08 })
     chart.axisSep:SetPoint("TOPLEFT", plot, "TOPRIGHT", 0, 0)
     chart.axisSep:SetPoint("BOTTOMLEFT", plot, "BOTTOMRIGHT", 0, 0)
     chart.axisSep:SetWidth(1)
@@ -172,20 +187,20 @@ function G.CreateChart(parent, opts)
     chart.coneStrips = {}
     chart.forecastLines = {}
 
-    chart.zeroLine = Solid(plot, "ARTWORK", unpack(C.zeroLine), 0)
+    chart.zeroLine = Solid(plot, "ARTWORK", C.zeroLine, 0)
     chart.zeroLine:Hide()
-    chart.nowLine = Solid(plot, "ARTWORK", unpack(C.nowLine), 0)
+    chart.nowLine = Solid(plot, "ARTWORK", C.nowLine, 0)
     chart.nowLine:Hide()
-    chart.liveGuide = Solid(plot, "ARTWORK", C.accent[1], C.accent[2], C.accent[3], 0.25, 1)
+    chart.liveGuide = Solid(plot, "ARTWORK", { C.accent[1], C.accent[2], C.accent[3], 0.25 }, 1)
     chart.liveGuide:Hide()
-    chart.liveDot = Solid(plot, "OVERLAY", 1, 1, 1, 1, 3)
+    chart.liveDot = Solid(plot, "OVERLAY", { 1, 1, 1, 1 }, 3)
     chart.liveDot:SetSize(4, 4)
     chart.liveDot:Hide()
 
     -- Live price pill on right Y-axis
     local livePill = CreateFrame("Frame", nil, chart)
     livePill:SetSize(axisW - 2, 14)
-    livePill.bg = Solid(livePill, "ARTWORK", unpack(C.accent))
+    livePill.bg = Solid(livePill, "ARTWORK", C.accent)
     livePill.bg:SetAllPoints()
     livePill.text = Label(livePill, 8.5, 1, 1, 1, "RIGHT")
     livePill.text:SetPoint("LEFT", livePill, "LEFT", 2, 0)
@@ -196,7 +211,7 @@ function G.CreateChart(parent, opts)
     -- Forecast target pill on right Y-axis
     local fcPill = CreateFrame("Frame", nil, chart)
     fcPill:SetSize(axisW - 2, 13)
-    fcPill.bg = Solid(fcPill, "ARTWORK", unpack(C.pillBg))
+    fcPill.bg = Solid(fcPill, "ARTWORK", C.pillBg)
     fcPill.bg:SetAllPoints()
     fcPill.text = Label(fcPill, 8, C.forecast[1], C.forecast[2], C.forecast[3], "RIGHT")
     fcPill.text:SetPoint("LEFT", fcPill, "LEFT", 2, 0)
@@ -219,9 +234,9 @@ function G.CreateChart(parent, opts)
     chart.heroSub:SetText("")
 
     -- Hover crosshair & OHLC readout strip
-    chart.crossV = Solid(heroLayer, "OVERLAY", unpack(C.crosshair), 5)
+    chart.crossV = Solid(heroLayer, "OVERLAY", C.crosshair, 5)
     chart.crossV:Hide()
-    chart.crossH = Solid(heroLayer, "OVERLAY", unpack(C.crosshair), 5)
+    chart.crossH = Solid(heroLayer, "OVERLAY", C.crosshair, 5)
     chart.crossH:Hide()
     chart.ohlcStrip = Label(heroLayer, 8.5, C.text[1], C.text[2], C.text[3], "RIGHT")
     chart.ohlcStrip:SetPoint("TOPRIGHT", plot, "TOPRIGHT", -4, -3)
@@ -583,6 +598,10 @@ function G.CreateChart(parent, opts)
         chart.crossV:Hide()
         chart.crossH:Hide()
         chart.ohlcStrip:Hide()
+    end)
+
+    chart:SetScript("OnSizeChanged", function()
+        if chart.Refresh then chart:Refresh() end
     end)
 
     return chart
