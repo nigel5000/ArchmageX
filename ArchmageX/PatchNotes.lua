@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.35",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.8)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed-Interval Y-Axis Ticks (Zero-Anchored):|r Replaced arbitrary fractional axis steps (-2.4g, 3.9g, 16g, 23g) with clean TradingView-style fixed intervals (1s, 2s, 5s, 10s, 20s, 50s, 1g, 2g, 5g, 10g, 20g, 25g, 50g, 100g, ...) anchored strictly at 0g with subtle 3px axis rail tick marks." },
+                    { indent = 0, text = "|cffffffffZero Axis Label / Pill Overlap & Polished Pills:|r Added strict 15px collision resolution across livePill, fcPill, and zeroPill and suppressed any plain axis label colliding with a visible pill so numbers never peek out behind pills; added a crisp 1px border + left forecast bar to the +1h pill, an axis-seam notch to the live pill, and luminance-adaptive text contrast on the live pill (crisp dark text on bright Spec Themes, white on dark/vibrant themes)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.34",
         date = "2026-12-22",
         sections = {

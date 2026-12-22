@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.35] - 2026-12-22
+
+### Greed is Good (`0.1.8`)
+- **Fixed-Interval Y-Axis Ticks (Zero-Anchored):** Replaced arbitrary fractional axis steps (`-2.4g, 3.9g, 16g, 23g`) with clean TradingView-style fixed intervals (`1s, 2s, 5s, 10s, 20s, 50s, 1g, 2g, 5g, 10g, 20g, 25g, 50g, 100g, ...`) anchored strictly at `0g` with subtle `3px` axis rail tick marks.
+- **Zero Axis Label / Pill Overlap & Polished Pills:** Added strict `15px` collision resolution across `livePill`, `fcPill`, and `zeroPill` and suppressed any plain axis label colliding with a visible pill so numbers never peek out behind pills; added a crisp `1px` border + left forecast bar to the `+1h` pill, an axis-seam notch to the live pill, and luminance-adaptive text contrast on the live pill (crisp dark text on bright Spec Themes, white on dark/vibrant themes).
+
 ## [2.4.34] - 2026-12-22
 
 ### Greed is Good (`0.1.7`)

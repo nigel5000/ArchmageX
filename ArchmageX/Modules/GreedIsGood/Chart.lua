@@ -152,6 +152,48 @@ local function DrawSegment(ln, parent, x1, y1, x2, y2, thickness, r, g, b, a)
     if not ln:IsShown() then ln:Show() end
 end
 
+local NICE_STEPS = {
+    100,       -- 1s
+    200,       -- 2s
+    500,       -- 5s
+    1000,      -- 10s
+    2000,      -- 20s
+    5000,      -- 50s
+    10000,     -- 1g
+    20000,     -- 2g
+    50000,     -- 5g
+    100000,    -- 10g
+    200000,    -- 20g
+    250000,    -- 25g
+    500000,    -- 50g
+    1000000,   -- 100g
+    2000000,   -- 200g
+    2500000,   -- 250g
+    5000000,   -- 500g
+    10000000,  -- 1k
+    20000000,  -- 2k
+    50000000,  -- 5k
+    100000000, -- 10k
+}
+
+function G.PickNiceTickStep(span, plotH)
+    local h = math.max(1, plotH or 100)
+    local minPx = math.max(20, math.min(44, h / 5.5))
+    local minStep = (math.max(1, span or 1) / h) * minPx
+    for i = 1, #NICE_STEPS do
+        if NICE_STEPS[i] >= minStep then
+            return NICE_STEPS[i]
+        end
+    end
+    local mag = 10 ^ math.floor(math.log10(minStep))
+    local norm = minStep / mag
+    if norm <= 1 then return mag
+    elseif norm <= 2 then return 2 * mag
+    elseif norm <= 2.5 then return 2.5 * mag
+    elseif norm <= 5 then return 5 * mag
+    else return 10 * mag end
+end
+
 local function ComputeEMA(values, period)
     local out = {}
     local n = #values
@@ -221,6 +263,7 @@ function G.CreateChart(parent, opts)
 
     -- Pooled draw layers
     chart.gridLines = {}
+    chart.axisTicks = {}
     chart.axisLabels = {}
     chart.volBars = {}
     chart.areaStrips = {}
@@ -240,6 +283,9 @@ function G.CreateChart(parent, opts)
     chart.zeroNotch = Solid(chart, "OVERLAY", C.zeroPillBorder, 2)
     chart.zeroNotch:SetSize(4, 2)
     chart.zeroNotch:Hide()
+    chart.liveNotch = Solid(chart, "OVERLAY", C.accent, 3)
+    chart.liveNotch:SetSize(3, 2)
+    chart.liveNotch:Hide()
     chart.nowLine = Solid(plot, "ARTWORK", C.nowLine, 0)
     chart.nowLine:Hide()
     chart.liveGuide = Solid(plot, "ARTWORK", { C.accent[1], C.accent[2], C.accent[3], 0.25 }, 1)
@@ -267,27 +313,39 @@ function G.CreateChart(parent, opts)
     zeroPill:Hide()
     chart.zeroPill = zeroPill
 
-    -- Live price pill on right Y-axis (sits above zeroPill when live net == 0g)
+    -- Live price pill on right Y-axis (top priority, adaptive text contrast)
     local livePill = CreateFrame("Frame", nil, chart)
     livePill:SetSize(axisW - 2, 14)
     if livePill.SetFrameLevel and chart.GetFrameLevel then
-        livePill:SetFrameLevel((chart:GetFrameLevel() or 1) + 4)
+        livePill:SetFrameLevel((chart:GetFrameLevel() or 1) + 5)
     end
     livePill.bg = Solid(livePill, "ARTWORK", C.accent)
     livePill.bg:SetAllPoints()
+    livePill.topCap = Solid(livePill, "OVERLAY", { 1, 1, 1, 0.24 }, 1)
+    livePill.topCap:SetPoint("TOPLEFT", livePill, "TOPLEFT", 0, 0)
+    livePill.topCap:SetPoint("TOPRIGHT", livePill, "TOPRIGHT", 0, 0)
+    livePill.topCap:SetHeight(1)
     livePill.text = Label(livePill, 8.5, 1, 1, 1, "RIGHT")
     livePill.text:SetPoint("LEFT", livePill, "LEFT", 2, 0)
     livePill.text:SetPoint("RIGHT", livePill, "RIGHT", -3, 0)
     livePill:Hide()
     chart.livePill = livePill
 
-    -- Forecast target pill on right Y-axis
+    -- Forecast target pill on right Y-axis (bordered slate pill with left forecast accent bar)
     local fcPill = CreateFrame("Frame", nil, chart)
     fcPill:SetSize(axisW - 2, 13)
-    fcPill.bg = Solid(fcPill, "ARTWORK", C.pillBg)
+    if fcPill.SetFrameLevel and chart.GetFrameLevel then
+        fcPill:SetFrameLevel((chart:GetFrameLevel() or 1) + 3)
+    end
+    fcPill.bg = Solid(fcPill, "BACKGROUND", { 0.095, 0.115, 0.155, 0.96 })
     fcPill.bg:SetAllPoints()
-    fcPill.text = Label(fcPill, 8, C.forecast[1], C.forecast[2], C.forecast[3], "RIGHT")
-    fcPill.text:SetPoint("LEFT", fcPill, "LEFT", 2, 0)
+    local fcBd = { 0.44, 0.52, 0.66, 0.72 }
+    local fpT = Solid(fcPill, "BORDER", fcBd); fpT:SetPoint("TOPLEFT"); fpT:SetPoint("TOPRIGHT"); fpT:SetHeight(1)
+    local fpB = Solid(fcPill, "BORDER", fcBd); fpB:SetPoint("BOTTOMLEFT"); fpB:SetPoint("BOTTOMRIGHT"); fpB:SetHeight(1)
+    local fpR = Solid(fcPill, "BORDER", fcBd); fpR:SetPoint("TOPRIGHT"); fpR:SetPoint("BOTTOMRIGHT"); fpR:SetWidth(1)
+    local fpL = Solid(fcPill, "OVERLAY", C.forecast, 1); fpL:SetPoint("TOPLEFT"); fpL:SetPoint("BOTTOMLEFT"); fpL:SetWidth(2)
+    fcPill.text = Label(fcPill, 8.5, C.forecast[1], C.forecast[2], C.forecast[3], "RIGHT")
+    fcPill.text:SetPoint("LEFT", fcPill, "LEFT", 3, 0)
     fcPill.text:SetPoint("RIGHT", fcPill, "RIGHT", -3, 0)
     fcPill:Hide()
     chart.fcPill = fcPill
@@ -436,10 +494,18 @@ function G.CreateChart(parent, opts)
                 if projLo < minV then minV = projLo end
             end
         end
-        if maxV - minV < 10000 then
-            local mid = (maxV + minV) * 0.5
-            minV = mid - 5000
-            maxV = mid + 15000
+        if maxV == 0 and minV == 0 then
+            minV = -5000
+            maxV = 25000
+        elseif maxV - minV < 10000 then
+            local pad = math.max(500, (maxV - minV) * 0.16)
+            minV = minV - pad
+            maxV = maxV + pad
+            if maxV - minV < 2000 then
+                local mid = (maxV + minV) * 0.5
+                minV = mid - 500
+                maxV = mid + 1500
+            end
         else
             local pad = (maxV - minV) * 0.12
             minV = minV - pad
@@ -449,56 +515,62 @@ function G.CreateChart(parent, opts)
         local function MapY(v)
             return padBot + ((v - minV) / span) * plotH
         end
+        local function ChartY(plotY)
+            return math.max(8, math.min(ph - 7, math.floor(plotY + 0.5) + 2))
+        end
 
         local hasZero = (minV <= 0 and maxV >= 0)
         local zeroY = hasZero and MapY(0) or nil
 
-        -- Gridlines & right Y-axis labels
-        local gridCount = ph >= 140 and 4 or 3
-        local usedGrid = 0
-        if db.showGrid ~= false then
-            for g = 0, gridCount do
-                usedGrid = usedGrid + 1
-                local frac = g / gridCount
-                local val = minV + span * frac
-                local y = padBot + plotH * frac
-                local gl = GetTex(self.gridLines, usedGrid, plot, "BACKGROUND", 1)
-                gl:SetColorTexture(unpack(C.grid))
-                Rect(gl, plot, 0, y, pw, 1)
+        -- Fixed-interval "nice" gridlines anchored strictly at 0 (e.g. 0g, 5g, 10g, 15g, 20g)
+        local tickStep = G.PickNiceTickStep(span, plotH)
+        local ticks = {}
+        local firstK = math.ceil(minV / tickStep)
+        local lastK = math.floor(maxV / tickStep)
+        for k = firstK, lastK do
+            local val = k * tickStep
+            local y = MapY(val)
+            if y >= padBot - 1 and y <= ph - padTop + 1 then
+                ticks[#ticks + 1] = val
+            end
+        end
+        self.lastTicks = ticks
+        self.lastTickStep = tickStep
 
-                local lbl = self.axisLabels[usedGrid]
-                if not lbl then
-                    lbl = Label(chart, 8.5, C.axisText[1], C.axisText[2], C.axisText[3], "RIGHT")
-                    self.axisLabels[usedGrid] = lbl
-                end
-                if hasZero and math.abs(y - zeroY) < 12 then
-                    lbl:Hide()
-                else
-                    lbl:SetText(G.FormatAxisGold(val))
-                    lbl:ClearAllPoints()
-                    lbl:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -4, math.max(7, math.min(ph - 6, y + 2)))
-                    lbl:Show()
+        local usedGrid, usedTicks = 0, 0
+        if db.showGrid ~= false then
+            for i = 1, #ticks do
+                local val = ticks[i]
+                if val ~= 0 then
+                    local y = math.floor(MapY(val) + 0.5)
+                    usedGrid = usedGrid + 1
+                    local gl = GetTex(self.gridLines, usedGrid, plot, "BACKGROUND", 1)
+                    gl:SetColorTexture(unpack(C.grid))
+                    Rect(gl, plot, 0, y, pw, 1)
+
+                    usedTicks = usedTicks + 1
+                    local tk = GetTex(self.axisTicks, usedTicks, chart, "BORDER", 2)
+                    tk:SetColorTexture(1, 1, 1, 0.22)
+                    tk:ClearAllPoints()
+                    tk:SetPoint("LEFT", plot, "BOTTOMRIGHT", 0, y)
+                    tk:SetSize(3, 1)
+                    if not tk:IsShown() then tk:Show() end
                 end
             end
         end
         HidePool(self.gridLines, usedGrid)
-        HidePool(self.axisLabels, usedGrid)
+        HidePool(self.axisTicks, usedTicks)
 
-        -- Prominent 2px Zero baseline + axis tick notch + dedicated 0g pill
+        -- Prominent 2px Zero baseline + axis tick notch (zeroPill positioned below after collision check)
         if hasZero then
             local zy = math.floor(zeroY + 0.5)
             Rect(self.zeroLine, plot, 0, zy - 1, pw, 2)
-            local clampedY = math.max(8, math.min(ph - 7, zy + 2))
             self.zeroNotch:ClearAllPoints()
             self.zeroNotch:SetPoint("LEFT", plot, "BOTTOMRIGHT", -1, zy)
             self.zeroNotch:Show()
-            self.zeroPill:ClearAllPoints()
-            self.zeroPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, clampedY)
-            self.zeroPill:Show()
         else
             self.zeroLine:Hide()
             self.zeroNotch:Hide()
-            self.zeroPill:Hide()
         end
 
         -- Slot spacing for visible candles (prefer odd bodyW >= 3 so 1px wicks center symmetrically)
@@ -731,12 +803,13 @@ function G.CreateChart(parent, opts)
 
         -- Right-side Forecast Zone (dotted projection + translucent +/- 1 sigma cone)
         local usedCone, usedFcLine = 0, 0
-        if showFc and fcW >= 14 then
+        local fcShown = (showFc and fcW >= 14)
+        local yTarget = MapY(projTarget)
+        if fcShown then
             Rect(self.nowLine, plot, lastX + 2, padBot, 1, plotH)
             local x0 = lastX + 2
             local x1 = pw - 2
             local y0 = lastY
-            local yTarget = MapY(projTarget)
             if db.showCone ~= false then
                 local yTop1 = G.Clamp(MapY(projHi), padBot, ph - padTop)
                 local yBot1 = G.Clamp(MapY(projLo), padBot, ph - padTop)
@@ -791,13 +864,8 @@ function G.CreateChart(parent, opts)
                     x0 + (x1 - x0) * f2, y0 + (yTarget - y0) * f2,
                     1.6, C.forecast[1], C.forecast[2], C.forecast[3], 0.88)
             end
-            self.fcPill.text:SetText(G.FormatAxisGold(projTarget))
-            self.fcPill:ClearAllPoints()
-            self.fcPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, math.max(8, math.min(ph - 7, yTarget + 2)))
-            self.fcPill:Show()
         else
             self.nowLine:Hide()
-            self.fcPill:Hide()
         end
         for i = usedCone + 1, #self.coneStrips do
             local cs = self.coneStrips[i]
@@ -814,23 +882,107 @@ function G.CreateChart(parent, opts)
         end
         HidePool(self.forecastLines, usedFcLine)
 
-        -- Live price horizontal guide, glowing dot, and right-axis pill
-        if visCount > 0 then
+        -- Right Y-axis pills with strict >= 15px collision resolution (live > forecast > 0g)
+        local PILL_CLEAR = 15
+        local liveShown = (visCount > 0)
+        local livePillY = liveShown and ChartY(lastY) or nil
+        local fcPillY = fcShown and ChartY(yTarget) or nil
+        if liveShown and fcShown and math.abs(fcPillY - livePillY) < PILL_CLEAR then
+            local dir = (yTarget >= lastY) and 1 or -1
+            local cand = livePillY + dir * PILL_CLEAR
+            if cand < 8 or cand > ph - 7 then
+                cand = math.max(8, math.min(ph - 7, livePillY - dir * PILL_CLEAR))
+            end
+            fcPillY = cand
+        end
+        local zeroPillShown = hasZero
+        local zeroPillY = hasZero and ChartY(zeroY) or nil
+        if zeroPillShown then
+            if (liveShown and math.abs(zeroPillY - livePillY) < PILL_CLEAR)
+                or (fcShown and math.abs(zeroPillY - fcPillY) < PILL_CLEAR) then
+                zeroPillShown = false
+            end
+        end
+        self._pillYs = {
+            live = liveShown and livePillY or nil,
+            fc = fcShown and fcPillY or nil,
+            zero = zeroPillShown and zeroPillY or nil,
+        }
+
+        if liveShown then
             self.liveGuide:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.28)
             Rect(self.liveGuide, plot, 0, lastY, pw, 1)
             self.liveDot:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
             Rect(self.liveDot, plot, lastX - 2, lastY - 2, 4, 4)
+            self.liveNotch:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
+            self.liveNotch:ClearAllPoints()
+            self.liveNotch:SetPoint("LEFT", plot, "BOTTOMRIGHT", -1, math.floor(lastY + 0.5))
+            self.liveNotch:Show()
 
-            self.livePill.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
+            self.livePill.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.96)
+            local lum = C.accent[1] * 0.299 + C.accent[2] * 0.587 + C.accent[3] * 0.114
+            if lum > 0.60 then
+                self.livePill.text:SetTextColor(0.05, 0.06, 0.08, 1)
+                if self.livePill.text.SetShadowColor then self.livePill.text:SetShadowColor(1, 1, 1, 0.15) end
+            else
+                self.livePill.text:SetTextColor(1, 1, 1, 1)
+                if self.livePill.text.SetShadowColor then self.livePill.text:SetShadowColor(0, 0, 0, 0.90) end
+            end
             self.livePill.text:SetText(G.FormatAxisGold(fc.net or 0))
             self.livePill:ClearAllPoints()
-            self.livePill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, math.max(8, math.min(ph - 7, lastY + 2)))
+            self.livePill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, livePillY)
             self.livePill:Show()
         else
             self.liveGuide:Hide()
             self.liveDot:Hide()
+            self.liveNotch:Hide()
             self.livePill:Hide()
         end
+
+        if fcShown then
+            self.fcPill.text:SetText(G.FormatAxisGold(projTarget))
+            self.fcPill:ClearAllPoints()
+            self.fcPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, fcPillY)
+            self.fcPill:Show()
+        else
+            self.fcPill:Hide()
+        end
+
+        if zeroPillShown then
+            self.zeroPill:ClearAllPoints()
+            self.zeroPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, zeroPillY)
+            self.zeroPill:Show()
+        else
+            self.zeroPill:Hide()
+        end
+
+        -- Place plain fixed-interval Y-axis labels ONLY where clear of every visible pill (>= 15px)
+        local usedLbl = 0
+        if db.showGrid ~= false then
+            for i = 1, #ticks do
+                local val = ticks[i]
+                if val ~= 0 then
+                    local lblY = ChartY(MapY(val))
+                    local collides = (liveShown and math.abs(lblY - livePillY) < PILL_CLEAR)
+                        or (fcShown and math.abs(lblY - fcPillY) < PILL_CLEAR)
+                        or (zeroPillShown and math.abs(lblY - zeroPillY) < PILL_CLEAR)
+                    if not collides then
+                        usedLbl = usedLbl + 1
+                        local lbl = self.axisLabels[usedLbl]
+                        if not lbl then
+                            lbl = Label(chart, 8.5, C.axisText[1], C.axisText[2], C.axisText[3], "RIGHT")
+                            self.axisLabels[usedLbl] = lbl
+                        end
+                        lbl:SetText(G.FormatAxisGold(val))
+                        lbl:ClearAllPoints()
+                        lbl:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -4, lblY)
+                        lbl._y = lblY
+                        lbl:Show()
+                    end
+                end
+            end
+        end
+        HidePool(self.axisLabels, usedLbl)
     end
 
     -- Hover crosshair (zero idle CPU: OnUpdate only while hovered)

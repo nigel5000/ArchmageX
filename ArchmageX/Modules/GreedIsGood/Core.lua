@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.7"
+G.version = "0.1.8"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -114,7 +114,7 @@ function G.FormatAxisGold(copper)
     local sign = neg and "-" or ""
     if absCopper < 50 then return "0g" end
     if absCopper >= 10000000 then
-        return string.format("%s%.1fk", sign, absCopper / 10000000)
+        return (string.format("%s%.1fk", sign, absCopper / 10000000):gsub("%.0k$", "k"))
     elseif absCopper >= 100000 then
         return string.format("%s%dg", sign, math.floor(absCopper / 10000 + 0.5))
     elseif absCopper >= 10000 then
