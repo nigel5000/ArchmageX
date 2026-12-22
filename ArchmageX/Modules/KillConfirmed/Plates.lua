@@ -230,7 +230,15 @@ local function EnsureBlockLayers(view)
         textMirror:SetAllPoints(view.overlay)
         textMirror:EnableMouse(false)
         textMirror.pool={}
-        textMirror:SetScript("OnUpdate",function() SyncTextMirror(view) end)
+        local mirrorAcc=0
+        textMirror:SetScript("OnUpdate",function(_,dt)
+            if type(dt)=="number" then
+                mirrorAcc=mirrorAcc+dt
+                if mirrorAcc<0.05 then return end
+                mirrorAcc=0
+            end
+            SyncTextMirror(view)
+        end)
         local labels=CreateFrame("Frame",nil,view.overlay)
         labels:SetAllPoints(view.overlay)
         labels:EnableMouse(false)
@@ -1005,7 +1013,10 @@ SyncTextMirror=function(view)
     local bl,bb,bw,bh=RectBox(view.anchor)
     local sources=view.mirrorSources
     local count=#sources
-    local active,dstIndex,mirrorBySrc={},{},{}
+    local active=view._mActive; if not active then active={}; view._mActive=active else for i=#active,1,-1 do active[i]=nil end end
+    local dstIndex=view._mDstIndex; if not dstIndex then dstIndex={}; view._mDstIndex=dstIndex else for k in pairs(dstIndex) do dstIndex[k]=nil end end
+    local mirrorBySrc=view._mBySrc; if not mirrorBySrc then mirrorBySrc={}; view._mBySrc=mirrorBySrc else for k in pairs(mirrorBySrc) do mirrorBySrc[k]=nil end end
+    local itemPool=view._mItems; if not itemPool then itemPool={}; view._mItems=itemPool end
     for i=1,count do
         local entry=sources[i]
         local src,strictBounds=entry.fs,entry.strict
@@ -1045,8 +1056,8 @@ SyncTextMirror=function(view)
             local jv=Read(src.GetJustifyV,src) or "MIDDLE"
             if dst.jh~=jh then dst:SetJustifyH(jh);dst.jh=jh end
             if dst.jv~=jv and type(dst.SetJustifyV)=="function" then dst:SetJustifyV(jv);dst.jv=jv end
-            local canWrap=type(src.CanWordWrap)=="function" and Read(src.CanWordWrap,src)
-            dst:SetWordWrap(canWrap==true)
+            local canWrap=(type(src.CanWordWrap)=="function" and Read(src.CanWordWrap,src))==true
+            if dst.wrap~=canWrap then dst:SetWordWrap(canWrap);dst.wrap=canWrap end
             if type(src.GetMaxLines)=="function" and type(dst.SetMaxLines)=="function" then
                 local ml=Read(src.GetMaxLines,src)
                 if type(ml)=="number" and ml>=0 and dst.ml~=ml then
@@ -1054,12 +1065,16 @@ SyncTextMirror=function(view)
                     dst.ml=ml
                 end
             end
-            active[#active+1]={
-                src=src,dst=dst,rawText=rawText,alpha=alpha,effAlpha=effAlpha,
-                srcScale=srcScale,ratio=ratio,anchorPt=AnchorEdge(src,jh),
-                constrained=(Read(src.IsTruncated,src)==true) or HasHorizontalSpanAnchors(src),
-                resolved=false,
-            }
+            local idx=#active+1
+            local slot=itemPool[idx]
+            if not slot then slot={}; itemPool[idx]=slot end
+            slot.src,slot.dst,slot.rawText=src,dst,rawText
+            slot.alpha,slot.effAlpha=alpha,effAlpha
+            slot.srcScale,slot.ratio=srcScale,ratio
+            slot.anchorPt=AnchorEdge(src,jh)
+            slot.constrained=(Read(src.IsTruncated,src)==true) or HasHorizontalSpanAnchors(src)
+            slot.resolved=false
+            active[idx]=slot
         end
     end
     for j=count+1,#pool do
@@ -1132,11 +1147,23 @@ SyncTextMirror=function(view)
                     local okCol,cr,cg,cb,ca=pcall(src.GetTextColor,src)
                     if okCol and cr~=nil and cg~=nil and cb~=nil and (not Public(cr) or type(cr)=="number") then
                         local aCol=(ca==nil or (Public(ca) and type(ca)~="number")) and 1 or ca
-                        pcall(dst.SetTextColor,dst,cr,cg,cb,aCol)
+                        if Public(cr) and Public(cg) and Public(cb) and Public(aCol) then
+                            if dst.cr~=cr or dst.cg~=cg or dst.cb~=cb or dst.ca~=aCol then
+                                pcall(dst.SetTextColor,dst,cr,cg,cb,aCol)
+                                dst.cr,dst.cg,dst.cb,dst.ca=cr,cg,cb,aCol
+                            end
+                        else
+                            dst.cr=nil
+                            pcall(dst.SetTextColor,dst,cr,cg,cb,aCol)
+                        end
                     end
                     local okShd,sr,sg,sb,sa=pcall(src.GetShadowColor,src)
                     if okShd and Public(sr) and Public(sg) and Public(sb) and type(sr)=="number" and type(dst.SetShadowColor)=="function" then
-                        dst:SetShadowColor(sr,sg,sb,(Public(sa) and type(sa)=="number") and sa or 1)
+                        local aShd=(Public(sa) and type(sa)=="number") and sa or 1
+                        if dst.sr~=sr or dst.sg~=sg or dst.sb~=sb or dst.sa~=aShd then
+                            dst:SetShadowColor(sr,sg,sb,aShd)
+                            dst.sr,dst.sg,dst.sb,dst.sa=sr,sg,sb,aShd
+                        end
                     end
                     local okOff,sx,sy=pcall(src.GetShadowOffset,src)
                     if okOff and Public(sx) and Public(sy) and type(sx)=="number" and type(dst.SetShadowOffset)=="function" then
@@ -1147,10 +1174,15 @@ SyncTextMirror=function(view)
                         end
                     end
                     if type(dst.SetAlpha)=="function" then
+                        local targetAlpha
                         if type(item.effAlpha)=="number" and type(dstAlpha)=="number" and dstAlpha>0 then
-                            dst:SetAlpha(Clamp(item.effAlpha/dstAlpha,0,1))
+                            targetAlpha=Clamp(item.effAlpha/dstAlpha,0,1)
                         elseif type(item.alpha)=="number" then
-                            dst:SetAlpha(item.alpha)
+                            targetAlpha=item.alpha
+                        end
+                        if targetAlpha and dst.lastAlpha~=targetAlpha then
+                            dst:SetAlpha(targetAlpha)
+                            dst.lastAlpha=targetAlpha
                         end
                     end
                     if pcall(dst.SetText,dst,item.rawText) then

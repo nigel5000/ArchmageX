@@ -198,21 +198,26 @@ local function Trail(fx,current,maximum)
     fx.changePending=nil
 end
 function D.TickBarFeedback()
-    local now=GetTime()
-    for _,fx in ipairs(feedbacks) do
-        if not Chunks.Tick(fx,now,PaintTrail) then
-            Chunks.Reset(fx)
-            fx.chunkFallback=true
-            local _,maximum=D.Read(fx.bar.GetMinMaxValues,fx.bar)
-            PaintTrail(fx,maximum,D.Read(fx.bar.GetValue,fx.bar),true)
-        end
-        if fx.holdUntil and now>=fx.holdUntil then
-            fx.holdUntil=nil
-            -- Read directly from the real native bar at release. No secret
-            -- pool values are cached in Lua or used to calculate a delta.
-            local _,maximum=D.Read(fx.bar.GetMinMaxValues,fx.bar)
-            local current=D.Read(fx.bar.GetValue,fx.bar)
-            SetAmount(fx.trail,maximum,current,1)
+    local now
+    for i=1,#feedbacks do
+        local fx=feedbacks[i]
+        local hasChunks=fx.chunks and #fx.chunks>0
+        if hasChunks or fx.holdUntil then
+            if not now then now=GetTime() end
+            if hasChunks and not Chunks.Tick(fx,now,PaintTrail) then
+                Chunks.Reset(fx)
+                fx.chunkFallback=true
+                local _,maximum=D.Read(fx.bar.GetMinMaxValues,fx.bar)
+                PaintTrail(fx,maximum,D.Read(fx.bar.GetValue,fx.bar),true)
+            end
+            if fx.holdUntil and now>=fx.holdUntil then
+                fx.holdUntil=nil
+                -- Read directly from the real native bar at release. No secret
+                -- pool values are cached in Lua or used to calculate a delta.
+                local _,maximum=D.Read(fx.bar.GetMinMaxValues,fx.bar)
+                local current=D.Read(fx.bar.GetValue,fx.bar)
+                SetAmount(fx.trail,maximum,current,1)
+            end
         end
     end
 end

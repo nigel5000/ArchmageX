@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.12"
+R.version = "0.1.13"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -730,7 +730,9 @@ local function ScheduleAutoClose()
     end
 end
 
+local SyncExpireTicker
 local function RefreshAll()
+    if SyncExpireTicker then SyncExpireTicker() end
     if R.RefreshMain then R.RefreshMain() end
     if R.RefreshMini then R.RefreshMini() end
     if R.RefreshHistory then R.RefreshHistory() end
@@ -2398,12 +2400,30 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
 end)
 
 local expireAcc = 0
-events:SetScript("OnUpdate", function(_, elapsed)
-    if #R.currentRolls == 0 then return end
+local function OnExpireUpdate(_, elapsed)
+    if #R.currentRolls == 0 then
+        expireAcc = 0
+        events:SetScript("OnUpdate", nil)
+        return
+    end
     expireAcc = expireAcc + (elapsed or 0)
     if expireAcc < 0.25 then return end
     expireAcc = 0
     R.CheckExpiredRolls()
-end)
+end
+SyncExpireTicker = function()
+    if #R.currentRolls > 0 then
+        if events:GetScript("OnUpdate") ~= OnExpireUpdate then
+            expireAcc = 0
+            events:SetScript("OnUpdate", OnExpireUpdate)
+        end
+    else
+        expireAcc = 0
+        if events:GetScript("OnUpdate") ~= nil then
+            events:SetScript("OnUpdate", nil)
+        end
+    end
+end
+SyncExpireTicker()
 
 RegisterHub()

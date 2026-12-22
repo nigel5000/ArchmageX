@@ -929,7 +929,7 @@ local function Debug()
     local plater = Accessible(plate) and plate.unitFrame or nil
     local onScreen = Accessible(plater) and Public(plater.PlaterOnScreen) and plater.PlaterOnScreen or nil
     local hbShown = Accessible(plater) and Accessible(plater.healthBar) and Read(plater.healthBar.IsShown, plater.healthBar) or nil
-    Say("v0.1.13; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.1.14; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Rogue=" .. tostring(isRogue) .. "; enabled=" .. tostring(db.enabled) ..
         "; enemy nameplates=" .. tostring(Read(C_CVar and C_CVar.GetCVar, "nameplateShowEnemies")) ..
         "; target plate=" .. tostring(plate ~= nil) .. "; Plater=" .. tostring(Plater ~= nil) .. ".")
@@ -1081,25 +1081,25 @@ events:SetScript("OnEvent", function(self, event, unit, detail)
             Say("Required APIs are unavailable. This version targets Forever beta 1.60.1.")
             return
         end
-        self:RegisterEvent("PLAYER_ENTERING_WORLD")
-        self:RegisterEvent("PLAYER_TARGET_CHANGED")
-        self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
-        self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
-        self:RegisterEvent("PLAYER_REGEN_ENABLED")
-        self:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
-        self:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
-        self:RegisterUnitEvent("UNIT_MAXPOWER", "player")
-        self:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
-        self:RegisterUnitEvent("UNIT_FACTION", "target")
         if isRogue then
+            self:RegisterEvent("PLAYER_ENTERING_WORLD")
+            self:RegisterEvent("PLAYER_TARGET_CHANGED")
+            self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+            self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+            self:RegisterEvent("PLAYER_REGEN_ENABLED")
+            self:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
+            self:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+            self:RegisterUnitEvent("UNIT_MAXPOWER", "player")
+            self:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
+            self:RegisterUnitEvent("UNIT_FACTION", "target")
             self:RegisterUnitEvent("UNIT_HEALTH","target")
             self:RegisterUnitEvent("UNIT_MAXHEALTH","target")
             self:RegisterUnitEvent("UNIT_ATTACK_POWER","player")
             self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
             self:RegisterEvent("SPELLS_CHANGED")
             self:RegisterEvent("SPELL_DATA_LOAD_RESULT")
+            Refresh()
         end
-        Refresh()
     elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" then
         UpdatePoints(Public(detail) and detail ~= nil and detail ~= "COMBO_POINTS")
         if not Public(detail) or detail == nil or detail == "ENERGY" then

@@ -315,10 +315,10 @@ end
 function PCS.PersonalStatsLiveSnapshot() return SnapshotLive() end
 
 local emptyReading={healthPer5={},manaPer5={}}
-local lastReading,lastCumulative,lastLevel
+local lastReading,lastRegenRev,lastCumulative,lastLevel
 
--- RefreshRegeneration publishes a new reading made of public scalar fields.
--- Check both directions so a field disappearing (e.g. remaining) is a change.
+-- RefreshRegeneration publishes a reusable reading and bumps regenerationRevision
+-- whenever any scalar field changes. Keep the fallback check if replaced externally.
 local function SameRates(a,b)
     for key,value in pairs(a) do if b[key]~=value then return false end end
     for key in pairs(b) do if a[key]==nil then return false end end
@@ -332,12 +332,13 @@ function PCS.PollHistory()
     if online then PCS.PollZoneTime(clockAt) end
     PCS.PollLevelXPAwards()
     local reading=PCS.regeneration or emptyReading
-    local changed=reading~=lastReading and (not lastReading or reading.basis~=lastReading.basis
+    local rev=PCS.regenerationRevision
+    local changed=(rev~=lastRegenRev) or (reading~=lastReading and (not lastReading or reading.basis~=lastReading.basis
         or not SameRates(reading.healthPer5,lastReading.healthPer5)
-        or not SameRates(reading.manaPer5,lastReading.manaPer5))
+        or not SameRates(reading.manaPer5,lastReading.manaPer5)))
     if changed or history.cumulative~=lastCumulative then history.cumulative.regeneration=PCS.Copy(reading) end
     if level and (changed or level~=lastLevel) then level.regeneration=PCS.Copy(reading) end
-    lastReading,lastCumulative,lastLevel=reading,history.cumulative,level
+    lastReading,lastRegenRev,lastCumulative,lastLevel=reading,rev,history.cumulative,level
     for _,scope in ipairs({history.cumulative,level}) do
         scope.timeToLevel=PCS.TimeToNextLevel(PCS.ExperiencePerHour(scope.xpRate))
     end

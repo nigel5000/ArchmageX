@@ -184,7 +184,7 @@ driver:SetScript("OnEvent",function(_,event,unit,...)
     end
 end)
 driver:SetScript("OnUpdate",function(_,delta)
-    if not D.root or not D.applied.enabled then return end
+    if not D.root or not D.applied.enabled or not D.root:IsShown() then return end
     elapsed=elapsed+delta;identityElapsed=identityElapsed+delta
     if elapsed>=0.1 then
         elapsed=0

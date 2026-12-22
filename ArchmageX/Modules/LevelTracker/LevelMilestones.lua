@@ -662,7 +662,8 @@ local function ArchivedClassTrainerMergedLog(record)
     local key=record.level
     local cached=archivedTrainerMergedCache[key]
     if cached and cached.archivedRef==archived and cached.archivedCount==#archived and
-        cached.liveRef==live and cached.liveCount==liveLen and cached.elapsed==record.elapsed then
+        cached.liveRef==live and cached.liveCount==liveLen and
+        (cached.elapsed==record.elapsed or (not cached.hasClamped and record.elapsed>=cached.elapsed and record.elapsed+.5<cached.nextAt)) then
         return cached.merged
     end
     local liveItems,items={},{}
@@ -687,8 +688,10 @@ local function ArchivedClassTrainerMergedLog(record)
         if lo>0 then return math.max(0,math.min(1,pts[lo][2]/trip.maximum)) end
         return -1
     end
+    local hasClamped,nextAt=false,math.huge
     for _,entry in ipairs(archived) do
         if entry.at<=record.elapsed+.5 then
+            if entry.at>record.elapsed then hasClamped=true end
             local at=math.min(entry.at,record.elapsed)
             local best,bestD
             for idx,item in ipairs(liveItems) do
@@ -702,6 +705,8 @@ local function ArchivedClassTrainerMergedLog(record)
             else
                 items[#items+1]={at=at,progress=EstimateProgress(at),payload="train:0:0:"..entry.copper..":",seq=#items+1}
             end
+        elseif entry.at<nextAt then
+            nextAt=entry.at
         end
     end
     table.sort(items,function(a,b) return a.at==b.at and a.seq<b.seq or a.at<b.at end)
@@ -711,7 +716,8 @@ local function ArchivedClassTrainerMergedLog(record)
         merged[#merged+1]=item.progress
         merged[#merged+1]=item.payload
     end
-    archivedTrainerMergedCache[key]={archivedRef=archived,archivedCount=#archived,liveRef=live,liveCount=liveLen,elapsed=record.elapsed,merged=#merged>0 and merged or nil}
+    archivedTrainerMergedCache[key]={archivedRef=archived,archivedCount=#archived,liveRef=live,liveCount=liveLen,
+        elapsed=record.elapsed,hasClamped=hasClamped,nextAt=nextAt,merged=#merged>0 and merged or nil}
     return #merged>0 and merged or nil
 end
 

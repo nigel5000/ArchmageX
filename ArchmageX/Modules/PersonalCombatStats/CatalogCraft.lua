@@ -74,6 +74,7 @@ function PCS.CatalogCreatedItem(item,count)
     if current and current.output==item and At()-(current.successAt or current.at)<=2 then Credit(current,count,"chat");return true end
 end
 function PCS.CatalogCraftTick()
+    if #materials==0 and next(sent)==nil then return end
     for id,previous in pairs(lastCounts) do
         local value=Count(id)
         if Valid(value) then

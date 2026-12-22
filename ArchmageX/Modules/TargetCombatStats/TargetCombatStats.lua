@@ -534,8 +534,22 @@ local function RefreshBindingIdentity(binding)
     return true
 end
 
+local seenScratch = {}
+local pollElapsed = 0
+
+local function NeedsFastPoll()
+    if playerCombat or (TCS.db and TCS.db.enabled) or TCS.current ~= nil then return true end
+    if TCS.db and TCS.db.isolateStats and TCS.isolation and #TCS.isolation.pending > 0 then return true end
+    for _, binding in pairs(bindings) do
+        if binding.record and (binding.record.active or binding.record.pendingStop) then return true end
+    end
+    return false
+end
+
 Poll = function()
-    local now, seen = GetTime(), {}
+    local now = GetTime()
+    for k in pairs(seenScratch) do seenScratch[k] = nil end
+    local seen = seenScratch
     if TCS.db.isolateStats then
         TCS.isolation:Update(now)
         for _, record in pairs(TCS.model.records) do
@@ -747,7 +761,7 @@ local function Command(text)
         local winner, _, _, method, reason = TCS.model:Prediction(TCS.current, GetTime(), TCS.playerHealth, TCS.db.predictionFallback)
         local prediction = winner and (winner .. " (" .. (method == "dps" and "DPS fallback" or "health-based") .. ")") or (reason or "waiting")
         local cached = TCS.history:Get(TCS.current)
-        Say(string.format("Target Combat Stats 0.4.8: %d histories; %d nameplate listeners; %d enemy events; %d player events; %d unreadable events; %d registration errors. Health: player %s; target %s. Prediction: %s. Mob history: %d name/level entries; %d saved fights for this mob.",
+        Say(string.format("Target Combat Stats 0.4.15: %d histories; %d nameplate listeners; %d enemy events; %d player events; %d unreadable events; %d registration errors. Health: player %s; target %s. Prediction: %s. Mob history: %d name/level entries; %d saved fights for this mob.",
             records, activeBindings, counts.out, counts.incoming, counts.skipped, counts.registrationErrors,
             HealthStatus(TCS.playerHealth), HealthStatus(TCS.current and TCS.current.health), prediction,
             TCS.history.count, cached and cached.fights or 0))
@@ -797,6 +811,7 @@ events:SetScript("OnEvent", function(self, event, unit, ...)
         local ok = pcall(incoming.RegisterUnitEvent, incoming, "UNIT_COMBAT", "player")
         if not ok then counts.registrationErrors = counts.registrationErrors + 1 end
         incoming:SetScript("OnEvent", function(_, _, victim, outcome, flags, amount, school)
+            pollElapsed = 1.0
             if not Token(victim) then TCS.playerHealth:Invalidate(); return end
             if victim ~= "player" then return end
             -- Health follows every player damage/heal event, including those
@@ -832,11 +847,12 @@ events:SetScript("OnEvent", function(self, event, unit, ...)
             if sample.limited then counts.skipped = counts.skipped + 1 end
             counts.incoming = counts.incoming + 1
         end)
-        local elapsed = 0
+        pollElapsed = 0
         self:SetScript("OnUpdate", function(_, delta)
-            elapsed = elapsed + delta
-            if elapsed < 0.1 then return end
-            elapsed = 0
+            pollElapsed = pollElapsed + delta
+            local interval = NeedsFastPoll() and 0.1 or 1.0
+            if pollElapsed < interval then return end
+            pollElapsed = 0
             -- Poll syncs after resolving plates. Isolation also needs current
             -- target eligibility before Poll settles pending hits.
             if TCS.db.isolateStats then SyncTarget(false) end
@@ -874,7 +890,7 @@ events:SetScript("OnEvent", function(self, event, unit, ...)
         -- Tap credit changes can precede the next damage event. The payload
         -- is never inspected: polling only uses our known public unit tokens.
         Poll()
-    elseif event == "NAME_PLATE_UNIT_ADDED" then AddPlate(unit)
+    elseif event == "NAME_PLATE_UNIT_ADDED" then pollElapsed = 1.0; AddPlate(unit)
     elseif event == "NAME_PLATE_UNIT_REMOVED" then RemovePlate(unit)
     elseif event == "PLAYER_REGEN_DISABLED" then playerCombat = true; Poll()
     elseif event == "PLAYER_REGEN_ENABLED" then

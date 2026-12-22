@@ -8,11 +8,25 @@ local function Per5(value)
     if PCS.Number(value) then return value end
 end
 
-local function Rates(api)
-    if type(api)~="function" then return {} end
+local healthEntry,manaEntry={},{}
+local regenReading={basis="active",healthPer5=healthEntry,manaPer5=manaEntry}
+PCS.regenerationRevision=0
+
+local function ReadRates(api)
+    if type(api)~="function" then return nil,nil end
     local ok,normal,reduced=pcall(api)
-    if not ok then return {} end
-    return {normal=Per5(normal),reduced=Per5(reduced)}
+    if not ok then return nil,nil end
+    return Per5(normal),Per5(reduced)
+end
+
+local function ApplyEntry(entry,normal,reduced,value,mode,reason,noMana,remaining)
+    if entry.normal==normal and entry.reduced==reduced and entry.value==value and
+        entry.mode==mode and entry.reason==reason and entry.noMana==noMana and entry.remaining==remaining then
+        return false
+    end
+    entry.normal,entry.reduced,entry.value=normal,reduced,value
+    entry.mode,entry.reason,entry.noMana,entry.remaining=mode,reason,noMana,remaining
+    return true
 end
 
 local function Boolean(api,...)
@@ -48,52 +62,64 @@ function PCS.NoteUnknownManaRegenCost()
     UnknownMana()
 end
 
-local function Select(entry,reduced,mode)
-    entry.mode=mode
-    if reduced==true then entry.value=entry.reduced
-    elseif reduced==false then entry.value=entry.normal
-    elseif PCS.Number(entry.normal) and entry.normal==entry.reduced then entry.value=entry.normal end
-    if entry.value==nil then entry.reason="The active regeneration rate or its current state is unavailable." end
+local function SelectValues(normal,reduced,isReduced,mode)
+    local value,reason
+    if isReduced==true then value=reduced
+    elseif isReduced==false then value=normal
+    elseif PCS.Number(normal) and normal==reduced then value=normal end
+    if value==nil then reason="The active regeneration rate or its current state is unavailable." end
+    return value,mode,reason
 end
 
 function PCS.RefreshRegeneration()
-    local health,mana=Rates(GetHealthRegen),Rates(GetManaRegen)
-    PCS.regeneration={basis="active",healthPer5=health,manaPer5=mana}
+    local hNormal,hReduced=ReadRates(GetHealthRegen)
+    local mNormal,mReduced=ReadRates(GetManaRegen)
+    PCS.regeneration=regenReading
+    local hVal,hMode,hReason,mVal,mMode,mReason,mNoMana,mRemaining
     if loading or Boolean(IsLoggedIn)==false then
-        health.reason,mana.reason="Waiting for the player to enter the world.","Waiting for the player to enter the world."
-        return
-    end
-    local dead=Boolean(UnitIsDeadOrGhost,"player")
-    if PCS.life and PCS.life.dead then dead=true end
-    if dead==true then
-        wasDead=true
-        blockedUntil,lastSpend=nil,nil
-        health.value,mana.value=0,0;health.mode,mana.mode="dead","dead"
-        return
-    end
-    if wasDead then wasDead=false;UnknownMana() end
-    if dead==nil then
-        local hp=PCS.Read(UnitHealth,"player")
-        if not PCS.Number(hp) or hp<=0 then
-            health.reason,mana.reason="The player's alive/dead state is unavailable.","The player's alive/dead state is unavailable."
-            return
+        hReason,mReason="Waiting for the player to enter the world.","Waiting for the player to enter the world."
+    else
+        local dead=Boolean(UnitIsDeadOrGhost,"player")
+        if PCS.life and PCS.life.dead then dead=true end
+        if dead==true then
+            wasDead=true
+            blockedUntil,lastSpend=nil,nil
+            hVal,mVal,hMode,mMode=0,0,"dead","dead"
+        else
+            if wasDead then wasDead=false;UnknownMana() end
+            local aliveOK=true
+            if dead==nil then
+                local hp=PCS.Read(UnitHealth,"player")
+                if not PCS.Number(hp) or hp<=0 then
+                    hReason,mReason="The player's alive/dead state is unavailable.","The player's alive/dead state is unavailable."
+                    aliveOK=false
+                end
+            end
+            if aliveOK then
+                local combat=combatEvent
+                if combat==nil then combat=Boolean(UnitAffectingCombat,"player") end
+                hVal,hMode,hReason=SelectValues(hNormal,hReduced,combat,combat==true and "combat" or combat==false and "normal" or "unknown")
+                local maximum=PCS.Read(UnitPowerMax,"player",0)
+                if PCS.Number(maximum) and maximum==0 then
+                    mVal,mNormal,mReduced,mNoMana,mMode=0,0,0,true,"noMana"
+                else
+                    local now=Now()
+                    if now and blockedUntil and now<blockedUntil then
+                        mVal,mMode,mReason=SelectValues(mNormal,mReduced,true,"suppressed")
+                        mRemaining=blockedUntil-now
+                    elseif not now or not initialized or unknownUntil and now<unknownUntil then
+                        mVal,mMode,mReason=SelectValues(mNormal,mReduced,nil,"unknown")
+                        if mVal==nil then mReason="Recent mana spending is unknown; waiting for a readable rate and a clear five-second window." end
+                    else
+                        mVal,mMode,mReason=SelectValues(mNormal,mReduced,false,"normal")
+                    end
+                end
+            end
         end
     end
-    local combat=combatEvent
-    if combat==nil then combat=Boolean(UnitAffectingCombat,"player") end
-    Select(health,combat,combat==true and "combat" or combat==false and "normal" or "unknown")
-    local maximum=PCS.Read(UnitPowerMax,"player",0)
-    if PCS.Number(maximum) and maximum==0 then
-        mana.value,mana.normal,mana.reduced,mana.noMana,mana.mode=0,0,0,true,"noMana"
-        return
-    end
-    local now=Now()
-    if now and blockedUntil and now<blockedUntil then
-        Select(mana,true,"suppressed");mana.remaining=blockedUntil-now
-    elseif not now or not initialized or unknownUntil and now<unknownUntil then
-        Select(mana,nil,"unknown")
-        if mana.value==nil then mana.reason="Recent mana spending is unknown; waiting for a readable rate and a clear five-second window." end
-    else Select(mana,false,"normal") end
+    local changedH=ApplyEntry(healthEntry,hNormal,hReduced,hVal,hMode,hReason,nil,nil)
+    local changedM=ApplyEntry(manaEntry,mNormal,mReduced,mVal,mMode,mReason,mNoMana,mRemaining)
+    if changedH or changedM then PCS.regenerationRevision=PCS.regenerationRevision+1 end
 end
 
 function PCS.RegenerationAvailabilityReason(id,scope)

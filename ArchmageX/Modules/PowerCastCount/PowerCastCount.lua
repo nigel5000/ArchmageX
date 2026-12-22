@@ -316,41 +316,59 @@ local function ReagentLimit(spell)
     return math.floor(count)
 end
 
+local resultPool = {}
+local function PooledResult(spell, kind, reason, value, fractionFormat, r, g, b, powerType, cost, reagentLimit)
+    local res = resultPool[spell]
+    if not res then res = {}; resultPool[spell] = res end
+    res.kind = kind
+    res.reason = reason
+    res.value = value
+    res.fractionFormat = fractionFormat
+    res.r, res.g, res.b = r, g, b
+    res.powerType = powerType
+    res.cost = cost
+    res.reagentLimit = reagentLimit
+    res.countBands = nil
+    res.fraction = nil
+    res.fractionAlpha = nil
+    res.hasOverflow = nil
+    res.overflowAlpha = nil
+    return res
+end
+
 local function ResultForSpell(spell)
     local info, reason = SelectCost(spell)
     if not info then
-        return { kind = reason == "restricted-cost" and "unknown" or "hidden", reason = reason }
+        return PooledResult(spell, reason == "restricted-cost" and "unknown" or "hidden", reason)
     end
     if Secret(info.cost) or Secret(info.costPerSec) then
-        return { kind = "unknown", reason = "restricted-cost" }
+        return PooledResult(spell, "unknown", "restricted-cost")
     end
     local cost = info.cost
     if not Number(cost) or cost < 0 then
-        return { kind = "unknown", reason = "unavailable-cost" }
+        return PooledResult(spell, "unknown", "unavailable-cost")
     end
     if Number(info.costPerSec) and info.costPerSec > 0 then
-        return { kind = "unknown", reason = "ongoing-drain" }
+        return PooledResult(spell, "unknown", "ongoing-drain")
     end
     local r, g, b = CountColor(info.type)
     local reagentLimit, reagentReason = ReagentLimit(spell)
     if reagentReason then
-        return { kind = "unknown", reason = reagentReason, powerType = info.type, cost = cost }
+        return PooledResult(spell, "unknown", reagentReason, nil, nil, nil, nil, nil, info.type, cost)
     end
     if reagentLimit == 0 then
-        return { kind = "number", value = 0, r = 1, g = 0.25, b = 0.25,
-            powerType = info.type, cost = cost, reagentLimit = 0 }
+        return PooledResult(spell, "number", nil, 0, nil, 1, 0.25, 0.25, info.type, cost, 0)
     end
     if cost == 0 then
         if reagentLimit ~= nil then
-            return { kind = "number", value = reagentLimit, r = r, g = g, b = b,
-                powerType = info.type, cost = 0, reagentLimit = reagentLimit }
+            return PooledResult(spell, "number", nil, reagentLimit, nil, r, g, b, info.type, 0, reagentLimit)
         end
-        return { kind = "free", r = r, g = g, b = b, powerType = info.type, cost = 0 }
+        return PooledResult(spell, "free", nil, nil, nil, r, g, b, info.type, 0)
     end
     local power = UnitPower("player", info.type)
     if not Secret(power) then
         if not Number(power) then
-            return { kind = "unknown", reason = "unavailable-power" }
+            return PooledResult(spell, "unknown", "unavailable-power")
         end
         local value = math.floor(power / cost)
         if reagentLimit ~= nil then value = math.min(value, reagentLimit) end
@@ -365,20 +383,19 @@ local function ResultForSpell(spell)
                 fractionFormat = fractionFormats[db.format]
             end
         end
-        return { kind = "number", value = value, fractionFormat = fractionFormat,
-            r = r, g = g, b = b, powerType = info.type, cost = cost, reagentLimit = reagentLimit }
+        return PooledResult(spell, "number", nil, value, fractionFormat, r, g, b, info.type, cost, reagentLimit)
     end
     -- Never divide a secret resource amount in addon Lua. The supported
     -- percentage API evaluates our step curve inside the game engine and
     -- returns secret numbers that FontString:SetFormattedText can display.
     local maxPower = UnitPowerMax("player", info.type)
     if not Number(maxPower) or maxPower <= 0 then
-        return { kind = "unknown", reason = "restricted-maximum" }
+        return PooledResult(spell, "unknown", "restricted-maximum")
     end
     if not C_CurveUtil or type(C_CurveUtil.CreateCurve) ~= "function" or
         not Enum or not Enum.LuaCurveType or not Enum.LuaCurveType.Step or
         type(UnitPowerPercent) ~= "function" then
-        return { kind = "unknown", reason = "curve-api-unavailable" }
+        return PooledResult(spell, "unknown", "curve-api-unavailable")
     end
     local bundle = CurveBundle(spell, cost, maxPower, r, g, b, reagentLimit)
     if bundle.tone then
@@ -435,13 +452,13 @@ end
 
 local function Draw(overlay, result)
     -- Only public counts have display fields that Lua can compare safely.
-    local previous = overlay.lastPublicCount
-    if result.kind == "number" and previous and overlay:IsShown() and
-        previous.value == result.value and previous.fractionFormat == result.fractionFormat and
-        previous.r == result.r and previous.g == result.g and previous.b == result.b then
+    -- Restricted counts must always pass directly to widgets on every update.
+    if result.kind == "number" and overlay.hasPublicCount and overlay:IsShown() and
+        overlay.lastVal == result.value and overlay.lastFmt == result.fractionFormat and
+        overlay.lastR == result.r and overlay.lastG == result.g and overlay.lastB == result.b then
         return
     end
-    overlay.lastPublicCount = nil
+    overlay.hasPublicCount = false
     if result.kind == "hidden" or (result.kind == "free" and db.hideFree) then
         overlay:Hide()
         return
@@ -484,16 +501,21 @@ local function Draw(overlay, result)
         overlay.fraction:SetAlpha(0)
     end
     overlay:Show()
-    if result.kind == "number" then overlay.lastPublicCount = result end
+    if result.kind == "number" then
+        overlay.hasPublicCount = true
+        overlay.lastVal, overlay.lastFmt = result.value, result.fractionFormat
+        overlay.lastR, overlay.lastG, overlay.lastB = result.r, result.g, result.b
+    end
 end
 
+local computedScratch = {}
 UpdateAll = function()
     queued = false
     if not ready then
         return
     end
-    local computed = {}
-    lastDiagnostic = {}
+    for k in pairs(computedScratch) do computedScratch[k] = nil end
+    for k in pairs(lastDiagnostic) do lastDiagnostic[k] = nil end
     for button, overlay in pairs(overlays) do
         if not db.enabled or not button:IsVisible() then
             overlay:Hide()
@@ -502,10 +524,10 @@ UpdateAll = function()
             if not spell then
                 overlay:Hide()
             else
-                local result = computed[spell]
+                local result = computedScratch[spell]
                 if not result then
                     result = ResultForSpell(spell)
-                    computed[spell] = result
+                    computedScratch[spell] = result
                     lastDiagnostic[spell] = result
                 end
                 Draw(overlay, result)
@@ -515,15 +537,14 @@ UpdateAll = function()
 end
 
 QueueUpdate = function()
-    if ready and not queued then
+    if ready then
         queued = true
-        C_Timer.After(0, UpdateAll)
     end
 end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.8; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.9; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Buttons=" .. discovered .. "; enabled=" .. tostring(db.enabled) ..
         "; size=" .. db.size .. "; x=" .. db.x .. "; y=" .. db.y .. "; color=" .. db.color ..
         "; fractional=" .. tostring(db.fractional) .. "; format=" .. db.format ..
@@ -698,17 +719,25 @@ driver:SetScript("OnEvent", function(self, event, unit)
     end
 end)
 
--- Small safety refresh for macro condition changes or cost modifiers that
--- lack a dedicated event on a particular beta build. Work is capped at 5 Hz,
--- and only shown buttons are queried. Multiple events share one deferred pass.
+-- Coalesce rapid events on the next frame with zero timer allocations.
+-- Periodic safety refresh runs at 5 Hz in combat and backs off to 1 Hz
+-- while idle out of combat (all resource/aura/actionbar events remain instant).
 local elapsed = 0
 driver:SetScript("OnUpdate", function(_, seconds)
     if not ready or not db.enabled then
+        queued = false
         return
     end
-    elapsed = elapsed + seconds
-    if elapsed >= 0.2 then
+    if queued then
         elapsed = 0
-        QueueUpdate()
+        UpdateAll()
+        return
+    end
+    elapsed = elapsed + (seconds or 0)
+    local inCombat = type(InCombatLockdown) == "function" and InCombatLockdown() == true
+    local interval = inCombat and 0.2 or 1.0
+    if elapsed >= interval then
+        elapsed = 0
+        UpdateAll()
     end
 end)

@@ -13,15 +13,19 @@ function D.PaintValues(bar, text, current, maximum)
     if D.Secret(current) or D.Secret(maximum) then
         -- Supported display sinks can accept secrets. Never compare, format in Lua,
         -- save, or derive a percentage from these values.
+        bar._lastCur, bar._lastMax = nil, nil
         local rangeOK=D.Method(bar,"SetMinMaxValues",0,maximum)
         local valueOK=D.Method(bar,"SetValue",current)
         local textOK=D.Method(text,"SetFormattedText","%d / %d",current,maximum)
         if rangeOK and valueOK and textOK then return true end
     elseif D.Number(current) and D.Number(maximum) and maximum>0 then
+        if bar._lastCur==current and bar._lastMax==maximum then return true end
+        bar._lastCur, bar._lastMax = current, maximum
         bar:SetMinMaxValues(0,maximum);bar:SetValue(math.max(0,current))
         text:SetText(D.Commas(current).." / "..D.Commas(maximum))
         return true
     end
+    bar._lastCur, bar._lastMax = nil, nil
     bar:SetMinMaxValues(0,1);bar:SetValue(0);text:SetText("-- / --")
     return false
 end
@@ -133,6 +137,7 @@ function D.LayoutMainPortrait(row)
     row.info:ClearAllPoints();row.info:SetPoint(anchor,0,-size-4-nameHeight-2)
     row.info:SetSize(layout.sideWidth,infoHeight)
 end
+local CLASSIFICATION_LABELS = {elite="Elite",rare="Rare",rareelite="Rare Elite",worldboss="Boss"}
 local function Info(unit)
     local level=D.Read(UnitLevel,unit)
     local levelText=D.Number(level) and (level>0 and tostring(level) or "??") or "??"
@@ -140,8 +145,7 @@ local function Info(unit)
     local player=D.Read(UnitIsPlayer,unit)
     if not D.Bool(player,false) then kind=D.Read(UnitCreatureType,unit) end
     local classification=D.Read(UnitClassification,unit)
-    local suffix=D.String(classification) and
-        ({elite="Elite",rare="Rare",rareelite="Rare Elite",worldboss="Boss"})[classification] or nil
+    local suffix=D.String(classification) and CLASSIFICATION_LABELS[classification] or nil
     local text="Lv. "..levelText
     if suffix then text=text.." · "..suffix
     elseif D.String(kind) and kind~="" then text=text.." · "..kind end
@@ -152,6 +156,10 @@ end
 function D.UpdateUnit(row, identity)
     local unit=row.unit
     if not D.Exists(unit) then
+        if row._cleared then return end
+        row._cleared=true
+        row.health._lastCur,row.health._lastMax=nil,nil
+        row.power._lastCur,row.power._lastMax=nil,nil
         D.ResetBarFeedback(unit)
         row.name:SetText("");row.info:SetText("");row.healthText:SetText("-- / --")
         row.healthRegen:SetText("");row.powerRegen:SetText("")
@@ -160,6 +168,7 @@ function D.UpdateUnit(row, identity)
         row.power:SetMinMaxValues(0,1);row.power:SetValue(0);row.powerText:SetText("")
         return
     end
+    row._cleared=nil
     local health,maxHealth=D.Read(UnitHealth,unit),D.Read(UnitHealthMax,unit)
     D.PaintValues(row.health,row.healthText,health,maxHealth)
     D.UpdateBarFeedback(row.health,row.healthText,health,maxHealth)

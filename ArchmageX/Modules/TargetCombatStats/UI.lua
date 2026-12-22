@@ -1,5 +1,5 @@
 local _, _AMX = ...; local TCS = _AMX and _AMX.Module and _AMX.Module("TargetCombatStats") or _AMX
-TCS.version = "0.4.14"
+TCS.version = "0.4.15"
 local ICON = "Interface\\Icons\\"
 local unpack = unpack or table.unpack
 local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
@@ -309,9 +309,17 @@ local function HistoryValue(def, entry)
     end
 end
 
+local WHITE_COLOR = {1, 1, 1}
+local shownRowsScratch, layoutScratch = {}, {}
+
 function TCS.RefreshUI()
     if not TCS.window then return end
-    local frame, db, record, now = TCS.window, TCS.db, TCS.current, GetTime()
+    local frame, db = TCS.window, TCS.db
+    if not db or not db.enabled then
+        if frame:IsShown() then frame:Hide() end
+        return
+    end
+    local record, now = TCS.current, GetTime()
     local titleRecord = record or TCS.ignoredTarget
     frame.background:SetColorTexture(PANEL_R, PANEL_G, PANEL_B, db.opacity)
     frame.title:SetText(titleRecord and (titleRecord.name .. (titleRecord.level and " - Level " .. titleRecord.level or "")) or "Select an enemy")
@@ -340,24 +348,29 @@ function TCS.RefreshUI()
     local labelWidth, currentWidth = 0, TextWidth(frame.currentHeader)
     local historyWidth = TextWidth(frame.historyHeader)
     local width, y = math.max(280, TextWidth(frame.title) + 24), history and 69 or 49
-    local shownRows = {}
-    local layout = {history and "history" or "current", db.showSubtext and "subtext" or "compact",
-        db.isolateStats and "isolated" or "unfiltered"}
+    for i = #shownRowsScratch, 1, -1 do shownRowsScratch[i] = nil end
+    for i = #layoutScratch, 1, -1 do layoutScratch[i] = nil end
+    local shownRows, layout = shownRowsScratch, layoutScratch
+    layout[1] = history and "history" or "current"
+    layout[2] = db.showSubtext and "subtext" or "compact"
+    layout[3] = db.isolateStats and "isolated" or "unfiltered"
     for _, id in ipairs(db.rowOrder) do
         local def = TCS.RowsByID[id]
         local row = frame.rows[def.id]
         if db.visible[def.id] then
             layout[#layout + 1] = id
             local value, extra, detail, color = Value(def, record, now)
+            local col = color or WHITE_COLOR
             row.value:SetText(value)
-            row.value:SetTextColor(unpack(color or {1, 1, 1}))
+            row.value:SetTextColor(col[1], col[2], col[3])
             row.detail:SetText(detail or "")
             row.extra = (extra or "") .. (detail and ((extra and "\n" or "") .. detail) or "")
             if db.showSubtext then row.detail:Show() else row.detail:Hide() end
             if history then
                 local cached, cachedExtra, cachedDetail, cachedColor = HistoryValue(def, entry)
+                local ccol = cachedColor or WHITE_COLOR
                 row.history:SetText(cached)
-                row.history:SetTextColor(unpack(cachedColor or {1, 1, 1}))
+                row.history:SetTextColor(ccol[1], ccol[2], ccol[3])
                 row.historyDetail:SetText(cachedDetail or "")
                 row.history:Show()
                 if db.showSubtext then row.historyDetail:Show() else row.historyDetail:Hide() end
@@ -365,9 +378,12 @@ function TCS.RefreshUI()
                 historyWidth = math.max(historyWidth, TextWidth(row.history), db.showSubtext and TextWidth(row.historyDetail) or 0)
             else row.history:Hide(); row.historyDetail:Hide() end
             local height = db.showSubtext and (def.tall or history and (def.id == "time" or def.id == "winner")) and 36 or 23
-            row:SetPoint("TOPLEFT", frame, "TOPLEFT", 7, -y)
-            row:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -7, -y)
-            row:SetHeight(height)
+            if row._lastY ~= y or row._lastH ~= height then
+                row:SetPoint("TOPLEFT", frame, "TOPLEFT", 7, -y)
+                row:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -7, -y)
+                row:SetHeight(height)
+                row._lastY, row._lastH = y, height
+            end
             labelWidth = math.max(labelWidth, TextWidth(row.label))
             currentWidth = math.max(currentWidth, TextWidth(row.value))
             shownRows[#shownRows + 1] = row

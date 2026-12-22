@@ -1,5 +1,5 @@
 local ADDON, _AMX = ...; local A = _AMX and _AMX.Module and _AMX.Module("AngryMobs") or _AMX
-A.version = "0.1.20"
+A.version = "0.1.21"
 local function PlayerInCombat()
     if A.Read(InCombatLockdown) == true then return true end
     return A.Read(UnitAffectingCombat, "player") == true
@@ -102,8 +102,14 @@ events:SetScript("OnEvent", function(_, event, unit, targetGUID)
     end
 end)
 
-events:SetScript("OnUpdate", function()
-    if A.db and A.db.autoCombat and not A.inCombat and (#A.roster > 1 or A.groupAuto) then
-        A:UpdateGroupAuto(GetTime())
+local groupAutoAcc = 0
+events:SetScript("OnUpdate", function(_, dt)
+    if not (A.db and A.db.autoCombat and not A.inCombat and (#A.roster > 1 or A.groupAuto)) then
+        groupAutoAcc = 0
+        return
     end
+    groupAutoAcc = groupAutoAcc + (dt or 0)
+    if groupAutoAcc < 0.25 then return end
+    groupAutoAcc = 0
+    A:UpdateGroupAuto(GetTime())
 end)

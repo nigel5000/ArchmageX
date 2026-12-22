@@ -2,6 +2,57 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.25",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Suite-Wide Performance & Memory-Churn Optimization (Wave 1)",
+                items = {
+                },
+            },
+            {
+                title = "Level Tracker (1.0.59)",
+                items = {
+                    { indent = 0, text = "|cffffffffEliminated Archive Re-Scan Thrash:|r JourneyArchivedTraining now caches immutable pre-1.0.57 blocks instead of re-scanning thousands of historical blocks on every new craft, cast, or combat event during Endgame Popout refreshes." },
+                    { indent = 0, text = "|cffffffffIncremental Kill Recovery Cache:|r JourneyArchivedNPCKills now scans closed archive blocks once and only parses newly appended rows in the active tail block." },
+                    { indent = 0, text = "|cffffffffMerged Trainer Log Cache:|r ArchivedClassTrainerMergedLog no longer rebuilds and re-sorts its merged array every second while played time advances past already-included historical entries." },
+                },
+            },
+            {
+                title = "Personal Combat Stats (0.6.86)",
+                items = {
+                    { indent = 0, text = "|cffffffffEvent-Driven Aura & World Polling:|r Cached active buff/debuff keys on UNIT_AURA and PLAYER_TARGET_CHANGED (with a 1s fallback) instead of scanning 128 aura slots 10-40 times/sec; switched SkillScan, ReputationScan, and EquipmentScan to event-driven dirty updates (30s fallback instead of 5s) and gated class-specific Totem, Soul Shard, Ammo, Rage, Energy, and Combo checks by player class." },
+                    { indent = 0, text = "|cffffffffEliminated Per-Tick Garbage Churn:|r Hoisted ConsumableKind lookup tables, cached bag item consumable classification and non-consumable items, switched CatalogViewTick to CatalogEach, early-returned CatalogCraftTick and FlushHealth when idle, reused scratch tables in State, PollDistance, and RefreshRegeneration (with revision-tracked history sync), and deduplicated same-frame PollCatalog event bursts." },
+                },
+            },
+            {
+                title = "Target Combat Stats (0.4.15)",
+                items = {
+                    { indent = 0, text = "|cffffffffZero Hidden-Window UI Work:|r RefreshUI now exits immediately when disabled instead of rebuilding all 16 rows and text layouts at 10 Hz on a hidden frame." },
+                    { indent = 0, text = "|cffffffffIdle City Backoff:|r Reused the Poll tracking table and backed off idle out-of-combat city nameplate scans to 1 Hz while preserving full 10 Hz tracking in combat, with a hostile target, or when enabled." },
+                },
+            },
+            {
+                title = "Power Cast Bar (0.1.75)",
+                items = {
+                    { indent = 0, text = "|cffffffffCached Stock Castbar Suppression:|r Cached stock castbar regions and animation groups during zero-taint suppression and replaced unconditional per-frame UpdateStock walks in TickFinish with a fast alpha check." },
+                    { indent = 0, text = "|cffffffffDirty-Checked Crafting Batch Bar:|r PaintCraftBatch now skips redundant SetText, GetStringWidth, and slash re-anchoring on unchanged frames during Create All batches." },
+                },
+            },
+            {
+                title = "Power Cast Count (0.2.9), KillConfirmed (0.2.24), AngryMobs (0.1.21), DoubleTargetFrame (0.3.14), Owned Items (0.9.20) & Idle Hooks",
+                items = {
+                    { indent = 0, text = "|cffffffffPower Cast Count (0.2.9):|r Coalesced updates on the driver frame (no C_Timer.After(0) timer churn), backed off idle out-of-combat safety polls to 1 Hz, and pooled public spell result tables while continuing to pass restricted counts directly to widgets." },
+                    { indent = 0, text = "|cffffffffKillConfirmed (0.2.24):|r Throttled periodic SyncTextMirror OnUpdate verification to 20 Hz, reused scratch tables, and dirty-checked public font/color/wrap/alpha properties." },
+                    { indent = 0, text = "|cffffffffAngryMobs (0.1.21):|r Skipped redundant empty-state redraws and idle health-feedback ticks, backed off solo idle out-of-combat scans to 1 Hz, and throttled UpdateGroupAuto to 4 Hz." },
+                    { indent = 0, text = "|cffffffffDoubleTargetFrame (0.3.14):|r Paused OnUpdate when hidden, hoisted classification labels, dirty-checked public health/power values, and skipped idle bar-feedback ticks." },
+                    { indent = 0, text = "|cffffffffOwned Items (0.9.20):|r Cached BagIndices() and skipped RefreshTooltip() when no tooltip is shown." },
+                    { indent = 0, text = "|cffffffffPaladin HUD (0.1.7), Roll Manager (0.1.13), Rogue Plate Points (0.1.14), Bag Upgrade Highlight (0.1.12):|r Detached idle OnUpdate scripts on non-Paladins (re-attached automatically in preview mode) and when no loot rolls are active, skipped non-Rogue runtime event registration, and skipped Queue() when Bag Upgrade Highlight is disabled." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.24",
         date = "2026-12-21",
         sections = {

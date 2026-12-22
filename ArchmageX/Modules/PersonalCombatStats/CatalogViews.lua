@@ -32,19 +32,20 @@ function PCS.CatalogXPWindow(amount,context)
         window.events[#window.events+1]={at=data.v.online or 0,amount=amount}
     end,context)
 end
-function PCS.CatalogViewTick()
-    for _,entry in ipairs(PCS.CatalogScopes()) do
-        local data=entry.data;local window=xpWindows[data]
-        if window then
-            local now=data.v.online or 0
-            while window.events[1] and now-window.events[1].at>300 do table.remove(window.events,1) end
-            if now-window.start>=300-0.000001 then
-                data.snap.xpWindowReady=true
-                local total=0;for _,event in ipairs(window.events) do total=total+event.amount end
-                PCS.CatalogChange(data,"bestXPWindow",total*12,"max")
-            end
+local function CatalogViewStep(data)
+    local window=xpWindows[data]
+    if window then
+        local now=data.v.online or 0
+        while window.events[1] and now-window.events[1].at>300 do table.remove(window.events,1) end
+        if now-window.start>=300-0.000001 then
+            data.snap.xpWindowReady=true
+            local total=0;for _,event in ipairs(window.events) do total=total+event.amount end
+            PCS.CatalogChange(data,"bestXPWindow",total*12,"max")
         end
     end
+end
+function PCS.CatalogViewTick()
+    PCS.CatalogEach(CatalogViewStep)
 end
 local function DaySummary(data,period)
     if not data then return end

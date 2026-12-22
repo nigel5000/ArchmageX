@@ -5,6 +5,20 @@ local spellNames,itemInfoCache={},{}
 local itemInfoCount,itemInfoLimit=0,512
 local skills,reputations,questSeen={}, {}, {}
 local bagScan,worldScan,lastGear,lastAmmo,lastShards,lastPetDead,lastPetExists
+local bagsDirty,skillsDirty,repDirty,gearDirty,hasHealthPotion=true,true,true,true,false
+local potionCheckAt,lastShardCheck,lastAmmoCheck=nil,nil,nil
+local itemConsumableCache,itemConsumableCount={},0
+local worldPlayerClass,worldClassChecked=nil,false
+local function WorldPlayerClass()
+    if not worldClassChecked then
+        worldClassChecked=true
+        if type(UnitClass)=="function" then
+            local ok,_,cls=pcall(UnitClass,"player")
+            if ok and PCS.CatalogText(cls) then worldPlayerClass=cls end
+        end
+    end
+    return worldPlayerClass
+end
 local fishingLoot,fishingCounted,craftingLoot,postage
 local hooks={}
 function PCS.ClearCatalogMoneyEvidence()
@@ -233,25 +247,63 @@ local function SpellName(id)
     if name then spellNames[id]=name end
     return name
 end
+local CONSUMABLE_GROUPS={
+    healthPotion={17534,17535,439,440,441,2024},
+    manaPotion={17530,17531,437,438,2023},
+    bandage={746,1159,3267,3268,7926,7927,10838,10839,18608,18610},
+    food={433,434,435,1127,1129,1131,10256,18229},
+    drink={430,431,432,1133,1135,1137,10250,18233},
+}
+local CONSUMABLE_BY_SPELL_ID={}
+for kind,ids in pairs(CONSUMABLE_GROUPS) do
+    for _,known in ipairs(ids) do CONSUMABLE_BY_SPELL_ID[known]=kind end
+end
+local CONSUMABLE_FIELDS={healthPotion="healthPotions",manaPotion="manaPotions",bandage="bandages",food="foodConsumed",drink="drinksConsumed"}
 local function ConsumableKind(id,name,spell)
+    if spell and CONSUMABLE_BY_SPELL_ID[spell] then return CONSUMABLE_BY_SPELL_ID[spell] end
     if not name then return end
-    local names={healthPotion={17534,17535,439,440,441,2024},manaPotion={17530,17531,437,438,2023},
-        bandage={746,1159,3267,3268,7926,7927,10838,10839,18608,18610},
-        food={433,434,435,1127,1129,1131,10256,18229},drink={430,431,432,1133,1135,1137,10250,18233}}
-    for kind,ids in pairs(names) do
-        for _,known in ipairs(ids) do if spell==known or name==SpellName(known) then return kind end end
+    for kind,ids in pairs(CONSUMABLE_GROUPS) do
+        for _,known in ipairs(ids) do if name==SpellName(known) then return kind end end
     end
+end
+local healthPotionIDs={}
+local snapBagFree,snapBagUsed,snapGrayVal,snapGrayPend,snapReadyPotion=0,0,0,false,false
+local function ApplyBagSnap(data)
+    data.snap.bagFree=snapBagFree;data.snap.bagUsed=snapBagUsed
+    data.snap.grayBagValue=snapGrayVal;data.snap.grayBagPending=snapGrayPend
+end
+local function ApplyReadyPotionSnap(data)
+    data.snap.readyHealthPotion=snapReadyPotion
+end
+local function CheckHealthPotionReady()
+    local ready=false
+    if hasHealthPotion then
+        local cdFn=APIs("C_Item","GetItemCooldown","GetItemCooldown")
+        for id in pairs(healthPotionIDs) do
+            local cooldown=PCS.CatalogCall(cdFn,id)
+            if cooldown and Valid(cooldown[1]) and Valid(cooldown[2]) and PCS.Public(cooldown[3]) and (cooldown[3]==true or cooldown[3]==1) then
+                PCS.CatalogEnable("potionReadiness")
+                if cooldown[1]==0 or cooldown[1]+cooldown[2]<=At() then ready=true;break end
+            end
+        end
+    end
+    snapReadyPotion=ready
+    PCS.CatalogEach(ApplyReadyPotionSnap)
 end
 local function Bags()
     local slotsAPI=APIs("C_Container","GetContainerNumSlots","GetContainerNumSlots")
     if type(slotsAPI)~="function" then return end
+    bagsDirty=false
     local free,total,gray,readable=0,0,0,true
-    local found={};local pending=false
+    local pending=false
+    local anyHealthPotion=false
+    for k in pairs(healthPotionIDs) do healthPotionIDs[k]=nil end
+    local freeFn=APIs("C_Container","GetContainerNumFreeSlots","GetContainerNumFreeSlots")
+    local spellFn=APIs("C_Item","GetItemSpell","GetItemSpell")
     for bag=0,4 do
         local slots=PCS.Read(slotsAPI,bag)
         if not Valid(slots) or slots>1000 then readable=false;break end
         total=total+slots
-        local freeFn=APIs("C_Container","GetContainerNumFreeSlots","GetContainerNumFreeSlots")
         local available=PCS.Read(freeFn,bag)
         if Valid(available) and available<=slots then free=free+available else readable=false end
         for slot=1,slots do
@@ -259,41 +311,40 @@ local function Bags()
             if id then
                 local info=ItemInfo(id)
                 if info and info.quality==0 then gray=gray+info.price*count elseif not info then pending=true end
-                local spellInfo=PCS.CatalogCall(APIs("C_Item","GetItemSpell","GetItemSpell"),id)
-                if spellInfo and PCS.CatalogText(spellInfo[1]) and PCS.Number(spellInfo[2]) then
-                    local kind=ConsumableKind(id,spellInfo[1],spellInfo[2])
-                    if kind then
-                        consumables[spellInfo[2]]={kind=kind,id=id,name=spellInfo[1]};found[id]=true
-                        PCS.CatalogEnable("consumables")
+                local cached=itemConsumableCache[id]
+                if cached==nil then
+                    local spellInfo=PCS.CatalogCall(spellFn,id)
+                    if spellInfo and PCS.CatalogText(spellInfo[1]) and PCS.Number(spellInfo[2]) then
+                        local kind=ConsumableKind(id,spellInfo[1],spellInfo[2])
+                        cached=kind and {kind=kind,id=id,spell=spellInfo[2],name=spellInfo[1]} or false
+                    else
+                        cached=false
                     end
+                    if itemConsumableCount>=1024 then itemConsumableCache={};itemConsumableCount=0 end
+                    itemConsumableCache[id]=cached;itemConsumableCount=itemConsumableCount+1
+                end
+                if cached then
+                    consumables[cached.spell]=cached
+                    if cached.kind=="healthPotion" then healthPotionIDs[id]=true;anyHealthPotion=true end
+                    PCS.CatalogEnable("consumables")
                 end
             end
         end
     end
+    hasHealthPotion=anyHealthPotion
     if readable then
         PCS.CatalogEnable("bags")
-        PCS.CatalogEach(function(data)
-            data.snap.bagFree=free;data.snap.bagUsed=total-free;data.snap.grayBagValue=gray;data.snap.grayBagPending=pending
-        end)
+        snapBagFree,snapBagUsed,snapGrayVal,snapGrayPend=free,total-free,gray,pending
+        PCS.CatalogEach(ApplyBagSnap)
     end
-    local ready=false
-    for _,info in pairs(consumables) do
-        if info.kind=="healthPotion" and found[info.id] then
-            local cooldown=PCS.CatalogCall(APIs("C_Item","GetItemCooldown","GetItemCooldown"),info.id)
-            if cooldown and Valid(cooldown[1]) and Valid(cooldown[2]) and PCS.Public(cooldown[3]) and (cooldown[3]==true or cooldown[3]==1) then
-                PCS.CatalogEnable("potionReadiness")
-                if cooldown[1]==0 or cooldown[1]+cooldown[2]<=At() then ready=true end
-            end
-        end
-    end
-    PCS.CatalogEach(function(data) data.snap.readyHealthPotion=ready end)
+    CheckHealthPotionReady()
 end
 function PCS.CatalogConsumableCast(spell,name)
     local info=consumables[spell]
     local kind=info and info.kind or ConsumableKind(nil,name,spell)
     if not kind then return end
     PCS.CatalogEnable("consumables");PCS.CatalogAdd("consumablesUsed",1)
-    local field=({healthPotion="healthPotions",manaPotion="manaPotions",bandage="bandages",food="foodConsumed",drink="drinksConsumed"})[kind]
+    local field=CONSUMABLE_FIELDS[kind]
     if field then PCS.CatalogAdd(field,1) end
 end
 local classSpells={
@@ -423,8 +474,15 @@ local function EquipmentScan()
         data.maps.gear[key]=data.maps.gear[key] or {items=links,talents=talents,when=PCS.CurrentTimestamp(),changes=1,xp=0,kills=0,goldNet=0,online=0}
     end)
 end
+local worldPollDt,worldRested=0,nil
+local function ApplyWorldRested(data) data.snap.restedRemaining=worldRested end
+local function ApplyWorldDt(data)
+    if data.snap.bagFree==0 then PCS.CatalogChange(data,"fullBagTime",worldPollDt) end
+    if data.snap.gearKey then PCS.CatalogMap(data,"gear",data.snap.gearKey,"online",worldPollDt) end
+end
 function PCS.CatalogFlushSnapshots()
     Bags();SkillScan();ReputationScan();EquipmentScan()
+    skillsDirty,repDirty,gearDirty=false,false,false
     if PCS.CatalogCraftTick then PCS.CatalogCraftTick() end
 end
 function PCS.CatalogPollWorld(at,dt)
@@ -432,14 +490,25 @@ function PCS.CatalogPollWorld(at,dt)
     local wallet=PCS.Read(GetMoney)
     if Valid(wallet) then PCS.CatalogAdd("highestWallet",wallet,"max") end
     local rested=PCS.Read(GetXPExhaustion)
-    if Valid(rested) then PCS.CatalogEnable("rested");PCS.CatalogEach(function(data) data.snap.restedRemaining=rested end) end
-    if not bagScan or at-bagScan>=2 then bagScan=at;Bags() end
-    if not worldScan or at-worldScan>=5 then worldScan=at;SkillScan();ReputationScan();EquipmentScan() end
-    PCS.CatalogEach(function(data)
-        if data.snap.bagFree==0 then PCS.CatalogChange(data,"fullBagTime",dt) end
-        if data.snap.gearKey then PCS.CatalogMap(data,"gear",data.snap.gearKey,"online",dt) end
-    end)
-    if GetTotemInfo then
+    if Valid(rested) then PCS.CatalogEnable("rested");worldRested=rested;PCS.CatalogEach(ApplyWorldRested) end
+    if (bagsDirty and (not bagScan or at-bagScan>=0.5)) or not bagScan then
+        bagScan=at;potionCheckAt=at;Bags()
+    elseif hasHealthPotion and (not potionCheckAt or at-potionCheckAt>=2) then
+        potionCheckAt=at;CheckHealthPotionReady()
+    end
+    if not worldScan or at-worldScan>=30 or skillsDirty or repDirty or gearDirty then
+        local periodic=not worldScan or at-worldScan>=30
+        if periodic then worldScan=at end
+        if periodic or skillsDirty then skillsDirty=false;SkillScan() end
+        if periodic or repDirty then repDirty=false;ReputationScan() end
+        if periodic or gearDirty then gearDirty=false;EquipmentScan() end
+    end
+    if dt>0 then
+        worldPollDt=dt
+        PCS.CatalogEach(ApplyWorldDt)
+    end
+    local cls=WorldPlayerClass()
+    if GetTotemInfo and (cls=="SHAMAN" or cls==nil) then
         for slot=1,4 do
             local info=PCS.CatalogCall(GetTotemInfo,slot)
             if info and PCS.Public(info[1]) and info[1]==true and PCS.CatalogText(info[2]) and PCS.Number(info[3]) then
@@ -460,23 +529,29 @@ function PCS.CatalogPollWorld(at,dt)
         if dead==true and lastPetDead==false then PCS.CatalogAdd("petDeaths",1) end
         lastPetExists,lastPetDead=exists,dead
     end
-    local shards=PCS.Read(APIs("C_Item","GetItemCount","GetItemCount"),6265)
-    if Valid(shards) then
-        PCS.CatalogEnable("shards")
-        if lastShards then
-            if shards>lastShards then PCS.CatalogAdd("shardsGained",shards-lastShards)
-            elseif shards<lastShards then PCS.CatalogAdd("shardsConsumed",lastShards-shards) end
+    if (cls=="WARLOCK" or cls==nil) and (not lastShardCheck or at-lastShardCheck>=1.0 or bagsDirty) then
+        lastShardCheck=at
+        local shards=PCS.Read(APIs("C_Item","GetItemCount","GetItemCount"),6265)
+        if Valid(shards) then
+            PCS.CatalogEnable("shards")
+            if lastShards then
+                if shards>lastShards then PCS.CatalogAdd("shardsGained",shards-lastShards)
+                elseif shards<lastShards then PCS.CatalogAdd("shardsConsumed",lastShards-shards) end
+            end
+            lastShards=shards
         end
-        lastShards=shards
     end
-    local ammo=PCS.Read(GetInventoryItemCount,"player",0)
-    if Valid(ammo) then
-        PCS.CatalogEnable("ammo")
-        if lastAmmo and ammo<lastAmmo then PCS.CatalogAdd("ammoConsumed",lastAmmo-ammo) end
-        lastAmmo=ammo
+    if (cls=="HUNTER" or cls=="ROGUE" or cls=="WARRIOR" or cls==nil) and (not lastAmmoCheck or at-lastAmmoCheck>=0.5) then
+        lastAmmoCheck=at
+        local ammo=PCS.Read(GetInventoryItemCount,"player",0)
+        if Valid(ammo) then
+            PCS.CatalogEnable("ammo")
+            if lastAmmo and ammo<lastAmmo then PCS.CatalogAdd("ammoConsumed",lastAmmo-ammo) end
+            lastAmmo=ammo
+        end
     end
     local regen=PCS.regeneration and PCS.regeneration.manaPer5
-    if regen and PCS.Public(regen.mode) and regen.mode=="suppressed" then PCS.CatalogEnable("regenState");PCS.CatalogAdd("reducedManaTime",dt) end
+    if dt>0 and regen and PCS.Public(regen.mode) and regen.mode=="suppressed" then PCS.CatalogEnable("regenState");PCS.CatalogAdd("reducedManaTime",dt) end
 end
 local function Hook(name,callback)
     if type(hooksecurefunc)=="function" and type(_G[name])=="function" then
@@ -531,10 +606,10 @@ function PCS.CatalogWorldEvent(event,a,...)
             local entry=itemPending[i]
             if PCS.Number(a) and entry.id==a and ItemMetadata(entry) then PCS.CatalogAdd("pendingItemInfo",-1,nil,entry.context);table.remove(itemPending,i) end
         end
-    elseif event=="BAG_UPDATE_DELAYED" then bagScan=nil
-    elseif event=="SKILL_LINES_CHANGED" or event=="CHAT_MSG_SKILL" then SkillScan()
-    elseif event=="UPDATE_FACTION" then ReputationScan()
-    elseif event=="PLAYER_EQUIPMENT_CHANGED" or event=="PLAYER_TALENT_UPDATE" or event=="CHARACTER_POINTS_CHANGED" then EquipmentScan()
+    elseif event=="BAG_UPDATE_DELAYED" then bagsDirty=true
+    elseif event=="SKILL_LINES_CHANGED" or event=="CHAT_MSG_SKILL" then skillsDirty=false;SkillScan()
+    elseif event=="UPDATE_FACTION" then repDirty=false;ReputationScan()
+    elseif event=="PLAYER_EQUIPMENT_CHANGED" or event=="PLAYER_TALENT_UPDATE" or event=="CHARACTER_POINTS_CHANGED" then gearDirty=false;EquipmentScan()
     elseif event=="LOOT_OPENED" then
         fishingLoot=PCS.Read(IsFishingLoot)==true;fishingCounted=false
         if type(IsFishingLoot)=="function" then PCS.CatalogEnable("fishing") end

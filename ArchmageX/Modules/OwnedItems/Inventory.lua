@@ -8,16 +8,20 @@ local function Add(map, id, count)
     return true
 end
 
+local cachedBagEnum, cachedBagIndices
 local function BagIndices()
+    local bag = Enum and Enum.BagIndex
+    if cachedBagIndices and cachedBagEnum == bag then return cachedBagIndices end
     local list, seen = {}, {}
     local function push(id)
         if O.Integer(id, -100, 100) and not seen[id] then list[#list+1] = id; seen[id] = true end
     end
-    local bag = Enum and Enum.BagIndex or {}
-    push(bag.Backpack or 0)
-    for i=1,4 do push(bag["Bag_" .. i] or i) end
-    if O.Integer(bag.ReagentBag, 0, 100) then push(bag.ReagentBag) end
-    if O.Integer(bag.Keyring, -100, 100) then push(bag.Keyring) end
+    local bagMap = bag or {}
+    push(bagMap.Backpack or 0)
+    for i=1,4 do push(bagMap["Bag_" .. i] or i) end
+    if O.Integer(bagMap.ReagentBag, 0, 100) then push(bagMap.ReagentBag) end
+    if O.Integer(bagMap.Keyring, -100, 100) then push(bagMap.Keyring) end
+    cachedBagEnum, cachedBagIndices = bag, list
     return list
 end
 
@@ -235,7 +239,10 @@ function O.Scan()
     end
     O.Changed()
     scanning = false
-    if O.RefreshTooltip then O.RefreshTooltip() end
+    if O.RefreshTooltip and ((GameTooltip and O.Call(GameTooltip.IsShown, GameTooltip) == true)
+        or (ItemRefTooltip and O.Call(ItemRefTooltip.IsShown, ItemRefTooltip) == true)) then
+        O.RefreshTooltip()
+    end
     return inventory ~= nil
 end
 

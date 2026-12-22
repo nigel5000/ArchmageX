@@ -246,19 +246,31 @@ local function IsNPCEvent(event)
     return key=="killXP" or key=="killNoXP" or key=="rare" or key=="dungeon" or key=="raid" or key=="worldBoss"
 end
 
+local function FindBlockTextID(block,target)
+    if not Table(block) or not Table(block.text) then return end
+    for idx,value in ipairs(block.text) do
+        if value==target then return idx end
+    end
+end
+
+local function BlockStamp(block)
+    if not Table(block) then return 0 end
+    if PCS.Public(block.data) and type(block.data)=="string" then return #block.data end
+    if Table(block.pending) then return #block.pending end
+    return 0
+end
+
 function PCS.JourneyArchivedNPCKills()
     local archive=PCS.db and PCS.db.eventHistory
     if not Table(archive) or archive.schema~=1 or not Table(archive.blocks) then return {} end
     local blocks=archive.blocks
     local count=#blocks
-    local last=blocks[count]
-    local stamp=Table(last) and (type(last.data)=="string" and #last.data or Table(last.pending) and #last.pending or 0) or 0
-    if archivedKillsCache.archive==archive and archivedKillsCache.count==count and
-        archivedKillsCache.last==last and archivedKillsCache.stamp==stamp then
+    if count==0 then
+        archivedKillsCache={archive=archive,closedCount=0,tailBlock=nil,tailRowsScanned=0,tailDataLen=nil,byLevel={}}
         return archivedKillsCache.byLevel
     end
-    local byLevel={}
-    local function ScanRow(block,killKindID,row)
+    local last=blocks[count]
+    local function ScanRow(byLevel,block,killKindID,row)
         if not PCS.Public(row) or type(row)~="string" then return end
         local lvlStr,msStr,kindStr=row:match("^[^,]*,[^,]*,([^,]*),([^,]*),[^,]*,([^,]+),")
         if tonumber(kindStr)~=killKindID then return end
@@ -276,23 +288,77 @@ function PCS.JourneyArchivedNPCKills()
         if not list then list={};byLevel[lvl]=list end
         list[#list+1]={at=ms/1000,id=npcID,name=name,rank=rank}
     end
-    for i=1,count do
-        local block=blocks[i]
-        if Table(block) and Table(block.text) then
-            local killKindID
-            for idx,value in ipairs(block.text) do
-                if value=="npc_kill" then killKindID=idx;break end
+    local function ScanBlock(byLevel,block,skipRows)
+        if not Table(block) or not Table(block.text) then return skipRows or 0,nil end
+        local skip=skipRows or 0
+        local killKindID=FindBlockTextID(block,"npc_kill")
+        if PCS.Public(block.data) and type(block.data)=="string" then
+            local dataLen=#block.data
+            if not killKindID then
+                local total=0
+                for _ in block.data:gmatch("[^\n]+") do total=total+1 end
+                return total,dataLen
             end
-            if killKindID then
-                if PCS.Public(block.data) and type(block.data)=="string" then
-                    for row in block.data:gmatch("[^\n]+") do ScanRow(block,killKindID,row) end
-                elseif Table(block.pending) then
-                    for _,row in ipairs(block.pending) do ScanRow(block,killKindID,row) end
+            local rowIdx=0
+            for row in block.data:gmatch("[^\n]+") do
+                rowIdx=rowIdx+1
+                if rowIdx>skip then ScanRow(byLevel,block,killKindID,row) end
+            end
+            return rowIdx,dataLen
+        elseif Table(block.pending) then
+            local pendingLen=#block.pending
+            if killKindID and pendingLen>skip then
+                for r=skip+1,pendingLen do ScanRow(byLevel,block,killKindID,block.pending[r]) end
+            end
+            return pendingLen,nil
+        end
+        return skip,nil
+    end
+    local cache=archivedKillsCache
+    if cache.archive==archive and cache.byLevel and cache.closedCount and count>=cache.closedCount+1 then
+        local byLevel=cache.byLevel
+        if count==cache.closedCount+1 and last==cache.tailBlock then
+            if PCS.Public(last.data) and type(last.data)=="string" then
+                if cache.tailDataLen==#last.data then return byLevel end
+                local rowsScanned,dataLen=ScanBlock(byLevel,last,cache.tailRowsScanned)
+                cache.tailRowsScanned,cache.tailDataLen=rowsScanned,dataLen
+                return byLevel
+            elseif Table(last.pending) then
+                local pendingLen=#last.pending
+                if cache.tailDataLen==nil and cache.tailRowsScanned==pendingLen then return byLevel end
+                if cache.tailDataLen==nil and pendingLen>cache.tailRowsScanned then
+                    local rowsScanned=ScanBlock(byLevel,last,cache.tailRowsScanned)
+                    cache.tailRowsScanned=rowsScanned
+                    return byLevel
                 end
             end
+        elseif count>cache.closedCount+1 and cache.tailBlock and blocks[cache.closedCount+1]==cache.tailBlock then
+            -- Finish any remaining unscanned rows in the previously-active tail block,
+            -- then scan only newly appended blocks without re-reading immutable history.
+            local prevTail=cache.tailBlock
+            if not (PCS.Public(prevTail.data) and type(prevTail.data)=="string" and cache.tailDataLen==#prevTail.data) then
+                ScanBlock(byLevel,prevTail,cache.tailRowsScanned)
+            end
+            for i=cache.closedCount+2,count-1 do
+                ScanBlock(byLevel,blocks[i],0)
+            end
+            local tailRows,tailDataLen=ScanBlock(byLevel,last,0)
+            cache.closedCount=count-1
+            cache.tailBlock=last
+            cache.tailRowsScanned=tailRows
+            cache.tailDataLen=tailDataLen
+            return byLevel
         end
     end
-    archivedKillsCache={archive=archive,count=count,last=last,stamp=stamp,byLevel=byLevel}
+    local byLevel={}
+    for i=1,count-1 do
+        ScanBlock(byLevel,blocks[i],0)
+    end
+    local tailRows,tailDataLen=ScanBlock(byLevel,last,0)
+    archivedKillsCache={
+        archive=archive,closedCount=count-1,tailBlock=last,
+        tailRowsScanned=tailRows,tailDataLen=tailDataLen,byLevel=byLevel,
+    }
     return byLevel
 end
 
@@ -310,10 +376,65 @@ function PCS.JourneyArchivedTraining()
     local blocks=archive.blocks
     local count=#blocks
     local last=blocks[count]
-    local stamp=Table(last) and (type(last.data)=="string" and #last.data or Table(last.pending) and #last.pending or 0) or 0
-    if archivedTrainingCache.archive==archive and archivedTrainingCache.count==count and
-        archivedTrainingCache.last==last and archivedTrainingCache.stamp==stamp then
-        return archivedTrainingCache.byLevel
+    local cache=archivedTrainingCache
+    if cache.archive==archive and cache.byLevel and cache.scannedCount then
+        if count==cache.scannedCount then
+            if not cache.tailIsPre or (last==cache.tailBlock and BlockStamp(last)==cache.tailStamp) then
+                return cache.byLevel
+            end
+        elseif count>cache.scannedCount and (not cache.tailIsPre or (blocks[cache.scannedCount]==cache.tailBlock and BlockStamp(cache.tailBlock)==cache.tailStamp)) then
+            local anyAdded=false
+            local touched
+            local function ScanRow(block,moneyKindID,row)
+                if not PCS.Public(row) or type(row)~="string" then return end
+                local lvlStr,msStr,kindStr=row:match("^[^,]*,[^,]*,([^,]*),([^,]*),[^,]*,([^,]+),")
+                if tonumber(kindStr)~=moneyKindID then return end
+                local lvl=Number(tonumber(lvlStr))
+                local ms=Number(tonumber(msStr))
+                if not lvl or not ms or ms<0 then return end
+                local fields={}
+                for field in (row..","):gmatch("([^,]*),") do fields[#fields+1]=field end
+                if Value(block,fields[8])~="moneyTraining" then return end
+                local copper=Number(Value(block,fields[9]))
+                if not copper or copper<=0 or copper~=math.floor(copper) then return end
+                if Value(block,fields[10])~="lost" then return end
+                local list=cache.byLevel[lvl]
+                if not list then list={};cache.byLevel[lvl]=list end
+                list[#list+1]={at=ms/1000,copper=copper}
+                anyAdded=true
+                touched=touched or {}
+                touched[lvl]=true
+            end
+            for i=cache.scannedCount+1,count do
+                local block=blocks[i]
+                if Table(block) and Table(block.text) and IsPreClassTrainerVersion(block.trackerVersion) then
+                    local moneyKindID,hasTraining
+                    for idx,value in ipairs(block.text) do
+                        if value=="money_source" then moneyKindID=idx
+                        elseif value=="moneyTraining" then hasTraining=true end
+                        if moneyKindID and hasTraining then break end
+                    end
+                    if moneyKindID and hasTraining then
+                        if PCS.Public(block.data) and type(block.data)=="string" then
+                            for row in block.data:gmatch("[^\n]+") do ScanRow(block,moneyKindID,row) end
+                        elseif Table(block.pending) then
+                            for _,row in ipairs(block.pending) do ScanRow(block,moneyKindID,row) end
+                        end
+                    end
+                end
+            end
+            if anyAdded and touched then
+                for lvl in pairs(touched) do
+                    table.sort(cache.byLevel[lvl],function(a,b) return a.at<b.at end)
+                end
+            end
+            local tailIsPre=Table(last) and IsPreClassTrainerVersion(last.trackerVersion) or false
+            cache.scannedCount=count
+            cache.tailIsPre=tailIsPre
+            cache.tailBlock=tailIsPre and last or nil
+            cache.tailStamp=tailIsPre and BlockStamp(last) or nil
+            return cache.byLevel
+        end
     end
     local byLevel={}
     local function ScanRow(block,moneyKindID,row)
@@ -354,7 +475,13 @@ function PCS.JourneyArchivedTraining()
     for _,list in pairs(byLevel) do
         table.sort(list,function(a,b) return a.at<b.at end)
     end
-    archivedTrainingCache={archive=archive,count=count,last=last,stamp=stamp,byLevel=byLevel}
+    local tailIsPre=Table(last) and IsPreClassTrainerVersion(last.trackerVersion) or false
+    archivedTrainingCache={
+        archive=archive,scannedCount=count,
+        tailIsPre=tailIsPre,tailBlock=tailIsPre and last or nil,
+        tailStamp=tailIsPre and BlockStamp(last) or nil,
+        byLevel=byLevel,
+    }
     return byLevel
 end
 

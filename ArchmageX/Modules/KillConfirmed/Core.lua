@@ -1,6 +1,6 @@
 local addon, _AMX = ...; local K = _AMX and _AMX.Module and _AMX.Module("KillConfirmed") or _AMX
 K.title="KillConfirmed"
-K.version="0.2.23"
+K.version="0.2.24"
 
 local function Public(value)
     return not (issecretvalue and issecretvalue(value))

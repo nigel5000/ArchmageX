@@ -123,7 +123,7 @@ local function Refresh()
     end
 end
 local function Queue()
-    if queued or not ready then return end
+    if queued or not ready or not A.db or not A.db.enabled then return end
     queued=true
     if C_Timer and type(C_Timer.After)=="function" then C_Timer.After(.05,Refresh)
     else events:SetScript("OnUpdate",function()events:SetScript("OnUpdate",nil);Refresh()end) end
@@ -239,5 +239,5 @@ events:SetScript("OnEvent",function(self,event,value)
     -- Commit refreshed results in place. Item-data notifications also fire
     -- for unrelated items and must never hide every border before the scan.
     if event=="ADDON_LOADED" or event=="PLAYER_ENTERING_WORLD" then FindBags() end
-    if event~="ADDON_LOADED" or value==ADDON then retryBudget=3;Queue() end
+    if A.db.enabled and (event~="ADDON_LOADED" or value==ADDON) then retryBudget=3;Queue() end
 end)

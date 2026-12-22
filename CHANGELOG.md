@@ -2,6 +2,36 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.25] - 2026-12-22
+
+### Suite-Wide Performance & Memory-Churn Optimization (Wave 1)
+Lossless CPU, FPS, and garbage-allocation pass across 13 modules with zero changes to saved data formats, tracking accuracy, or features:
+
+### Level Tracker (`1.0.59`)
+- **Eliminated Archive Re-Scan Thrash:** `JourneyArchivedTraining` now caches immutable pre-`1.0.57` blocks instead of re-scanning thousands of historical blocks on every new craft, cast, or combat event during Endgame Popout refreshes.
+- **Incremental Kill Recovery Cache:** `JourneyArchivedNPCKills` now scans closed archive blocks once and only parses newly appended rows in the active tail block.
+- **Merged Trainer Log Cache:** `ArchivedClassTrainerMergedLog` no longer rebuilds and re-sorts its merged array every second while played time advances past already-included historical entries.
+
+### Personal Combat Stats (`0.6.86`)
+- **Event-Driven Aura & World Polling:** Cached active buff/debuff keys on `UNIT_AURA` and `PLAYER_TARGET_CHANGED` (with a 1s fallback) instead of scanning 128 aura slots 10–40 times/sec; switched `SkillScan`, `ReputationScan`, and `EquipmentScan` to event-driven dirty updates (30s fallback instead of 5s) and gated class-specific Totem, Soul Shard, Ammo, Rage, Energy, and Combo checks by player class.
+- **Eliminated Per-Tick Garbage Churn:** Hoisted `ConsumableKind` lookup tables, cached bag item consumable classification and non-consumable items, switched `CatalogViewTick` to `CatalogEach`, early-returned `CatalogCraftTick` and `FlushHealth` when idle, reused scratch tables in `State`, `PollDistance`, and `RefreshRegeneration` (with revision-tracked history sync), and deduplicated same-frame `PollCatalog` event bursts.
+
+### Target Combat Stats (`0.4.15`)
+- **Zero Hidden-Window UI Work:** `RefreshUI` now exits immediately when disabled instead of rebuilding all 16 rows and text layouts at 10 Hz on a hidden frame.
+- **Idle City Backoff:** Reused the `Poll` tracking table and backed off idle out-of-combat city nameplate scans to 1 Hz while preserving full 10 Hz tracking in combat, with a hostile target, or when enabled.
+
+### Power Cast Bar (`0.1.75`)
+- **Cached Stock Castbar Suppression:** Cached stock castbar regions and animation groups during zero-taint suppression and replaced unconditional per-frame `UpdateStock` walks in `TickFinish` with a fast alpha check.
+- **Dirty-Checked Crafting Batch Bar:** `PaintCraftBatch` now skips redundant `SetText`, `GetStringWidth`, and slash re-anchoring on unchanged frames during `Create All` batches.
+
+### Power Cast Count (`0.2.9`), KillConfirmed (`0.2.24`), AngryMobs (`0.1.21`), DoubleTargetFrame (`0.3.14`), Owned Items (`0.9.20`) & Idle Hooks
+- **Power Cast Count (`0.2.9`):** Coalesced updates on the driver frame (no `C_Timer.After(0)` timer churn), backed off idle out-of-combat safety polls to 1 Hz, and pooled public spell result tables while continuing to pass restricted counts directly to widgets.
+- **KillConfirmed (`0.2.24`):** Throttled periodic `SyncTextMirror` `OnUpdate` verification to 20 Hz, reused scratch tables, and dirty-checked public font/color/wrap/alpha properties.
+- **AngryMobs (`0.1.21`):** Skipped redundant empty-state redraws and idle health-feedback ticks, backed off solo idle out-of-combat scans to 1 Hz, and throttled `UpdateGroupAuto` to 4 Hz.
+- **DoubleTargetFrame (`0.3.14`):** Paused `OnUpdate` when hidden, hoisted classification labels, dirty-checked public health/power values, and skipped idle bar-feedback ticks.
+- **Owned Items (`0.9.20`):** Cached `BagIndices()` and skipped `RefreshTooltip()` when no tooltip is shown.
+- **Paladin HUD (`0.1.7`), Roll Manager (`0.1.13`), Rogue Plate Points (`0.1.14`), Bag Upgrade Highlight (`0.1.12`):** Detached idle `OnUpdate` scripts on non-Paladins (re-attached automatically in preview mode) and when no loot rolls are active, skipped non-Rogue runtime event registration, and skipped `Queue()` when Bag Upgrade Highlight is disabled.
+
 ## [2.4.24] - 2026-12-21
 
 ### Power Cast Bar (`0.1.74`)

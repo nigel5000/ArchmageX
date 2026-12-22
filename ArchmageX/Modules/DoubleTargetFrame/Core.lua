@@ -1,6 +1,6 @@
 local _, _AMX = ...; local D = _AMX and _AMX.Module and _AMX.Module("DoubleTargetFrame") or _AMX
 _G.DoubleTargetFrame = D
-D.version = "0.3.13"
+D.version = "0.3.14"
 D.defaults = {
     enabled = false, locked = false, topCenter = false, hideOriginal = false,
     width = 640, scale = 1, barHeight = 20, opacity = 0.65, auraSize = 20,

@@ -1,5 +1,5 @@
 local _, _AMX = ...; local PCS = _AMX and _AMX.Module and _AMX.Module("PersonalCombatStats") or _AMX
-PCS.version = "0.6.85"
+PCS.version = "0.6.86"
 PCS.widthMin, PCS.widthMax, PCS.widthStep, PCS.widthDefault = 320, 800, 10, 360
 PCS.liveScaleRange = {0.5, 2, 0.05}
 PCS.defaultOrder = {"hit", "spellhit", "crit", "spellcrit", "spellsCast", "largest", "smallest", "kills", "deaths",

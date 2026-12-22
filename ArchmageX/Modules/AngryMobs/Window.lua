@@ -656,6 +656,7 @@ function A:Redraw()
         countText = countText .. ("  ·  %d–%d"):format(self.offset + 1, self.offset + visible)
     end
     self.hasActiveMobs = count > 0
+    self.drewEmptyOnce = (count == 0)
     if self.statusPip then
         self.statusPip:SetColorTexture(unpack(self.hasActiveMobs and C.accentBright or C.dim))
     end
@@ -690,6 +691,7 @@ function A:Tick(force)
     local discovery = force or (now >= self.nextScan and now >= (self.earliestScan or 0))
     local ranging = force or self.spellsDirty or now >= self.nextRange
     if not discovery and not ranging then return end
+    local prevCount = #self.list
     if self.spellsDirty then self:RebuildSpellRanges() end
     if ranging then
         self.rangeCache = {}
@@ -709,8 +711,10 @@ function A:Tick(force)
         -- Forget rows that left so a later pull starts at the bottom again.
         for key in pairs(self.rangeCache) do if not order[key] then self.rangeCache[key] = nil end end
         self.list, self.order, self.serial = current, order, serial
-        self.nextScan, self.earliestScan = now + 0.4, now + 0.12
+        local idleSolo = not self.inCombat and #current == 0 and #self.roster <= 1
+        self.nextScan, self.earliestScan = now + (idleSolo and 1.0 or 0.4), now + 0.12
     end
+    if not force and prevCount == 0 and #self.list == 0 and self.drewEmptyOnce then return end
     self:Redraw()
 end
 
@@ -930,15 +934,19 @@ function A:CreateWindow()
     f:SetScript("OnUpdate", function()
         if self.resize then self:UpdateResize() end
         self:Tick()
-        self:TickHealthFeedback(GetTime())
+        if #self.list > 0 or self.hasActiveMobs then
+            self:TickHealthFeedback(GetTime())
+        end
     end)
     f:SetScript("OnShow", function()
+        self.drewEmptyOnce = false
         self:RefreshTheme()
         self:SeedNameplates()
         self:RebuildRoster()
         self:Tick(true)
     end)
     f:SetScript("OnHide", function()
+        self.drewEmptyOnce = false
         self:ClearLocator()
         self:ResetAllHealthFeedback()
         self.resize = nil

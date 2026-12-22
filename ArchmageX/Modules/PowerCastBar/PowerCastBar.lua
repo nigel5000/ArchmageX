@@ -2154,12 +2154,34 @@ local function IsStockObject(obj)
     return (kind == "table" or kind == "userdata") and not M.Secret(obj)
 end
 
+local function StockPartSig(stock)
+    local r = M.Safe(stock.GetNumRegions, stock)
+    local c = M.Safe(stock.GetNumChildren, stock)
+    return (M.Number(r) and r or 0) * 1024 + (M.Number(c) and c or 0)
+end
+
 local function CollectStockParts(stock)
-    local parts, seen = {}, {}
+    local parts, animGroups, seen, seenAnim = {}, {}, {}, {}
+    local skip = {}
+    if IsStockObject(stock.HoldFadeOutAnim) then skip[stock.HoldFadeOutAnim] = true end
+    if IsStockObject(stock.FadeOutAnim) then skip[stock.FadeOutAnim] = true end
+    local function RecordAnims(obj)
+        if type(obj.GetAnimationGroups) ~= "function" then return end
+        local res = PackStock(pcall(obj.GetAnimationGroups, obj))
+        if not res[1] then return end
+        for i = 2, res.n do
+            local ag = res[i]
+            if IsStockObject(ag) and not skip[ag] and not seenAnim[ag] and M.Safe(ag.IsForbidden, ag) ~= true then
+                seenAnim[ag] = true
+                animGroups[#animGroups + 1] = ag
+            end
+        end
+    end
     local function Walk(obj, depth)
         if not IsStockObject(obj) or seen[obj] or depth > 8 then return end
         if M.Safe(obj.IsForbidden, obj) == true then return end
         seen[obj] = true
+        RecordAnims(obj)
         if obj ~= stock and type(obj.SetAlpha) == "function" then
             parts[#parts + 1] = obj
         end
@@ -2180,7 +2202,7 @@ local function CollectStockParts(stock)
         end
     end
     Walk(stock, 0)
-    return parts
+    return parts, animGroups
 end
 
 local function HideStockGlowTextures(stock)
@@ -2195,26 +2217,16 @@ local function HideStockGlowTextures(stock)
     end
 end
 
-local function StopStockVisualAnims(stock, parts)
-    local skip = {}
-    if IsStockObject(stock.HoldFadeOutAnim) then skip[stock.HoldFadeOutAnim] = true end
-    if IsStockObject(stock.FadeOutAnim) then skip[stock.FadeOutAnim] = true end
-    local function StopOn(obj)
-        if not IsStockObject(obj) or M.Safe(obj.IsForbidden, obj) == true then return end
-        if type(obj.GetAnimationGroups) ~= "function" then return end
-        local res = PackStock(pcall(obj.GetAnimationGroups, obj))
-        if not res[1] then return end
-        for i = 2, res.n do
-            local ag = res[i]
-            if IsStockObject(ag) and not skip[ag] and M.Safe(ag.IsForbidden, ag) ~= true then
-                if M.Safe(ag.GetScript, ag, "OnStop") == nil and M.Safe(ag.IsPlaying, ag) == true then
-                    M.Method(ag, "Stop")
-                end
+local function StopStockVisualAnims(animGroups)
+    if not animGroups then return end
+    for i = 1, #animGroups do
+        local ag = animGroups[i]
+        if IsStockObject(ag) and M.Safe(ag.IsForbidden, ag) ~= true then
+            if M.Safe(ag.GetScript, ag, "OnStop") == nil and M.Safe(ag.IsPlaying, ag) == true then
+                M.Method(ag, "Stop")
             end
         end
     end
-    StopOn(stock)
-    for _, part in ipairs(parts) do StopOn(part) end
 end
 
 local function SetStockAlpha(stock, value)
@@ -2235,8 +2247,14 @@ local function ApplyStock(stock, state)
     if ShouldSuppress(stock) then
         local alpha = M.Safe(stock.GetAlpha, stock)
         if not M.Number(alpha) or alpha ~= 0 then SetStockAlpha(stock, 0) end
-        local parts = CollectStockParts(stock)
-        for _, part in ipairs(parts) do
+        local sig = StockPartSig(stock)
+        if not state.parts or state.partSig ~= sig then
+            state.parts, state.animGroups = CollectStockParts(stock)
+            state.partSig = sig
+        end
+        local parts = state.parts
+        for i = 1, #parts do
+            local part = parts[i]
             if state.partAlpha[part] == nil then
                 local a = M.Safe(part.GetAlpha, part)
                 state.partAlpha[part] = M.Number(a) and a or 1
@@ -2253,10 +2271,11 @@ local function ApplyStock(stock, state)
             end
         end
         HideStockGlowTextures(stock)
-        StopStockVisualAnims(stock, parts)
+        StopStockVisualAnims(state.animGroups)
         state.suppressed = true
     elseif state.suppressed then
         state.suppressed = nil
+        state.parts, state.animGroups, state.partSig = nil, nil, nil
         SetStockAlpha(stock, state.alpha or 1)
         for part, origAlpha in pairs(state.partAlpha) do
             if not M.Secret(part) and M.Safe(part.IsForbidden, part) ~= true then
@@ -2296,6 +2315,19 @@ local function UpdateStock()
     HookStock(PlayerCastingBarFrame or CastingBarFrame)
     HookStock(OverlayPlayerCastingBarFrame)
     for stock, state in pairs(stocks) do ApplyStock(stock, state) end
+end
+
+local function EnsureStockSuppressed()
+    for stock, state in pairs(stocks) do
+        if ShouldSuppress(stock) then
+            local alpha = M.Safe(stock.GetAlpha, stock)
+            if not state.suppressed or not M.Number(alpha) or alpha ~= 0 then
+                ApplyStock(stock, state)
+            end
+        elseif state.suppressed then
+            ApplyStock(stock, state)
+        end
+    end
 end
 
 local baseTint
@@ -2633,16 +2665,35 @@ local function PaintCraftBatch(current, now, finishResult)
         displayIndex = math.min(totalCount, doneCount + 1)
         batch.lastFrac, batch.lastElapsed, batch.lastTotal, batch.lastDisplayIndex = batchFrac, batchElapsed, batchTotal, displayIndex
     end
-    frame.craftBar:SetMinMaxValues(0, 1)
+    if not frame.craftBarRangeSet then
+        frame.craftBar:SetMinMaxValues(0, 1)
+        frame.craftBarRangeSet = true
+    end
     frame.craftBar:SetValue(batchFrac)
-    frame.craftText:SetText(("%d / %d"):format(displayIndex, totalCount))
+    local countText = ("%d / %d"):format(displayIndex, totalCount)
+    if frame.lastCraftText ~= countText then
+        frame.craftText:SetText(countText)
+        frame.lastCraftText = countText
+    end
     local useMinutes = batchTotal >= 60
-    frame.craftTimeElapsed:SetText(FormatCraftTime(batchElapsed, useMinutes))
-    frame.craftTimeTotal:SetText(FormatCraftTime(batchTotal, useMinutes))
-    local width = M.Safe(frame.craftTimeTotal.GetStringWidth, frame.craftTimeTotal)
-    if not M.Number(width) or width <= 0 then width = frame.standardTimeWidth end
-    local gap = (frame.timerGap or 0) - math.min(width, frame.timerNumberWidth or width)
-    Put(frame.craftTimeSlash, "CENTER", frame.craftTimeElapsed, "RIGHT", gap / 2, 0)
+    local elapsedText = FormatCraftTime(batchElapsed, useMinutes)
+    if frame.lastCraftElapsed ~= elapsedText then
+        frame.craftTimeElapsed:SetText(elapsedText)
+        frame.lastCraftElapsed = elapsedText
+    end
+    local totalText = FormatCraftTime(batchTotal, useMinutes)
+    if frame.lastCraftTotal ~= totalText or frame.craftSlashTimerGap ~= frame.timerGap or frame.craftSlashNumWidth ~= frame.timerNumberWidth then
+        if frame.lastCraftTotal ~= totalText then
+            frame.craftTimeTotal:SetText(totalText)
+            frame.lastCraftTotal = totalText
+        end
+        local width = M.Safe(frame.craftTimeTotal.GetStringWidth, frame.craftTimeTotal)
+        if not M.Number(width) or width <= 0 then width = frame.standardTimeWidth end
+        local gap = (frame.timerGap or 0) - math.min(width, frame.timerNumberWidth or width)
+        Put(frame.craftTimeSlash, "CENTER", frame.craftTimeElapsed, "RIGHT", gap / 2, 0)
+        frame.craftSlashTimerGap = frame.timerGap
+        frame.craftSlashNumWidth = frame.timerNumberWidth
+    end
     if not finishResult then
         UpdateCraftSpark(batchFrac)
     elseif finishResult == "complete" then
@@ -2889,9 +2940,12 @@ local function TickFinish(now)
         return
     end
     -- Power and reagents can update after the cast-stop event. Recheck on
-    -- the next frame, then keep the budget live until the bar disappears.
-    if elapsed > 0 then RefreshBudget(finishing, finishing.cast, now) end
-    UpdateStock()
+    -- the next frame, then keep the budget live at 10 Hz until the bar disappears.
+    if elapsed > 0 and (not finishing.nextBudgetAt or now >= finishing.nextBudgetAt) then
+        finishing.nextBudgetAt = now + 0.1
+        RefreshBudget(finishing, finishing.cast, now)
+    end
+    EnsureStockSuppressed()
     frame:SetAlpha(elapsed <= linger and 1 or 1 - (elapsed - linger) / fade)
     if finishing.result ~= "complete" then
         local flash = math.max(0, 1 - elapsed / .16)

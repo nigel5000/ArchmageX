@@ -1,5 +1,6 @@
 local _, _AMX = ...; local PCS = _AMX and _AMX.Module and _AMX.Module("PersonalCombatStats") or _AMX
 local previous, loading
+local sampleA, sampleB, useSampleA = {}, {}, true
 
 function PCS.FormatDistance(yards,full)
     local function Small(value)
@@ -85,9 +86,14 @@ function PCS.PollDistance()
     -- Current speed is a permitted estimate when world positions are hidden
     -- (for example inside instances). Never use the maximum run-speed return
     -- or invent a vertical displacement from speed/falling state.
-    local current = {kind=positioned and "position" or "speed",at=GetTime(),speed=speed or 0,
-        moving=moving==true or falling==true or speed~=nil and speed>0}
-    if positioned then current.x,current.y,current.z,current.map=x,y,z,map end
+    local current = useSampleA and sampleA or sampleB
+    useSampleA = not useSampleA
+    current.kind = positioned and "position" or "speed"
+    current.at = GetTime()
+    current.speed = speed or 0
+    current.moving = moving==true or falling==true or speed~=nil and speed>0
+    if positioned then current.x,current.y,current.z,current.map=x,y,z,map
+    else current.x,current.y,current.z,current.map=nil,nil,nil,nil end
     local last = previous
     previous = current
     if not last or last.kind~=current.kind then

@@ -25,6 +25,26 @@ local function Now() return PCS.Read(GetTime) end
 local function SetSnapshot(key,value)
     PCS.CatalogEach(function(data) data.snap[key]=value end)
 end
+local stateA,stateB={},{}
+local useStateA=true
+local playerClass,playerClassChecked=nil,false
+local function PlayerClass()
+    if not playerClassChecked then
+        playerClassChecked=true
+        if type(UnitClass)=="function" then
+            local ok,_,cls=pcall(UnitClass,"player")
+            if ok and PCS.CatalogText(cls) then playerClass=cls end
+        end
+    end
+    return playerClass
+end
+local function PoolApplicable(kind)
+    local cls=PlayerClass()
+    if not cls then return true end
+    if kind==1 then return cls=="WARRIOR" or cls=="DRUID" end
+    if kind==3 or kind==4 then return cls=="ROGUE" or cls=="DRUID" end
+    return true
+end
 local function State()
     local move=Bool(IsPlayerMoving)
     local speed=PCS.Read(GetUnitSpeed,"player")
@@ -32,10 +52,13 @@ local function State()
     local mounted=Bool(IsMounted)
     local swimming=Bool(IsSwimming)
     local combat=Bool(UnitAffectingCombat,"player");if combat==nil then combat=combatHint end
-    return {combat=combat,moving=move,mounted=mounted,swimming=swimming,
-        dead=Bool(UnitIsDeadOrGhost,"player"),ghost=Bool(UnitIsGhost,"player"),afk=Bool(UnitIsAFK,"player"),
-        grouped=PCS.GroupState(),manualPaused=PCS.db.paused,instance=Bool(IsInInstance),taxi=Bool(UnitOnTaxi,"player"),
-        stealth=Bool(IsStealthed),form=PCS.Read(GetShapeshiftForm),zone=PCS.CatalogZone()}
+    local dst=useStateA and stateA or stateB
+    useStateA=not useStateA
+    dst.combat=combat;dst.moving=move;dst.mounted=mounted;dst.swimming=swimming
+    dst.dead=Bool(UnitIsDeadOrGhost,"player");dst.ghost=Bool(UnitIsGhost,"player");dst.afk=Bool(UnitIsAFK,"player")
+    dst.grouped=PCS.GroupState();dst.manualPaused=PCS.db.paused;dst.instance=Bool(IsInInstance);dst.taxi=Bool(UnitOnTaxi,"player")
+    dst.stealth=Bool(IsStealthed);dst.form=PCS.Read(GetShapeshiftForm);dst.zone=PCS.CatalogZone()
+    return dst
 end
 local function Identity(unit)
     local guid,name,level=PCS.Read(UnitGUID,unit),PCS.Read(UnitName,unit),PCS.Read(UnitLevel,unit)
@@ -281,56 +304,66 @@ local function Pool(kind)
     end
     if N(current) and N(maximum) and maximum>0 and current<=maximum then return current,maximum end
 end
+local tickHpVal,tickHpPct,tickHpDt,tickManaVal,tickManaMax,tickManaDt=0,0,0,0,0,0
+local function ApplyHealthTick(data)
+    if tickHpVal>0 then PCS.CatalogChange(data,"lowestSurvived",tickHpPct,"min") end
+    if tickHpPct<25 and tickHpVal>0 then PCS.CatalogChange(data,"lowHealthTime",tickHpDt) end
+    if tickHpPct<10 and tickHpVal>0 and not data.snap.lowHealth then PCS.CatalogChange(data,"closeCalls",1) end
+    data.snap.lowHealth=tickHpVal>0 and tickHpPct<10
+    data.snap.healthPercent=tickHpPct
+end
+local function ApplyManaTick(data)
+    if tickManaVal/tickManaMax<0.2 then PCS.CatalogChange(data,"lowManaTime",tickManaDt) end
+    if tickManaVal==0 and data.snap.manaNonzero then PCS.CatalogChange(data,"outOfMana",1) end
+    data.snap.manaNonzero=tickManaVal>0;data.snap.manaPercent=tickManaVal/tickManaMax*100
+end
 local function PowerTick(dt)
     local value,max=PCS.Read(UnitHealth,"player"),PCS.Read(UnitHealthMax,"player")
     if N(value) and N(max) and max>0 and value<=max then
-        PCS.CatalogEnable("health");local percent=value/max*100
-        PCS.CatalogEach(function(data)
-            if value>0 then PCS.CatalogChange(data,"lowestSurvived",percent,"min") end
-            if percent<25 and value>0 then PCS.CatalogChange(data,"lowHealthTime",dt) end
-            if percent<10 and value>0 and not data.snap.lowHealth then PCS.CatalogChange(data,"closeCalls",1) end
-            data.snap.lowHealth=value>0 and percent<10
-            data.snap.healthPercent=percent
-        end)
+        PCS.CatalogEnable("health")
+        tickHpVal,tickHpPct,tickHpDt=value,value/max*100,dt
+        PCS.CatalogEach(ApplyHealthTick)
     end
     local mana,manaMax=Pool(0)
     if mana then
         PCS.CatalogEnable("mana")
-        PCS.CatalogEach(function(data)
-            if mana/manaMax<0.2 then PCS.CatalogChange(data,"lowManaTime",dt) end
-            if mana==0 and data.snap.manaNonzero then PCS.CatalogChange(data,"outOfMana",1) end
-            data.snap.manaNonzero=mana>0;data.snap.manaPercent=mana/manaMax*100
-        end)
+        tickManaVal,tickManaMax,tickManaDt=mana,manaMax,dt
+        PCS.CatalogEach(ApplyManaTick)
     end
     local powerType=PCS.Read(UnitPowerType,"player")
     if PCS.Number(powerType) then
         local power,maximum
         if powerType==0 then power,maximum=mana,manaMax
         else power,maximum=Pool(powerType) end
-        if power then PCS.CatalogEnable("power");if power==maximum then PCS.CatalogAdd("resourceCappedTime",dt) end end
+        if power then PCS.CatalogEnable("power");if power==maximum and dt>0 then PCS.CatalogAdd("resourceCappedTime",dt) end end
     end
     for kind,key in pairs(sampledPools) do
-        local current,maximum=Pool(kind)
-        if current then
-            PCS.CatalogEnable(key)
-            local previous=lastPower and lastPower[kind]
-            local target=kind==4 and PCS.Read(UnitGUID,"target") or nil
-            if kind==4 and previous and previous.target and target and previous.target~=target then
-                PCS.CatalogFlag("combo","A target transition rebased combo-point accounting. Lost or restored target points were not treated as generated points or finishers.")
-            elseif previous and (previous.max==maximum or kind==4) then
-                local delta=current-previous.value
-                if delta~=0 then
-                    if delta<0 and kind~=4 then ResourceSpend(kind,-delta,"pool")
-                    elseif kind==4 and delta<0 then
-                        local at=Now()
-                        if lastFinisher and at and at-lastFinisher<=1 then PCS.CatalogAdd("comboSpent",-delta)
-                        else PCS.CatalogAdd("comboLost",-delta) end
-                    else PCS.CatalogAdd(key=="combo" and "comboGenerated" or key=="rage" and "rageGenerated" or "energyRestored",delta) end
-                    if kind~=4 then PCS.CatalogFlag(key,"Uses readable cast costs merged with sampled pool losses. Restored/generated values are observed net gains; changes between samples can be missed.") end
+        if PoolApplicable(kind) then
+            local current,maximum=Pool(kind)
+            if current then
+                PCS.CatalogEnable(key)
+                local previous=lastPower and lastPower[kind]
+                local target=kind==4 and PCS.Read(UnitGUID,"target") or nil
+                if kind==4 and previous and previous.target and target and previous.target~=target then
+                    PCS.CatalogFlag("combo","A target transition rebased combo-point accounting. Lost or restored target points were not treated as generated points or finishers.")
+                elseif previous and (previous.max==maximum or kind==4) then
+                    local delta=current-previous.value
+                    if delta~=0 then
+                        if delta<0 and kind~=4 then ResourceSpend(kind,-delta,"pool")
+                        elseif kind==4 and delta<0 then
+                            local at=Now()
+                            if lastFinisher and at and at-lastFinisher<=1 then PCS.CatalogAdd("comboSpent",-delta)
+                            else PCS.CatalogAdd("comboLost",-delta) end
+                        else PCS.CatalogAdd(key=="combo" and "comboGenerated" or key=="rage" and "rageGenerated" or "energyRestored",delta) end
+                        if kind~=4 then PCS.CatalogFlag(key,"Uses readable cast costs merged with sampled pool losses. Restored/generated values are observed net gains; changes between samples can be missed.") end
+                    end
                 end
-            end
-            lastPower=lastPower or {};lastPower[kind]={value=current,max=maximum,target=target}
-        elseif lastPower then lastPower[kind]=nil end
+                lastPower=lastPower or {}
+                local slot=lastPower[kind]
+                if not slot then slot={};lastPower[kind]=slot end
+                slot.value,slot.max,slot.target=current,maximum,target
+            elseif lastPower then lastPower[kind]=nil end
+        end
     end
 end
 local function FightChanged(previous,current,at)
@@ -398,9 +431,40 @@ function PCS.CatalogLevelRuntime(scope)
         if not fight.partyDisqualified then scope.catalog.flags.partyEnemy="A group fight crossed this level boundary; its complete per-enemy time and costs are not assigned to the new level." end
     end
 end
-function PCS.PollCatalog()
+local pollDt,pollPrev,pollLevel,pollXpRem=0,nil,nil,nil
+local function ApplyPollActivity(data)
+    local dt,previous=pollDt,pollPrev
+    PCS.CatalogChange(data,"online",dt)
+    PCS.CatalogChange(data,"longestSession",(data.v.online or 0)-(data.v.loginStart or 0),"max")
+    if dt>10 then data.flags.activity="A long sampling interval required activity to be inferred from its last observed state." end
+    if not loading then
+        if previous.combat==true then PCS.CatalogChange(data,"combatTime",dt)
+        elseif previous.combat==false then PCS.CatalogChange(data,"outOfCombatTime",dt) end
+        if previous.moving==true then PCS.CatalogChange(data,"movingTime",dt)
+        elseif previous.moving==false then PCS.CatalogChange(data,"stationaryTime",dt) end
+        if previous.afk==true then PCS.CatalogChange(data,"afkTime",dt) end
+        if previous.dead==true then PCS.CatalogChange(data,"deadTime",dt) end
+        if previous.ghost==true then PCS.CatalogChange(data,"ghostTime",dt) end
+        if previous.grouped==true then
+            PCS.CatalogChange(data,"groupTime",dt)
+            if not previous.manualPaused and previous.combat==true then PCS.CatalogChange(data,"party.combatTime",dt) end
+        elseif previous.grouped==false then PCS.CatalogChange(data,"soloTime",dt) end
+        if previous.instance==true then PCS.CatalogChange(data,"instanceTime",dt) end
+        if previous.taxi==true then PCS.CatalogChange(data,"flightTime",dt) end
+        if previous.stealth==true then PCS.CatalogChange(data,"stealthTime",dt) end
+        if previous.zone then PCS.CatalogMap(data,"zones",previous.zone,"online",dt) end
+        if PCS.Number(previous.form) then PCS.CatalogMap(data,"forms",previous.form==0 and "Humanoid" or "Form "..previous.form,"online",dt) end
+    end
+    if previous.dead==false then PCS.CatalogChange(data,"longestSurvival",(data.v.online or 0)-(data.v.survivalStart or 0),"max") end
+end
+local function ApplyPollLevelXP(data)
+    data.snap.level=pollLevel
+    data.snap.xpRemaining=pollXpRem
+end
+function PCS.PollCatalog(force)
     if not started or not PCS.db.catalog then return end
     local at=Now();if not PCS.Number(at) then return end
+    if not force and lastAt and at==lastAt and status then return end
     local online=PCS.Read(IsLoggedIn)
     if online==false then lastAt=at;return end
     local current=State()
@@ -413,40 +477,24 @@ function PCS.PollCatalog()
     if lastAt and at<lastAt then PCS.CatalogFlag("activity","The monotonic clock moved backwards; that interval was rebased.") end
     lastAt=at
     local previous=status or current
-    PCS.CatalogEach(function(data)
-        PCS.CatalogChange(data,"online",dt)
-        PCS.CatalogChange(data,"longestSession",(data.v.online or 0)-(data.v.loginStart or 0),"max")
-        if dt>10 then data.flags.activity="A long sampling interval required activity to be inferred from its last observed state." end
-        if not loading then
-            local function Time(key,condition) if condition==true then PCS.CatalogChange(data,key,dt) end end
-            Time("combatTime",previous.combat);Time("outOfCombatTime",previous.combat==false)
-            Time("movingTime",previous.moving);Time("stationaryTime",previous.moving==false)
-            Time("afkTime",previous.afk);Time("deadTime",previous.dead);Time("ghostTime",previous.ghost)
-            Time("groupTime",previous.grouped);Time("soloTime",previous.grouped==false)
-            Time("party.combatTime",previous.grouped==true and not previous.manualPaused and previous.combat==true)
-            Time("instanceTime",previous.instance);Time("flightTime",previous.taxi);Time("stealthTime",previous.stealth)
-            if previous.zone then PCS.CatalogMap(data,"zones",previous.zone,"online",dt) end
-            if PCS.Number(previous.form) then PCS.CatalogMap(data,"forms",previous.form==0 and "Humanoid" or "Form "..previous.form,"online",dt) end
-        end
-        if previous.dead==false then PCS.CatalogChange(data,"longestSurvival",(data.v.online or 0)-(data.v.survivalStart or 0),"max") end
-    end)
+    pollDt,pollPrev=dt,previous
+    PCS.CatalogEach(ApplyPollActivity)
     if not loading then
         PowerTick(dt)
         local level,xp,maximum=PCS.Read(UnitLevel,"player"),PCS.Read(UnitXP,"player"),PCS.Read(UnitXPMax,"player")
-        PCS.CatalogEach(function(data)
-            data.snap.level=PCS.Number(level) and level or nil
-            data.snap.xpRemaining=PCS.Number(xp) and PCS.Number(maximum) and maximum>=xp and maximum-xp or nil
-        end)
+        pollLevel=PCS.Number(level) and level or nil
+        pollXpRem=PCS.Number(xp) and PCS.Number(maximum) and maximum>=xp and maximum-xp or nil
+        PCS.CatalogEach(ApplyPollLevelXP)
         if previous.combat~=current.combat then FightChanged(previous.combat,current.combat,at) end
         if previous.taxi==false and current.taxi==true then PCS.CatalogAdd("flightsTaken",1) end
         if PCS.Number(current.form) and PCS.Number(previous.form) and current.form~=previous.form then
             PCS.CatalogAdd("formChanges",1);PCS.CatalogAdd("stanceChanges",1)
         end
-        if cast then PCS.CatalogAdd("castingTime",dt);if cast.trade then PCS.CatalogAdd("craftingTime",dt) end end
-        if channel then PCS.CatalogAdd("channelingTime",dt) end
+        if cast and dt>0 then PCS.CatalogAdd("castingTime",dt);if cast.trade then PCS.CatalogAdd("craftingTime",dt) end end
+        if channel and dt>0 then PCS.CatalogAdd("channelingTime",dt) end
         local eating=PCS.ConsumableBuff and PCS.ConsumableBuff("health")
         local drinking=PCS.ConsumableBuff and PCS.ConsumableBuff("mana")
-        if recovery then
+        if recovery and dt>0 then
             if recovery.eating then PCS.CatalogAdd("eatingTime",dt) end
             if recovery.drinking then PCS.CatalogAdd("drinkingTime",dt) end
         end
@@ -478,6 +526,13 @@ function PCS.PollCatalog()
     end
     status=current
 end
+local boundaryEvents={
+    PLAYER_LOGIN=true,PLAYER_LOGOUT=true,PLAYER_ENTERING_WORLD=true,PLAYER_LEAVING_WORLD=true,
+    LOADING_SCREEN_ENABLED=true,LOADING_SCREEN_DISABLED=true,PLAYER_REGEN_DISABLED=true,PLAYER_REGEN_ENABLED=true,
+    UNIT_SPELLCAST_START=true,UNIT_SPELLCAST_STOP=true,UNIT_SPELLCAST_CHANNEL_START=true,UNIT_SPELLCAST_CHANNEL_STOP=true,
+    UNIT_SPELLCAST_FAILED=true,UNIT_SPELLCAST_INTERRUPTED=true,UPDATE_SHAPESHIFT_FORM=true,GROUP_ROSTER_UPDATE=true,
+    PLAYER_DEAD=true,PLAYER_ALIVE=true,PLAYER_UNGHOST=true,
+}
 function PCS.CatalogCollectorEvent(event,unit,...)
     -- City nameplate churn and global item-cache traffic do not describe
     -- player activity boundaries. Still process the specific data immediately;
@@ -486,9 +541,19 @@ function PCS.CatalogCollectorEvent(event,unit,...)
         Identity(unit)
         return
     end
-    if event~="GET_ITEM_INFO_RECEIVED" and event~="ITEM_DATA_LOAD_RESULT" then PCS.PollCatalog() end
+    if event=="UNIT_AURA" then
+        if PCS.Public(unit) and (unit=="player" or unit=="target") and PCS.MarkCatalogAurasDirty then
+            PCS.MarkCatalogAurasDirty(unit)
+        end
+        return
+    end
+    if event=="UNIT_POWER_UPDATE" or event=="UNIT_POWER_FREQUENT" then
+        if started and PCS.db.catalog and not loading then PowerTick(0) end
+        return
+    end
+    if boundaryEvents[event] then PCS.PollCatalog(true) end
     if event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then
-        combatHint=event=="PLAYER_REGEN_DISABLED";PCS.PollCatalog()
+        combatHint=event=="PLAYER_REGEN_DISABLED";PCS.PollCatalog(true)
     end
     if event=="UNIT_SPELLCAST_INTERRUPTED" and PCS.Public(unit) then
         local castID,spell,actor=...
@@ -508,10 +573,14 @@ function PCS.CatalogCollectorEvent(event,unit,...)
         end
     end
     if event=="PLAYER_LEAVING_WORLD" or event=="LOADING_SCREEN_ENABLED" then loading=true;lastPower=nil;cast=nil;channel=nil
-    elseif event=="PLAYER_ENTERING_WORLD" or event=="LOADING_SCREEN_DISABLED" then loading=false;lastPower=nil;status=State()
+    elseif event=="PLAYER_ENTERING_WORLD" or event=="LOADING_SCREEN_DISABLED" then
+        loading=false;lastPower=nil;status=State()
+        if PCS.MarkCatalogAurasDirty then PCS.MarkCatalogAurasDirty() end
     elseif event=="PLAYER_LOGOUT" then started=false
     elseif event=="PLAYER_LOGIN" then started=true;lastAt=Now()
-    elseif event=="PLAYER_TARGET_CHANGED" then Identity("target")
+    elseif event=="PLAYER_TARGET_CHANGED" then
+        Identity("target")
+        if PCS.MarkCatalogAurasDirty then PCS.MarkCatalogAurasDirty("target") end
     elseif event=="UNIT_SPELLCAST_START" and PCS.Public(unit) and unit=="player" then
         local info=PCS.CatalogCall(UnitCastingInfo,"player")
         cast={trade=info and PCS.Public(info[6]) and info[6]==true}
@@ -539,8 +608,8 @@ function PCS.InitializeCatalogCollectors()
     for _,event in ipairs({"PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","LOADING_SCREEN_ENABLED","LOADING_SCREEN_DISABLED",
         "PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED","PLAYER_TARGET_CHANGED","NAME_PLATE_UNIT_ADDED","UNIT_SPELLCAST_START","UNIT_SPELLCAST_STOP",
         "UNIT_SPELLCAST_CHANNEL_START","UNIT_SPELLCAST_CHANNEL_STOP","UNIT_SPELLCAST_FAILED","UNIT_SPELLCAST_INTERRUPTED","UPDATE_SHAPESHIFT_FORM",
-        "GROUP_ROSTER_UPDATE","PLAYER_DEAD","PLAYER_ALIVE","PLAYER_UNGHOST","UNIT_POWER_UPDATE","UNIT_POWER_FREQUENT"}) do
-        if event:match("^UNIT_") and event~="UNIT_SPELLCAST_INTERRUPTED" then pcall(frame.RegisterUnitEvent,frame,event,"player")
+        "GROUP_ROSTER_UPDATE","PLAYER_DEAD","PLAYER_ALIVE","PLAYER_UNGHOST","UNIT_POWER_UPDATE","UNIT_POWER_FREQUENT","UNIT_AURA"}) do
+        if event:match("^UNIT_") and event~="UNIT_SPELLCAST_INTERRUPTED" and event~="UNIT_AURA" then pcall(frame.RegisterUnitEvent,frame,event,"player")
         else pcall(frame.RegisterEvent,frame,event) end
     end
     for source,api in pairs({movement=IsPlayerMoving,mounted=IsMounted,swimming=IsSwimming,ghost=UnitIsGhost,afk=UnitIsAFK,

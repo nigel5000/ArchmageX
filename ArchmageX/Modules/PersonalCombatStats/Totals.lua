@@ -90,11 +90,17 @@ local function ManaSpell(spell,name,potion)
         Contains(description,MANA or "Mana") and action
 end
 
+local nonConsumableItems, nonConsumableCount = {}, 0
 local function LearnConsumable(item)
+    if nonConsumableItems[item] then return end
     if not C_Item or type(C_Item.GetItemInfoInstant)~="function" or type(C_Item.GetItemSpell)~="function" then return end
     local ok, _, _, _, _, _, class, subclass = pcall(C_Item.GetItemInfoInstant,item)
-    if not ok or not PCS.Number(class) or not PCS.Number(subclass) or class~=0 or
-        (subclass~=5 and subclass~=1 and subclass~=7) then return end
+    if not ok or not PCS.Number(class) or not PCS.Number(subclass) then return end
+    if class~=0 or (subclass~=5 and subclass~=1 and subclass~=7) then
+        if nonConsumableCount >= 2048 then nonConsumableItems, nonConsumableCount = {}, 0 end
+        nonConsumableItems[item] = true; nonConsumableCount = nonConsumableCount + 1
+        return
+    end
     local success, name, spell = pcall(C_Item.GetItemSpell,item)
     if not success or not PCS.Number(spell) or spell<=0 then return end
     if subclass==5 then
@@ -300,6 +306,7 @@ local function OnUnitHeal(amount)
 end
 
 local function FlushHealth()
+    if #gains == 0 and #heals == 0 then return end
     local now, waiting = GetTime(), {}
     for _, gain in ipairs(gains) do
         if now-gain.at < window then waiting[#waiting+1] = gain
@@ -563,6 +570,11 @@ function PCS.InitializeTotals()
                 local power = ...
                 if PCS.Public(power) and power=="MANA" then SampleMana() end
             end
+        end
+        if (event=="BAG_UPDATE_DELAYED" or event=="GET_ITEM_INFO_RECEIVED" or event=="ITEM_DATA_LOAD_RESULT" or event=="UNIT_AURA")
+            and not PCS.liveVisible and not (PCS.db and PCS.db.scrollingMode)
+            and not (PCS.historyWindow and PCS.historyWindow:IsShown()) then
+            return
         end
         PCS.RefreshUI()
     end)

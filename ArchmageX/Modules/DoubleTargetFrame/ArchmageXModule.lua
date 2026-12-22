@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="DoubleTargetFrame",version="0.3.13",alias="dtf",experimental=true,icon="Interface\\AddOns\\ArchmageX\\Modules\\DoubleTargetFrame\\Icon",
+    title="DoubleTargetFrame",version="0.3.14",alias="dtf",experimental=true,icon="Interface\\AddOns\\ArchmageX\\Modules\\DoubleTargetFrame\\Icon",
     description="Combined player and target frames, resources, auras, casting and bar feedback.",
     toggleLabel="Display",isEnabled=function() return Read("enabled") end,
     setEnabled=function(v) M.Command(v and "show" or "hide") end,

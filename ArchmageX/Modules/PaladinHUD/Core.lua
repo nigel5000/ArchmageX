@@ -4,7 +4,7 @@ local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.6"
+P.version = "0.1.7"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -802,6 +802,7 @@ function P.SetPreview(enabled)
         }
         previewIdx = 2
     end
+    if P.SyncDriverTick then P.SyncDriverTick() end
     if P.SyncVisibility then P.SyncVisibility() end
     if P.RefreshHUD then P.RefreshHUD() end
     if P.RefreshSettings then P.RefreshSettings() end
@@ -953,6 +954,7 @@ function P.SetOption(key, value)
         if not Number(value) then return end
         P.db[key] = math.max(0, math.min(2.0, math.floor(value * 100 + 0.5) / 100))
     end
+    if P.SyncDriverTick then P.SyncDriverTick() end
     if P.ApplyLayout then P.ApplyLayout() end
     if P.SyncVisibility then P.SyncVisibility() end
     if P.RefreshHUD then P.RefreshHUD() end
@@ -1044,6 +1046,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
                 if not okA then pcall(self.RegisterEvent, self, "UNIT_AURA") end
             end
             RegisterWithHub()
+            if P.SyncDriverTick then P.SyncDriverTick() end
             if P.SyncTheme then P.SyncTheme() end
         end
         return
@@ -1056,6 +1059,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         if P.EnsureNativeSeal then P.EnsureNativeSeal() end
         P.SyncCooldowns()
         if P.ApplyLayout then P.ApplyLayout() end
+        if P.SyncDriverTick then P.SyncDriverTick() end
         if P.SyncVisibility then P.SyncVisibility(true) end
         if P.RefreshHUD then P.RefreshHUD() end
     elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then
@@ -1092,7 +1096,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
 end)
 
 local elapsedAccum = 0
-events:SetScript("OnUpdate", function(_, dt)
+local function OnDriverUpdate(_, dt)
     if not P.db or not P.db.enabled then return end
     elapsedAccum = elapsedAccum + (dt or 0)
     if elapsedAccum < 0.10 then return end
@@ -1117,4 +1121,18 @@ events:SetScript("OnUpdate", function(_, dt)
     if P.db.showOnlyWhenActive == true and P.SyncVisibility then
         P.SyncVisibility()
     end
-end)
+end
+
+function P.SyncDriverTick()
+    if P.db and P.db.enabled and (P.IsPaladin() or P.preview) then
+        if events:GetScript("OnUpdate") ~= OnDriverUpdate then
+            elapsedAccum = 0
+            events:SetScript("OnUpdate", OnDriverUpdate)
+        end
+    else
+        elapsedAccum = 0
+        if events:GetScript("OnUpdate") ~= nil then
+            events:SetScript("OnUpdate", nil)
+        end
+    end
+end
