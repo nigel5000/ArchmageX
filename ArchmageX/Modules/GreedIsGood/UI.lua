@@ -528,9 +528,17 @@ function G.OpenSettings()
     Add(ToggleRow(f, "Forecast Projection & Confidence Cone", y,
         function() return G.db.showForecast end,
         function(v) G.SetOption("showForecast", v); G.SetOption("showCone", v) end))
-    Add(ToggleRow(f, "Rolling 1h Popout Window (+15m Forecast)", y,
+    Add(ToggleRow(f, "Rolling Popout Window", y,
         function() return G.db.popoutRollingHour ~= false end,
         function(v) G.SetOption("popoutRollingHour", v) end))
+    Add(SliderRow(f, "Rolling Window (min)", y, 5, 360, 5,
+        function() return G.db.popoutWindowMinutes or 60 end,
+        function(v) return v .. "m" end,
+        function(v) G.SetOption("popoutWindowMinutes", v) end))
+    Add(SliderRow(f, "Popout Forecast (min)", y, 5, 180, 5,
+        function() return G.db.popoutForecastMinutes or 15 end,
+        function(v) return v .. "m" end,
+        function(v) G.SetOption("popoutForecastMinutes", v) end))
     Add(ToggleRow(f, "EMA Trend Line & Volume Bars", y,
         function() return G.db.showEMA end,
         function(v) G.SetOption("showEMA", v); G.SetOption("showVolume", v) end))
@@ -936,12 +944,14 @@ function G.RefreshAll()
         end
         if db.showForecast ~= false then
             if db.popoutRollingHour ~= false then
-                f.footerRight:SetText(string.format("+15m ~%s", G.FormatHeroValue(fc.projected15m, false)))
+                local fcMins = db.popoutForecastMinutes or 15
+                local proj = G.ProjectHorizon(fc, fcMins)
+                f.footerRight:SetText(string.format("+%s ~%s", G.FormatMinutesTag(fcMins), G.FormatHeroValue(proj, false)))
             else
                 f.footerRight:SetText(string.format("+1h ~%s", G.FormatHeroValue(fc.projected60m, false)))
             end
         else
-            f.footerRight:SetText(db.popoutRollingHour ~= false and "1h window" or "")
+            f.footerRight:SetText(db.popoutRollingHour ~= false and (G.FormatMinutesTag(db.popoutWindowMinutes or 60) .. " window") or "")
         end
         f.chart:Refresh()
     end

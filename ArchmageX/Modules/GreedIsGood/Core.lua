@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.11"
+G.version = "0.1.12"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -158,6 +158,8 @@ local DEFAULTS = {
     timeframe = 300,
     showForecast = true,
     popoutRollingHour = true,
+    popoutWindowMinutes = 60,
+    popoutForecastMinutes = 15,
     showCone = true,
     showEMA = true,
     showVolume = true,
@@ -243,6 +245,8 @@ local function EnsureDB()
     db.heroFontSize = G.Snap(db.heroFontSize, 1, 16, 64)
     db.heroPadX = G.Snap(db.heroPadX, 1, 0, 60)
     db.heroPadY = G.Snap(db.heroPadY, 1, 0, 60)
+    db.popoutWindowMinutes = G.Snap(db.popoutWindowMinutes, 5, 5, 360)
+    db.popoutForecastMinutes = G.Snap(db.popoutForecastMinutes, 5, 5, 180)
     if db.chartMode ~= "line" and db.chartMode ~= "candles" then db.chartMode = "candles" end
     if db.metric ~= "gph" and db.metric ~= "net" then db.metric = "gph" end
     if not G.TIMEFRAME_LABELS[db.timeframe] then db.timeframe = 300 end
@@ -1016,6 +1020,22 @@ function G.ComputeForecast(sess)
     }
 end
 
+function G.ProjectHorizon(fc, minutes)
+    local m = G.Number(minutes) and math.max(1, minutes) or 60
+    local hours = m / 60
+    local target = (fc and fc.net or 0) + (fc and fc.gph or 0) * hours
+    local sigma = (fc and fc.sigma60m or 0) * math.sqrt(hours)
+    return target, sigma
+end
+
+function G.FormatMinutesTag(minutes)
+    local m = math.floor((G.Number(minutes) and minutes or 60) + 0.5)
+    if m >= 60 and (m % 60) == 0 then
+        return tostring(math.floor(m / 60)) .. "h"
+    end
+    return tostring(m) .. "m"
+end
+
 function G.TopLootDrivers(sess, limit)
     sess = sess or G.GetActiveSession()
     local list = {}
@@ -1177,6 +1197,10 @@ function G.SetOption(key, value)
         value = G.Snap(value, 1, 16, 64)
     elseif key == "heroPadX" or key == "heroPadY" then
         value = G.Snap(value, 1, 0, 60)
+    elseif key == "popoutWindowMinutes" then
+        value = G.Snap(value, 5, 5, 360)
+    elseif key == "popoutForecastMinutes" then
+        value = G.Snap(value, 5, 5, 180)
     elseif key == "timeframe" then
         if not G.TIMEFRAME_LABELS[value] then return end
     elseif key == "outlierGold" then

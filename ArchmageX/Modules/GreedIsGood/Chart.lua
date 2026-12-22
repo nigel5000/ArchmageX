@@ -488,7 +488,9 @@ function G.CreateChart(parent, opts)
         local n = #candles
         local isLineMode = db.chartMode == "line"
         local rollingPopout = (self.opts.isPopout == true) and (db.popoutRollingHour ~= false)
-        local ROLLING_SPAN = 3600
+        local rollingMins = db.popoutWindowMinutes or 60
+        local fcMins = db.popoutForecastMinutes or 15
+        local ROLLING_SPAN = rollingMins * 60
         local tf = db.timeframe or 300
 
         -- Build line points for smooth Level-Tracker-style Line Mode
@@ -558,7 +560,17 @@ function G.CreateChart(parent, opts)
         self.lastLinePoints = linePts
 
         local showFc = db.showForecast ~= false and (n >= 1 or #linePts >= 2) and (fc.activeElapsed or 0) >= 15
-        local dataW = showFc and math.floor(pw * (rollingPopout and 0.75 or 0.80)) or (pw - 4)
+        local dataW
+        if showFc then
+            if rollingPopout then
+                local fcFrac = G.Clamp((fcMins / math.max(1, rollingMins + fcMins)) * 1.25, 0.15, 0.50)
+                dataW = math.floor(pw * (1 - fcFrac))
+            else
+                dataW = math.floor(pw * 0.80)
+            end
+        else
+            dataW = pw - 4
+        end
         local fcW = showFc and (pw - dataW - 2) or 0
         local padTop, padBot = 10, 8
         local plotH = math.max(16, ph - padTop - padBot)
@@ -588,8 +600,12 @@ function G.CreateChart(parent, opts)
                 if v > maxV then maxV = v end
             end
         end
-        local projTarget = rollingPopout and (fc.projected15m or 0) or (fc.projected60m or 0)
-        local projSigma = rollingPopout and (fc.sigma15m or 0) or (fc.sigma60m or 0)
+        local projTarget, projSigma
+        if rollingPopout then
+            projTarget, projSigma = G.ProjectHorizon(fc, fcMins)
+        else
+            projTarget, projSigma = fc.projected60m or 0, fc.sigma60m or 0
+        end
         local projHi = projTarget + (db.showCone and projSigma or 0)
         local projLo = projTarget - (db.showCone and projSigma or 0)
         if showFc then
@@ -738,6 +754,8 @@ function G.CreateChart(parent, opts)
             rolling = rollingPopout,
             winStart = isLineMode and lineWinStart or axisStart,
             winSpan = ROLLING_SPAN,
+            winMins = rollingMins,
+            fcMins = fcMins,
             visSlots = visSlots,
             startIdx = startIdx, visCount = isLineMode and #linePts or visCount, slotW = slotW, dataW = dataW,
             pw = pw, ph = ph, padBot = padBot, plotH = plotH, minV = minV, span = span,

@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.39",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffConfigurable Rolling Window & Popout Forecast (Minutes):|r Added |cffffffffRolling Window (min)|r (5-360m, default 60m) and |cffffffffPopout Forecast (min)|r (5-180m, default 15m) steppers under |cffffffffSettings -> Chart & TradingView Display|r so you can dynamically scale both the scrolling history duration and prediction horizon (with proportional chart split and live footer readout) while Full Ledger continues to show the full session and +1h forecast." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.38",
         date = "2026-12-22",
         sections = {

@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.39] - 2026-12-22
+
+### Greed is Good (`0.1.12`)
+- **Configurable Rolling Window & Popout Forecast (Minutes):** Added **Rolling Window (min)** (`5–360m`, default `60m`) and **Popout Forecast (min)** (`5–180m`, default `15m`) steppers under **Settings → Chart & TradingView Display** so you can dynamically scale both the scrolling history duration and prediction horizon (with proportional chart split and live footer readout) while Full Ledger continues to show the full session and `+1h` forecast.
+
 ## [2.4.38] - 2026-12-22
 
 ### Greed is Good (`0.1.11`)
