@@ -383,7 +383,7 @@ local function CreatePopout()
     WireDrag(footer)
 
     -- Stretched Chart Viewport between fixed header & fixed footer
-    local chart = G.CreateChart(f, { axisWidth = 42, dragFrame = f, onDragStop = SavePopoutPos })
+    local chart = G.CreateChart(f, { markerWidth = 40, scaleWidth = 34, dragFrame = f, onDragStop = SavePopoutPos })
     chart:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 3, -3)
     chart:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -3, 3)
     f.chart = chart
@@ -682,7 +682,7 @@ function G.OpenFull()
     f.demoBtn = demo
 
     -- Large chart canvas on top
-    local chart = G.CreateChart(f, { axisWidth = 54 })
+    local chart = G.CreateChart(f, { markerWidth = 46, scaleWidth = 40 })
     chart:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -40)
     chart:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -40)
     chart:SetHeight(310)

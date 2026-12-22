@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.36",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.9)",
+                items = {
+                    { indent = 0, text = "|cffffffffDouble Vertical Right Axis (Unobstructed Scale):|r Split the right Y-axis into two dedicated columns - an |cffffffffinner Live & Forecast Marker Rail|r (holding the live net pill + glowing dot connected directly from the live candle and the +1h forecast pill + dot at the end of the dashed forecast line) and an |cffffffffouter Fixed Scale Rail|r (holding 0g and every fixed-interval label like 20g, 40g, 60g completely unobstructed so live/forecast markers never cover or hide scale numbers)." },
+                    { indent = 0, text = "|cffffffffSubtler Zero Baseline:|r Toned down the 0g baseline from a bright 2px bar to a refined subtle 1px hairline with a softer bordered 0g badge in the outer scale rail so candles near 0g stay crisp and easy to read." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.35",
         date = "2026-12-22",
         sections = {

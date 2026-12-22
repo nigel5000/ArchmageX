@@ -6,10 +6,11 @@ local C = {
     well      = { 0.024, 0.027, 0.035, 1.00 },
     border    = { 0.145, 0.160, 0.195, 1.00 },
     grid      = { 1.000, 1.000, 1.000, 0.055 },
-    zeroLine  = { 0.820, 0.880, 0.960, 0.550 },
-    zeroPillBg     = { 0.170, 0.200, 0.260, 0.960 },
-    zeroPillBorder = { 0.720, 0.780, 0.880, 0.900 },
-    zeroText       = { 0.980, 0.990, 1.000, 1.000 },
+    zeroLine  = { 0.680, 0.750, 0.860, 0.280 },
+    zeroPillBg     = { 0.105, 0.125, 0.165, 0.920 },
+    zeroPillBorder = { 0.520, 0.580, 0.680, 0.580 },
+    zeroText       = { 0.900, 0.930, 0.980, 1.000 },
+    markerBg       = { 0.032, 0.037, 0.048, 0.720 },
     negArea        = { 0.910, 0.129, 0.153, 0.200 },
     nowLine   = { 0.550, 0.600, 0.680, 0.250 },
     axisText  = { 0.540, 0.580, 0.650, 1.00 },
@@ -235,8 +236,12 @@ function G.CreateChart(parent, opts)
     chart.borderR:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", 0, 0)
     chart.borderR:SetWidth(1)
 
-    -- Plot inner canvas (clipped visually to left of right Y-axis rail)
-    local axisW = opts.axisWidth or 44
+    -- Double vertical right axis:
+    --   Inner Marker Rail (markerW): Live net & +1h forecast pills + glowing rail dots
+    --   Outer Fixed Scale Rail (scaleW): Unobstructed fixed-interval labels (0g, 20g, 40g, 60g)
+    local markerW = opts.markerWidth or 40
+    local scaleW = opts.scaleWidth or 34
+    local axisW = markerW + scaleW
     local plot = CreateFrame("Frame", nil, chart)
     plot:SetPoint("TOPLEFT", chart, "TOPLEFT", 2, -2)
     plot:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -axisW, 2)
@@ -253,13 +258,25 @@ function G.CreateChart(parent, opts)
         end)
     end
     chart.plot = plot
+    chart.markerWidth = markerW
+    chart.scaleWidth = scaleW
     chart.axisWidth = axisW
 
-    -- Axis separator hairline
-    chart.axisSep = Solid(chart, "BORDER", { 1, 1, 1, 0.08 })
-    chart.axisSep:SetPoint("TOPLEFT", plot, "TOPRIGHT", 0, 0)
-    chart.axisSep:SetPoint("BOTTOMLEFT", plot, "BOTTOMRIGHT", 0, 0)
-    chart.axisSep:SetWidth(1)
+    -- Dual axis separator hairlines & subtle tinted Marker Rail backing
+    chart.axisSep1 = Solid(chart, "BORDER", { 1, 1, 1, 0.10 })
+    chart.axisSep1:SetPoint("TOPLEFT", plot, "TOPRIGHT", 0, 0)
+    chart.axisSep1:SetPoint("BOTTOMLEFT", plot, "BOTTOMRIGHT", 0, 0)
+    chart.axisSep1:SetWidth(1)
+    chart.axisSep = chart.axisSep1
+
+    chart.axisSep2 = Solid(chart, "BORDER", { 1, 1, 1, 0.10 })
+    chart.axisSep2:SetPoint("TOPRIGHT", chart, "TOPRIGHT", -scaleW, -2)
+    chart.axisSep2:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -scaleW, 2)
+    chart.axisSep2:SetWidth(1)
+
+    chart.markerBg = Solid(chart, "BACKGROUND", C.markerBg, 1)
+    chart.markerBg:SetPoint("TOPLEFT", plot, "TOPRIGHT", 1, 0)
+    chart.markerBg:SetPoint("BOTTOMRIGHT", chart.axisSep2, "BOTTOMLEFT", 0, 0)
 
     -- Pooled draw layers
     chart.gridLines = {}
@@ -281,22 +298,25 @@ function G.CreateChart(parent, opts)
     chart.zeroLine = Solid(plot, "ARTWORK", C.zeroLine, 1)
     chart.zeroLine:Hide()
     chart.zeroNotch = Solid(chart, "OVERLAY", C.zeroPillBorder, 2)
-    chart.zeroNotch:SetSize(4, 2)
+    chart.zeroNotch:SetSize(3, 1)
     chart.zeroNotch:Hide()
-    chart.liveNotch = Solid(chart, "OVERLAY", C.accent, 3)
-    chart.liveNotch:SetSize(3, 2)
-    chart.liveNotch:Hide()
+    chart.liveDotRail = Solid(chart, "OVERLAY", C.accent, 4)
+    chart.liveDotRail:SetSize(4, 4)
+    chart.liveDotRail:Hide()
+    chart.fcDotRail = Solid(chart, "OVERLAY", C.forecast, 3)
+    chart.fcDotRail:SetSize(4, 4)
+    chart.fcDotRail:Hide()
     chart.nowLine = Solid(plot, "ARTWORK", C.nowLine, 0)
     chart.nowLine:Hide()
-    chart.liveGuide = Solid(plot, "ARTWORK", { C.accent[1], C.accent[2], C.accent[3], 0.25 }, 1)
+    chart.liveGuide = Solid(plot, "ARTWORK", { C.accent[1], C.accent[2], C.accent[3], 0.48 }, 1)
     chart.liveGuide:Hide()
     chart.liveDot = Solid(plot, "OVERLAY", { 1, 1, 1, 1 }, 3)
     chart.liveDot:SetSize(4, 4)
     chart.liveDot:Hide()
 
-    -- Dedicated high-contrast 0g reference pill on right Y-axis
+    -- Dedicated subtle 0g reference badge in Outer Fixed Scale Rail
     local zeroPill = CreateFrame("Frame", nil, chart)
-    zeroPill:SetSize(axisW - 2, 13)
+    zeroPill:SetSize(scaleW - 3, 13)
     if zeroPill.SetFrameLevel and chart.GetFrameLevel then
         zeroPill:SetFrameLevel((chart:GetFrameLevel() or 1) + 2)
     end
@@ -313,9 +333,9 @@ function G.CreateChart(parent, opts)
     zeroPill:Hide()
     chart.zeroPill = zeroPill
 
-    -- Live price pill on right Y-axis (top priority, adaptive text contrast)
+    -- Live price pill in Inner Marker Rail (adaptive text contrast)
     local livePill = CreateFrame("Frame", nil, chart)
-    livePill:SetSize(axisW - 2, 14)
+    livePill:SetSize(markerW - 5, 14)
     if livePill.SetFrameLevel and chart.GetFrameLevel then
         livePill:SetFrameLevel((chart:GetFrameLevel() or 1) + 5)
     end
@@ -331,9 +351,9 @@ function G.CreateChart(parent, opts)
     livePill:Hide()
     chart.livePill = livePill
 
-    -- Forecast target pill on right Y-axis (bordered slate pill with left forecast accent bar)
+    -- Forecast target pill in Inner Marker Rail (bordered slate pill with left forecast accent bar)
     local fcPill = CreateFrame("Frame", nil, chart)
-    fcPill:SetSize(axisW - 2, 13)
+    fcPill:SetSize(markerW - 5, 13)
     if fcPill.SetFrameLevel and chart.GetFrameLevel then
         fcPill:SetFrameLevel((chart:GetFrameLevel() or 1) + 3)
     end
@@ -552,7 +572,7 @@ function G.CreateChart(parent, opts)
                     local tk = GetTex(self.axisTicks, usedTicks, chart, "BORDER", 2)
                     tk:SetColorTexture(1, 1, 1, 0.22)
                     tk:ClearAllPoints()
-                    tk:SetPoint("LEFT", plot, "BOTTOMRIGHT", 0, y)
+                    tk:SetPoint("LEFT", self.axisSep2, "BOTTOMLEFT", 0, y)
                     tk:SetSize(3, 1)
                     if not tk:IsShown() then tk:Show() end
                 end
@@ -561,12 +581,12 @@ function G.CreateChart(parent, opts)
         HidePool(self.gridLines, usedGrid)
         HidePool(self.axisTicks, usedTicks)
 
-        -- Prominent 2px Zero baseline + axis tick notch (zeroPill positioned below after collision check)
+        -- Subtle 1px Zero baseline + outer axis notch (never overpowers candles near 0g)
         if hasZero then
             local zy = math.floor(zeroY + 0.5)
-            Rect(self.zeroLine, plot, 0, zy - 1, pw, 2)
+            Rect(self.zeroLine, plot, 0, zy, pw, 1)
             self.zeroNotch:ClearAllPoints()
-            self.zeroNotch:SetPoint("LEFT", plot, "BOTTOMRIGHT", -1, zy)
+            self.zeroNotch:SetPoint("LEFT", self.axisSep2, "BOTTOMLEFT", 0, zy)
             self.zeroNotch:Show()
         else
             self.zeroLine:Hide()
@@ -882,7 +902,9 @@ function G.CreateChart(parent, opts)
         end
         HidePool(self.forecastLines, usedFcLine)
 
-        -- Right Y-axis pills with strict >= 15px collision resolution (live > forecast > 0g)
+        -- Double Vertical Right Axis:
+        --   Inner Marker Rail: livePill & fcPill (strict >= 15px separation) + exact-Y dots on axisSep1
+        --   Outer Fixed Scale Rail: 0g badge + ALL fixed-interval labels (100% unobstructed!)
         local PILL_CLEAR = 15
         local liveShown = (visCount > 0)
         local livePillY = liveShown and ChartY(lastY) or nil
@@ -897,27 +919,24 @@ function G.CreateChart(parent, opts)
         end
         local zeroPillShown = hasZero
         local zeroPillY = hasZero and ChartY(zeroY) or nil
-        if zeroPillShown then
-            if (liveShown and math.abs(zeroPillY - livePillY) < PILL_CLEAR)
-                or (fcShown and math.abs(zeroPillY - fcPillY) < PILL_CLEAR) then
-                zeroPillShown = false
-            end
-        end
         self._pillYs = {
             live = liveShown and livePillY or nil,
             fc = fcShown and fcPillY or nil,
             zero = zeroPillShown and zeroPillY or nil,
         }
 
+        local markerRightOff = -(scaleW + 2)
         if liveShown then
-            self.liveGuide:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.28)
-            Rect(self.liveGuide, plot, 0, lastY, pw, 1)
+            local ly = math.floor(lastY + 0.5)
+            self.liveGuide:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.48)
+            Rect(self.liveGuide, plot, lastX, ly, math.max(1, pw - lastX), 1)
             self.liveDot:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
             Rect(self.liveDot, plot, lastX - 2, lastY - 2, 4, 4)
-            self.liveNotch:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
-            self.liveNotch:ClearAllPoints()
-            self.liveNotch:SetPoint("LEFT", plot, "BOTTOMRIGHT", -1, math.floor(lastY + 0.5))
-            self.liveNotch:Show()
+
+            self.liveDotRail:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
+            self.liveDotRail:ClearAllPoints()
+            self.liveDotRail:SetPoint("CENTER", self.axisSep1, "BOTTOMLEFT", 0, ly)
+            self.liveDotRail:Show()
 
             self.livePill.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.96)
             local lum = C.accent[1] * 0.299 + C.accent[2] * 0.587 + C.accent[3] * 0.114
@@ -930,21 +949,28 @@ function G.CreateChart(parent, opts)
             end
             self.livePill.text:SetText(G.FormatAxisGold(fc.net or 0))
             self.livePill:ClearAllPoints()
-            self.livePill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, livePillY)
+            self.livePill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", markerRightOff, livePillY)
             self.livePill:Show()
         else
             self.liveGuide:Hide()
             self.liveDot:Hide()
-            self.liveNotch:Hide()
+            self.liveDotRail:Hide()
             self.livePill:Hide()
         end
 
         if fcShown then
+            local ty = math.floor(G.Clamp(yTarget, padBot, ph - padTop) + 0.5)
+            self.fcDotRail:SetColorTexture(C.forecast[1], C.forecast[2], C.forecast[3], 0.95)
+            self.fcDotRail:ClearAllPoints()
+            self.fcDotRail:SetPoint("CENTER", self.axisSep1, "BOTTOMLEFT", 0, ty)
+            self.fcDotRail:Show()
+
             self.fcPill.text:SetText(G.FormatAxisGold(projTarget))
             self.fcPill:ClearAllPoints()
-            self.fcPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, fcPillY)
+            self.fcPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", markerRightOff, fcPillY)
             self.fcPill:Show()
         else
+            self.fcDotRail:Hide()
             self.fcPill:Hide()
         end
 
@@ -956,17 +982,14 @@ function G.CreateChart(parent, opts)
             self.zeroPill:Hide()
         end
 
-        -- Place plain fixed-interval Y-axis labels ONLY where clear of every visible pill (>= 15px)
+        -- Outer Fixed Scale Rail labels: every non-zero fixed interval stays 100% visible
         local usedLbl = 0
         if db.showGrid ~= false then
             for i = 1, #ticks do
                 local val = ticks[i]
                 if val ~= 0 then
                     local lblY = ChartY(MapY(val))
-                    local collides = (liveShown and math.abs(lblY - livePillY) < PILL_CLEAR)
-                        or (fcShown and math.abs(lblY - fcPillY) < PILL_CLEAR)
-                        or (zeroPillShown and math.abs(lblY - zeroPillY) < PILL_CLEAR)
-                    if not collides then
+                    if not (zeroPillShown and math.abs(lblY - zeroPillY) < 13) then
                         usedLbl = usedLbl + 1
                         local lbl = self.axisLabels[usedLbl]
                         if not lbl then

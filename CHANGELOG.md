@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.36] - 2026-12-22
+
+### Greed is Good (`0.1.9`)
+- **Double Vertical Right Axis (Unobstructed Scale):** Split the right Y-axis into two dedicated columns — an **inner Live & Forecast Marker Rail** (holding the live net pill + glowing dot connected directly from the live candle and the `+1h` forecast pill + dot at the end of the dashed forecast line) and an **outer Fixed Scale Rail** (holding `0g` and every fixed-interval label like `20g, 40g, 60g` completely unobstructed so live/forecast markers never cover or hide scale numbers).
+- **Subtler Zero Baseline:** Toned down the `0g` baseline from a bright `2px` bar to a refined subtle `1px` hairline with a softer bordered `0g` badge in the outer scale rail so candles near `0g` stay crisp and easy to read.
+
 ## [2.4.35] - 2026-12-22
 
 ### Greed is Good (`0.1.8`)

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.8"
+G.version = "0.1.9"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
