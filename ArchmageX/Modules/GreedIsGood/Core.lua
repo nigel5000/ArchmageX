@@ -1,12 +1,14 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.4"
+G.version = "0.1.5"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
 G.TIMEFRAMES = { 60, 300, 900, 1800, 3600 }
 G.TIMEFRAME_LABELS = { [60] = "1m", [300] = "5m", [900] = "15m", [1800] = "30m", [3600] = "1h" }
 
+local BASE_TF = 60
+local MAX_BASE_CANDLES = 720
 local MAX_CANDLES = 240
 local MAX_HISTORY = 40
 local PRICE_CACHE_TTL = 60
@@ -166,6 +168,7 @@ local DEFAULTS = {
     maxAuctionAgeDays = 14,
     pauseOnAFK = true,
     resetOnLogin = true,
+    promptInstanceReset = true,
     ignoreBankTransfers = true,
     ignoreMailTradeTransfers = false,
     dampenOutliers = true,
@@ -198,6 +201,7 @@ local function NewSession()
         coinSpent = 0,
         lootNet = 0,
         candles = {},
+        baseCandles = {},
         points = { { t = 0, v = 0 } },
         items = {},
         costBasis = {},
@@ -248,6 +252,16 @@ local function EnsureDB()
     end
     if type(db.session.items) ~= "table" then db.session.items = {} end
     if type(db.session.costBasis) ~= "table" then db.session.costBasis = {} end
+    if type(db.session.baseCandles) ~= "table" then
+        local bc = {}
+        for i, c in ipairs(db.session.candles) do
+            bc[i] = {
+                t = c.t or 0, o = c.o or 0, h = c.h or 0, l = c.l or 0, c = c.c or 0,
+                vol = c.vol or 0, topItem = c.topItem, topVal = c.topVal,
+            }
+        end
+        db.session.baseCandles = bc
+    end
     if type(db.session.points) ~= "table" or #db.session.points == 0 then
         local pts = { { t = 0, v = 0 } }
         for _, c in ipairs(db.session.candles) do
@@ -411,9 +425,9 @@ function G.SessionNet(sess, valuationMode)
 end
 
 local function EnsureActiveCandle(sess, netVal)
-    local db = G.db or EnsureDB()
-    local tf = db.timeframe or 300
-    local candles = sess.candles
+    local tf = BASE_TF
+    if type(sess.baseCandles) ~= "table" then sess.baseCandles = {} end
+    local candles = sess.baseCandles
     local elapsed = sess.activeElapsed or 0
     local bucketStart = math.floor(elapsed / tf) * tf
     local cur = candles[#candles]
@@ -423,7 +437,7 @@ local function EnsureActiveCandle(sess, netVal)
         return cur
     end
     if bucketStart > cur.t then
-        -- Close gaps cleanly if elapsed jumped multiple buckets
+        -- Close gaps cleanly if elapsed jumped multiple 1m buckets
         local prevClose = cur.c
         local nextT = cur.t + tf
         while nextT < bucketStart do
@@ -432,7 +446,7 @@ local function EnsureActiveCandle(sess, netVal)
         end
         cur = { t = bucketStart, o = prevClose, h = math.max(prevClose, netVal), l = math.min(prevClose, netVal), c = netVal, vol = 0 }
         candles[#candles + 1] = cur
-        while #candles > MAX_CANDLES do
+        while #candles > MAX_BASE_CANDLES do
             table.remove(candles, 1)
         end
     else
@@ -441,6 +455,48 @@ local function EnsureActiveCandle(sess, netVal)
         cur.c = netVal
     end
     return cur
+end
+
+function G.GetCandles(sess, tf)
+    sess = sess or G.GetActiveSession()
+    tf = G.Number(tf) and tf >= BASE_TF and tf or ((G.db and G.db.timeframe) or 300)
+    local src = (sess and type(sess.baseCandles) == "table" and #sess.baseCandles > 0) and sess.baseCandles
+        or (sess and sess.candles) or {}
+    local n = #src
+    if n == 0 then return {} end
+    if tf == BASE_TF then
+        return src
+    end
+    local out = {}
+    local cur, curBucket = nil, nil
+    for i = 1, n do
+        local b = src[i]
+        local bStart = math.floor((b.t or 0) / tf) * tf
+        if not cur or bStart ~= curBucket then
+            cur = {
+                t = bStart,
+                o = b.o or 0,
+                h = b.h or 0,
+                l = b.l or 0,
+                c = b.c or 0,
+                vol = b.vol or 0,
+                topItem = b.topItem,
+                topVal = b.topVal or 0,
+            }
+            curBucket = bStart
+            out[#out + 1] = cur
+        else
+            if (b.h or 0) > cur.h then cur.h = b.h end
+            if (b.l or 0) < cur.l then cur.l = b.l end
+            cur.c = b.c or 0
+            cur.vol = cur.vol + (b.vol or 0)
+            if b.topItem and (b.topVal or 0) > (cur.topVal or 0) then
+                cur.topItem = b.topItem
+                cur.topVal = b.topVal or 0
+            end
+        end
+    end
+    return out
 end
 
 local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
@@ -636,8 +692,10 @@ function G.ComputeForecast(sess)
     local net = G.SessionNet(sess)
     local elapsed = math.max(0, sess and sess.activeElapsed or 0)
     local rawGPH = elapsed > 0 and (net / elapsed * 3600) or 0
-    local tf = db.timeframe or 300
-    local candles = sess and sess.candles or {}
+    -- Always evaluate forecast on a fixed canonical 5m (300s) statistical basis
+    -- so switching display candle timeframe (1m/5m/15m/30m/1h) never alters GPH or +1h forecast.
+    local tf = 300
+    local candles = G.GetCandles(sess, tf)
     local n = #candles
 
     local deltas = {}
@@ -748,9 +806,8 @@ function G.GetActiveSession()
 end
 
 function G.BuildDemoSession()
-    local db = G.db or EnsureDB()
-    local tf = db.timeframe or 300
-    -- Realistic 24-candle farming run (~20g/hr to ~48g/hr with realistic dips & wicks)
+    -- Fixed 100-minute (100 x 1m) base dataset so cycling 1m/5m/15m/30m/1h re-buckets cleanly
+    -- into 100 -> 20 -> 7 -> 4 -> 2 candles while keeping GPH and +1h forecast 100% invariant.
     local steps = {
         { d = 14000, h = 16500, l = -2000, v = 18000, item = "Runecloth" },
         { d = 22000, h = 25000, l = 1000,  v = 26000, item = "Dreamfoil" },
@@ -773,39 +830,51 @@ function G.BuildDemoSession()
         { d = 18500, h = 22500, l = -1000, v = 24000, item = "Larval Acid" },
         { d = 25000, h = 29500, l = 2000,  v = 31000, item = "Mountain Silversage" },
     }
-    local candles = {}
+    local subWeights = { 0.16, 0.24, 0.18, 0.25, 0.17 }
+    local baseCandles = {}
     local points = { { t = 0, v = 0 } }
     local cur = 0
+    local idx = 0
     for i, s in ipairs(steps) do
-        local o = cur
-        local c = cur + s.d
-        local h = math.max(o, c) + math.max(0, s.h - math.max(0, s.d))
-        local l = math.min(o, c) + math.min(0, s.l)
-        local t0 = (i - 1) * tf
-        candles[i] = {
-            t = t0,
-            o = o, h = h, l = l, c = c,
-            vol = s.v,
-            topItem = s.item,
-        }
-        -- Add smooth intermediate points for Line Mode
-        points[#points + 1] = { t = t0 + tf * 0.35, v = o + s.d * 0.35 + (s.d >= 0 and (h - c) * 0.25 or (l - c) * 0.25) }
-        points[#points + 1] = { t = t0 + tf * 0.72, v = o + s.d * 0.72 }
-        points[#points + 1] = { t = t0 + tf, v = c }
-        cur = c
+        local startVal = cur
+        local rem = s.d
+        for m = 1, 5 do
+            idx = idx + 1
+            local segD = (m < 5) and math.floor(s.d * subWeights[m] + 0.5) or rem
+            rem = rem - segD
+            local o = cur
+            local c = cur + segD
+            local extraH = (m == 3) and math.max(0, s.h - math.max(0, s.d)) or math.floor(math.abs(segD) * 0.15)
+            local extraL = (m == 2) and math.min(0, s.l) or -math.floor(math.abs(segD) * 0.12)
+            local h = math.max(o, c) + extraH
+            local l = math.min(o, c) + extraL
+            local t0 = (idx - 1) * BASE_TF
+            baseCandles[idx] = {
+                t = t0,
+                o = o, h = h, l = l, c = c,
+                vol = math.floor(s.v * subWeights[m] + 0.5),
+                topItem = s.item,
+                topVal = (m == 4) and s.v or math.floor(s.v * 0.2),
+            }
+            points[#points + 1] = { t = t0 + BASE_TF, v = c }
+            cur = c
+        end
+        local _ = startVal
     end
+    local totalElapsed = idx * BASE_TF
     local coinNet = math.floor(cur * 0.38)
     local lootNet = cur - coinNet
     return {
-        startedAt = NowStamp() - (#steps * tf),
+        startedAt = NowStamp() - totalElapsed,
         zone = "Eastern Plaguelands (Demo)",
-        activeElapsed = #steps * tf,
+        activeElapsed = totalElapsed,
         paused = false,
         coinNet = coinNet,
         coinEarned = coinNet + 29000,
         coinSpent = 29000,
         lootNet = lootNet,
-        candles = candles,
+        baseCandles = baseCandles,
+        candles = baseCandles,
         points = points,
         items = {
             ["13468:t"] = { itemID = 13468, name = "Black Lotus", count = 1, totalCopper = 85000, source = "AH" },
@@ -878,9 +947,6 @@ function G.SetOption(key, value)
     if key == "useAuctionator" or key == "subtractAHCut" or key == "useDisenchant" or key == "maxAuctionAgeDays" then
         G.ClearPriceCache()
         G.BaselineLedgers()
-    end
-    if key == "timeframe" and G.demoMode then
-        G.demoSession = G.BuildDemoSession()
     end
     if key == "popoutOpen" then
         if value then
@@ -1033,6 +1099,32 @@ driver:SetScript("OnUpdate", function(_, dt)
     G.Tick(step)
 end)
 
+G.lastInstanceKey = nil
+
+function G.CheckInstanceEntry(isInitial, isReload, justReset)
+    local db = G.db or EnsureDB()
+    local inInst, instType = G.Read(IsInInstance)
+    if not inInst or (instType ~= "party" and instType ~= "raid") then
+        G.lastInstanceKey = nil
+        return false
+    end
+    local instName, _, _, _, _, _, _, instID = G.Read(GetInstanceInfo)
+    local label = (G.Text(instName) and instName ~= "") and instName or CurrentZoneLabel()
+    local key = tostring(instID or label)
+    if isReload or justReset then
+        G.lastInstanceKey = key
+        return false
+    end
+    if db.promptInstanceReset and G.lastInstanceKey ~= key then
+        G.lastInstanceKey = key
+        if G.ShowInstanceResetPrompt then
+            G.ShowInstanceResetPrompt(label)
+        end
+        return true
+    end
+    return false
+end
+
 driver:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
@@ -1050,7 +1142,7 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         RegisterHub()
         G.BaselineLedgers()
         G.UpdateAFKState()
-        if G.db.session and #G.db.session.candles == 0 then
+        if G.db.session and #(G.db.session.baseCandles or {}) == 0 then
             EnsureActiveCandle(G.db.session, G.SessionNet(G.db.session))
         end
         if G.SyncTheme then G.SyncTheme() end
@@ -1060,8 +1152,10 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         RegisterHub()
         local isInitial = G.Public(arg1) and arg1 == true
         local isReload = G.Public(arg2) and arg2 == true
+        local didReset = false
         if isInitial and not isReload and G.db.resetOnLogin then
             G.ResetSession(true)
+            didReset = true
         else
             G.BaselineLedgers()
         end
@@ -1069,12 +1163,13 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
             loginBagSettleUntil = NowClock() + 2.0
         end
         G.UpdateAFKState()
-        if G.db.session and #G.db.session.candles == 0 then
+        if G.db.session and #(G.db.session.baseCandles or {}) == 0 then
             EnsureActiveCandle(G.db.session, G.SessionNet(G.db.session))
         end
         if G.SyncTheme then G.SyncTheme() end
         if G.db.popoutOpen and G.ShowPopout then G.ShowPopout() end
         if G.RefreshAll then G.RefreshAll() end
+        G.CheckInstanceEntry(isInitial, isReload, didReset)
     elseif event == "PLAYER_FLAGS_CHANGED" then
         if G.Public(arg1) and arg1 == "player" then
             G.UpdateAFKState()
@@ -1095,5 +1190,6 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         if G.db.session and (G.db.session.activeElapsed or 0) < 15 then
             G.db.session.zone = CurrentZoneLabel()
         end
+        G.CheckInstanceEntry(false, false, false)
     end
 end)

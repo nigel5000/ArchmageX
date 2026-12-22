@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.32",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Timeframe-Dependent Forecast Drift & True OHLC Re-Bucketing:|r Sessions now record internally at fixed 1m base resolution (baseCandles) and dynamically aggregate into 1m / 5m / 15m / 30m / 1h candlesticks on display, while GPH and +1h projections are computed on a fixed canonical 5m statistical basis - switching timeframes now cleanly zooms/groups candlesticks without ever changing your GPH or projected +1h value." },
+                    { indent = 0, text = "|cffffffffInstance Entry Reset Prompt (Default ON):|r Entering a party dungeon or raid now opens a compact SpaceX-styled |cffffffffYes - Reset / No - Keep|r prompt (Prompt Reset on Instance Entry, default ON in Settings) showing the instance name and current session summary, prompting once per instance visit and never interrupting /reload." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.31",
         date = "2026-12-22",
         sections = {

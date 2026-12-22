@@ -330,7 +330,7 @@ function G.CreateChart(parent, opts)
         local ph = G.Read(plot.GetHeight, plot) or 0
         if pw < 24 or ph < 24 then return end
 
-        local candles = sess and sess.candles or {}
+        local candles = G.GetCandles and G.GetCandles(sess, db.timeframe) or (sess and sess.candles or {})
         local n = #candles
         self.lastCandles = candles
         local isLineMode = db.chartMode == "line"

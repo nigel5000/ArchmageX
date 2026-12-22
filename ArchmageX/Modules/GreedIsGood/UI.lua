@@ -336,7 +336,7 @@ local function CreatePopout()
     f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull() end end, "Full Ledger", "Open full 16:9 chart, top loot drivers & session history.")
     f.fullBtn:SetPoint("RIGHT", f.cfgBtn, "LEFT", -3, 0)
 
-    f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Timeframe", "Cycle candle interval: 1m / 5m / 15m / 30m / 1h.")
+    f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Candle Interval", "1m / 5m / 15m / 30m / 1h per candlestick. GPH & +1h forecast stay identical across timeframes.")
     f.tfBtn:SetPoint("RIGHT", f.fullBtn, "LEFT", -3, 0)
 
     f.modeBtn = MicroBtn(header, db.chartMode == "candles" and "C" or "L", 18, 16, function()
@@ -561,6 +561,9 @@ function G.OpenSettings()
     Add(ToggleRow(f, "Reset Session on Login", y,
         function() return G.db.resetOnLogin end,
         function(v) G.SetOption("resetOnLogin", v) end))
+    Add(ToggleRow(f, "Prompt Reset on Instance Entry", y,
+        function() return G.db.promptInstanceReset end,
+        function(v) G.SetOption("promptInstanceReset", v) end))
     Add(ToggleRow(f, "Ignore Bank Transfers", y,
         function() return G.db.ignoreBankTransfers end,
         function(v) G.SetOption("ignoreBankTransfers", v) end))
@@ -775,6 +778,77 @@ function G.RefreshAll()
     if G.fullWin and G.fullWin:IsShown() then
         G.fullWin.Refresh()
     end
+end
+
+function G.ShowInstanceResetPrompt(instName)
+    local f = G.instancePrompt
+    if not f then
+        f = CreateFrame("Frame", "GreedIsGoodInstancePrompt", UIParent)
+        G.instancePrompt = f
+        f:SetSize(336, 126)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+        f:SetFrameStrata("DIALOG")
+        f:SetClampedToScreen(true)
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        if type(UISpecialFrames) == "table" then
+            UISpecialFrames[#UISpecialFrames + 1] = "GreedIsGoodInstancePrompt"
+        end
+
+        f.bg = Fill(f, "BACKGROUND", C.hull); f.bg:SetAllPoints()
+        f.border = Border(f, C.border)
+        CornerTicks(f, 7)
+        local crown = Fill(f, "OVERLAY", C.accent, 1)
+        crown:SetPoint("TOPLEFT", 1, -1); crown:SetPoint("TOPRIGHT", -1, -1); crown:SetHeight(2)
+        OnTheme(function() crown:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1) end)
+
+        local hdr = Font(f, 9.5, C.muted, "LEFT")
+        hdr:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -10)
+        hdr:SetText("GREED IS GOOD")
+
+        local close = MicroBtn(f, "X", 18, 18, function() f:Hide() end)
+        close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
+
+        f.heading = Font(f, 12, C.text, "LEFT")
+        f.heading:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -30)
+        f.heading:SetWidth(308)
+
+        f.sub = Font(f, 9.5, C.muted, "LEFT")
+        f.sub:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -49)
+        f.sub:SetWidth(308)
+        f.sub:SetText("Start a fresh gold session for this instance run?")
+
+        f.summary = Font(f, 9, C.dim, "LEFT")
+        f.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -67)
+        f.summary:SetWidth(308)
+
+        f.yesBtn = MicroBtn(f, "Yes - Reset", 148, 24, function()
+            local zone = f._instName
+            f:Hide()
+            G.ResetSession(true)
+            if zone and G.db and G.db.session then
+                G.db.session.zone = zone
+            end
+            if G.RefreshAll then G.RefreshAll() end
+        end)
+        f.yesBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
+        f.yesBtn:SetActive(true)
+
+        f.noBtn = MicroBtn(f, "No - Keep", 148, 24, function()
+            f:Hide()
+        end)
+        f.noBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
+    end
+    f._instName = instName or "Instance"
+    f.heading:SetText("Entered " .. f._instName)
+    local fc = G.ComputeForecast(G.db and G.db.session)
+    f.summary:SetText(string.format("Current session: %s  |  %s net",
+        G.FormatDuration(fc.activeElapsed or 0), G.FormatGold(fc.net or 0, true)))
+    f:Show()
+    return f
 end
 
 if ArchmageX and type(ArchmageX.OnThemeChange) == "function" then

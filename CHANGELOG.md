@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.32] - 2026-12-22
+
+### Greed is Good (`0.1.5`)
+- **Fixed Timeframe-Dependent Forecast Drift & True OHLC Re-Bucketing:** Sessions now record internally at fixed `1m` base resolution (`baseCandles`) and dynamically aggregate into `1m / 5m / 15m / 30m / 1h` candlesticks on display, while GPH and `+1h` projections are computed on a fixed canonical `5m` statistical basis — switching timeframes now cleanly zooms/groups candlesticks without ever changing your GPH or projected `+1h` value.
+- **Instance Entry Reset Prompt (Default ON):** Entering a party dungeon or raid now opens a compact SpaceX-styled **Yes - Reset / No - Keep** prompt (`Prompt Reset on Instance Entry`, default ON in Settings) showing the instance name and current session summary, prompting once per instance visit and never interrupting `/reload`.
+
 ## [2.4.31] - 2026-12-22
 
 ### Greed is Good (`0.1.4`)
