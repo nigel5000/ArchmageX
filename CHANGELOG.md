@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.29] - 2026-12-22
+
+### Greed is Good (`0.1.2`)
+- **Level-Tracker-Style Smooth Line Mode:** Rebuilt Line Mode (`L`) to draw a smooth time-continuous Spec-Theme curve with a soft glow halo and slanted vertical gradient area fill (`SetGradient` + `SetVertexOffset`, matching Level Tracker's plot style) from high-resolution timestamped session points, hiding candlestick volume bars in Line Mode so Line and Candlestick (`C`) modes look unmistakably distinct.
+- **Cleaner Popout Header:** Removed the play/pause button from the popout header for a cleaner minimalist layout (`[C/L]` `[5m]` `[+]` `[*]` `[X]`).
+- **Auto-Pause on AFK & Auto-Resume:** Added instant `PLAYER_FLAGS_CHANGED` AFK tracking (default ON: **Auto-Pause on AFK (Auto-Resume)**) that automatically pauses the session clock with an amber `AFK (paused)` indicator when you go AFK and automatically resumes the moment you return.
+
 ## [2.4.28] - 2026-12-22
 
 ### Greed is Good (`0.1.1`)

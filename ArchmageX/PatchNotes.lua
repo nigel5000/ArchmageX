@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.29",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.2)",
+                items = {
+                    { indent = 0, text = "|cffffffffLevel-Tracker-Style Smooth Line Mode:|r Rebuilt Line Mode (L) to draw a smooth time-continuous Spec-Theme curve with a soft glow halo and slanted vertical gradient area fill (SetGradient + SetVertexOffset, matching Level Tracker's plot style) from high-resolution timestamped session points, hiding candlestick volume bars in Line Mode so Line and Candlestick (C) modes look unmistakably distinct." },
+                    { indent = 0, text = "|cffffffffCleaner Popout Header:|r Removed the play/pause button from the popout header for a cleaner minimalist layout ([C/L] [5m] [+] [*] [X])." },
+                    { indent = 0, text = "|cffffffffAuto-Pause on AFK & Auto-Resume:|r Added instant PLAYER_FLAGS_CHANGED AFK tracking (default ON: |cffffffffAuto-Pause on AFK (Auto-Resume)|r) that automatically pauses the session clock with an amber AFK (paused) indicator when you go AFK and automatically resumes the moment you return." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.28",
         date = "2026-12-22",
         sections = {

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.1"
+G.version = "0.1.2"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -197,8 +197,29 @@ local function NewSession()
         coinSpent = 0,
         lootNet = 0,
         candles = {},
+        points = { { t = 0, v = 0 } },
         items = {},
     }
+end
+
+local function RecordPoint(sess, t, v)
+    if not sess then return end
+    if type(sess.points) ~= "table" then sess.points = { { t = 0, v = 0 } } end
+    local pts = sess.points
+    local last = pts[#pts]
+    if last and math.abs((last.t or 0) - t) < 0.5 then
+        last.v = v
+    else
+        pts[#pts + 1] = { t = t, v = v }
+        if #pts > MAX_CANDLES then
+            -- Thin older points by dropping every second point in the first half
+            local compact = {}
+            local half = math.floor(#pts * 0.5)
+            for i = 1, half, 2 do compact[#compact + 1] = pts[i] end
+            for i = half + 1, #pts do compact[#compact + 1] = pts[i] end
+            sess.points = compact
+        end
+    end
 end
 
 local function EnsureDB()
@@ -224,6 +245,13 @@ local function EnsureDB()
         db.session = NewSession()
     end
     if type(db.session.items) ~= "table" then db.session.items = {} end
+    if type(db.session.points) ~= "table" or #db.session.points == 0 then
+        local pts = { { t = 0, v = 0 } }
+        for _, c in ipairs(db.session.candles) do
+            pts[#pts + 1] = { t = (c.t or 0) + (db.timeframe or 300), v = c.c or 0 }
+        end
+        db.session.points = pts
+    end
     G.db = db
     return db
 end
@@ -460,6 +488,7 @@ local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
 
     local netVal = G.SessionNet(sess)
     local cur = EnsureActiveCandle(sess, netVal)
+    RecordPoint(sess, sess.activeElapsed or 0, netVal)
     local volAdd = math.abs(coinDelta) + (db.valuationMode == "combined" and math.abs(bagDelta) or 0)
     cur.vol = (cur.vol or 0) + volAdd
     if topName and (not cur.topVal or topVal > cur.topVal) then
@@ -649,6 +678,7 @@ function G.ComputeForecast(sess)
         sigma60m = sigmaPerHour,
         warmingUp = warmingUp,
         paused = sess and sess.paused == true or false,
+        afkPaused = (not G.demoMode) and (db.pauseOnAFK == true) and (G.isAFK == true),
     }
 end
 
@@ -707,18 +737,24 @@ function G.BuildDemoSession()
         { d = 25000, h = 29500, l = 2000,  v = 31000, item = "Mountain Silversage" },
     }
     local candles = {}
+    local points = { { t = 0, v = 0 } }
     local cur = 0
     for i, s in ipairs(steps) do
         local o = cur
         local c = cur + s.d
         local h = math.max(o, c) + math.max(0, s.h - math.max(0, s.d))
         local l = math.min(o, c) + math.min(0, s.l)
+        local t0 = (i - 1) * tf
         candles[i] = {
-            t = (i - 1) * tf,
+            t = t0,
             o = o, h = h, l = l, c = c,
             vol = s.v,
             topItem = s.item,
         }
+        -- Add smooth intermediate points for Line Mode
+        points[#points + 1] = { t = t0 + tf * 0.35, v = o + s.d * 0.35 + (s.d >= 0 and (h - c) * 0.25 or (l - c) * 0.25) }
+        points[#points + 1] = { t = t0 + tf * 0.72, v = o + s.d * 0.72 }
+        points[#points + 1] = { t = t0 + tf, v = c }
         cur = c
     end
     local coinNet = math.floor(cur * 0.38)
@@ -733,6 +769,7 @@ function G.BuildDemoSession()
         coinSpent = 29000,
         lootNet = lootNet,
         candles = candles,
+        points = points,
         items = {
             ["13468:t"] = { itemID = 13468, name = "Black Lotus", count = 1, totalCopper = 85000, source = "AH" },
             ["12811:t"] = { itemID = 12811, name = "Righteous Orb", count = 2, totalCopper = 62000, source = "AH" },
@@ -833,14 +870,29 @@ function G.CycleTimeframe()
     return 300
 end
 
+function G.UpdateAFKState()
+    local nowAFK = G.Read(UnitIsAFK, "player") == true
+    if G.isAFK ~= nowAFK then
+        G.isAFK = nowAFK
+        if G.RefreshAll then G.RefreshAll() end
+    end
+    return nowAFK
+end
+
 function G.Tick(dt)
     local db = G.db or EnsureDB()
     if not G.Number(dt) or dt <= 0 then return end
     local sess = db.session
     if not sess or sess.paused then return end
-    if db.pauseOnAFK and G.Read(UnitIsAFK, "player") == true then return end
+    local afk = G.UpdateAFKState()
+    if db.pauseOnAFK and afk then return end
     sess.activeElapsed = (sess.activeElapsed or 0) + dt
-    EnsureActiveCandle(sess, G.SessionNet(sess))
+    local netVal = G.SessionNet(sess)
+    EnsureActiveCandle(sess, netVal)
+    local lastPt = sess.points and sess.points[#sess.points]
+    if not lastPt or (sess.activeElapsed - (lastPt.t or 0)) >= 15 then
+        RecordPoint(sess, sess.activeElapsed, netVal)
+    end
     if G.RefreshAll then G.RefreshAll() end
 end
 
@@ -925,7 +977,7 @@ for _, ev in ipairs({
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_MONEY", "BAG_UPDATE_DELAYED",
     "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED",
     "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
-    "ZONE_CHANGED_NEW_AREA",
+    "ZONE_CHANGED_NEW_AREA", "PLAYER_FLAGS_CHANGED",
 }) do
     pcall(driver.RegisterEvent, driver, ev)
 end
@@ -960,12 +1012,17 @@ driver:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         RegisterHub()
         G.BaselineLedgers()
+        G.UpdateAFKState()
         if G.db.session and #G.db.session.candles == 0 then
             EnsureActiveCandle(G.db.session, G.SessionNet(G.db.session))
         end
         if G.SyncTheme then G.SyncTheme() end
         if G.db.popoutOpen and G.ShowPopout then G.ShowPopout() end
         if G.RefreshAll then G.RefreshAll() end
+    elseif event == "PLAYER_FLAGS_CHANGED" then
+        if G.Public(arg1) and arg1 == "player" then
+            G.UpdateAFKState()
+        end
     elseif event == "PLAYER_MONEY" then
         G.PollMoney()
     elseif event == "BAG_UPDATE_DELAYED" then

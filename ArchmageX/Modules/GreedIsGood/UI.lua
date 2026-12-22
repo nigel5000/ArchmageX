@@ -336,15 +336,12 @@ local function CreatePopout()
     f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull() end end, "Full Ledger", "Open full 16:9 chart, top loot drivers & session history.")
     f.fullBtn:SetPoint("RIGHT", f.cfgBtn, "LEFT", -3, 0)
 
-    f.pauseBtn = MicroBtn(header, "||", 22, 16, function() G.TogglePause() end, "Pause / Resume", "Pause or resume the active GPH clock.")
-    f.pauseBtn:SetPoint("RIGHT", f.fullBtn, "LEFT", -3, 0)
-
     f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Timeframe", "Cycle candle interval: 1m / 5m / 15m / 30m / 1h.")
-    f.tfBtn:SetPoint("RIGHT", f.pauseBtn, "LEFT", -3, 0)
+    f.tfBtn:SetPoint("RIGHT", f.fullBtn, "LEFT", -3, 0)
 
     f.modeBtn = MicroBtn(header, db.chartMode == "candles" and "C" or "L", 18, 16, function()
         G.SetOption("chartMode", (G.db.chartMode == "candles") and "line" or "candles")
-    end, "Chart Mode", "Toggle between Candlesticks (C) and Line (L).")
+    end, "Chart Mode", "Toggle between Candlesticks (C) and Smooth Line (L).")
     f.modeBtn:SetPoint("RIGHT", f.tfBtn, "LEFT", -3, 0)
 
     -- Fixed-height minimalist Footer (18px)
@@ -558,7 +555,7 @@ function G.OpenSettings()
     Add(ToggleRow(f, "Use Auctionator Prices (-5% AH Cut)", y,
         function() return G.db.useAuctionator end,
         function(v) G.SetOption("useAuctionator", v) end))
-    Add(ToggleRow(f, "Pause Clock While AFK", y,
+    Add(ToggleRow(f, "Auto-Pause on AFK (Auto-Resume)", y,
         function() return G.db.pauseOnAFK end,
         function(v) G.SetOption("pauseOnAFK", v) end))
     Add(ToggleRow(f, "Ignore Bank Transfers", y,
@@ -754,14 +751,18 @@ function G.RefreshAll()
 
     if G.popout and G.popout:IsShown() then
         local f = G.popout
-        local dotCol = G.demoMode and C.demo or (fc.paused and C.paused or C.live)
+        local dotCol = G.demoMode and C.demo or ((fc.afkPaused or fc.paused) and C.paused or C.live)
         f.statusDot:SetColorTexture(dotCol[1], dotCol[2], dotCol[3], 1)
         f.modeBtn.label:SetText(db.chartMode == "candles" and "C" or "L")
         f.tfBtn.label:SetText(G.TIMEFRAME_LABELS[db.timeframe] or "5m")
-        f.pauseBtn.label:SetText(fc.paused and ">" or "||")
-        f.pauseBtn:SetActive(fc.paused)
         local modeTag = G.demoMode and "DEMO" or (db.valuationMode == "combined" and "Coin+Loot" or "Liquid")
-        f.footerLeft:SetText(string.format("%s  |  %s", G.FormatDuration(fc.activeElapsed), modeTag))
+        if fc.afkPaused then
+            f.footerLeft:SetText(string.format("%s  |  AFK (paused)", G.FormatDuration(fc.activeElapsed)))
+        elseif fc.paused then
+            f.footerLeft:SetText(string.format("%s  |  Paused", G.FormatDuration(fc.activeElapsed)))
+        else
+            f.footerLeft:SetText(string.format("%s  |  %s", G.FormatDuration(fc.activeElapsed), modeTag))
+        end
         f.footerRight:SetText(string.format("+1h ~%s", G.FormatHeroValue(fc.projected60m, false)))
         f.chart:Refresh()
     end

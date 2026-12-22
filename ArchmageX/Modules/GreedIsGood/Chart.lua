@@ -182,6 +182,7 @@ function G.CreateChart(parent, opts)
     chart.areaStrips = {}
     chart.wicks = {}
     chart.bodies = {}
+    chart.glowLines = {}
     chart.mainLines = {}
     chart.emaLines = {}
     chart.coneStrips = {}
@@ -303,14 +304,37 @@ function G.CreateChart(parent, opts)
         local candles = sess and sess.candles or {}
         local n = #candles
         self.lastCandles = candles
+        local isLineMode = db.chartMode == "line"
 
-        local showFc = db.showForecast ~= false and n >= 1 and (fc.activeElapsed or 0) >= 15
+        -- Build line points for smooth Level-Tracker-style Line Mode
+        local linePts = {}
+        if isLineMode then
+            if sess and type(sess.points) == "table" and #sess.points >= 2 then
+                for i = 1, #sess.points do linePts[i] = sess.points[i] end
+            elseif n > 0 then
+                linePts[1] = { t = 0, v = candles[1].o or 0 }
+                local tf = db.timeframe or 300
+                for i = 1, n do
+                    linePts[#linePts + 1] = { t = (candles[i].t or 0) + tf, v = candles[i].c or 0 }
+                end
+            else
+                linePts[1] = { t = 0, v = 0 }
+            end
+            local curElapsed = fc.activeElapsed or 0
+            local lastPt = linePts[#linePts]
+            if lastPt and curElapsed > (lastPt.t or 0) + 0.5 then
+                linePts[#linePts + 1] = { t = curElapsed, v = fc.net or 0 }
+            end
+        end
+        self.lastLinePoints = linePts
+
+        local showFc = db.showForecast ~= false and (n >= 1 or #linePts >= 2) and (fc.activeElapsed or 0) >= 15
         local dataW = showFc and math.floor(pw * 0.80) or (pw - 4)
         local fcW = showFc and (pw - dataW - 4) or 0
         local padTop, padBot = 10, 8
         local plotH = math.max(16, ph - padTop - padBot)
 
-        -- Compute Y range across all candles + optional forecast projection
+        -- Compute Y range across visible series + optional forecast projection
         local minV, maxV = 0, 0
         local closes = {}
         local maxVol = 0
@@ -320,6 +344,13 @@ function G.CreateChart(parent, opts)
             if (c.l or 0) < minV then minV = c.l end
             if (c.h or 0) > maxV then maxV = c.h end
             if (c.vol or 0) > maxVol then maxVol = c.vol end
+        end
+        if isLineMode then
+            for i = 1, #linePts do
+                local v = linePts[i].v or 0
+                if v < minV then minV = v end
+                if v > maxV then maxV = v end
+            end
         end
         local projTarget = fc.projected60m or 0
         local projHi = projTarget + (db.showCone and (fc.sigma60m or 0) or 0)
@@ -388,13 +419,15 @@ function G.CreateChart(parent, opts)
         local bodyW = math.max(2, math.min(14, math.floor(slotW * 0.66)))
 
         self.lastGeom = {
+            mode = isLineMode and "line" or "candles",
             startIdx = startIdx, visCount = visCount, slotW = slotW, dataW = dataW,
             pw = pw, ph = ph, padBot = padBot, plotH = plotH, minV = minV, span = span,
+            maxT = (#linePts > 0 and math.max(1, linePts[#linePts].t or 1)) or 1,
         }
 
-        -- Volume histogram along bottom 18%
+        -- Volume histogram along bottom 18% (Candlestick Mode only; keeps Line Mode razor-clean like Level Tracker)
         local usedVol = 0
-        if db.showVolume ~= false and maxVol > 0 and visCount > 0 then
+        if (not isLineMode) and db.showVolume ~= false and maxVol > 0 and visCount > 0 then
             local maxVolH = math.max(8, plotH * 0.18)
             for i = startIdx, n do
                 local idx = i - startIdx + 1
@@ -413,74 +446,129 @@ function G.CreateChart(parent, opts)
         end
         HidePool(self.volBars, usedVol)
 
-        -- Candlesticks OR Line+Area
-        local usedWicks, usedBodies, usedMain, usedArea, usedEMA = 0, 0, 0, 0, 0
+        -- Candlesticks OR Level-Tracker-style Smooth Gradient Line
+        local usedWicks, usedBodies, usedGlow, usedMain, usedArea, usedEMA = 0, 0, 0, 0, 0, 0
         local lastX, lastY = 4, MapY(fc.net or 0)
 
-        if visCount > 0 then
-            if db.chartMode == "candles" then
-                for i = startIdx, n do
-                    local idx = i - startIdx + 1
-                    local c = candles[i]
-                    local cx = (idx - 0.5) * slotW
-                    local yO, yC = MapY(c.o or 0), MapY(c.c or 0)
-                    local yH, yL = MapY(c.h or 0), MapY(c.l or 0)
-                    local bull = (c.c or 0) > (c.o or 0)
-                    local bear = (c.c or 0) < (c.o or 0)
-
-                    usedWicks = usedWicks + 1
-                    local wk = GetTex(self.wicks, usedWicks, plot, "ARTWORK", 1)
-                    wk:SetColorTexture(unpack(bull and C.bullWick or (bear and C.bearWick or C.doji)))
-                    Rect(wk, plot, math.floor(cx + 0.5), yL, 1, math.max(1, yH - yL))
-
-                    usedBodies = usedBodies + 1
-                    local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 2)
-                    bd:SetColorTexture(unpack(bull and C.bull or (bear and C.bear or C.doji)))
-                    local bLow, bHigh = math.min(yO, yC), math.max(yO, yC)
-                    Rect(bd, plot, math.floor(cx - bodyW * 0.5 + 0.5), bLow, bodyW, math.max(1.5, bHigh - bLow))
-
-                    lastX, lastY = cx, yC
-                end
-
-                -- Optional thin Spec-Theme EMA overlay
-                if db.showEMA ~= false and visCount >= 2 then
-                    local ema = ComputeEMA(closes, 5)
-                    for i = startIdx + 1, n do
-                        local pIdx = (i - 1) - startIdx + 1
-                        local cIdx = i - startIdx + 1
-                        usedEMA = usedEMA + 1
-                        local ln = GetLine(self.emaLines, usedEMA, plot, "OVERLAY", 1)
-                        DrawSegment(ln, plot,
-                            (pIdx - 0.5) * slotW, MapY(ema[i - 1]),
-                            (cIdx - 0.5) * slotW, MapY(ema[i]),
-                            1.4, C.accent[1], C.accent[2], C.accent[3], 0.85)
-                    end
-                end
+        local function ApplyAreaGradient(tex)
+            if type(CreateColor) == "function" and tex.SetGradient then
+                tex:SetColorTexture(1, 1, 1, 1)
+                tex:SetGradient("VERTICAL",
+                    CreateColor(C.accent[1], C.accent[2], C.accent[3], 0.02),
+                    CreateColor(C.accent[1], C.accent[2], C.accent[3], 0.24))
             else
-                -- Line + subtle vertical area fill
-                for i = startIdx, n do
-                    local idx = i - startIdx + 1
-                    local cx = (idx - 0.5) * slotW
-                    local cy = MapY(candles[i].c or 0)
+                tex:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.16)
+            end
+        end
+
+        local function ShadeSegment(x1, y1, x2, y2)
+            local w = x2 - x1
+            local baseY = padBot
+            local h1, h2 = math.max(0, y1 - baseY), math.max(0, y2 - baseY)
+            local peak = math.max(h1, h2)
+            if w <= 0.1 or peak <= 0.5 then return end
+            usedArea = usedArea + 1
+            local st = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
+            ApplyAreaGradient(st)
+            Rect(st, plot, x1, baseY, w, peak)
+            if st.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(UPPER_RIGHT_VERTEX) then
+                st:SetVertexOffset(UPPER_LEFT_VERTEX, 0, h1 - peak)
+                st:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, h2 - peak)
+            elseif math.abs(h2 - h1) > 1 then
+                -- Smooth 4-slice trapezoid fallback when SetVertexOffset is unavailable
+                local slices = 4
+                local sw = w / slices
+                Rect(st, plot, x1, baseY, sw, math.max(1, h1 + (h2 - h1) * 0.125))
+                for s = 2, slices do
                     usedArea = usedArea + 1
-                    local st = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
-                    st:SetColorTexture(C.accentDim[1], C.accentDim[2], C.accentDim[3], 0.14)
-                    Rect(st, plot, math.floor(cx - slotW * 0.5), padBot, math.ceil(slotW), math.max(1, cy - padBot))
-                    if i > startIdx then
-                        local px = ((idx - 1) - 0.5) * slotW
-                        local py = MapY(candles[i - 1].c or 0)
-                        usedMain = usedMain + 1
-                        local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
-                        DrawSegment(ln, plot, px, py, cx, cy, 2.0, C.accent[1], C.accent[2], C.accent[3], 1.0)
-                    end
+                    local st2 = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
+                    ApplyAreaGradient(st2)
+                    local frac = (s - 0.5) / slices
+                    Rect(st2, plot, x1 + sw * (s - 1), baseY, sw, math.max(1, h1 + (h2 - h1) * frac))
+                end
+            end
+        end
+
+        if isLineMode then
+            local pCount = #linePts
+            if pCount >= 2 then
+                local maxT = math.max(1, linePts[pCount].t or 1)
+                local px, py = 0, MapY(linePts[1].v or 0)
+                lastX, lastY = px, py
+                for i = 2, pCount do
+                    local pt = linePts[i]
+                    local cx = ((pt.t or 0) / maxT) * dataW
+                    local cy = MapY(pt.v or 0)
+                    ShadeSegment(px, py, cx, cy)
+                    usedGlow = usedGlow + 1
+                    local gln = GetLine(self.glowLines, usedGlow, plot, "ARTWORK", 2)
+                    DrawSegment(gln, plot, px, py, cx, cy, 4.8, C.accent[1], C.accent[2], C.accent[3], 0.18)
+                    usedMain = usedMain + 1
+                    local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
+                    DrawSegment(ln, plot, px, py, cx, cy, 2.2, C.accent[1], C.accent[2], C.accent[3], 1.0)
+                    px, py = cx, cy
                     lastX, lastY = cx, cy
+                end
+            elseif pCount == 1 then
+                local cy = MapY(linePts[1].v or 0)
+                usedMain = usedMain + 1
+                local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
+                DrawSegment(ln, plot, 0, cy, dataW, cy, 2.0, C.accent[1], C.accent[2], C.accent[3], 0.9)
+                lastX, lastY = dataW, cy
+            end
+        elseif visCount > 0 then
+            for i = startIdx, n do
+                local idx = i - startIdx + 1
+                local c = candles[i]
+                local cx = (idx - 0.5) * slotW
+                local yO, yC = MapY(c.o or 0), MapY(c.c or 0)
+                local yH, yL = MapY(c.h or 0), MapY(c.l or 0)
+                local bull = (c.c or 0) > (c.o or 0)
+                local bear = (c.c or 0) < (c.o or 0)
+
+                usedWicks = usedWicks + 1
+                local wk = GetTex(self.wicks, usedWicks, plot, "ARTWORK", 1)
+                wk:SetColorTexture(unpack(bull and C.bullWick or (bear and C.bearWick or C.doji)))
+                Rect(wk, plot, math.floor(cx + 0.5), yL, 1, math.max(1, yH - yL))
+
+                usedBodies = usedBodies + 1
+                local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 2)
+                bd:SetColorTexture(unpack(bull and C.bull or (bear and C.bear or C.doji)))
+                local bLow, bHigh = math.min(yO, yC), math.max(yO, yC)
+                Rect(bd, plot, math.floor(cx - bodyW * 0.5 + 0.5), bLow, bodyW, math.max(1.5, bHigh - bLow))
+
+                lastX, lastY = cx, yC
+            end
+
+            -- Optional thin Spec-Theme EMA overlay
+            if db.showEMA ~= false and visCount >= 2 then
+                local ema = ComputeEMA(closes, 5)
+                for i = startIdx + 1, n do
+                    local pIdx = (i - 1) - startIdx + 1
+                    local cIdx = i - startIdx + 1
+                    usedEMA = usedEMA + 1
+                    local ln = GetLine(self.emaLines, usedEMA, plot, "OVERLAY", 1)
+                    DrawSegment(ln, plot,
+                        (pIdx - 0.5) * slotW, MapY(ema[i - 1]),
+                        (cIdx - 0.5) * slotW, MapY(ema[i]),
+                        1.4, C.accent[1], C.accent[2], C.accent[3], 0.85)
                 end
             end
         end
         HidePool(self.wicks, usedWicks)
         HidePool(self.bodies, usedBodies)
+        HidePool(self.glowLines, usedGlow)
         HidePool(self.mainLines, usedMain)
-        HidePool(self.areaStrips, usedArea)
+        for i = usedArea + 1, #self.areaStrips do
+            local st = self.areaStrips[i]
+            if st then
+                if st.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(UPPER_RIGHT_VERTEX) then
+                    st:SetVertexOffset(UPPER_LEFT_VERTEX, 0, 0)
+                    st:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, 0)
+                end
+                if st:IsShown() then st:Hide() end
+            end
+        end
         HidePool(self.emaLines, usedEMA)
 
         -- Right-side Forecast Zone (dotted projection + translucent +/- 1 sigma cone)
@@ -568,6 +656,27 @@ function G.CreateChart(parent, opts)
         local ly = cy / scale - bottom
         if lx < 0 or lx > geom.pw or ly < 0 or ly > geom.ph then
             chart.crossV:Hide(); chart.crossH:Hide(); chart.ohlcStrip:Hide()
+            return
+        end
+        if geom.mode == "line" then
+            local pts = chart.lastLinePoints or {}
+            if #pts == 0 then return end
+            local targetT = G.Clamp(lx / math.max(1, geom.dataW), 0, 1) * geom.maxT
+            local best, bestDist = pts[1], math.huge
+            for i = 1, #pts do
+                local d = math.abs((pts[i].t or 0) - targetT)
+                if d < bestDist then best, bestDist = pts[i], d end
+            end
+            local snapX = ((best.t or 0) / geom.maxT) * geom.dataW
+            local snapY = geom.padBot + (((best.v or 0) - geom.minV) / geom.span) * geom.plotH
+            Rect(chart.crossV, plot, math.floor(snapX + 0.5), 0, 1, geom.ph)
+            Rect(chart.crossH, plot, 0, math.floor(snapY + 0.5), geom.pw, 1)
+            local pace = (best.t or 0) >= 60 and ((best.v or 0) / best.t * 3600) or nil
+            local strip = string.format("%s  |  %s net%s",
+                G.FormatDuration(best.t or 0), G.FormatGold(best.v or 0, true),
+                pace and ("  (" .. G.FormatHeroValue(pace, false) .. "/hr)") or "")
+            chart.ohlcStrip:SetText(strip)
+            chart.ohlcStrip:Show()
             return
         end
         local idx = G.Clamp(math.floor(lx / geom.slotW) + 1, 1, geom.visCount)
