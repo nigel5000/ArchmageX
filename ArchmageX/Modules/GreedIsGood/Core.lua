@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.3"
+G.version = "0.1.4"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -165,6 +165,7 @@ local DEFAULTS = {
     useDisenchant = false,
     maxAuctionAgeDays = 14,
     pauseOnAFK = true,
+    resetOnLogin = true,
     ignoreBankTransfers = true,
     ignoreMailTradeTransfers = false,
     dampenOutliers = true,
@@ -199,6 +200,7 @@ local function NewSession()
         candles = {},
         points = { { t = 0, v = 0 } },
         items = {},
+        costBasis = {},
     }
 end
 
@@ -245,6 +247,7 @@ local function EnsureDB()
         db.session = NewSession()
     end
     if type(db.session.items) ~= "table" then db.session.items = {} end
+    if type(db.session.costBasis) ~= "table" then db.session.costBasis = {} end
     if type(db.session.points) ~= "table" or #db.session.points == 0 then
         local pts = { { t = 0, v = 0 } }
         for _, c in ipairs(db.session.candles) do
@@ -346,6 +349,7 @@ local transferDirty = false
 local activeWindows = {}
 local tickClock = nil
 local bagScanPending = false
+local loginBagSettleUntil = 0
 
 local function ScanBags()
     local total = 0
@@ -394,6 +398,7 @@ function G.BaselineLedgers()
     if G.Number(m) then lastMoney = m end
     lastBagValue, lastBagItems = ScanBags()
     transferDirty = false
+    loginBagSettleUntil = 0
 end
 
 function G.SessionNet(sess, valuationMode)
@@ -527,7 +532,11 @@ end
 
 function G.PollBags()
     local bagVal, items = ScanBags()
-    if lastBagValue == nil or lastBagItems == nil then
+    if lastBagItems == nil then
+        lastBagValue, lastBagItems = bagVal, items
+        return
+    end
+    if loginBagSettleUntil > 0 and NowClock() < loginBagSettleUntil then
         lastBagValue, lastBagItems = bagVal, items
         return
     end
@@ -536,14 +545,28 @@ function G.PollBags()
         transferDirty = true
         return
     end
-    local delta = bagVal - lastBagValue
+
+    local db = G.db or EnsureDB()
+    local sess = db.session
+    local costBasis = sess and sess.costBasis
+    if sess and type(costBasis) ~= "table" then
+        costBasis = {}
+        sess.costBasis = costBasis
+    end
+
+    -- Strict count-delta accounting: only items whose stack quantity actually changed
+    -- affect lootNet. Untouched items finishing login cache or changing AH price contribute 0c.
+    local bagDelta = 0
     local gained
     for key, cur in pairs(items) do
         local prev = lastBagItems[key]
         local prevCount = prev and prev.count or 0
-        if cur.count > prevCount then
-            local dc = cur.count - prevCount
-            local dv = dc * (cur.unitPrice or 0)
+        local dc = (cur.count or 0) - prevCount
+        if dc > 0 then
+            local unitPrice = cur.unitPrice or 0
+            local dv = dc * unitPrice
+            bagDelta = bagDelta + dv
+            if costBasis then costBasis[key] = unitPrice end
             if dv > 0 then
                 gained = gained or {}
                 gained[key] = {
@@ -556,11 +579,25 @@ function G.PollBags()
                     deltaVal = dv,
                 }
             end
+        elseif dc < 0 then
+            local removed = -dc
+            local basis = (costBasis and costBasis[key]) or cur.unitPrice or (prev and prev.unitPrice) or 0
+            bagDelta = bagDelta - removed * basis
         end
     end
+    for key, prev in pairs(lastBagItems) do
+        if not items[key] then
+            local removed = prev.count or 0
+            if removed > 0 then
+                local basis = (costBasis and costBasis[key]) or prev.unitPrice or 0
+                bagDelta = bagDelta - removed * basis
+            end
+        end
+    end
+
     lastBagValue, lastBagItems = bagVal, items
-    if delta ~= 0 or gained then
-        RecordLedgerDelta(0, delta, gained)
+    if bagDelta ~= 0 or gained then
+        RecordLedgerDelta(0, bagDelta, gained)
     end
 end
 
@@ -996,7 +1033,7 @@ driver:SetScript("OnUpdate", function(_, dt)
     G.Tick(step)
 end)
 
-driver:SetScript("OnEvent", function(_, event, arg1)
+driver:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             EnsureDB()
@@ -1009,9 +1046,28 @@ driver:SetScript("OnEvent", function(_, event, arg1)
         return
     end
     EnsureDB()
-    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_LOGIN" then
         RegisterHub()
         G.BaselineLedgers()
+        G.UpdateAFKState()
+        if G.db.session and #G.db.session.candles == 0 then
+            EnsureActiveCandle(G.db.session, G.SessionNet(G.db.session))
+        end
+        if G.SyncTheme then G.SyncTheme() end
+        if G.db.popoutOpen and G.ShowPopout then G.ShowPopout() end
+        if G.RefreshAll then G.RefreshAll() end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        RegisterHub()
+        local isInitial = G.Public(arg1) and arg1 == true
+        local isReload = G.Public(arg2) and arg2 == true
+        if isInitial and not isReload and G.db.resetOnLogin then
+            G.ResetSession(true)
+        else
+            G.BaselineLedgers()
+        end
+        if isInitial or isReload then
+            loginBagSettleUntil = NowClock() + 2.0
+        end
         G.UpdateAFKState()
         if G.db.session and #G.db.session.candles == 0 then
             EnsureActiveCandle(G.db.session, G.SessionNet(G.db.session))

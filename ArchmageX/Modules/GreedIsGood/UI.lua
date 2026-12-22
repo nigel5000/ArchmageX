@@ -558,6 +558,9 @@ function G.OpenSettings()
     Add(ToggleRow(f, "Auto-Pause on AFK (Auto-Resume)", y,
         function() return G.db.pauseOnAFK end,
         function(v) G.SetOption("pauseOnAFK", v) end))
+    Add(ToggleRow(f, "Reset Session on Login", y,
+        function() return G.db.resetOnLogin end,
+        function(v) G.SetOption("resetOnLogin", v) end))
     Add(ToggleRow(f, "Ignore Bank Transfers", y,
         function() return G.db.ignoreBankTransfers end,
         function(v) G.SetOption("ignoreBankTransfers", v) end))

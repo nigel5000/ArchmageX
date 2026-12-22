@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.31",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.4)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Phantom Login Profit (Count-Delta Accounting):|r Switched bag valuation from total-bag subtraction to strict per-item |cffffffffcount-delta accounting|r with a per-item cost basis plus a 2s login bag-settle guard - untouched items finishing WoW's login item cache or updating Auctionator prices now always contribute 0c while looting -> vendoring still cancels with zero double-counting." },
+                    { indent = 0, text = "|cffffffffReset Session on Login (Default ON):|r Added a |cffffffffReset Session on Login|r toggle (resetOnLogin, default ON) in Settings that automatically archives your previous run and starts a clean 0g session on a fresh sign-on while preserving your active session across /reload and dungeon/zone portals." },
+                    { indent = 0, text = "|cffffffffSmooth Forecast Confidence Cone:|r Replaced the 10-step blocky forecast cone with a smooth slanted horizontal-fade wedge polygon (SetVertexOffset + SetGradient, 24-slice fallback)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.30",
         date = "2026-12-22",
         sections = {

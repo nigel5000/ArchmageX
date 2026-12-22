@@ -646,34 +646,58 @@ function G.CreateChart(parent, opts)
             local y0 = lastY
             local yTarget = MapY(projTarget)
             if db.showCone ~= false then
-                local steps = 10
-                local segW = (x1 - x0) / steps
-                for s = 1, steps do
-                    local frac = s / steps
-                    local yMid = y0 + (yTarget - y0) * frac
-                    local yTop = MapY(fc.net + (projTarget - fc.net + (fc.sigma60m or 0)) * frac)
-                    local yBot = MapY(fc.net + (projTarget - fc.net - (fc.sigma60m or 0)) * frac)
-                    local lo, hi = math.min(yTop, yBot), math.max(yTop, yBot)
-                    if hi - lo >= 1 then
-                        usedCone = usedCone + 1
-                        local cs = GetTex(self.coneStrips, usedCone, plot, "BACKGROUND", 3)
-                        cs:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.13)
-                        Rect(cs, plot, x0 + (s - 1) * segW, math.max(padBot, lo), math.ceil(segW), math.min(ph - padBot, hi - lo))
+                local yTop1 = G.Clamp(MapY(projHi), padBot, ph - padTop)
+                local yBot1 = G.Clamp(MapY(projLo), padBot, ph - padTop)
+                local boxBot = math.min(y0, yBot1)
+                local boxTop = math.max(y0, yTop1)
+                local boxH = boxTop - boxBot
+                if boxH >= 1 and (x1 - x0) >= 2 then
+                    local probe = GetTex(self.coneStrips, 1, plot, "BACKGROUND", 3)
+                    if probe.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(LOWER_LEFT_VERTEX)
+                        and G.Number(UPPER_RIGHT_VERTEX) and G.Number(LOWER_RIGHT_VERTEX) then
+                        usedCone = 1
+                        if type(CreateColor) == "function" and probe.SetGradient then
+                            probe:SetColorTexture(1, 1, 1, 1)
+                            probe:SetGradient("HORIZONTAL",
+                                CreateColor(C.cone[1], C.cone[2], C.cone[3], 0.16),
+                                CreateColor(C.cone[1], C.cone[2], C.cone[3], 0.05))
+                        else
+                            probe:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.12)
+                        end
+                        Rect(probe, plot, x0, boxBot, x1 - x0, boxH)
+                        probe:SetVertexOffset(UPPER_LEFT_VERTEX, 0, y0 - boxTop)
+                        probe:SetVertexOffset(LOWER_LEFT_VERTEX, 0, y0 - boxBot)
+                        probe:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, yTop1 - boxTop)
+                        probe:SetVertexOffset(LOWER_RIGHT_VERTEX, 0, yBot1 - boxBot)
+                    else
+                        local steps = 24
+                        local segW = (x1 - x0) / steps
+                        for s = 1, steps do
+                            local frac = (s - 0.5) / steps
+                            local yTop = y0 + (yTop1 - y0) * frac
+                            local yBot = y0 + (yBot1 - y0) * frac
+                            local lo, hi = math.min(yTop, yBot), math.max(yTop, yBot)
+                            if hi - lo >= 1 then
+                                usedCone = usedCone + 1
+                                local cs = GetTex(self.coneStrips, usedCone, plot, "BACKGROUND", 3)
+                                cs:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.12)
+                                Rect(cs, plot, x0 + (s - 1) * segW, math.max(padBot, lo), math.ceil(segW), math.min(ph - padBot, hi - lo))
+                            end
+                        end
                     end
-                    local _ = yMid
                 end
             end
             -- Dashed forecast trajectory
-            local dashes = 6
+            local dashes = 8
             for d = 0, dashes - 1 do
                 local f1 = d / dashes
-                local f2 = math.min(1, (d + 0.58) / dashes)
+                local f2 = math.min(1, (d + 0.56) / dashes)
                 usedFcLine = usedFcLine + 1
                 local fl = GetLine(self.forecastLines, usedFcLine, plot, "OVERLAY", 2)
                 DrawSegment(fl, plot,
                     x0 + (x1 - x0) * f1, y0 + (yTarget - y0) * f1,
                     x0 + (x1 - x0) * f2, y0 + (yTarget - y0) * f2,
-                    1.5, C.forecast[1], C.forecast[2], C.forecast[3], 0.85)
+                    1.6, C.forecast[1], C.forecast[2], C.forecast[3], 0.88)
             end
             self.fcPill.text:SetText(G.FormatAxisGold(projTarget))
             self.fcPill:ClearAllPoints()
@@ -683,7 +707,19 @@ function G.CreateChart(parent, opts)
             self.nowLine:Hide()
             self.fcPill:Hide()
         end
-        HidePool(self.coneStrips, usedCone)
+        for i = usedCone + 1, #self.coneStrips do
+            local cs = self.coneStrips[i]
+            if cs then
+                if cs.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(LOWER_LEFT_VERTEX)
+                    and G.Number(UPPER_RIGHT_VERTEX) and G.Number(LOWER_RIGHT_VERTEX) then
+                    cs:SetVertexOffset(UPPER_LEFT_VERTEX, 0, 0)
+                    cs:SetVertexOffset(LOWER_LEFT_VERTEX, 0, 0)
+                    cs:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, 0)
+                    cs:SetVertexOffset(LOWER_RIGHT_VERTEX, 0, 0)
+                end
+                if cs:IsShown() then cs:Hide() end
+            end
+        end
         HidePool(self.forecastLines, usedFcLine)
 
         -- Live price horizontal guide, glowing dot, and right-axis pill

@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.31] - 2026-12-22
+
+### Greed is Good (`0.1.4`)
+- **Fixed Phantom Login Profit (Count-Delta Accounting):** Switched bag valuation from total-bag subtraction to strict per-item **count-delta accounting** with a per-item cost basis plus a `2s` login bag-settle guard — untouched items finishing WoW's login item cache or updating Auctionator prices now always contribute `0c` while looting → vendoring still cancels with zero double-counting.
+- **Reset Session on Login (Default ON):** Added a **Reset Session on Login** toggle (`resetOnLogin`, default ON) in Settings that automatically archives your previous run and starts a clean `0g` session on a fresh sign-on while preserving your active session across `/reload` and dungeon/zone portals.
+- **Smooth Forecast Confidence Cone:** Replaced the 10-step blocky forecast cone with a smooth slanted horizontal-fade wedge polygon (`SetVertexOffset` + `SetGradient`, 24-slice fallback).
+
 ## [2.4.30] - 2026-12-22
 
 ### Greed is Good (`0.1.3`)
