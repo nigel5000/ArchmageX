@@ -201,6 +201,7 @@ end
 local function Initialize()
     PCS.LoadTrackerDatabase()
     history=PCS.history
+    if PCS.CompactEventHistory then PCS.CompactEventHistory() end
     PCS.InitializeLevelMilestoneFilters()
     for level,rec in pairs(history.levels) do
         if Level(level) and type(rec)=="table" then

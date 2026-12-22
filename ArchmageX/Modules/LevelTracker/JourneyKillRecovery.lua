@@ -68,31 +68,44 @@ local function MatchAward(job,key)
     end
 end
 
-local function Value(block,token)
+local function BlockText(block)
+    if PCS.EventBlockText then return PCS.EventBlockText(block) end
+    return Table(block) and Table(block.text) and block.text or nil
+end
+
+local function FindBlockTextID(block,target)
+    if PCS.EventBlockFindText then return PCS.EventBlockFindText(block,target) end
+    if not Table(block) or not Table(block.text) then return end
+    for idx,value in ipairs(block.text) do
+        if value==target then return idx end
+    end
+end
+
+local function Value(text,token)
     if type(token)~="string" or token=="" then return end
     local prefix=token:sub(1,1)
     if prefix=="n" then return Number(tonumber(token:sub(2))) end
     if prefix=="s" then
         local index=tonumber(token:sub(2))
-        local value=index and block.text[index]
+        local value=index and text[index]
         if PCS.Public(value) and type(value)=="string" then return value end
     end
 end
 
-local function AddRow(index,block,row)
+local function AddRow(index,text,row)
     if not PCS.Public(row) or type(row)~="string" then return end
     local kindID=tonumber(row:match("^[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,([^,]+),"))
-    local kind=kindID and block.text[kindID]
+    local kind=kindID and text[kindID]
     if kind~="npc_seen" and kind~="npc_kill" and kind~="xp_award" and kind~="outgoing" then return end
     local fields={}
     for field in (row..","):gmatch("([^,]*),") do fields[#fields+1]=field end
     if kind=="xp_award" then
-        if Value(block,fields[8])~=1 then return end
+        if Value(text,fields[8])~=1 then return end
         index.stats.xp=index.stats.xp+1
-        local key=PCS.JourneyKillAwardKey(Value(block,fields[11]),Value(block,fields[12]),
-            Value(block,fields[13]),Value(block,fields[9]),Value(block,fields[10]))
-        local name=Name(Value(block,fields[14]))
-        local display=ID(Value(block,fields[15]))
+        local key=PCS.JourneyKillAwardKey(Value(text,fields[11]),Value(text,fields[12]),
+            Value(text,fields[13]),Value(text,fields[9]),Value(text,fields[10]))
+        local name=Name(Value(text,fields[14]))
+        local display=ID(Value(text,fields[15]))
         if not key or not name and not display then return end
         index.stats.named=index.stats.named+(name and 1 or 0)
         if name then index.stats.levels[key.level]=(index.stats.levels[key.level] or 0)+1 end
@@ -102,7 +115,7 @@ local function AddRow(index,block,row)
         -- Outgoing samples also retained readable NPC identity, even when
         -- the separate NPC catalog lacked a readable name/level record.
         local offset=kind=="outgoing" and 16 or 8
-        local id,name=ID(Value(block,fields[offset])),Name(Value(block,fields[offset+1]))
+        local id,name=ID(Value(text,fields[offset])),Name(Value(text,fields[offset+1]))
         if not id or not name then return end
         index.stats[kind]=index.stats[kind]+1
         Observe(index.names,name,id)
@@ -121,16 +134,15 @@ local function AddRow(index,block,row)
 end
 
 local function ScanBlock(index,block)
-    if not Table(block) or not Table(block.text) then return end
-    local relevant=false
-    for _,value in ipairs(block.text) do
-        if value=="npc_seen" or value=="npc_kill" or value=="xp_award" or value=="outgoing" then relevant=true;break end
-    end
-    if not relevant then return end
+    if not Table(block) then return end
+    if not (FindBlockTextID(block,"npc_seen") or FindBlockTextID(block,"npc_kill")
+        or FindBlockTextID(block,"xp_award") or FindBlockTextID(block,"outgoing")) then return end
+    local text=BlockText(block)
+    if not Table(text) then return end
     if PCS.Public(block.data) and type(block.data)=="string" then
-        for row in block.data:gmatch("[^\n]+") do AddRow(index,block,row) end
+        for row in block.data:gmatch("[^\n]+") do AddRow(index,text,row) end
     elseif Table(block.pending) then
-        for _,row in ipairs(block.pending) do AddRow(index,block,row) end
+        for _,row in ipairs(block.pending) do AddRow(index,text,row) end
     end
 end
 
@@ -246,13 +258,6 @@ local function IsNPCEvent(event)
     return key=="killXP" or key=="killNoXP" or key=="rare" or key=="dungeon" or key=="raid" or key=="worldBoss"
 end
 
-local function FindBlockTextID(block,target)
-    if not Table(block) or not Table(block.text) then return end
-    for idx,value in ipairs(block.text) do
-        if value==target then return idx end
-    end
-end
-
 local function BlockStamp(block)
     if not Table(block) then return 0 end
     if PCS.Public(block.data) and type(block.data)=="string" then return #block.data end
@@ -270,7 +275,7 @@ function PCS.JourneyArchivedNPCKills()
         return archivedKillsCache.byLevel
     end
     local last=blocks[count]
-    local function ScanRow(byLevel,block,killKindID,row)
+    local function ScanRow(byLevel,text,killKindID,row)
         if not PCS.Public(row) or type(row)~="string" then return end
         local lvlStr,msStr,kindStr=row:match("^[^,]*,[^,]*,([^,]*),([^,]*),[^,]*,([^,]+),")
         if tonumber(kindStr)~=killKindID then return end
@@ -279,17 +284,17 @@ function PCS.JourneyArchivedNPCKills()
         if not lvl or not ms or ms<0 then return end
         local fields={}
         for field in (row..","):gmatch("([^,]*),") do fields[#fields+1]=field end
-        local npcID=ID(Value(block,fields[8]))
-        local name=Name(Value(block,fields[9]))
-        local rank=Value(block,fields[11])
-        local family=Value(block,fields[12])
+        local npcID=ID(Value(text,fields[8]))
+        local name=Name(Value(text,fields[9]))
+        local rank=Value(text,fields[11])
+        local family=Value(text,fields[12])
         if not name or family=="Critter" then return end
         local list=byLevel[lvl]
         if not list then list={};byLevel[lvl]=list end
         list[#list+1]={at=ms/1000,id=npcID,name=name,rank=rank}
     end
     local function ScanBlock(byLevel,block,skipRows)
-        if not Table(block) or not Table(block.text) then return skipRows or 0,nil end
+        if not Table(block) then return skipRows or 0,nil end
         local skip=skipRows or 0
         local killKindID=FindBlockTextID(block,"npc_kill")
         if PCS.Public(block.data) and type(block.data)=="string" then
@@ -299,16 +304,21 @@ function PCS.JourneyArchivedNPCKills()
                 for _ in block.data:gmatch("[^\n]+") do total=total+1 end
                 return total,dataLen
             end
+            local text=BlockText(block)
+            if not Table(text) then return skip,dataLen end
             local rowIdx=0
             for row in block.data:gmatch("[^\n]+") do
                 rowIdx=rowIdx+1
-                if rowIdx>skip then ScanRow(byLevel,block,killKindID,row) end
+                if rowIdx>skip then ScanRow(byLevel,text,killKindID,row) end
             end
             return rowIdx,dataLen
         elseif Table(block.pending) then
             local pendingLen=#block.pending
             if killKindID and pendingLen>skip then
-                for r=skip+1,pendingLen do ScanRow(byLevel,block,killKindID,block.pending[r]) end
+                local text=BlockText(block)
+                if Table(text) then
+                    for r=skip+1,pendingLen do ScanRow(byLevel,text,killKindID,block.pending[r]) end
+                end
             end
             return pendingLen,nil
         end
@@ -385,7 +395,7 @@ function PCS.JourneyArchivedTraining()
         elseif count>cache.scannedCount and (not cache.tailIsPre or (blocks[cache.scannedCount]==cache.tailBlock and BlockStamp(cache.tailBlock)==cache.tailStamp)) then
             local anyAdded=false
             local touched
-            local function ScanRow(block,moneyKindID,row)
+            local function ScanRow(text,moneyKindID,row)
                 if not PCS.Public(row) or type(row)~="string" then return end
                 local lvlStr,msStr,kindStr=row:match("^[^,]*,[^,]*,([^,]*),([^,]*),[^,]*,([^,]+),")
                 if tonumber(kindStr)~=moneyKindID then return end
@@ -394,10 +404,10 @@ function PCS.JourneyArchivedTraining()
                 if not lvl or not ms or ms<0 then return end
                 local fields={}
                 for field in (row..","):gmatch("([^,]*),") do fields[#fields+1]=field end
-                if Value(block,fields[8])~="moneyTraining" then return end
-                local copper=Number(Value(block,fields[9]))
+                if Value(text,fields[8])~="moneyTraining" then return end
+                local copper=Number(Value(text,fields[9]))
                 if not copper or copper<=0 or copper~=math.floor(copper) then return end
-                if Value(block,fields[10])~="lost" then return end
+                if Value(text,fields[10])~="lost" then return end
                 local list=cache.byLevel[lvl]
                 if not list then list={};cache.byLevel[lvl]=list end
                 list[#list+1]={at=ms/1000,copper=copper}
@@ -407,18 +417,16 @@ function PCS.JourneyArchivedTraining()
             end
             for i=cache.scannedCount+1,count do
                 local block=blocks[i]
-                if Table(block) and Table(block.text) and IsPreClassTrainerVersion(block.trackerVersion) then
-                    local moneyKindID,hasTraining
-                    for idx,value in ipairs(block.text) do
-                        if value=="money_source" then moneyKindID=idx
-                        elseif value=="moneyTraining" then hasTraining=true end
-                        if moneyKindID and hasTraining then break end
-                    end
-                    if moneyKindID and hasTraining then
-                        if PCS.Public(block.data) and type(block.data)=="string" then
-                            for row in block.data:gmatch("[^\n]+") do ScanRow(block,moneyKindID,row) end
-                        elseif Table(block.pending) then
-                            for _,row in ipairs(block.pending) do ScanRow(block,moneyKindID,row) end
+                if Table(block) and IsPreClassTrainerVersion(block.trackerVersion) then
+                    local moneyKindID=FindBlockTextID(block,"money_source")
+                    if moneyKindID and FindBlockTextID(block,"moneyTraining") then
+                        local text=BlockText(block)
+                        if Table(text) then
+                            if PCS.Public(block.data) and type(block.data)=="string" then
+                                for row in block.data:gmatch("[^\n]+") do ScanRow(text,moneyKindID,row) end
+                            elseif Table(block.pending) then
+                                for _,row in ipairs(block.pending) do ScanRow(text,moneyKindID,row) end
+                            end
                         end
                     end
                 end
@@ -437,7 +445,7 @@ function PCS.JourneyArchivedTraining()
         end
     end
     local byLevel={}
-    local function ScanRow(block,moneyKindID,row)
+    local function ScanRow(text,moneyKindID,row)
         if not PCS.Public(row) or type(row)~="string" then return end
         local lvlStr,msStr,kindStr=row:match("^[^,]*,[^,]*,([^,]*),([^,]*),[^,]*,([^,]+),")
         if tonumber(kindStr)~=moneyKindID then return end
@@ -446,28 +454,26 @@ function PCS.JourneyArchivedTraining()
         if not lvl or not ms or ms<0 then return end
         local fields={}
         for field in (row..","):gmatch("([^,]*),") do fields[#fields+1]=field end
-        if Value(block,fields[8])~="moneyTraining" then return end
-        local copper=Number(Value(block,fields[9]))
+        if Value(text,fields[8])~="moneyTraining" then return end
+        local copper=Number(Value(text,fields[9]))
         if not copper or copper<=0 or copper~=math.floor(copper) then return end
-        if Value(block,fields[10])~="lost" then return end
+        if Value(text,fields[10])~="lost" then return end
         local list=byLevel[lvl]
         if not list then list={};byLevel[lvl]=list end
         list[#list+1]={at=ms/1000,copper=copper}
     end
     for i=1,count do
         local block=blocks[i]
-        if Table(block) and Table(block.text) and IsPreClassTrainerVersion(block.trackerVersion) then
-            local moneyKindID,hasTraining
-            for idx,value in ipairs(block.text) do
-                if value=="money_source" then moneyKindID=idx
-                elseif value=="moneyTraining" then hasTraining=true end
-                if moneyKindID and hasTraining then break end
-            end
-            if moneyKindID and hasTraining then
-                if PCS.Public(block.data) and type(block.data)=="string" then
-                    for row in block.data:gmatch("[^\n]+") do ScanRow(block,moneyKindID,row) end
-                elseif Table(block.pending) then
-                    for _,row in ipairs(block.pending) do ScanRow(block,moneyKindID,row) end
+        if Table(block) and IsPreClassTrainerVersion(block.trackerVersion) then
+            local moneyKindID=FindBlockTextID(block,"money_source")
+            if moneyKindID and FindBlockTextID(block,"moneyTraining") then
+                local text=BlockText(block)
+                if Table(text) then
+                    if PCS.Public(block.data) and type(block.data)=="string" then
+                        for row in block.data:gmatch("[^\n]+") do ScanRow(text,moneyKindID,row) end
+                    elseif Table(block.pending) then
+                        for _,row in ipairs(block.pending) do ScanRow(text,moneyKindID,row) end
+                    end
                 end
             end
         end

@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.26] - 2026-12-22
+
+### Level Tracker (`1.0.60`) — Wave 2 Lossless Event Archive Compaction
+- **Packed Sealed Archive Blocks:** Sealed `LevelTrackerDB.eventHistory` blocks now store their `text` and `locations` dictionaries as compact, escaped, 100% lossless flat strings instead of tens of thousands of individual Lua tables. Open active blocks stay as tables while recording so live event appends remain O(1).
+- **Automatic One-Time Compaction & Dual-Format Readers:** Existing sealed blocks are losslessly compacted once on login/reload (`CompactEventHistory`), cutting Level Tracker retained Lua heap memory and full garbage-collection pause times dramatically on mature characters while shrinking SavedVariables file size on disk. All archive readers (`JourneyKillRecovery`, archived NPC kills, and pre-`1.0.57` Class Trainer recovery) support both legacy table blocks and packed string blocks with zero-allocation keyword pre-filtering.
+
 ## [2.4.25] - 2026-12-22
 
 ### Suite-Wide Performance & Memory-Churn Optimization (Wave 1)

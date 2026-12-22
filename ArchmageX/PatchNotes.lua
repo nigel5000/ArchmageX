@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.26",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Level Tracker (1.0.60) - Wave 2 Lossless Event Archive Compaction",
+                items = {
+                    { indent = 0, text = "|cffffffffPacked Sealed Archive Blocks:|r Sealed LevelTrackerDB.eventHistory blocks now store their text and locations dictionaries as compact, escaped, 100% lossless flat strings instead of tens of thousands of individual Lua tables. Open active blocks stay as tables while recording so live event appends remain O(1)." },
+                    { indent = 0, text = "|cffffffffAutomatic One-Time Compaction & Dual-Format Readers:|r Existing sealed blocks are losslessly compacted once on login/reload (CompactEventHistory), cutting Level Tracker retained Lua heap memory and full garbage-collection pause times dramatically on mature characters while shrinking SavedVariables file size on disk. All archive readers (JourneyKillRecovery, archived NPC kills, and pre-1.0.57 Class Trainer recovery) support both legacy table blocks and packed string blocks with zero-allocation keyword pre-filtering." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.25",
         date = "2026-12-22",
         sections = {
