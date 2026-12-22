@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.38",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffRolling 1h Popout Window & +15m Prediction (Default ON):|r Added a |cffffffffRolling 1h Popout Window (+15m Forecast)|r toggle (popoutRollingHour, default ON in Settings). On the live popout, 3/4 (75%) of the chart now scrolls smoothly over the previous |cffffffff1 hour|r and 1/4 (25%) projects |cffffffff+15 min|r (+15m ~... in the footer); turning predictions OFF expands the rolling |cffffffff1 hour|r across the full chart width. The |cffffffffFull Ledger|r window continues to show the entire session and +1h projection." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.37",
         date = "2026-12-22",
         sections = {

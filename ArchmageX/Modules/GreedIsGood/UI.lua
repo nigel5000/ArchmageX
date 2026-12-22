@@ -383,7 +383,7 @@ local function CreatePopout()
     WireDrag(footer)
 
     -- Stretched Chart Viewport between fixed header & fixed footer
-    local chart = G.CreateChart(f, { markerWidth = 16, scaleWidth = 36, dragFrame = f, onDragStop = SavePopoutPos })
+    local chart = G.CreateChart(f, { isPopout = true, markerWidth = 16, scaleWidth = 36, dragFrame = f, onDragStop = SavePopoutPos })
     chart:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 3, -3)
     chart:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -3, 3)
     f.chart = chart
@@ -528,6 +528,9 @@ function G.OpenSettings()
     Add(ToggleRow(f, "Forecast Projection & Confidence Cone", y,
         function() return G.db.showForecast end,
         function(v) G.SetOption("showForecast", v); G.SetOption("showCone", v) end))
+    Add(ToggleRow(f, "Rolling 1h Popout Window (+15m Forecast)", y,
+        function() return G.db.popoutRollingHour ~= false end,
+        function(v) G.SetOption("popoutRollingHour", v) end))
     Add(ToggleRow(f, "EMA Trend Line & Volume Bars", y,
         function() return G.db.showEMA end,
         function(v) G.SetOption("showEMA", v); G.SetOption("showVolume", v) end))
@@ -931,7 +934,15 @@ function G.RefreshAll()
         else
             f.footerLeft:SetText(string.format("%s  |  %s", G.FormatDuration(fc.activeElapsed), modeTag))
         end
-        f.footerRight:SetText(string.format("+1h ~%s", G.FormatHeroValue(fc.projected60m, false)))
+        if db.showForecast ~= false then
+            if db.popoutRollingHour ~= false then
+                f.footerRight:SetText(string.format("+15m ~%s", G.FormatHeroValue(fc.projected15m, false)))
+            else
+                f.footerRight:SetText(string.format("+1h ~%s", G.FormatHeroValue(fc.projected60m, false)))
+            end
+        else
+            f.footerRight:SetText(db.popoutRollingHour ~= false and "1h window" or "")
+        end
         f.chart:Refresh()
     end
     if G.settingsWin and G.settingsWin:IsShown() then

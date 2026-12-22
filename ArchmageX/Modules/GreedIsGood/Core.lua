@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.10"
+G.version = "0.1.11"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -157,6 +157,7 @@ local DEFAULTS = {
     metric = "gph",
     timeframe = 300,
     showForecast = true,
+    popoutRollingHour = true,
     showCone = true,
     showEMA = true,
     showVolume = true,
@@ -993,6 +994,7 @@ function G.ComputeForecast(sess)
         sigmaPerHour = math.max(sigmaPerHour, math.abs(coreGPH) * 0.45)
     end
 
+    local pace = db.dampenOutliers and coreGPH or rawGPH
     return {
         net = net,
         coinNet = sess and sess.coinNet or 0,
@@ -1002,9 +1004,11 @@ function G.ComputeForecast(sess)
         activeElapsed = elapsed,
         rawGPH = rawGPH,
         coreGPH = coreGPH,
-        gph = db.dampenOutliers and coreGPH or rawGPH,
-        projected30m = net + (db.dampenOutliers and coreGPH or rawGPH) * 0.5,
-        projected60m = net + (db.dampenOutliers and coreGPH or rawGPH),
+        gph = pace,
+        projected15m = net + pace * 0.25,
+        projected30m = net + pace * 0.5,
+        projected60m = net + pace,
+        sigma15m = sigmaPerHour * 0.5,
         sigma60m = sigmaPerHour,
         warmingUp = warmingUp,
         paused = sess and sess.paused == true or false,
