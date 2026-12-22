@@ -519,6 +519,9 @@ function G.OpenSettings()
     Add(ToggleRow(f, "Candlestick Mode (OFF = Line)", y,
         function() return G.db.chartMode == "candles" end,
         function(v) G.SetOption("chartMode", v and "candles" or "line") end))
+    Add(ToggleRow(f, "Fancy Candles", y,
+        function() return G.db.fancyCandles ~= false end,
+        function(v) G.SetOption("fancyCandles", v) end))
     Add(ToggleRow(f, "Hero Shows GPH (OFF = Cumulative Net)", y,
         function() return G.db.metric == "gph" end,
         function(v) G.SetOption("metric", v and "gph" or "net") end))

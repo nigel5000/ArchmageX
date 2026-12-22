@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.33] - 2026-12-22
+
+### Greed is Good (`0.1.6`)
+- **Hero Subtext Spacing Fix:** Increased the vertical gap between the large top-left Hero Value (`4g /hr`) and the net/coin/loot subline underneath it (scaling cleanly with **Hero Text Size**) so descenders like `g` never crowd or overlap the subtext.
+- **Fancy Candles (Default ON):** Polished Candlestick Mode with jewel-tone vertical body gradients, crisp `1px` luminous outer rims, subtle top specular catchlights, soft ambient halos (with slightly brighter emphasis on the live forming candle), pixel-centered wicks on odd-width bars, and gradient volume bars — toggleable anytime via **Settings → Fancy Candles** (default ON; OFF restores classic flat bars).
+
 ## [2.4.32] - 2026-12-22
 
 ### Greed is Good (`0.1.5`)

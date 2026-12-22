@@ -14,12 +14,31 @@ local C = {
     nowLine   = { 0.550, 0.600, 0.680, 0.250 },
     axisText  = { 0.540, 0.580, 0.650, 1.00 },
     bull      = { 0.133, 0.773, 0.369, 1.00 },
+    bullTop   = { 0.195, 0.885, 0.465, 0.98 },
+    bullBot   = { 0.060, 0.490, 0.245, 0.96 },
+    bullRim   = { 0.340, 0.970, 0.590, 0.92 },
+    bullGlow  = { 0.133, 0.820, 0.410, 0.13 },
     bullWick  = { 0.240, 0.870, 0.480, 0.95 },
     bullVol   = { 0.133, 0.773, 0.369, 0.22 },
+    bullVolTop= { 0.160, 0.840, 0.430, 0.26 },
+    bullVolBot= { 0.080, 0.480, 0.240, 0.04 },
     bear      = { 0.910, 0.129, 0.153, 1.00 },
+    bearTop   = { 0.955, 0.200, 0.235, 0.98 },
+    bearBot   = { 0.550, 0.070, 0.100, 0.96 },
+    bearRim   = { 1.000, 0.390, 0.420, 0.92 },
+    bearGlow  = { 0.940, 0.160, 0.200, 0.14 },
     bearWick  = { 1.000, 0.310, 0.340, 0.95 },
     bearVol   = { 0.910, 0.129, 0.153, 0.22 },
+    bearVolTop= { 0.930, 0.170, 0.210, 0.26 },
+    bearVolBot= { 0.520, 0.070, 0.100, 0.04 },
     doji      = { 0.450, 0.490, 0.560, 0.90 },
+    dojiTop   = { 0.620, 0.675, 0.760, 0.95 },
+    dojiBot   = { 0.390, 0.435, 0.510, 0.92 },
+    dojiRim   = { 0.720, 0.775, 0.860, 0.90 },
+    dojiGlow  = { 0.550, 0.600, 0.700, 0.10 },
+    capBull   = { 1.000, 1.000, 1.000, 0.34 },
+    capBear   = { 1.000, 1.000, 1.000, 0.28 },
+    capDoji   = { 1.000, 1.000, 1.000, 0.22 },
     accent    = { 0.910, 0.129, 0.153, 1.00 },
     accentDim = { 0.910, 0.129, 0.153, 0.16 },
     cone      = { 0.550, 0.640, 0.850, 0.12 },
@@ -43,6 +62,27 @@ local function Solid(parent, layer, color, sub)
     local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
     t:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
     return t
+end
+
+local function SetFlatColor(tex, color, alphaOverride)
+    if type(CreateColor) == "function" and tex.SetGradient then
+        local white = CreateColor(1, 1, 1, 1)
+        tex:SetGradient("VERTICAL", white, white)
+    elseif tex.SetVertexColor then
+        tex:SetVertexColor(1, 1, 1, 1)
+    end
+    tex:SetColorTexture(color[1], color[2], color[3], alphaOverride or color[4] or 1)
+end
+
+local function SetVertGradient(tex, botColor, topColor)
+    if type(CreateColor) == "function" and tex.SetGradient then
+        tex:SetColorTexture(1, 1, 1, 1)
+        tex:SetGradient("VERTICAL",
+            CreateColor(botColor[1], botColor[2], botColor[3], botColor[4] or 1),
+            CreateColor(topColor[1], topColor[2], topColor[3], topColor[4] or 1))
+    else
+        tex:SetColorTexture(topColor[1], topColor[2], topColor[3], topColor[4] or 1)
+    end
 end
 
 local function Label(parent, size, r, g, b, justify)
@@ -184,8 +224,11 @@ function G.CreateChart(parent, opts)
     chart.axisLabels = {}
     chart.volBars = {}
     chart.areaStrips = {}
+    chart.candleGlows = {}
     chart.wicks = {}
+    chart.candleRims = {}
     chart.bodies = {}
+    chart.candleCaps = {}
     chart.glowLines = {}
     chart.mainLines = {}
     chart.emaLines = {}
@@ -287,7 +330,8 @@ function G.CreateChart(parent, opts)
         self.heroUnit:ClearAllPoints()
         self.heroUnit:SetPoint("BOTTOMLEFT", self.heroText, "BOTTOMRIGHT", 3, math.max(1, math.floor(size * 0.08)))
         self.heroSub:ClearAllPoints()
-        self.heroSub:SetPoint("TOPLEFT", self.heroText, "BOTTOMLEFT", 1, -2)
+        local subGap = math.max(6, math.floor(size * 0.22 + 0.5))
+        self.heroSub:SetPoint("TOPLEFT", self.heroText, "BOTTOMLEFT", 1, -subGap)
         self.heroSub:SetShown(db.heroSubline ~= false)
     end
 
@@ -457,12 +501,14 @@ function G.CreateChart(parent, opts)
             self.zeroPill:Hide()
         end
 
-        -- Slot spacing for visible candles
+        -- Slot spacing for visible candles (prefer odd bodyW >= 3 so 1px wicks center symmetrically)
         local maxVisible = math.max(6, math.min(n, math.floor(dataW / 5)))
         local startIdx = math.max(1, n - maxVisible + 1)
         local visCount = n - startIdx + 1
         local slotW = visCount > 0 and (dataW / math.max(visCount, 6)) or 12
-        local bodyW = math.max(2, math.min(14, math.floor(slotW * 0.66)))
+        local bodyW = math.max(2, math.min(13, math.floor(slotW * 0.66)))
+        if bodyW >= 3 and (bodyW % 2) == 0 then bodyW = bodyW - 1 end
+        local fancy = db.fancyCandles ~= false
 
         self.lastGeom = {
             mode = isLineMode and "line" or "candles",
@@ -483,17 +529,22 @@ function G.CreateChart(parent, opts)
                     usedVol = usedVol + 1
                     local vt = GetTex(self.volBars, usedVol, plot, "BACKGROUND", 2)
                     local bull = (c.c or 0) >= (c.o or 0)
-                    vt:SetColorTexture(unpack(bull and C.bullVol or C.bearVol))
+                    if fancy then
+                        SetVertGradient(vt, bull and C.bullVolBot or C.bearVolBot, bull and C.bullVolTop or C.bearVolTop)
+                    else
+                        SetFlatColor(vt, bull and C.bullVol or C.bearVol)
+                    end
                     local cx = (idx - 0.5) * slotW
                     local vh = math.max(2, (vol / maxVol) * maxVolH)
-                    Rect(vt, plot, cx - bodyW * 0.5, 2, bodyW, vh)
+                    Rect(vt, plot, math.floor(cx - bodyW * 0.5 + 0.5), 2, bodyW, vh)
                 end
             end
         end
         HidePool(self.volBars, usedVol)
 
         -- Candlesticks OR Level-Tracker-style Smooth Gradient Line
-        local usedWicks, usedBodies, usedGlow, usedMain, usedArea, usedEMA = 0, 0, 0, 0, 0, 0
+        local usedWicks, usedBodies, usedGlows, usedRims, usedCaps = 0, 0, 0, 0, 0
+        local usedGlow, usedMain, usedArea, usedEMA = 0, 0, 0, 0
         local lastX, lastY = 4, MapY(fc.net or 0)
 
         local function ApplyAreaGradient(tex, negative)
@@ -591,17 +642,55 @@ function G.CreateChart(parent, opts)
                 local yH, yL = MapY(c.h or 0), MapY(c.l or 0)
                 local bull = (c.c or 0) > (c.o or 0)
                 local bear = (c.c or 0) < (c.o or 0)
+                local bx = math.floor(cx - bodyW * 0.5 + 0.5)
+                local wx = bx + math.floor((bodyW - 1) * 0.5)
+                local bLow, bHigh = math.min(yO, yC), math.max(yO, yC)
+                local bH = math.max(1.5, bHigh - bLow)
 
                 usedWicks = usedWicks + 1
                 local wk = GetTex(self.wicks, usedWicks, plot, "ARTWORK", 1)
-                wk:SetColorTexture(unpack(bull and C.bullWick or (bear and C.bearWick or C.doji)))
-                Rect(wk, plot, math.floor(cx + 0.5), yL, 1, math.max(1, yH - yL))
+                SetFlatColor(wk, bull and C.bullWick or (bear and C.bearWick or C.doji))
+                Rect(wk, plot, wx, yL, 1, math.max(1, yH - yL))
 
-                usedBodies = usedBodies + 1
-                local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 2)
-                bd:SetColorTexture(unpack(bull and C.bull or (bear and C.bear or C.doji)))
-                local bLow, bHigh = math.min(yO, yC), math.max(yO, yC)
-                Rect(bd, plot, math.floor(cx - bodyW * 0.5 + 0.5), bLow, bodyW, math.max(1.5, bHigh - bLow))
+                if fancy then
+                    local glowC = bull and C.bullGlow or (bear and C.bearGlow or C.dojiGlow)
+                    usedGlows = usedGlows + 1
+                    local gl = GetTex(self.candleGlows, usedGlows, plot, "ARTWORK", 0)
+                    SetFlatColor(gl, glowC, (i == n) and 0.22 or glowC[4])
+                    Rect(gl, plot, bx - 1, bLow - 1, bodyW + 2, bH + 2)
+
+                    local botC = bull and C.bullBot or (bear and C.bearBot or C.dojiBot)
+                    local topC = bull and C.bullTop or (bear and C.bearTop or C.dojiTop)
+                    if bodyW >= 3 and bH >= 2.5 then
+                        usedRims = usedRims + 1
+                        local rm = GetTex(self.candleRims, usedRims, plot, "ARTWORK", 2)
+                        SetFlatColor(rm, bull and C.bullRim or (bear and C.bearRim or C.dojiRim))
+                        Rect(rm, plot, bx, bLow, bodyW, bH)
+
+                        usedBodies = usedBodies + 1
+                        local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 3)
+                        SetVertGradient(bd, botC, topC)
+                        Rect(bd, plot, bx + 1, bLow + 1, math.max(1, bodyW - 2), math.max(1, bH - 2))
+
+                        if bH >= 3 then
+                            usedCaps = usedCaps + 1
+                            local cap = GetTex(self.candleCaps, usedCaps, plot, "ARTWORK", 4)
+                            SetFlatColor(cap, bull and C.capBull or (bear and C.capBear or C.capDoji))
+                            local capY = (bH >= 4) and (bLow + bH - 2) or (bLow + bH - 1)
+                            Rect(cap, plot, bx + 1, capY, math.max(1, bodyW - 2), 1)
+                        end
+                    else
+                        usedBodies = usedBodies + 1
+                        local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 3)
+                        SetVertGradient(bd, botC, topC)
+                        Rect(bd, plot, bx, bLow, bodyW, bH)
+                    end
+                else
+                    usedBodies = usedBodies + 1
+                    local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 2)
+                    SetFlatColor(bd, bull and C.bull or (bear and C.bear or C.doji))
+                    Rect(bd, plot, bx, bLow, bodyW, bH)
+                end
 
                 lastX, lastY = cx, yC
             end
@@ -621,8 +710,11 @@ function G.CreateChart(parent, opts)
                 end
             end
         end
+        HidePool(self.candleGlows, usedGlows)
         HidePool(self.wicks, usedWicks)
+        HidePool(self.candleRims, usedRims)
         HidePool(self.bodies, usedBodies)
+        HidePool(self.candleCaps, usedCaps)
         HidePool(self.glowLines, usedGlow)
         HidePool(self.mainLines, usedMain)
         for i = usedArea + 1, #self.areaStrips do

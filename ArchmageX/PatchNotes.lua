@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.33",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.6)",
+                items = {
+                    { indent = 0, text = "|cffffffffHero Subtext Spacing Fix:|r Increased the vertical gap between the large top-left Hero Value (4g /hr) and the net/coin/loot subline underneath it (scaling cleanly with |cffffffffHero Text Size|r) so descenders like g never crowd or overlap the subtext." },
+                    { indent = 0, text = "|cffffffffFancy Candles (Default ON):|r Polished Candlestick Mode with jewel-tone vertical body gradients, crisp 1px luminous outer rims, subtle top specular catchlights, soft ambient halos (with slightly brighter emphasis on the live forming candle), pixel-centered wicks on odd-width bars, and gradient volume bars - toggleable anytime via |cffffffffSettings -> Fancy Candles|r (default ON; OFF restores classic flat bars)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.32",
         date = "2026-12-22",
         sections = {

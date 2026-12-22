@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.5"
+G.version = "0.1.6"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -152,6 +152,7 @@ local DEFAULTS = {
     heroSubline = true,
 
     chartMode = "candles",
+    fancyCandles = true,
     metric = "gph",
     timeframe = 300,
     showForecast = true,
