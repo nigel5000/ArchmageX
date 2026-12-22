@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.30",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.3)",
+                items = {
+                    { indent = 0, text = "|cffffffffClearer Zero Baseline & Axis Marker:|r Upgraded the 0g reference line to a crisp 2px high-contrast silver-slate baseline bridged into a dedicated bordered 0g pill on the right Y-axis (automatically suppressing overlapping nearby muted ticks), and anchored Line Mode gradient shading directly to the 0g baseline (Spec-Theme above zero, subtle crimson below zero)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.29",
         date = "2026-12-22",
         sections = {

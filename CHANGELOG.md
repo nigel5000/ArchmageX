@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.30] - 2026-12-22
+
+### Greed is Good (`0.1.3`)
+- **Clearer Zero Baseline & Axis Marker:** Upgraded the `0g` reference line to a crisp `2px` high-contrast silver-slate baseline bridged into a dedicated bordered `0g` pill on the right Y-axis (automatically suppressing overlapping nearby muted ticks), and anchored Line Mode gradient shading directly to the `0g` baseline (Spec-Theme above zero, subtle crimson below zero).
+
 ## [2.4.29] - 2026-12-22
 
 ### Greed is Good (`0.1.2`)

@@ -6,7 +6,11 @@ local C = {
     well      = { 0.024, 0.027, 0.035, 1.00 },
     border    = { 0.145, 0.160, 0.195, 1.00 },
     grid      = { 1.000, 1.000, 1.000, 0.055 },
-    zeroLine  = { 1.000, 1.000, 1.000, 0.140 },
+    zeroLine  = { 0.820, 0.880, 0.960, 0.550 },
+    zeroPillBg     = { 0.170, 0.200, 0.260, 0.960 },
+    zeroPillBorder = { 0.720, 0.780, 0.880, 0.900 },
+    zeroText       = { 0.980, 0.990, 1.000, 1.000 },
+    negArea        = { 0.910, 0.129, 0.153, 0.200 },
     nowLine   = { 0.550, 0.600, 0.680, 0.250 },
     axisText  = { 0.540, 0.580, 0.650, 1.00 },
     bull      = { 0.133, 0.773, 0.369, 1.00 },
@@ -188,8 +192,11 @@ function G.CreateChart(parent, opts)
     chart.coneStrips = {}
     chart.forecastLines = {}
 
-    chart.zeroLine = Solid(plot, "ARTWORK", C.zeroLine, 0)
+    chart.zeroLine = Solid(plot, "ARTWORK", C.zeroLine, 1)
     chart.zeroLine:Hide()
+    chart.zeroNotch = Solid(chart, "OVERLAY", C.zeroPillBorder, 2)
+    chart.zeroNotch:SetSize(4, 2)
+    chart.zeroNotch:Hide()
     chart.nowLine = Solid(plot, "ARTWORK", C.nowLine, 0)
     chart.nowLine:Hide()
     chart.liveGuide = Solid(plot, "ARTWORK", { C.accent[1], C.accent[2], C.accent[3], 0.25 }, 1)
@@ -198,9 +205,31 @@ function G.CreateChart(parent, opts)
     chart.liveDot:SetSize(4, 4)
     chart.liveDot:Hide()
 
-    -- Live price pill on right Y-axis
+    -- Dedicated high-contrast 0g reference pill on right Y-axis
+    local zeroPill = CreateFrame("Frame", nil, chart)
+    zeroPill:SetSize(axisW - 2, 13)
+    if zeroPill.SetFrameLevel and chart.GetFrameLevel then
+        zeroPill:SetFrameLevel((chart:GetFrameLevel() or 1) + 2)
+    end
+    zeroPill.bg = Solid(zeroPill, "BACKGROUND", C.zeroPillBg)
+    zeroPill.bg:SetAllPoints()
+    local zpT = Solid(zeroPill, "BORDER", C.zeroPillBorder); zpT:SetPoint("TOPLEFT"); zpT:SetPoint("TOPRIGHT"); zpT:SetHeight(1)
+    local zpB = Solid(zeroPill, "BORDER", C.zeroPillBorder); zpB:SetPoint("BOTTOMLEFT"); zpB:SetPoint("BOTTOMRIGHT"); zpB:SetHeight(1)
+    local zpL = Solid(zeroPill, "BORDER", C.zeroPillBorder); zpL:SetPoint("TOPLEFT"); zpL:SetPoint("BOTTOMLEFT"); zpL:SetWidth(1)
+    local zpR = Solid(zeroPill, "BORDER", C.zeroPillBorder); zpR:SetPoint("TOPRIGHT"); zpR:SetPoint("BOTTOMRIGHT"); zpR:SetWidth(1)
+    zeroPill.text = Label(zeroPill, 8.5, C.zeroText[1], C.zeroText[2], C.zeroText[3], "RIGHT")
+    zeroPill.text:SetPoint("LEFT", zeroPill, "LEFT", 2, 0)
+    zeroPill.text:SetPoint("RIGHT", zeroPill, "RIGHT", -3, 0)
+    zeroPill.text:SetText("0g")
+    zeroPill:Hide()
+    chart.zeroPill = zeroPill
+
+    -- Live price pill on right Y-axis (sits above zeroPill when live net == 0g)
     local livePill = CreateFrame("Frame", nil, chart)
     livePill:SetSize(axisW - 2, 14)
+    if livePill.SetFrameLevel and chart.GetFrameLevel then
+        livePill:SetFrameLevel((chart:GetFrameLevel() or 1) + 4)
+    end
     livePill.bg = Solid(livePill, "ARTWORK", C.accent)
     livePill.bg:SetAllPoints()
     livePill.text = Label(livePill, 8.5, 1, 1, 1, "RIGHT")
@@ -377,6 +406,9 @@ function G.CreateChart(parent, opts)
             return padBot + ((v - minV) / span) * plotH
         end
 
+        local hasZero = (minV <= 0 and maxV >= 0)
+        local zeroY = hasZero and MapY(0) or nil
+
         -- Gridlines & right Y-axis labels
         local gridCount = ph >= 140 and 4 or 3
         local usedGrid = 0
@@ -395,20 +427,34 @@ function G.CreateChart(parent, opts)
                     lbl = Label(chart, 8.5, C.axisText[1], C.axisText[2], C.axisText[3], "RIGHT")
                     self.axisLabels[usedGrid] = lbl
                 end
-                lbl:SetText(G.FormatAxisGold(val))
-                lbl:ClearAllPoints()
-                lbl:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -4, math.max(7, math.min(ph - 6, y + 2)))
-                lbl:Show()
+                if hasZero and math.abs(y - zeroY) < 12 then
+                    lbl:Hide()
+                else
+                    lbl:SetText(G.FormatAxisGold(val))
+                    lbl:ClearAllPoints()
+                    lbl:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -4, math.max(7, math.min(ph - 6, y + 2)))
+                    lbl:Show()
+                end
             end
         end
         HidePool(self.gridLines, usedGrid)
         HidePool(self.axisLabels, usedGrid)
 
-        -- Zero baseline
-        if minV < 0 and maxV > 0 then
-            Rect(self.zeroLine, plot, 0, MapY(0), pw, 1)
+        -- Prominent 2px Zero baseline + axis tick notch + dedicated 0g pill
+        if hasZero then
+            local zy = math.floor(zeroY + 0.5)
+            Rect(self.zeroLine, plot, 0, zy - 1, pw, 2)
+            local clampedY = math.max(8, math.min(ph - 7, zy + 2))
+            self.zeroNotch:ClearAllPoints()
+            self.zeroNotch:SetPoint("LEFT", plot, "BOTTOMRIGHT", -1, zy)
+            self.zeroNotch:Show()
+            self.zeroPill:ClearAllPoints()
+            self.zeroPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, clampedY)
+            self.zeroPill:Show()
         else
             self.zeroLine:Hide()
+            self.zeroNotch:Hide()
+            self.zeroPill:Hide()
         end
 
         -- Slot spacing for visible candles
@@ -450,42 +496,62 @@ function G.CreateChart(parent, opts)
         local usedWicks, usedBodies, usedGlow, usedMain, usedArea, usedEMA = 0, 0, 0, 0, 0, 0
         local lastX, lastY = 4, MapY(fc.net or 0)
 
-        local function ApplyAreaGradient(tex)
+        local function ApplyAreaGradient(tex, negative)
+            local r, g, b = C.accent[1], C.accent[2], C.accent[3]
+            if negative then r, g, b = C.negArea[1], C.negArea[2], C.negArea[3] end
             if type(CreateColor) == "function" and tex.SetGradient then
                 tex:SetColorTexture(1, 1, 1, 1)
-                tex:SetGradient("VERTICAL",
-                    CreateColor(C.accent[1], C.accent[2], C.accent[3], 0.02),
-                    CreateColor(C.accent[1], C.accent[2], C.accent[3], 0.24))
+                if negative then
+                    tex:SetGradient("VERTICAL",
+                        CreateColor(r, g, b, 0.22),
+                        CreateColor(r, g, b, 0.03))
+                else
+                    tex:SetGradient("VERTICAL",
+                        CreateColor(r, g, b, 0.02),
+                        CreateColor(r, g, b, 0.24))
+                end
             else
-                tex:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.16)
+                tex:SetColorTexture(r, g, b, 0.16)
             end
         end
 
         local function ShadeSegment(x1, y1, x2, y2)
             local w = x2 - x1
-            local baseY = padBot
-            local h1, h2 = math.max(0, y1 - baseY), math.max(0, y2 - baseY)
-            local peak = math.max(h1, h2)
-            if w <= 0.1 or peak <= 0.5 then return end
-            usedArea = usedArea + 1
-            local st = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
-            ApplyAreaGradient(st)
-            Rect(st, plot, x1, baseY, w, peak)
-            if st.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(UPPER_RIGHT_VERTEX) then
-                st:SetVertexOffset(UPPER_LEFT_VERTEX, 0, h1 - peak)
-                st:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, h2 - peak)
-            elseif math.abs(h2 - h1) > 1 then
-                -- Smooth 4-slice trapezoid fallback when SetVertexOffset is unavailable
-                local slices = 4
-                local sw = w / slices
-                Rect(st, plot, x1, baseY, sw, math.max(1, h1 + (h2 - h1) * 0.125))
-                for s = 2, slices do
-                    usedArea = usedArea + 1
-                    local st2 = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
-                    ApplyAreaGradient(st2)
-                    local frac = (s - 0.5) / slices
-                    Rect(st2, plot, x1 + sw * (s - 1), baseY, sw, math.max(1, h1 + (h2 - h1) * frac))
+            local baseY = hasZero and zeroY or padBot
+            if w <= 0.1 then return end
+            local above = (y1 + y2) * 0.5 >= baseY
+            if above then
+                local h1, h2 = math.max(0, y1 - baseY), math.max(0, y2 - baseY)
+                local peak = math.max(h1, h2)
+                if peak <= 0.5 then return end
+                usedArea = usedArea + 1
+                local st = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
+                ApplyAreaGradient(st, false)
+                Rect(st, plot, x1, baseY, w, peak)
+                if st.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(UPPER_RIGHT_VERTEX) then
+                    st:SetVertexOffset(UPPER_LEFT_VERTEX, 0, h1 - peak)
+                    st:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, h2 - peak)
+                elseif math.abs(h2 - h1) > 1 then
+                    local slices = 4
+                    local sw = w / slices
+                    Rect(st, plot, x1, baseY, sw, math.max(1, h1 + (h2 - h1) * 0.125))
+                    for s = 2, slices do
+                        usedArea = usedArea + 1
+                        local st2 = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
+                        ApplyAreaGradient(st2, false)
+                        local frac = (s - 0.5) / slices
+                        Rect(st2, plot, x1 + sw * (s - 1), baseY, sw, math.max(1, h1 + (h2 - h1) * frac))
+                    end
                 end
+            else
+                local d1, d2 = math.max(0, baseY - y1), math.max(0, baseY - y2)
+                local depth = math.max(d1, d2)
+                if depth <= 0.5 then return end
+                usedArea = usedArea + 1
+                local st = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
+                ApplyAreaGradient(st, true)
+                local lowY = math.max(padBot, baseY - depth)
+                Rect(st, plot, x1, lowY, w, math.max(1, baseY - lowY))
             end
         end
 
