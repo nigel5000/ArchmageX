@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.27",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "New Module: Greed is Good (0.1.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffTradingView x Level Tracker Gold-per-Hour Popout (/gig):|r Added a sleek 16:9 minimalist Gold-per-Hour live popout (320x180 default - half Level Tracker's area) with both |cffffffffOHLC Candlesticks|r and |cffffffffLine + Area|r chart modes (1m / 5m / 15m / 30m / 1h timeframes), optional EMA trend line, bottom turnover volume bars, right-edge price rail with live & +1h forecast pills, and an interactive hover crosshair." },
+                    { indent = 0, text = "|cffffffffLarge Top-Left Hero Value Overlay:|r Displays your live rate or net profit prominently in the top-left of the chart (e.g. 20g /hr) with customizable text size (16-64px), X/Y padding (0-60px), decimal formatting, and coin/loot subline." },
+                    { indent = 0, text = "|cffffffffDual-Mode Corner Resizing:|r Drag the bottom-right corner grip normally for uniform scaling (5% ticks), or hold |cffffffffShift + Drag|r for non-uniform snapping horizontal and vertical scaling in 5% ticks - keeping the header, footer, and buttons pixel-stable while stretching the viewable chart canvas." },
+                    { indent = 0, text = "|cffffffffAccurate Two-Ledger Accounting & Outlier-Dampened Forecasting:|r Tracks Liquid Coin + Bag Loot Value with zero double-counting when vendoring loot, optional |cffffffffAuctionator|r live pricing (-5% AH cut & stale-age fallback), BoP vendor/Disenchant protection, Bank/Mail/Trade transfer isolation, AFK clock pause, warm-up dampening, and an outlier-resistant EWMA forecast with a ±1σ confidence cone. Includes a 16:9 |cffffffffFull Ledger|r window (Top Loot Drivers & Session History) and an instant |cffffffffDemo Preview|r toggle." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.26",
         date = "2026-12-22",
         sections = {

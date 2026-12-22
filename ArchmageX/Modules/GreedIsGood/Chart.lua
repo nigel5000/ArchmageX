@@ -1,0 +1,589 @@
+local _, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
+local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+local unpack = unpack or table.unpack
+
+local C = {
+    well      = { 0.024, 0.027, 0.035, 1.00 },
+    border    = { 0.145, 0.160, 0.195, 1.00 },
+    grid      = { 1.000, 1.000, 1.000, 0.055 },
+    zeroLine  = { 1.000, 1.000, 1.000, 0.140 },
+    nowLine   = { 0.550, 0.600, 0.680, 0.250 },
+    axisText  = { 0.540, 0.580, 0.650, 1.00 },
+    bull      = { 0.133, 0.773, 0.369, 1.00 },
+    bullWick  = { 0.240, 0.870, 0.480, 0.95 },
+    bullVol   = { 0.133, 0.773, 0.369, 0.22 },
+    bear      = { 0.910, 0.129, 0.153, 1.00 },
+    bearWick  = { 1.000, 0.310, 0.340, 0.95 },
+    bearVol   = { 0.910, 0.129, 0.153, 0.22 },
+    doji      = { 0.450, 0.490, 0.560, 0.90 },
+    accent    = { 0.910, 0.129, 0.153, 1.00 },
+    accentDim = { 0.910, 0.129, 0.153, 0.16 },
+    cone      = { 0.550, 0.640, 0.850, 0.12 },
+    forecast  = { 0.740, 0.810, 0.920, 0.85 },
+    crosshair = { 0.850, 0.880, 0.940, 0.35 },
+    pillBg    = { 0.120, 0.135, 0.165, 0.96 },
+    text      = { 0.955, 0.965, 0.980, 1.00 },
+    muted     = { 0.590, 0.630, 0.700, 1.00 },
+}
+
+local function ApplyThemeAccent()
+    local theme = ArchmageX and ArchmageX.GetActiveTheme and ArchmageX:GetActiveTheme()
+    if theme and theme.r and theme.g and theme.b then
+        C.accent[1], C.accent[2], C.accent[3] = theme.r, theme.g, theme.b
+        C.accentDim[1], C.accentDim[2], C.accentDim[3] = theme.r, theme.g, theme.b
+        C.cone[1], C.cone[2], C.cone[3] = theme.r * 0.6 + 0.3, theme.g * 0.6 + 0.3, theme.b * 0.6 + 0.3
+    end
+end
+
+local function Solid(parent, layer, r, g, b, a, sub)
+    local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+    t:SetColorTexture(r, g, b, a or 1)
+    return t
+end
+
+local function Label(parent, size, r, g, b, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(FONT, size or 10, "")
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetWordWrap(false)
+    if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 0.95) end
+    if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end
+    fs:SetTextColor(r or C.text[1], g or C.text[2], b or C.text[3], 1)
+    return fs
+end
+
+local function Rect(tex, parent, x, y, w, h)
+    tex:ClearAllPoints()
+    tex:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, y)
+    tex:SetSize(math.max(1, w), math.max(1, h))
+    if not tex:IsShown() then tex:Show() end
+end
+
+local function HidePool(pool, used)
+    for i = used + 1, #pool do
+        if pool[i] and pool[i]:IsShown() then pool[i]:Hide() end
+    end
+end
+
+local function GetTex(pool, idx, parent, layer, sub)
+    local t = pool[idx]
+    if not t then
+        t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+        pool[idx] = t
+    end
+    return t
+end
+
+local function GetLine(pool, idx, parent, layer, sub)
+    local ln = pool[idx]
+    if not ln then
+        if type(parent.CreateLine) == "function" then
+            ln = parent:CreateLine(nil, layer or "ARTWORK", nil, sub or 1)
+        else
+            -- Fallback for minimal test mocks without CreateLine
+            ln = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 1)
+            ln._isTexFallback = true
+        end
+        pool[idx] = ln
+    end
+    return ln
+end
+
+local function DrawSegment(ln, parent, x1, y1, x2, y2, thickness, r, g, b, a)
+    if ln._isTexFallback then
+        local minX, minY = math.min(x1, x2), math.min(y1, y2)
+        local w, h = math.max(thickness or 1.5, math.abs(x2 - x1)), math.max(thickness or 1.5, math.abs(y2 - y1))
+        ln:SetColorTexture(r, g, b, a or 1)
+        Rect(ln, parent, minX, minY, w, h)
+        return
+    end
+    ln:SetColorTexture(r, g, b, a or 1)
+    ln:SetThickness(thickness or 1.6)
+    ln:SetStartPoint("BOTTOMLEFT", parent, x1, y1)
+    ln:SetEndPoint("BOTTOMLEFT", parent, x2, y2)
+    if not ln:IsShown() then ln:Show() end
+end
+
+local function ComputeEMA(values, period)
+    local out = {}
+    local n = #values
+    if n == 0 then return out end
+    local k = 2 / (period + 1)
+    local prev = values[1]
+    out[1] = prev
+    for i = 2, n do
+        prev = values[i] * k + prev * (1 - k)
+        out[i] = prev
+    end
+    return out
+end
+
+function G.CreateChart(parent, opts)
+    opts = opts or {}
+    ApplyThemeAccent()
+
+    local chart = CreateFrame("Frame", nil, parent)
+    chart.opts = opts
+    chart.bg = Solid(chart, "BACKGROUND", unpack(C.well))
+    chart.bg:SetAllPoints()
+
+    -- Crisp 1px inner border around plot
+    chart.borderTop = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderTop:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, 0)
+    chart.borderTop:SetPoint("TOPRIGHT", chart, "TOPRIGHT", 0, 0)
+    chart.borderTop:SetHeight(1)
+    chart.borderBot = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderBot:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", 0, 0)
+    chart.borderBot:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", 0, 0)
+    chart.borderBot:SetHeight(1)
+    chart.borderL = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderL:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, 0)
+    chart.borderL:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", 0, 0)
+    chart.borderL:SetWidth(1)
+    chart.borderR = Solid(chart, "BORDER", unpack(C.border))
+    chart.borderR:SetPoint("TOPRIGHT", chart, "TOPRIGHT", 0, 0)
+    chart.borderR:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", 0, 0)
+    chart.borderR:SetWidth(1)
+
+    -- Plot inner canvas (clipped visually to left of right Y-axis rail)
+    local axisW = opts.axisWidth or 44
+    local plot = CreateFrame("Frame", nil, chart)
+    plot:SetPoint("TOPLEFT", chart, "TOPLEFT", 2, -2)
+    plot:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -axisW, 2)
+    plot:EnableMouse(true)
+    chart.plot = plot
+    chart.axisWidth = axisW
+
+    -- Axis separator hairline
+    chart.axisSep = Solid(chart, "BORDER", 1, 1, 1, 0.08)
+    chart.axisSep:SetPoint("TOPLEFT", plot, "TOPRIGHT", 0, 0)
+    chart.axisSep:SetPoint("BOTTOMLEFT", plot, "BOTTOMRIGHT", 0, 0)
+    chart.axisSep:SetWidth(1)
+
+    -- Pooled draw layers
+    chart.gridLines = {}
+    chart.axisLabels = {}
+    chart.volBars = {}
+    chart.areaStrips = {}
+    chart.wicks = {}
+    chart.bodies = {}
+    chart.mainLines = {}
+    chart.emaLines = {}
+    chart.coneStrips = {}
+    chart.forecastLines = {}
+
+    chart.zeroLine = Solid(plot, "ARTWORK", unpack(C.zeroLine), 0)
+    chart.zeroLine:Hide()
+    chart.nowLine = Solid(plot, "ARTWORK", unpack(C.nowLine), 0)
+    chart.nowLine:Hide()
+    chart.liveGuide = Solid(plot, "ARTWORK", C.accent[1], C.accent[2], C.accent[3], 0.25, 1)
+    chart.liveGuide:Hide()
+    chart.liveDot = Solid(plot, "OVERLAY", 1, 1, 1, 1, 3)
+    chart.liveDot:SetSize(4, 4)
+    chart.liveDot:Hide()
+
+    -- Live price pill on right Y-axis
+    local livePill = CreateFrame("Frame", nil, chart)
+    livePill:SetSize(axisW - 2, 14)
+    livePill.bg = Solid(livePill, "ARTWORK", unpack(C.accent))
+    livePill.bg:SetAllPoints()
+    livePill.text = Label(livePill, 8.5, 1, 1, 1, "RIGHT")
+    livePill.text:SetPoint("LEFT", livePill, "LEFT", 2, 0)
+    livePill.text:SetPoint("RIGHT", livePill, "RIGHT", -3, 0)
+    livePill:Hide()
+    chart.livePill = livePill
+
+    -- Forecast target pill on right Y-axis
+    local fcPill = CreateFrame("Frame", nil, chart)
+    fcPill:SetSize(axisW - 2, 13)
+    fcPill.bg = Solid(fcPill, "ARTWORK", unpack(C.pillBg))
+    fcPill.bg:SetAllPoints()
+    fcPill.text = Label(fcPill, 8, C.forecast[1], C.forecast[2], C.forecast[3], "RIGHT")
+    fcPill.text:SetPoint("LEFT", fcPill, "LEFT", 2, 0)
+    fcPill.text:SetPoint("RIGHT", fcPill, "RIGHT", -3, 0)
+    fcPill:Hide()
+    chart.fcPill = fcPill
+
+    -- Huge top-left Hero Value overlay (customizable text size & padding)
+    local heroLayer = CreateFrame("Frame", nil, plot)
+    heroLayer:SetAllPoints()
+    if heroLayer.SetFrameLevel and plot.GetFrameLevel then
+        heroLayer:SetFrameLevel((plot:GetFrameLevel() or 1) + 4)
+    end
+    chart.heroLayer = heroLayer
+    chart.heroText = Label(heroLayer, 32, C.text[1], C.text[2], C.text[3], "LEFT")
+    chart.heroUnit = Label(heroLayer, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
+    chart.heroSub = Label(heroLayer, 9, C.muted[1], C.muted[2], C.muted[3], "LEFT")
+    chart.heroText:SetText("0g")
+    chart.heroUnit:SetText("/hr")
+    chart.heroSub:SetText("")
+
+    -- Hover crosshair & OHLC readout strip
+    chart.crossV = Solid(heroLayer, "OVERLAY", unpack(C.crosshair), 5)
+    chart.crossV:Hide()
+    chart.crossH = Solid(heroLayer, "OVERLAY", unpack(C.crosshair), 5)
+    chart.crossH:Hide()
+    chart.ohlcStrip = Label(heroLayer, 8.5, C.text[1], C.text[2], C.text[3], "RIGHT")
+    chart.ohlcStrip:SetPoint("TOPRIGHT", plot, "TOPRIGHT", -4, -3)
+    chart.ohlcStrip:Hide()
+
+    chart.lastCandles = {}
+    chart.lastGeom = nil
+
+    function chart:ApplyHeroLayout()
+        local db = G.db or G.EnsureDB()
+        local size = db.heroFontSize or 32
+        local padX = db.heroPadX or 10
+        local padY = db.heroPadY or 8
+        self.heroText:SetFont(FONT, size, "")
+        self.heroText:ClearAllPoints()
+        self.heroText:SetPoint("TOPLEFT", plot, "TOPLEFT", padX, -padY)
+        self.heroUnit:SetFont(FONT, math.max(9, math.floor(size * 0.34 + 0.5)), "")
+        self.heroUnit:ClearAllPoints()
+        self.heroUnit:SetPoint("BOTTOMLEFT", self.heroText, "BOTTOMRIGHT", 3, math.max(1, math.floor(size * 0.08)))
+        self.heroSub:ClearAllPoints()
+        self.heroSub:SetPoint("TOPLEFT", self.heroText, "BOTTOMLEFT", 1, -2)
+        self.heroSub:SetShown(db.heroSubline ~= false)
+    end
+
+    function chart:SyncTheme()
+        ApplyThemeAccent()
+        if self.Refresh then self:Refresh() end
+    end
+
+    function chart:Refresh()
+        local db = G.db or G.EnsureDB()
+        local sess = G.GetActiveSession()
+        local fc = G.ComputeForecast(sess)
+        self:ApplyHeroLayout()
+
+        -- Update hero value readout
+        local heroCopper = (db.metric == "net") and fc.net or fc.gph
+        self.heroText:SetText(G.FormatHeroValue(heroCopper, db.heroDecimals == true))
+        self.heroUnit:SetText((db.metric == "net") and "net" or "/hr")
+        if heroCopper > 0.5 then
+            self.heroText:SetTextColor(0.95, 0.98, 0.96, 1)
+        elseif heroCopper < -0.5 then
+            self.heroText:SetTextColor(1.0, 0.36, 0.38, 1)
+        else
+            self.heroText:SetTextColor(0.72, 0.76, 0.82, 1)
+        end
+        if db.heroSubline ~= false then
+            local sub
+            if fc.warmingUp and fc.activeElapsed > 0 and not G.demoMode then
+                sub = string.format("%s net  |  warming up (%s)", G.FormatGold(fc.net, true), G.FormatDuration(fc.activeElapsed))
+            elseif db.valuationMode == "combined" then
+                sub = string.format("%s net  |  %s coin  |  %s loot",
+                    G.FormatGold(fc.net, true), G.FormatGold(fc.coinNet, true), G.FormatGold(fc.lootNet, true))
+            else
+                sub = string.format("%s net  |  liquid only", G.FormatGold(fc.net, true))
+            end
+            self.heroSub:SetText(sub)
+        end
+
+        local pw = G.Read(plot.GetWidth, plot) or 0
+        local ph = G.Read(plot.GetHeight, plot) or 0
+        if pw < 24 or ph < 24 then return end
+
+        local candles = sess and sess.candles or {}
+        local n = #candles
+        self.lastCandles = candles
+
+        local showFc = db.showForecast ~= false and n >= 1 and (fc.activeElapsed or 0) >= 15
+        local dataW = showFc and math.floor(pw * 0.80) or (pw - 4)
+        local fcW = showFc and (pw - dataW - 4) or 0
+        local padTop, padBot = 10, 8
+        local plotH = math.max(16, ph - padTop - padBot)
+
+        -- Compute Y range across all candles + optional forecast projection
+        local minV, maxV = 0, 0
+        local closes = {}
+        local maxVol = 0
+        for i = 1, n do
+            local c = candles[i]
+            closes[i] = c.c or 0
+            if (c.l or 0) < minV then minV = c.l end
+            if (c.h or 0) > maxV then maxV = c.h end
+            if (c.vol or 0) > maxVol then maxVol = c.vol end
+        end
+        local projTarget = fc.projected60m or 0
+        local projHi = projTarget + (db.showCone and (fc.sigma60m or 0) or 0)
+        local projLo = projTarget - (db.showCone and (fc.sigma60m or 0) or 0)
+        if showFc then
+            if projTarget > maxV then maxV = projTarget end
+            if projTarget < minV then minV = projTarget end
+            if db.showCone then
+                if projHi > maxV then maxV = projHi end
+                if projLo < minV then minV = projLo end
+            end
+        end
+        if maxV - minV < 10000 then
+            local mid = (maxV + minV) * 0.5
+            minV = mid - 5000
+            maxV = mid + 15000
+        else
+            local pad = (maxV - minV) * 0.12
+            minV = minV - pad
+            maxV = maxV + pad
+        end
+        local span = math.max(1, maxV - minV)
+        local function MapY(v)
+            return padBot + ((v - minV) / span) * plotH
+        end
+
+        -- Gridlines & right Y-axis labels
+        local gridCount = ph >= 140 and 4 or 3
+        local usedGrid = 0
+        if db.showGrid ~= false then
+            for g = 0, gridCount do
+                usedGrid = usedGrid + 1
+                local frac = g / gridCount
+                local val = minV + span * frac
+                local y = padBot + plotH * frac
+                local gl = GetTex(self.gridLines, usedGrid, plot, "BACKGROUND", 1)
+                gl:SetColorTexture(unpack(C.grid))
+                Rect(gl, plot, 0, y, pw, 1)
+
+                local lbl = self.axisLabels[usedGrid]
+                if not lbl then
+                    lbl = Label(chart, 8.5, C.axisText[1], C.axisText[2], C.axisText[3], "RIGHT")
+                    self.axisLabels[usedGrid] = lbl
+                end
+                lbl:SetText(G.FormatAxisGold(val))
+                lbl:ClearAllPoints()
+                lbl:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -4, math.max(7, math.min(ph - 6, y + 2)))
+                lbl:Show()
+            end
+        end
+        HidePool(self.gridLines, usedGrid)
+        HidePool(self.axisLabels, usedGrid)
+
+        -- Zero baseline
+        if minV < 0 and maxV > 0 then
+            Rect(self.zeroLine, plot, 0, MapY(0), pw, 1)
+        else
+            self.zeroLine:Hide()
+        end
+
+        -- Slot spacing for visible candles
+        local maxVisible = math.max(6, math.min(n, math.floor(dataW / 5)))
+        local startIdx = math.max(1, n - maxVisible + 1)
+        local visCount = n - startIdx + 1
+        local slotW = visCount > 0 and (dataW / math.max(visCount, 6)) or 12
+        local bodyW = math.max(2, math.min(14, math.floor(slotW * 0.66)))
+
+        self.lastGeom = {
+            startIdx = startIdx, visCount = visCount, slotW = slotW, dataW = dataW,
+            pw = pw, ph = ph, padBot = padBot, plotH = plotH, minV = minV, span = span,
+        }
+
+        -- Volume histogram along bottom 18%
+        local usedVol = 0
+        if db.showVolume ~= false and maxVol > 0 and visCount > 0 then
+            local maxVolH = math.max(8, plotH * 0.18)
+            for i = startIdx, n do
+                local idx = i - startIdx + 1
+                local c = candles[i]
+                local vol = c.vol or 0
+                if vol > 0 then
+                    usedVol = usedVol + 1
+                    local vt = GetTex(self.volBars, usedVol, plot, "BACKGROUND", 2)
+                    local bull = (c.c or 0) >= (c.o or 0)
+                    vt:SetColorTexture(unpack(bull and C.bullVol or C.bearVol))
+                    local cx = (idx - 0.5) * slotW
+                    local vh = math.max(2, (vol / maxVol) * maxVolH)
+                    Rect(vt, plot, cx - bodyW * 0.5, 2, bodyW, vh)
+                end
+            end
+        end
+        HidePool(self.volBars, usedVol)
+
+        -- Candlesticks OR Line+Area
+        local usedWicks, usedBodies, usedMain, usedArea, usedEMA = 0, 0, 0, 0, 0
+        local lastX, lastY = 4, MapY(fc.net or 0)
+
+        if visCount > 0 then
+            if db.chartMode == "candles" then
+                for i = startIdx, n do
+                    local idx = i - startIdx + 1
+                    local c = candles[i]
+                    local cx = (idx - 0.5) * slotW
+                    local yO, yC = MapY(c.o or 0), MapY(c.c or 0)
+                    local yH, yL = MapY(c.h or 0), MapY(c.l or 0)
+                    local bull = (c.c or 0) > (c.o or 0)
+                    local bear = (c.c or 0) < (c.o or 0)
+
+                    usedWicks = usedWicks + 1
+                    local wk = GetTex(self.wicks, usedWicks, plot, "ARTWORK", 1)
+                    wk:SetColorTexture(unpack(bull and C.bullWick or (bear and C.bearWick or C.doji)))
+                    Rect(wk, plot, math.floor(cx + 0.5), yL, 1, math.max(1, yH - yL))
+
+                    usedBodies = usedBodies + 1
+                    local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 2)
+                    bd:SetColorTexture(unpack(bull and C.bull or (bear and C.bear or C.doji)))
+                    local bLow, bHigh = math.min(yO, yC), math.max(yO, yC)
+                    Rect(bd, plot, math.floor(cx - bodyW * 0.5 + 0.5), bLow, bodyW, math.max(1.5, bHigh - bLow))
+
+                    lastX, lastY = cx, yC
+                end
+
+                -- Optional thin Spec-Theme EMA overlay
+                if db.showEMA ~= false and visCount >= 2 then
+                    local ema = ComputeEMA(closes, 5)
+                    for i = startIdx + 1, n do
+                        local pIdx = (i - 1) - startIdx + 1
+                        local cIdx = i - startIdx + 1
+                        usedEMA = usedEMA + 1
+                        local ln = GetLine(self.emaLines, usedEMA, plot, "OVERLAY", 1)
+                        DrawSegment(ln, plot,
+                            (pIdx - 0.5) * slotW, MapY(ema[i - 1]),
+                            (cIdx - 0.5) * slotW, MapY(ema[i]),
+                            1.4, C.accent[1], C.accent[2], C.accent[3], 0.85)
+                    end
+                end
+            else
+                -- Line + subtle vertical area fill
+                for i = startIdx, n do
+                    local idx = i - startIdx + 1
+                    local cx = (idx - 0.5) * slotW
+                    local cy = MapY(candles[i].c or 0)
+                    usedArea = usedArea + 1
+                    local st = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
+                    st:SetColorTexture(C.accentDim[1], C.accentDim[2], C.accentDim[3], 0.14)
+                    Rect(st, plot, math.floor(cx - slotW * 0.5), padBot, math.ceil(slotW), math.max(1, cy - padBot))
+                    if i > startIdx then
+                        local px = ((idx - 1) - 0.5) * slotW
+                        local py = MapY(candles[i - 1].c or 0)
+                        usedMain = usedMain + 1
+                        local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
+                        DrawSegment(ln, plot, px, py, cx, cy, 2.0, C.accent[1], C.accent[2], C.accent[3], 1.0)
+                    end
+                    lastX, lastY = cx, cy
+                end
+            end
+        end
+        HidePool(self.wicks, usedWicks)
+        HidePool(self.bodies, usedBodies)
+        HidePool(self.mainLines, usedMain)
+        HidePool(self.areaStrips, usedArea)
+        HidePool(self.emaLines, usedEMA)
+
+        -- Right-side Forecast Zone (dotted projection + translucent +/- 1 sigma cone)
+        local usedCone, usedFcLine = 0, 0
+        if showFc and fcW >= 14 then
+            Rect(self.nowLine, plot, lastX + 2, padBot, 1, plotH)
+            local x0 = lastX + 2
+            local x1 = pw - 2
+            local y0 = lastY
+            local yTarget = MapY(projTarget)
+            if db.showCone ~= false then
+                local steps = 10
+                local segW = (x1 - x0) / steps
+                for s = 1, steps do
+                    local frac = s / steps
+                    local yMid = y0 + (yTarget - y0) * frac
+                    local yTop = MapY(fc.net + (projTarget - fc.net + (fc.sigma60m or 0)) * frac)
+                    local yBot = MapY(fc.net + (projTarget - fc.net - (fc.sigma60m or 0)) * frac)
+                    local lo, hi = math.min(yTop, yBot), math.max(yTop, yBot)
+                    if hi - lo >= 1 then
+                        usedCone = usedCone + 1
+                        local cs = GetTex(self.coneStrips, usedCone, plot, "BACKGROUND", 3)
+                        cs:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.13)
+                        Rect(cs, plot, x0 + (s - 1) * segW, math.max(padBot, lo), math.ceil(segW), math.min(ph - padBot, hi - lo))
+                    end
+                    local _ = yMid
+                end
+            end
+            -- Dashed forecast trajectory
+            local dashes = 6
+            for d = 0, dashes - 1 do
+                local f1 = d / dashes
+                local f2 = math.min(1, (d + 0.58) / dashes)
+                usedFcLine = usedFcLine + 1
+                local fl = GetLine(self.forecastLines, usedFcLine, plot, "OVERLAY", 2)
+                DrawSegment(fl, plot,
+                    x0 + (x1 - x0) * f1, y0 + (yTarget - y0) * f1,
+                    x0 + (x1 - x0) * f2, y0 + (yTarget - y0) * f2,
+                    1.5, C.forecast[1], C.forecast[2], C.forecast[3], 0.85)
+            end
+            self.fcPill.text:SetText(G.FormatAxisGold(projTarget))
+            self.fcPill:ClearAllPoints()
+            self.fcPill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, math.max(8, math.min(ph - 7, yTarget + 2)))
+            self.fcPill:Show()
+        else
+            self.nowLine:Hide()
+            self.fcPill:Hide()
+        end
+        HidePool(self.coneStrips, usedCone)
+        HidePool(self.forecastLines, usedFcLine)
+
+        -- Live price horizontal guide, glowing dot, and right-axis pill
+        if visCount > 0 then
+            self.liveGuide:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.28)
+            Rect(self.liveGuide, plot, 0, lastY, pw, 1)
+            self.liveDot:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
+            Rect(self.liveDot, plot, lastX - 2, lastY - 2, 4, 4)
+
+            self.livePill.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
+            self.livePill.text:SetText(G.FormatAxisGold(fc.net or 0))
+            self.livePill:ClearAllPoints()
+            self.livePill:SetPoint("RIGHT", chart, "BOTTOMRIGHT", -1, math.max(8, math.min(ph - 7, lastY + 2)))
+            self.livePill:Show()
+        else
+            self.liveGuide:Hide()
+            self.liveDot:Hide()
+            self.livePill:Hide()
+        end
+    end
+
+    -- Hover crosshair (zero idle CPU: OnUpdate only while hovered)
+    local function UpdateHover()
+        local db = G.db or G.EnsureDB()
+        local geom = chart.lastGeom
+        if db.showCrosshair == false or not geom or geom.visCount <= 0 then
+            chart.crossV:Hide(); chart.crossH:Hide(); chart.ohlcStrip:Hide()
+            return
+        end
+        local cx, cy = G.Read(GetCursorPosition)
+        local scale = G.Read(plot.GetEffectiveScale, plot)
+        local left, bottom = G.Read(plot.GetLeft, plot), G.Read(plot.GetBottom, plot)
+        if not G.Number(cx) or not G.Number(cy) or not G.Number(scale) or scale <= 0
+            or not G.Number(left) or not G.Number(bottom) then return end
+        local lx = cx / scale - left
+        local ly = cy / scale - bottom
+        if lx < 0 or lx > geom.pw or ly < 0 or ly > geom.ph then
+            chart.crossV:Hide(); chart.crossH:Hide(); chart.ohlcStrip:Hide()
+            return
+        end
+        local idx = G.Clamp(math.floor(lx / geom.slotW) + 1, 1, geom.visCount)
+        local candle = chart.lastCandles[geom.startIdx + idx - 1]
+        if not candle then return end
+        local snapX = (idx - 0.5) * geom.slotW
+        local snapY = geom.padBot + (((candle.c or 0) - geom.minV) / geom.span) * geom.plotH
+        Rect(chart.crossV, plot, math.floor(snapX + 0.5), 0, 1, geom.ph)
+        Rect(chart.crossH, plot, 0, math.floor(snapY + 0.5), geom.pw, 1)
+
+        local delta = (candle.c or 0) - (candle.o or 0)
+        local sign = delta >= 0 and "+" or ""
+        local strip = string.format("O %s  H %s  L %s  C %s  (%s%s)",
+            G.FormatAxisGold(candle.o), G.FormatAxisGold(candle.h),
+            G.FormatAxisGold(candle.l), G.FormatAxisGold(candle.c),
+            sign, G.FormatAxisGold(delta))
+        if candle.topItem then strip = strip .. "  [" .. candle.topItem .. "]" end
+        chart.ohlcStrip:SetText(strip)
+        chart.ohlcStrip:Show()
+    end
+
+    plot:SetScript("OnEnter", function()
+        plot:SetScript("OnUpdate", UpdateHover)
+        UpdateHover()
+    end)
+    plot:SetScript("OnLeave", function()
+        plot:SetScript("OnUpdate", nil)
+        chart.crossV:Hide()
+        chart.crossH:Hide()
+        chart.ohlcStrip:Hide()
+    end)
+
+    return chart
+end

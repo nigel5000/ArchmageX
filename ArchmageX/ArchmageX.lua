@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.4.26"
+N.version="2.4.27"
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={
@@ -66,6 +66,7 @@ N.DEFAULT_CATEGORIES={
     LevelUpScreenshot="questing",
     QuestFlow="questing",
     ForeverTalentPlanner="tools",
+    GreedIsGood="tools",
     MacroIconSearch="tools",
     MouseTooltip="tools",
     ProfessionTooltipInfo="tools",

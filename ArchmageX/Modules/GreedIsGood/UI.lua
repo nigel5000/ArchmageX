@@ -1,0 +1,743 @@
+local _, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
+local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+local unpack = unpack or table.unpack
+
+local C = {
+    hull        = { 0.031, 0.035, 0.043, 0.96 },
+    chrome      = { 0.051, 0.057, 0.071, 1.00 },
+    card        = { 0.071, 0.078, 0.094, 0.96 },
+    border      = { 0.188, 0.204, 0.239, 1.00 },
+    hairline    = { 0.125, 0.137, 0.165, 1.00 },
+    accent      = { 0.910, 0.129, 0.153, 1.00 },
+    accentBright= { 1.000, 0.294, 0.318, 1.00 },
+    accentPill  = { 0.165, 0.051, 0.063, 1.00 },
+    btn         = { 0.095, 0.104, 0.126, 1.00 },
+    btnHover    = { 0.165, 0.145, 0.175, 1.00 },
+    text        = { 0.945, 0.957, 0.973, 1.00 },
+    muted       = { 0.588, 0.620, 0.678, 1.00 },
+    dim         = { 0.420, 0.451, 0.510, 1.00 },
+    live        = { 0.133, 0.773, 0.369, 1.00 },
+    paused      = { 0.960, 0.720, 0.180, 1.00 },
+    demo        = { 0.659, 0.220, 1.000, 1.00 },
+}
+
+local themeCallbacks = {}
+local function OnTheme(fn) themeCallbacks[#themeCallbacks + 1] = fn end
+
+local function RefreshPalette()
+    local theme = ArchmageX and ArchmageX.GetActiveTheme and ArchmageX:GetActiveTheme()
+    if theme and theme.r and theme.g and theme.b then
+        C.accent[1], C.accent[2], C.accent[3] = theme.r, theme.g, theme.b
+        C.accentBright[1] = math.min(1, theme.r * 1.12 + 0.15)
+        C.accentBright[2] = math.min(1, theme.g * 1.12 + 0.15)
+        C.accentBright[3] = math.min(1, theme.b * 1.12 + 0.15)
+        C.accentPill[1] = 0.030 + theme.r * 0.150
+        C.accentPill[2] = 0.030 + theme.g * 0.150
+        C.accentPill[3] = 0.040 + theme.b * 0.150
+    end
+end
+
+function G.SyncTheme()
+    RefreshPalette()
+    for _, fn in ipairs(themeCallbacks) do pcall(fn) end
+    if G.popout and G.popout.chart then G.popout.chart:SyncTheme() end
+    if G.fullWin and G.fullWin.chart then G.fullWin.chart:SyncTheme() end
+end
+
+local function Fill(parent, layer, color, sub)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+    t:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    return t
+end
+
+local function Border(frame, color)
+    local t = Fill(frame, "BORDER", color); t:SetPoint("TOPLEFT"); t:SetPoint("TOPRIGHT"); t:SetHeight(1)
+    local b = Fill(frame, "BORDER", color); b:SetPoint("BOTTOMLEFT"); b:SetPoint("BOTTOMRIGHT"); b:SetHeight(1)
+    local l = Fill(frame, "BORDER", color); l:SetPoint("TOPLEFT"); l:SetPoint("BOTTOMLEFT"); l:SetWidth(1)
+    local r = Fill(frame, "BORDER", color); r:SetPoint("TOPRIGHT"); r:SetPoint("BOTTOMRIGHT"); r:SetWidth(1)
+    return {
+        SetColor = function(_, c)
+            t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+            b:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+            l:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+            r:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+        end,
+    }
+end
+
+local function CornerTicks(frame, len)
+    len = len or 7
+    local parts = {}
+    local function Pair(p, x, y, sx, sy)
+        local h = Fill(frame, "OVERLAY", C.accent, 2)
+        h:SetSize(len, 1); h:SetPoint(p, frame, p, x, y)
+        local v = Fill(frame, "OVERLAY", C.accent, 2)
+        v:SetSize(1, len); v:SetPoint(p, frame, p, x, y)
+        parts[#parts + 1] = h; parts[#parts + 1] = v
+        local _ = sx, sy
+    end
+    Pair("TOPLEFT", 1, -1, 1, -1)
+    Pair("TOPRIGHT", -1, -1, -1, -1)
+    Pair("BOTTOMLEFT", 1, 1, 1, 1)
+    Pair("BOTTOMRIGHT", -1, 1, -1, 1)
+    OnTheme(function()
+        for _, p in ipairs(parts) do p:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.85) end
+    end)
+end
+
+local function Font(parent, size, color, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(FONT, size or 10, "")
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetWordWrap(false)
+    if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 0.9) end
+    if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end
+    local c = color or C.text
+    fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    return fs
+end
+
+local function MicroBtn(parent, label, w, h, onClick, tipTitle, tipDesc)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b.bg = Fill(b, "BACKGROUND", C.btn)
+    b.bg:SetAllPoints()
+    b.border = Border(b, C.hairline)
+    b.label = Font(b, 8.5, C.text, "CENTER")
+    b.label:SetAllPoints()
+    b.label:SetText(label)
+    b._active = false
+    local function Paint()
+        local bg = b._active and C.accentPill or (b._hov and C.btnHover or C.btn)
+        local bd = b._active and C.accent or (b._hov and C.accentBright or C.hairline)
+        b.bg:SetColorTexture(bg[1], bg[2], bg[3], bg[4] or 1)
+        b.border:SetColor(bd)
+    end
+    b.SetActive = function(self, on) self._active = on == true; Paint() end
+    b.Paint = Paint
+    OnTheme(Paint)
+    b:SetScript("OnEnter", function(self)
+        self._hov = true; Paint()
+        if tipTitle and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(tipTitle, 1, 1, 1)
+            if tipDesc then GameTooltip:AddLine(tipDesc, 0.72, 0.76, 0.82, true) end
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(self)
+        self._hov = false; Paint()
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    b:SetScript("OnClick", function() if onClick then onClick() end end)
+    return b
+end
+
+local function CursorUI()
+    local x, y = G.Read(GetCursorPosition)
+    local s = G.Read(UIParent.GetEffectiveScale, UIParent)
+    if G.Number(x) and G.Number(y) and G.Number(s) and s > 0 then return x / s, y / s end
+end
+
+local function PopoutScaleRel(frame)
+    local own = G.Read(frame.GetEffectiveScale, frame)
+    local root = G.Read(UIParent.GetEffectiveScale, UIParent)
+    if G.Number(own) and G.Number(root) and root > 0 then return own / root end
+    return (G.db and G.db.popoutScale) or 1
+end
+
+local function PositionPopout(frame)
+    local db = G.db or G.EnsureDB()
+    frame:ClearAllPoints()
+    local pos = db.pos
+    if G.Table(pos) and G.Text(pos.point) and G.Number(pos.x) and G.Number(pos.y) then
+        local div = (pos.uiUnits == true) and PopoutScaleRel(frame) or 1
+        frame:SetPoint(pos.point, UIParent, pos.relativePoint or pos.point, pos.x / div, pos.y / div)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 260, -110)
+    end
+end
+
+function G.ApplyPopoutGeometry()
+    local frame = G.popout
+    if not frame then return end
+    local db = G.db or G.EnsureDB()
+    local w = math.floor(G.POPOUT_BASE_W * (db.popoutWidthPct or 100) / 100 + 0.5)
+    local h = math.floor(G.POPOUT_BASE_H * (db.popoutHeightPct or 100) / 100 + 0.5)
+    frame:SetSize(w, h)
+    frame:SetScale(db.popoutScale or 1.0)
+    PositionPopout(frame)
+    if frame.title then
+        frame.title:SetText(w < 245 and "GIG" or "GREED IS GOOD")
+    end
+    if frame.chart then frame.chart:Refresh() end
+end
+
+-- Dual-mode corner resize grip:
+--   Drag WITHOUT Shift -> uniform SetScale (5% ticks)
+--   Drag WITH Shift    -> non-uniform width% & height% snapping in 5% ticks
+--                         (header/footer stay fixed height; chart viewport stretches)
+local function AttachDualResizeGrip(frame)
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+    if grip.SetFrameLevel and frame.GetFrameLevel then
+        grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 8)
+    end
+    -- Subtle 3-bar diagonal grip texture
+    for i = 1, 3 do
+        local d = Fill(grip, "OVERLAY", C.muted, 3)
+        d:SetSize(i * 3, 1)
+        d:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -2, 2 + (3 - i) * 3)
+    end
+
+    local badge = CreateFrame("Frame", nil, frame)
+    badge:SetSize(118, 18)
+    badge:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    if badge.SetFrameLevel and frame.GetFrameLevel then
+        badge:SetFrameLevel((frame:GetFrameLevel() or 1) + 12)
+    end
+    badge.bg = Fill(badge, "BACKGROUND", { 0.04, 0.05, 0.07, 0.94 })
+    badge.bg:SetAllPoints()
+    badge.border = Border(badge, C.accent)
+    badge.text = Font(badge, 9.5, C.text, "CENTER")
+    badge.text:SetAllPoints()
+    badge:Hide()
+    frame.resizeBadge = badge
+
+    local function UpdateResize()
+        local drag = frame._resize
+        if not drag then return end
+        local cx, cy = CursorUI()
+        if not cx then return end
+        local db = G.db or G.EnsureDB()
+        if drag.mode == "stretch" then
+            local dx = (cx - drag.cx) / drag.scale
+            local dy = (drag.cy - cy) / drag.scale
+            local rawW = ((drag.w + dx) / G.POPOUT_BASE_W) * 100
+            local rawH = ((drag.h + dy) / G.POPOUT_BASE_H) * 100
+            local newW = G.Snap(rawW, 5, 60, 300)
+            local newH = G.Snap(rawH, 5, 60, 300)
+            if newW ~= db.popoutWidthPct or newH ~= db.popoutHeightPct then
+                db.popoutWidthPct = newW
+                db.popoutHeightPct = newH
+                db.pos = drag.pos
+                G.ApplyPopoutGeometry()
+            end
+            badge.text:SetText(string.format("%d%% x %d%%  [5%%]", newW, newH))
+            badge:Show()
+        else
+            local w, h = drag.w, drag.h
+            local change = ((cx - drag.cx) * w + (drag.cy - cy) * h) / (w * w + h * h)
+            local newScale = G.Snap(drag.scale + change, 0.05, 0.50, 2.50)
+            if newScale ~= db.popoutScale then
+                db.popoutScale = newScale
+                db.pos = drag.pos
+                G.ApplyPopoutGeometry()
+            end
+            badge.text:SetText(string.format("Scale %d%%", math.floor(newScale * 100 + 0.5)))
+            badge:Show()
+        end
+    end
+
+    grip:RegisterForDrag("LeftButton")
+    grip:SetScript("OnEnter", function(self)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Resize Popout", 1, 1, 1)
+            GameTooltip:AddLine("Drag: Uniform scale (5% ticks)", 0.78, 0.82, 0.88)
+            GameTooltip:AddLine("Shift + Drag: Non-uniform Width & Height (5% ticks)", 0.78, 0.82, 0.88)
+            GameTooltip:Show()
+        end
+    end)
+    grip:SetScript("OnLeave", function(self)
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    grip:SetScript("OnDragStart", function()
+        local cx, cy = CursorUI()
+        local left, top = G.Read(frame.GetLeft, frame), G.Read(frame.GetTop, frame)
+        local rootH = G.Read(UIParent.GetHeight, UIParent) or 1080
+        local rootL = G.Read(UIParent.GetLeft, UIParent) or 0
+        local rootT = G.Read(UIParent.GetTop, UIParent) or rootH
+        if not cx or not G.Number(left) or not G.Number(top) then return end
+        local rel = PopoutScaleRel(frame)
+        local x = left * rel - rootL
+        local y = top * rel - rootT
+        local shiftHeld = G.Read(IsShiftKeyDown) == true
+        frame._resize = {
+            mode = shiftHeld and "stretch" or "scale",
+            cx = cx, cy = cy,
+            w = G.Read(frame.GetWidth, frame) or G.POPOUT_BASE_W,
+            h = G.Read(frame.GetHeight, frame) or G.POPOUT_BASE_H,
+            scale = (G.db and G.db.popoutScale) or 1.0,
+            pos = { point = "TOPLEFT", relativePoint = "TOPLEFT", x = x, y = y, uiUnits = true },
+        }
+        grip:SetScript("OnUpdate", UpdateResize)
+    end)
+    grip:SetScript("OnDragStop", function()
+        UpdateResize()
+        frame._resize = nil
+        grip:SetScript("OnUpdate", nil)
+        badge:Hide()
+    end)
+    frame.resizeGrip = grip
+    frame.UpdateResize = UpdateResize
+end
+
+local function CreatePopout()
+    if G.popout then return G.popout end
+    local db = G.db or G.EnsureDB()
+    local f = CreateFrame("Frame", "GreedIsGoodPopout", UIParent)
+    G.popout = f
+    f:SetSize(G.POPOUT_BASE_W, G.POPOUT_BASE_H)
+    f:SetFrameStrata("MEDIUM")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+
+    f.bg = Fill(f, "BACKGROUND", C.hull)
+    f.bg:SetAllPoints()
+    f.border = Border(f, C.border)
+    CornerTicks(f, 6)
+
+    -- Top accent crown hairline
+    f.crown = Fill(f, "OVERLAY", C.accent, 1)
+    f.crown:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    f.crown:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+    f.crown:SetHeight(1)
+    OnTheme(function() f.crown:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.90) end)
+
+    -- Fixed-height minimalist Header (22px)
+    local header = CreateFrame("Frame", nil, f)
+    header:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -2)
+    header:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -2)
+    header:SetHeight(22)
+    header.bg = Fill(header, "BACKGROUND", C.chrome)
+    header.bg:SetAllPoints()
+    header.sep = Fill(header, "BORDER", C.hairline)
+    header.sep:SetPoint("BOTTOMLEFT"); header.sep:SetPoint("BOTTOMRIGHT"); header.sep:SetHeight(1)
+    f.header = header
+
+    f.statusDot = Fill(header, "OVERLAY", C.live, 2)
+    f.statusDot:SetSize(5, 5)
+    f.statusDot:SetPoint("LEFT", header, "LEFT", 7, 0)
+
+    f.title = Font(header, 9.5, C.text, "LEFT")
+    f.title:SetPoint("LEFT", f.statusDot, "RIGHT", 5, 0)
+    f.title:SetText("GREED IS GOOD")
+
+    f.closeBtn = MicroBtn(header, "X", 16, 16, function() G.SetOption("popoutOpen", false) end, "Close Popout", "Hide popout (session keeps recording).")
+    f.closeBtn:SetPoint("RIGHT", header, "RIGHT", -4, 0)
+
+    f.cfgBtn = MicroBtn(header, "*", 16, 16, function() if G.OpenSettings then G.OpenSettings() end end, "Settings", "Chart mode, hero size/padding, valuation & forecasting.")
+    f.cfgBtn:SetPoint("RIGHT", f.closeBtn, "LEFT", -3, 0)
+
+    f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull() end end, "Full Ledger", "Open full 16:9 chart, top loot drivers & session history.")
+    f.fullBtn:SetPoint("RIGHT", f.cfgBtn, "LEFT", -3, 0)
+
+    f.pauseBtn = MicroBtn(header, "||", 18, 16, function() G.TogglePause() end, "Pause / Resume", "Pause or resume the active GPH clock.")
+    f.pauseBtn:SetPoint("RIGHT", f.fullBtn, "LEFT", -3, 0)
+
+    f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Timeframe", "Cycle candle interval: 1m / 5m / 15m / 30m / 1h.")
+    f.tfBtn:SetPoint("RIGHT", f.pauseBtn, "LEFT", -3, 0)
+
+    f.modeBtn = MicroBtn(header, "C", 18, 16, function()
+        G.SetOption("chartMode", (G.db.chartMode == "candles") and "line" or "candles")
+    end, "Chart Mode", "Toggle between Candlesticks (C) and Line (L).")
+    f.modeBtn:SetPoint("RIGHT", f.tfBtn, "LEFT", -3, 0)
+
+    -- Fixed-height minimalist Footer (18px)
+    local footer = CreateFrame("Frame", nil, f)
+    footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+    footer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+    footer:SetHeight(18)
+    footer.bg = Fill(footer, "BACKGROUND", C.chrome)
+    footer.bg:SetAllPoints()
+    footer.sep = Fill(footer, "BORDER", C.hairline)
+    footer.sep:SetPoint("TOPLEFT"); footer.sep:SetPoint("TOPRIGHT"); footer.sep:SetHeight(1)
+    f.footer = footer
+
+    f.footerLeft = Font(footer, 8.5, C.muted, "LEFT")
+    f.footerLeft:SetPoint("LEFT", footer, "LEFT", 7, 0)
+    f.footerRight = Font(footer, 8.5, C.text, "RIGHT")
+    f.footerRight:SetPoint("RIGHT", footer, "RIGHT", -18, 0)
+
+    -- Stretched Chart Viewport between fixed header & fixed footer
+    local chart = G.CreateChart(f, { axisWidth = 42 })
+    chart:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 3, -3)
+    chart:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -3, 3)
+    f.chart = chart
+
+    AttachDualResizeGrip(f)
+
+    f:SetScript("OnDragStart", function(self)
+        if G.db and G.db.locked then return end
+        self:StartMoving()
+    end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, rel, relPoint, x, y = self:GetPoint(1)
+        if (rel == UIParent or rel == nil) and G.Text(point) and G.Number(x) and G.Number(y) then
+            G.db.pos = { point = point, relativePoint = relPoint or point, x = x, y = y }
+        end
+    end)
+
+    G.ApplyPopoutGeometry()
+    if not db.popoutOpen then f:Hide() end
+    return f
+end
+
+function G.ShowPopout()
+    local f = CreatePopout()
+    f:Show()
+    G.ApplyPopoutGeometry()
+    if G.RefreshAll then G.RefreshAll() end
+    return f
+end
+
+-- Settings Window
+local function SliderRow(parent, label, y, minV, maxV, step, getVal, fmt, onChange)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, y)
+    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -14, y)
+    row:SetHeight(24)
+    local lbl = Font(row, 9.5, C.text, "LEFT")
+    lbl:SetPoint("LEFT", row, "LEFT", 0, 0)
+    lbl:SetText(label)
+
+    local valTxt = Font(row, 9.5, C.accentBright, "RIGHT")
+    valTxt:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    valTxt:SetWidth(52)
+
+    local minus = MicroBtn(row, "-", 18, 16, function()
+        local v = G.Snap(getVal() - step, step, minV, maxV)
+        onChange(v)
+    end)
+    minus:SetPoint("RIGHT", valTxt, "LEFT", -6, 0)
+
+    local plus = MicroBtn(row, "+", 18, 16, function()
+        local v = G.Snap(getVal() + step, step, minV, maxV)
+        onChange(v)
+    end)
+    plus:SetPoint("RIGHT", minus, "LEFT", -3, 0)
+
+    row.Sync = function()
+        local v = getVal()
+        valTxt:SetText(fmt and fmt(v) or tostring(v))
+    end
+    return row
+end
+
+local function ToggleRow(parent, label, y, getVal, onToggle)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, y)
+    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -14, y)
+    row:SetHeight(22)
+    local lbl = Font(row, 9.5, C.text, "LEFT")
+    lbl:SetPoint("LEFT", row, "LEFT", 0, 0)
+    lbl:SetText(label)
+
+    local btn = MicroBtn(row, "ON", 42, 16, function()
+        onToggle(not getVal())
+    end)
+    btn:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+
+    row.Sync = function()
+        local on = getVal() == true
+        btn.label:SetText(on and "ON" or "OFF")
+        btn:SetActive(on)
+    end
+    return row
+end
+
+function G.OpenSettings()
+    if G.settingsWin then
+        G.settingsWin:Show()
+        if G.RefreshAll then G.RefreshAll() end
+        return G.settingsWin
+    end
+    local f = CreateFrame("Frame", "GreedIsGoodSettings", UIParent)
+    G.settingsWin = f
+    f:SetSize(420, 520)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    if type(UISpecialFrames) == "table" then
+        UISpecialFrames[#UISpecialFrames + 1] = "GreedIsGoodSettings"
+    end
+
+    f.bg = Fill(f, "BACKGROUND", C.hull); f.bg:SetAllPoints()
+    f.border = Border(f, C.border)
+    CornerTicks(f, 8)
+    local crown = Fill(f, "OVERLAY", C.accent, 1)
+    crown:SetPoint("TOPLEFT", 1, -1); crown:SetPoint("TOPRIGHT", -1, -1); crown:SetHeight(2)
+    OnTheme(function() crown:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1) end)
+
+    local title = Font(f, 12, C.text, "LEFT")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
+    title:SetText("GREED IS GOOD  |  SETTINGS")
+
+    local close = MicroBtn(f, "X", 20, 20, function() f:Hide() end)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10)
+
+    local controls = {}
+    local y = -40
+    local function Sec(text)
+        local fs = Font(f, 8.5, C.muted, "LEFT")
+        fs:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y)
+        fs:SetText(text)
+        y = y - 16
+    end
+    local function Add(ctrl)
+        controls[#controls + 1] = ctrl
+        y = y - 24
+    end
+
+    Sec("CHART & TRADINGVIEW DISPLAY")
+    Add(ToggleRow(f, "Candlestick Mode (OFF = Line)", y,
+        function() return G.db.chartMode == "candles" end,
+        function(v) G.SetOption("chartMode", v and "candles" or "line") end))
+    Add(ToggleRow(f, "Hero Shows GPH (OFF = Cumulative Net)", y,
+        function() return G.db.metric == "gph" end,
+        function(v) G.SetOption("metric", v and "gph" or "net") end))
+    Add(ToggleRow(f, "Forecast Projection & Confidence Cone", y,
+        function() return G.db.showForecast end,
+        function(v) G.SetOption("showForecast", v); G.SetOption("showCone", v) end))
+    Add(ToggleRow(f, "EMA Trend Line & Volume Bars", y,
+        function() return G.db.showEMA end,
+        function(v) G.SetOption("showEMA", v); G.SetOption("showVolume", v) end))
+
+    y = y - 6
+    Sec("HERO VALUE OVERLAY (TOP-LEFT)")
+    Add(SliderRow(f, "Hero Text Size", y, 16, 64, 2,
+        function() return G.db.heroFontSize end,
+        function(v) return v .. "px" end,
+        function(v) G.SetOption("heroFontSize", v) end))
+    Add(SliderRow(f, "Hero Padding X", y, 0, 60, 2,
+        function() return G.db.heroPadX end,
+        function(v) return v .. "px" end,
+        function(v) G.SetOption("heroPadX", v) end))
+    Add(SliderRow(f, "Hero Padding Y", y, 0, 60, 2,
+        function() return G.db.heroPadY end,
+        function(v) return v .. "px" end,
+        function(v) G.SetOption("heroPadY", v) end))
+    Add(ToggleRow(f, "Show Decimals (e.g. 20.4g vs 20g)", y,
+        function() return G.db.heroDecimals end,
+        function(v) G.SetOption("heroDecimals", v) end))
+
+    y = y - 6
+    Sec("ACCOUNTING & FORECASTING")
+    Add(ToggleRow(f, "Include Loot Bag Value (OFF = Liquid Only)", y,
+        function() return G.db.valuationMode == "combined" end,
+        function(v) G.SetOption("valuationMode", v and "combined" or "liquid") end))
+    Add(ToggleRow(f, "Use Auctionator Prices (-5% AH Cut)", y,
+        function() return G.db.useAuctionator end,
+        function(v) G.SetOption("useAuctionator", v) end))
+    Add(ToggleRow(f, "Pause Clock While AFK", y,
+        function() return G.db.pauseOnAFK end,
+        function(v) G.SetOption("pauseOnAFK", v) end))
+    Add(ToggleRow(f, "Ignore Bank / Mail / Trade Transfers", y,
+        function() return G.db.ignoreTransfers end,
+        function(v) G.SetOption("ignoreTransfers", v) end))
+    Add(ToggleRow(f, "Dampen Jackpot Outliers in Forecast", y,
+        function() return G.db.dampenOutliers end,
+        function(v) G.SetOption("dampenOutliers", v) end))
+
+    y = y - 6
+    Sec("POPOUT SCALE (SHIFT + CORNER DRAG FOR 5% STRETCH)")
+    Add(SliderRow(f, "Uniform Scale", y, 0.50, 2.50, 0.05,
+        function() return G.db.popoutScale end,
+        function(v) return math.floor(v * 100 + 0.5) .. "%" end,
+        function(v) G.SetOption("popoutScale", v) end))
+    Add(SliderRow(f, "Width Stretch (5% ticks)", y, 60, 300, 5,
+        function() return G.db.popoutWidthPct end,
+        function(v) return v .. "%" end,
+        function(v) G.SetOption("popoutWidthPct", v) end))
+    Add(SliderRow(f, "Height Stretch (5% ticks)", y, 60, 300, 5,
+        function() return G.db.popoutHeightPct end,
+        function(v) return v .. "%" end,
+        function(v) G.SetOption("popoutHeightPct", v) end))
+
+    -- Bottom action strip
+    local demoBtn = MicroBtn(f, "Demo Preview", 92, 22, function()
+        G.SetDemoMode(not G.demoMode)
+        if G.ShowPopout then G.ShowPopout() end
+    end)
+    demoBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
+    f.demoBtn = demoBtn
+
+    local resetSize = MicroBtn(f, "Reset Size", 82, 22, function()
+        G.Command("resetsize")
+    end)
+    resetSize:SetPoint("LEFT", demoBtn, "RIGHT", 6, 0)
+
+    local resetSess = MicroBtn(f, "New Session", 86, 22, function()
+        G.ResetSession(true)
+    end)
+    resetSess:SetPoint("LEFT", resetSize, "RIGHT", 6, 0)
+
+    local fullBtn = MicroBtn(f, "Full Ledger", 86, 22, function()
+        if G.OpenFull then G.OpenFull() end
+    end)
+    fullBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
+
+    f.Sync = function()
+        for _, c in ipairs(controls) do c.Sync() end
+        demoBtn:SetActive(G.demoMode == true)
+    end
+    f.Sync()
+    return f
+end
+
+-- Full 16:9 Ledger & History Window
+function G.OpenFull()
+    if G.fullWin then
+        G.fullWin:Show()
+        if G.RefreshAll then G.RefreshAll() end
+        return G.fullWin
+    end
+    local f = CreateFrame("Frame", "GreedIsGoodFull", UIParent)
+    G.fullWin = f
+    f:SetSize(960, 540)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    if type(UISpecialFrames) == "table" then
+        UISpecialFrames[#UISpecialFrames + 1] = "GreedIsGoodFull"
+    end
+
+    f.bg = Fill(f, "BACKGROUND", C.hull); f.bg:SetAllPoints()
+    f.border = Border(f, C.border)
+    CornerTicks(f, 9)
+    local crown = Fill(f, "OVERLAY", C.accent, 1)
+    crown:SetPoint("TOPLEFT", 1, -1); crown:SetPoint("TOPRIGHT", -1, -1); crown:SetHeight(2)
+    OnTheme(function() crown:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1) end)
+
+    local title = Font(f, 13, C.text, "LEFT")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -12)
+    title:SetText("GREED IS GOOD  |  GOLD TELEMETRY")
+
+    local close = MicroBtn(f, "X", 22, 20, function() f:Hide() end)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -10)
+    local cfg = MicroBtn(f, "Settings", 64, 20, function() G.OpenSettings() end)
+    cfg:SetPoint("RIGHT", close, "LEFT", -6, 0)
+    local pop = MicroBtn(f, "Popout", 56, 20, function() G.SetOption("popoutOpen", true) end)
+    pop:SetPoint("RIGHT", cfg, "LEFT", -6, 0)
+    local demo = MicroBtn(f, "Demo", 48, 20, function() G.SetDemoMode(not G.demoMode) end)
+    demo:SetPoint("RIGHT", pop, "LEFT", -6, 0)
+    local reset = MicroBtn(f, "New Session", 78, 20, function() G.ResetSession(true) end)
+    reset:SetPoint("RIGHT", demo, "LEFT", -6, 0)
+    f.demoBtn = demo
+
+    -- Large chart canvas on top
+    local chart = G.CreateChart(f, { axisWidth = 54 })
+    chart:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -40)
+    chart:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -40)
+    chart:SetHeight(310)
+    f.chart = chart
+
+    -- Bottom split: Left = Top Loot Drivers, Right = Session History
+    local leftBox = CreateFrame("Frame", nil, f)
+    leftBox:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -10)
+    leftBox:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
+    leftBox:SetWidth(458)
+    leftBox.bg = Fill(leftBox, "BACKGROUND", C.card); leftBox.bg:SetAllPoints()
+    leftBox.border = Border(leftBox, C.hairline)
+    local lt = Font(leftBox, 9.5, C.muted, "LEFT")
+    lt:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 10, -8)
+    lt:SetText("TOP LOOT DRIVERS (CURRENT SESSION)")
+    f.lootLines = {}
+    for i = 1, 7 do
+        local row = Font(leftBox, 9.5, C.text, "LEFT")
+        row:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 10, -24 - (i - 1) * 19)
+        row:SetWidth(438)
+        f.lootLines[i] = row
+    end
+
+    local rightBox = CreateFrame("Frame", nil, f)
+    rightBox:SetPoint("TOPRIGHT", chart, "BOTTOMRIGHT", 0, -10)
+    rightBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14)
+    rightBox:SetWidth(458)
+    rightBox.bg = Fill(rightBox, "BACKGROUND", C.card); rightBox.bg:SetAllPoints()
+    rightBox.border = Border(rightBox, C.hairline)
+    local rt = Font(rightBox, 9.5, C.muted, "LEFT")
+    rt:SetPoint("TOPLEFT", rightBox, "TOPLEFT", 10, -8)
+    rt:SetText("RECENT SESSIONS")
+    f.histLines = {}
+    for i = 1, 7 do
+        local row = Font(rightBox, 9.5, C.text, "LEFT")
+        row:SetPoint("TOPLEFT", rightBox, "TOPLEFT", 10, -24 - (i - 1) * 19)
+        row:SetWidth(438)
+        f.histLines[i] = row
+    end
+
+    f.Refresh = function()
+        chart:Refresh()
+        demo:SetActive(G.demoMode == true)
+        local drivers = G.TopLootDrivers(nil, 7)
+        for i = 1, 7 do
+            local d = drivers[i]
+            if d then
+                f.lootLines[i]:SetText(string.format("%dx %s  [%s]  —  %s",
+                    d.count or 1, d.name or "Item", d.source or "Vendor", G.FormatGold(d.totalCopper, true)))
+            else
+                f.lootLines[i]:SetText(i == 1 and "No looted items recorded yet this session." or "")
+            end
+        end
+        local hist = (G.db and G.db.history) or {}
+        for i = 1, 7 do
+            local h = hist[i]
+            if h then
+                f.histLines[i]:SetText(string.format("%s  |  %s  |  %s net  |  %s/hr",
+                    h.zone or "Session", G.FormatDuration(h.activeElapsed),
+                    G.FormatGold(h.net, true), G.FormatHeroValue(h.gph, false)))
+            else
+                f.histLines[i]:SetText(i == 1 and "Past runs appear here after clicking New Session." or "")
+            end
+        end
+    end
+
+    f.Refresh()
+    return f
+end
+
+function G.RefreshAll()
+    local db = G.db or G.EnsureDB()
+    local sess = G.GetActiveSession()
+    local fc = G.ComputeForecast(sess)
+
+    if G.popout and G.popout:IsShown() then
+        local f = G.popout
+        local dotCol = G.demoMode and C.demo or (fc.paused and C.paused or C.live)
+        f.statusDot:SetColorTexture(dotCol[1], dotCol[2], dotCol[3], 1)
+        f.modeBtn.label:SetText(db.chartMode == "candles" and "C" or "L")
+        f.tfBtn.label:SetText(G.TIMEFRAME_LABELS[db.timeframe] or "5m")
+        f.pauseBtn.label:SetText(fc.paused and ">" or "||")
+        f.pauseBtn:SetActive(fc.paused)
+        local modeTag = G.demoMode and "DEMO" or (db.valuationMode == "combined" and "Coin+Loot" or "Liquid")
+        f.footerLeft:SetText(string.format("%s  |  %s", G.FormatDuration(fc.activeElapsed), modeTag))
+        f.footerRight:SetText(string.format("+1h ~%s", G.FormatHeroValue(fc.projected60m, false)))
+        f.chart:Refresh()
+    end
+    if G.settingsWin and G.settingsWin:IsShown() then
+        G.settingsWin.Sync()
+    end
+    if G.fullWin and G.fullWin:IsShown() then
+        G.fullWin.Refresh()
+    end
+end
+
+if ArchmageX and type(ArchmageX.OnThemeChange) == "function" then
+    ArchmageX:OnThemeChange(G.SyncTheme)
+end

@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.27] - 2026-12-22
+
+### New Module: Greed is Good (`0.1.0`)
+- **TradingView × Level Tracker Gold-per-Hour Popout (`/gig`):** Added a sleek 16:9 minimalist Gold-per-Hour live popout (`320×180` default — half Level Tracker's area) with both **OHLC Candlesticks** and **Line + Area** chart modes (`1m / 5m / 15m / 30m / 1h` timeframes), optional EMA trend line, bottom turnover volume bars, right-edge price rail with live & `+1h` forecast pills, and an interactive hover crosshair.
+- **Large Top-Left Hero Value Overlay:** Displays your live rate or net profit prominently in the top-left of the chart (e.g. `20g /hr`) with customizable text size (`16–64px`), X/Y padding (`0–60px`), decimal formatting, and coin/loot subline.
+- **Dual-Mode Corner Resizing:** Drag the bottom-right corner grip normally for uniform scaling (`5%` ticks), or hold **Shift + Drag** for non-uniform snapping horizontal and vertical scaling in `5%` ticks — keeping the header, footer, and buttons pixel-stable while stretching the viewable chart canvas.
+- **Accurate Two-Ledger Accounting & Outlier-Dampened Forecasting:** Tracks Liquid Coin + Bag Loot Value with zero double-counting when vendoring loot, optional **Auctionator** live pricing (`-5%` AH cut & stale-age fallback), BoP vendor/Disenchant protection, Bank/Mail/Trade transfer isolation, AFK clock pause, warm-up dampening, and an outlier-resistant EWMA forecast with a `±1σ` confidence cone. Includes a 16:9 **Full Ledger** window (Top Loot Drivers & Session History) and an instant **Demo Preview** toggle.
+
 ## [2.4.26] - 2026-12-22
 
 ### Level Tracker (`1.0.60`) — Wave 2 Lossless Event Archive Compaction
