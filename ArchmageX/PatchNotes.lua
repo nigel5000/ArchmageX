@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.37",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.10)",
+                items = {
+                    { indent = 0, text = "|cffffffffSlim Textless Marker Rail & High-Resolution Graduated Scale:|r Shrunk the inner Marker Rail down to a sleek 16px (18px full ledger) strip - removing redundant pill text and replacing it with crisp right-pointing cockpit pointers (Spec-Theme ━━▶ for Live Net, ice-blue ──▸ for +1h Forecast) pinned at their exact true Y heights - and upgraded the outer Fixed Scale Rail with multi-tier graduated minor ticks (6px major, 5px midpoint, 3px minor, e.g. 5g ticks between 0g and 20g) across the entire vertical span so you can eyeball values at a glance." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.36",
         date = "2026-12-22",
         sections = {

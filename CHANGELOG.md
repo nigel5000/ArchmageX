@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.37] - 2026-12-22
+
+### Greed is Good (`0.1.10`)
+- **Slim Textless Marker Rail & High-Resolution Graduated Scale:** Shrunk the inner Marker Rail down to a sleek `16px` (`18px` full ledger) strip — removing redundant pill text and replacing it with crisp right-pointing cockpit pointers (Spec-Theme `━━▶` for Live Net, ice-blue `──▸` for `+1h` Forecast) pinned at their exact true Y heights — and upgraded the outer Fixed Scale Rail with multi-tier graduated minor ticks (`6px` major, `5px` midpoint, `3px` minor, e.g. `5g` ticks between `0g` and `20g`) across the entire vertical span so you can eyeball values at a glance.
+
 ## [2.4.36] - 2026-12-22
 
 ### Greed is Good (`0.1.9`)
