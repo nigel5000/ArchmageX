@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.40",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.13)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Equipment Swap Phantom Loot & Red Candles:|r Inventory scanning now tracks both bags (0-4) and equipped gear slots (1-19) together (plus PLAYER_EQUIPMENT_CHANGED and BoE bind-on-equip transitions), so swapping weapons, shields, trinkets, or Dual Spec / Equipment Sets produces 0c instead of logging phantom loot drops and red loss candles." },
+                    { indent = 0, text = "|cffffffffExcluded Vendor Purchases from \"Loot\":|r Buying food, water, or reagents while a merchant window (MERCHANT_SHOW) is open now records only the real coin spent and never adds vendor-bought consumables to lootNet or Looted Items (so eating/drinking them later never paints tiny red dips, while selling actual looted items to a vendor still cancels cleanly with zero double-counting)." },
+                    { indent = 0, text = "|cffffffffLegacy KEEP Timestamp Safety:|r Marking migrated pre-0.1.7 items as KEEP now updates the active candle cleanly instead of shifting the opening t = 0 candle negative." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.39",
         date = "2026-12-22",
         sections = {

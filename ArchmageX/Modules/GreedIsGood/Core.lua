@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.12"
+G.version = "0.1.13"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -265,7 +265,7 @@ local function EnsureDB()
             if rec.lootedCount == nil then rec.lootedCount = rec.count or 0 end
             if rec.heldCount == nil then rec.heldCount = rec.count or 0 end
             if rec.heldCopper == nil then rec.heldCopper = rec.totalCopper or 0 end
-            if rec.firstLootedElapsed == nil then rec.firstLootedElapsed = 0 end
+            if rec.firstLootedElapsed == nil then rec.firstLootedElapsed = false end
             if rec.lastLootedAt == nil then rec.lastLootedAt = db.session.startedAt or 0 end
         end
     end
@@ -379,46 +379,90 @@ local lastBagItems = nil
 local transferDepth = 0
 local transferDirty = false
 local activeWindows = {}
+local merchantClosedAt = 0
+local MERCHANT_BUY_GRACE = 0.5
 local tickClock = nil
 local bagScanPending = false
 local loginBagSettleUntil = 0
+
+local function IsMerchantBuying()
+    if activeWindows.merchant then return true end
+    if merchantClosedAt > 0 and (NowClock() - merchantClosedAt) < MERCHANT_BUY_GRACE then
+        return true
+    end
+    return false
+end
 
 local function ScanBags()
     local total = 0
     local items = {}
     local numSlotsFn = C_Container and C_Container.GetContainerNumSlots
     local infoFn = C_Container and C_Container.GetContainerItemInfo
-    if type(numSlotsFn) ~= "function" or type(infoFn) ~= "function" then
-        return 0, items
-    end
-    for bag = 0, 4 do
-        local slots = G.Read(numSlotsFn, bag)
-        if G.Number(slots) and slots > 0 then
-            for slot = 1, slots do
-                local info = G.Read(infoFn, bag, slot)
-                if G.Table(info) and G.Number(info.itemID) and G.Number(info.stackCount) and info.stackCount > 0 then
-                    local link = G.Text(info.hyperlink) and info.hyperlink or nil
-                    local bound = info.isBound == true
-                    local unitPrice, source, name, icon = G.PriceItem(link, info.itemID, bound)
-                    local key = tostring(info.itemID) .. ":" .. (bound and "b" or "t")
-                    local entry = items[key]
-                    if not entry then
-                        entry = {
-                            itemID = info.itemID,
-                            link = link,
-                            name = name or (link and link:match("%[(.-)%]")) or ("Item " .. info.itemID),
-                            icon = icon or info.iconFileID,
-                            count = 0,
-                            unitPrice = unitPrice,
-                            source = source,
-                            value = 0,
-                        }
-                        items[key] = entry
+    if type(numSlotsFn) == "function" and type(infoFn) == "function" then
+        for bag = 0, 4 do
+            local slots = G.Read(numSlotsFn, bag)
+            if G.Number(slots) and slots > 0 then
+                for slot = 1, slots do
+                    local info = G.Read(infoFn, bag, slot)
+                    if G.Table(info) and G.Number(info.itemID) and G.Number(info.stackCount) and info.stackCount > 0 then
+                        local link = G.Text(info.hyperlink) and info.hyperlink or nil
+                        local bound = info.isBound == true
+                        local unitPrice, source, name, icon = G.PriceItem(link, info.itemID, bound)
+                        local key = tostring(info.itemID) .. ":" .. (bound and "b" or "t")
+                        local entry = items[key]
+                        if not entry then
+                            entry = {
+                                itemID = info.itemID,
+                                bound = bound,
+                                link = link,
+                                name = name or (link and link:match("%[(.-)%]")) or ("Item " .. info.itemID),
+                                icon = icon or info.iconFileID,
+                                count = 0,
+                                unitPrice = unitPrice,
+                                source = source,
+                                value = 0,
+                            }
+                            items[key] = entry
+                        end
+                        entry.count = entry.count + info.stackCount
+                        entry.value = entry.value + unitPrice * info.stackCount
+                        total = total + unitPrice * info.stackCount
                     end
-                    entry.count = entry.count + info.stackCount
-                    entry.value = entry.value + unitPrice * info.stackCount
-                    total = total + unitPrice * info.stackCount
                 end
+            end
+        end
+    end
+    -- Include equipped inventory slots (1..19) so swapping weapons, shields, trinkets,
+    -- or Dual Spec / Equipment Sets keeps item count 1 -> 1 (0c delta, zero phantom loot/loss).
+    if type(GetInventoryItemID) == "function" then
+        for slot = 1, 19 do
+            local itemID = G.Read(GetInventoryItemID, "player", slot)
+            if G.Number(itemID) and itemID > 0 then
+                local link = (type(GetInventoryItemLink) == "function") and G.Read(GetInventoryItemLink, "player", slot) or nil
+                if not G.Text(link) then link = nil end
+                local cnt = (type(GetInventoryItemCount) == "function") and G.Read(GetInventoryItemCount, "player", slot) or 1
+                cnt = (G.Number(cnt) and cnt > 0) and cnt or 1
+                local slotIcon = (type(GetInventoryItemTexture) == "function") and G.Read(GetInventoryItemTexture, "player", slot) or nil
+                local unitPrice, source, name, icon = G.PriceItem(link, itemID, true)
+                local key = tostring(itemID) .. ":b"
+                local entry = items[key]
+                if not entry then
+                    entry = {
+                        itemID = itemID,
+                        bound = true,
+                        link = link,
+                        name = name or (link and link:match("%[(.-)%]")) or ("Item " .. itemID),
+                        icon = icon or slotIcon,
+                        count = 0,
+                        unitPrice = unitPrice,
+                        source = source,
+                        value = 0,
+                    }
+                    items[key] = entry
+                end
+                entry.count = entry.count + cnt
+                entry.value = entry.value + unitPrice * cnt
+                total = total + unitPrice * cnt
             end
         end
     end
@@ -620,13 +664,19 @@ function G.SetItemDisposition(itemID, mode)
     if sess and type(sess.items) == "table" then
         local heldSum = 0
         local earliest = nil
+        local hasLegacy = false
         for _, rec in pairs(sess.items) do
             if type(rec) == "table" and rec.itemID == itemID then
                 local hc = rec.heldCopper or 0
                 if hc > 0 then
                     heldSum = heldSum + hc
-                    local fe = rec.firstLootedElapsed or 0
-                    if earliest == nil or fe < earliest then earliest = fe end
+                    if G.Number(rec.firstLootedElapsed) then
+                        if earliest == nil or rec.firstLootedElapsed < earliest then
+                            earliest = rec.firstLootedElapsed
+                        end
+                    else
+                        hasLegacy = true
+                    end
                 end
             end
         end
@@ -634,7 +684,13 @@ function G.SetItemDisposition(itemID, mode)
             local delta = (mode == "keep") and -heldSum or heldSum
             sess.lootNet = (sess.lootNet or 0) + delta
             if db.valuationMode ~= "liquid" then
-                ShiftSessionSeries(sess, earliest or 0, delta)
+                if earliest ~= nil and not hasLegacy then
+                    ShiftSessionSeries(sess, earliest, delta)
+                else
+                    local netVal = G.SessionNet(sess)
+                    EnsureActiveCandle(sess, netVal)
+                    RecordPoint(sess, sess.activeElapsed or 0, netVal)
+                end
             end
         end
     end
@@ -851,40 +907,67 @@ function G.PollBags()
         end
     end
 
+    -- Pass 1: Process all removals first (including vendor sales during MERCHANT_SHOW)
+    -- and track tradeable (:t) removals by itemID to detect BoE bind-on-equip transitions.
+    local tradeRemoved = {}
     for key, cur in pairs(items) do
         local prev = lastBagItems[key]
         local prevCount = prev and prev.count or 0
         local dc = (cur.count or 0) - prevCount
-        if dc > 0 then
-            local unitPrice = cur.unitPrice or 0
-            local dv = dc * unitPrice
-            local kept = (G.GetItemDisposition(cur.itemID) == "keep")
-            if not kept then
-                bagDelta = bagDelta + dv
+        if dc < 0 then
+            local rem = -dc
+            if prev and not prev.bound and G.Number(prev.itemID) then
+                tradeRemoved[prev.itemID] = (tradeRemoved[prev.itemID] or 0) + rem
             end
-            if costBasis then costBasis[key] = unitPrice end
-            RecordLootHistory(cur.itemID, cur.link, cur.name, cur.icon, cur.source, unitPrice, dc)
-            gained = gained or {}
-            gained[key] = {
-                itemID = cur.itemID,
-                link = cur.link,
-                name = cur.name,
-                icon = cur.icon,
-                source = cur.source,
-                unitPrice = unitPrice,
-                deltaCount = dc,
-                deltaVal = dv,
-                kept = kept,
-            }
-        elseif dc < 0 then
-            UnwindRemoved(key, -dc)
+            UnwindRemoved(key, rem)
         end
     end
     for key, prev in pairs(lastBagItems) do
         if not items[key] then
             local removed = prev.count or 0
             if removed > 0 then
+                if not prev.bound and G.Number(prev.itemID) then
+                    tradeRemoved[prev.itemID] = (tradeRemoved[prev.itemID] or 0) + removed
+                end
                 UnwindRemoved(key, removed)
+            end
+        end
+    end
+
+    -- Pass 2: Process additions (skip vendor purchases while MERCHANT_SHOW is open,
+    -- and skip :t -> :b bind-on-equip transitions when equipping a newly-looted BoE).
+    local merchantBuying = IsMerchantBuying()
+    for key, cur in pairs(items) do
+        local prev = lastBagItems[key]
+        local prevCount = prev and prev.count or 0
+        local dc = (cur.count or 0) - prevCount
+        if dc > 0 and not merchantBuying then
+            if cur.bound and G.Number(cur.itemID) and (tradeRemoved[cur.itemID] or 0) > 0 then
+                local boundTrans = math.min(dc, tradeRemoved[cur.itemID])
+                dc = dc - boundTrans
+                tradeRemoved[cur.itemID] = tradeRemoved[cur.itemID] - boundTrans
+            end
+            if dc > 0 then
+                local unitPrice = cur.unitPrice or 0
+                local dv = dc * unitPrice
+                local kept = (G.GetItemDisposition(cur.itemID) == "keep")
+                if not kept then
+                    bagDelta = bagDelta + dv
+                end
+                if costBasis then costBasis[key] = unitPrice end
+                RecordLootHistory(cur.itemID, cur.link, cur.name, cur.icon, cur.source, unitPrice, dc)
+                gained = gained or {}
+                gained[key] = {
+                    itemID = cur.itemID,
+                    link = cur.link,
+                    name = cur.name,
+                    icon = cur.icon,
+                    source = cur.source,
+                    unitPrice = unitPrice,
+                    deltaCount = dc,
+                    deltaVal = dv,
+                    kept = kept,
+                }
             end
         end
     end
@@ -1341,6 +1424,7 @@ G.driver = driver
 driver:RegisterEvent("ADDON_LOADED")
 for _, ev in ipairs({
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_MONEY", "BAG_UPDATE_DELAYED",
+    "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW", "MERCHANT_CLOSED",
     "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED",
     "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
     "ZONE_CHANGED_NEW_AREA", "PLAYER_FLAGS_CHANGED",
@@ -1439,8 +1523,14 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         end
     elseif event == "PLAYER_MONEY" then
         G.PollMoney()
-    elseif event == "BAG_UPDATE_DELAYED" then
+    elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then
         bagScanPending = true
+    elseif event == "MERCHANT_SHOW" then
+        activeWindows.merchant = true
+        merchantClosedAt = 0
+    elseif event == "MERCHANT_CLOSED" then
+        activeWindows.merchant = nil
+        merchantClosedAt = NowClock()
     elseif event == "BANKFRAME_OPENED" then G.SetTransferWindow("bank", true)
     elseif event == "BANKFRAME_CLOSED" then G.SetTransferWindow("bank", false)
     elseif event == "MAIL_SHOW" then G.SetTransferWindow("mail", true)

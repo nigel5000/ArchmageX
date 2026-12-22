@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.40] - 2026-12-22
+
+### Greed is Good (`0.1.13`)
+- **Fixed Equipment Swap Phantom Loot & Red Candles:** Inventory scanning now tracks both bags (`0–4`) and equipped gear slots (`1–19`) together (plus `PLAYER_EQUIPMENT_CHANGED` and BoE bind-on-equip transitions), so swapping weapons, shields, trinkets, or Dual Spec / Equipment Sets produces `0c` instead of logging phantom loot drops and red loss candles.
+- **Excluded Vendor Purchases from "Loot":** Buying food, water, or reagents while a merchant window (`MERCHANT_SHOW`) is open now records only the real coin spent and never adds vendor-bought consumables to `lootNet` or Looted Items (so eating/drinking them later never paints tiny red dips, while selling actual looted items to a vendor still cancels cleanly with zero double-counting).
+- **Legacy `KEEP` Timestamp Safety:** Marking migrated pre-`0.1.7` items as `KEEP` now updates the active candle cleanly instead of shifting the opening `t = 0` candle negative.
+
 ## [2.4.39] - 2026-12-22
 
 ### Greed is Good (`0.1.12`)
