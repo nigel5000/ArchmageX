@@ -2,6 +2,25 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.48",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.16)",
+                items = {
+                    { indent = 0, text = "|cffffffffPopout Net Worth Shortcut (NW):|r Added a compact |cffffffffNW|r button to the popout header directly to the left of Settings (*) that opens the Full Ledger straight to the permanent |cffffffffNet Worth|r tab (while + opens the |cffffffffSession|r tab)." },
+                },
+            },
+            {
+                title = "Paladin HUD (0.1.8) & Power Cast Count (0.2.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffBlank Seal Slot Placeholder Art:|r When no Paladin Seal is active, the Seal bay now shows a lighter slate recess with a subtle desaturated Paladin crest instead of a pitch-black empty square (cleanly covered whenever a Seal is active)." },
+                    { indent = 0, text = "|cffffffffOut-of-Mana Grey-Out, Hotkeys & Power Cast Count:|r Cooldown slots now desaturate/grey out and suppress Ready Glow when you lack mana (working both out of combat and in combat via secret-safe UnitPowerPercent step curves), display each spell's shortened action-bar hotkey in the top-right corner, and render live |cffffffffPower Cast Count|r numbers in the bottom-left corner via a shared PowerCastCount external overlay API synced to your /pcc settings." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.47",
         date = "2026-12-22",
         sections = {

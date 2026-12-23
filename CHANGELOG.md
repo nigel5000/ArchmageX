@@ -2,6 +2,15 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.48] - 2026-12-22
+
+### Greed is Good (`0.1.16`)
+- **Popout Net Worth Shortcut (`NW`):** Added a compact **`NW`** button to the popout header directly to the left of Settings (`*`) that opens the Full Ledger straight to the permanent **Net Worth** tab (while `+` opens the **Session** tab).
+
+### Paladin HUD (`0.1.8`) & Power Cast Count (`0.2.11`)
+- **Blank Seal Slot Placeholder Art:** When no Paladin Seal is active, the Seal bay now shows a lighter slate recess with a subtle desaturated Paladin crest instead of a pitch-black empty square (cleanly covered whenever a Seal is active).
+- **Out-of-Mana Grey-Out, Hotkeys & Power Cast Count:** Cooldown slots now desaturate/grey out and suppress Ready Glow when you lack mana (working both out of combat and in combat via secret-safe `UnitPowerPercent` step curves), display each spell's shortened action-bar hotkey in the top-right corner, and render live **Power Cast Count** numbers in the bottom-left corner via a shared `PowerCastCount` external overlay API synced to your `/pcc` settings.
+
 ## [2.4.47] - 2026-12-22
 
 ### Power Cast Count (`0.2.10`) & Power Cast Bar (`0.1.76`)

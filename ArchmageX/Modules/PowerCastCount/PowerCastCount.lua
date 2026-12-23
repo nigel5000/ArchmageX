@@ -1,8 +1,9 @@
--- Power Cast Count 0.2.10 for WoW: Forever 1.60.1.
+-- Power Cast Count 0.2.11 for WoW: Forever 1.60.1.
 -- Counts the casts funded by the spell's current primary-resource cost.
 -- Reagent availability optionally caps that count. Cooldowns, regeneration,
 -- charges and secondary power requirements remain outside it.
-local ADDON_NAME = ...
+local ADDON_NAME, _AMX = ...
+local PCC = _AMX and _AMX.Module and _AMX.Module("PowerCastCount") or {}
 local MAX_CURVE_POINTS = 256
 local MAX_DISPLAY_COUNT = 999
 local defaults = { enabled = true, size = 14, x = 3, y = 3, color = "white", fractional = true, format = "decimal", hideFree = false, reagents = true }
@@ -19,6 +20,8 @@ local db
 local ready = false
 local queued = false
 local overlays = {}
+local externalOverlays = {}
+local settingsListeners = {}
 local curvesBySpell = {}
 local discovered = 0
 local lastDiagnostic = {}
@@ -88,6 +91,38 @@ local function Layout(overlay)
     end
     LayoutLabel(overlay, overlay.overflow)
     LayoutLabel(overlay, overlay.fraction)
+end
+
+local function LayoutExternalLabel(overlay, text)
+    local activeDB = db or defaults
+    local font = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    local size = overlay.maxFontSize and math.min(activeDB.size, overlay.maxFontSize) or activeDB.size
+    local ox = overlay.offsetX ~= nil and overlay.offsetX or activeDB.x
+    local oy = overlay.offsetY ~= nil and overlay.offsetY or activeDB.y
+    text:SetFont(font, size, "OUTLINE")
+    text:ClearAllPoints()
+    text:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", ox, oy)
+    text:SetJustifyH("LEFT")
+    text:SetShadowColor(0, 0, 0, 1)
+    text:SetShadowOffset(1, -1)
+end
+
+local function LayoutExternal(overlay)
+    for _, text in ipairs(overlay.countLabels) do
+        LayoutExternalLabel(overlay, text)
+    end
+    LayoutExternalLabel(overlay, overlay.overflow)
+    LayoutExternalLabel(overlay, overlay.fraction)
+end
+
+local function NotifySettingsChanged()
+    for _, overlay in ipairs(externalOverlays) do
+        overlay.hasPublicCount = false
+        LayoutExternal(overlay)
+    end
+    for _, fn in ipairs(settingsListeners) do
+        pcall(fn)
+    end
 end
 
 local function RegisterButton(button)
@@ -520,7 +555,11 @@ local function DrawCountLabels(overlay, result)
     if bands then
         for i = #labels + 1, #bands do
             local text = overlay:CreateFontString(nil, "OVERLAY")
-            LayoutLabel(overlay, text)
+            if overlay.isExternal then
+                LayoutExternalLabel(overlay, text)
+            else
+                LayoutLabel(overlay, text)
+            end
             labels[i] = text
         end
     end
@@ -631,7 +670,7 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.10; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.11; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Buttons=" .. discovered .. "; enabled=" .. tostring(db.enabled) ..
         "; size=" .. db.size .. "; x=" .. db.x .. "; y=" .. db.y .. "; color=" .. db.color ..
         "; fractional=" .. tostring(db.fractional) .. "; format=" .. db.format ..
@@ -677,6 +716,7 @@ SlashCmdList.POWERCASTCOUNT = function(message)
         for _, overlay in pairs(overlays) do
             Layout(overlay)
         end
+        NotifySettingsChanged()
         QueueUpdate()
         Say(command .. " = " .. value)
     elseif command == "color" then
@@ -689,6 +729,7 @@ SlashCmdList.POWERCASTCOUNT = function(message)
             return
         end
         db.color = mode
+        NotifySettingsChanged()
         QueueUpdate()
         Say("Count color = " .. mode .. ".")
     elseif command == "fraction" or command == "fractional" then
@@ -701,6 +742,7 @@ SlashCmdList.POWERCASTCOUNT = function(message)
             Say("Use /pcc fraction on, /pcc fraction off, or /pcc fraction to toggle.")
             return
         end
+        NotifySettingsChanged()
         QueueUpdate()
         Say("Fractional progress = " .. (db.fractional and "on" or "off") .. ".")
     elseif command == "reagents" or command == "reagent" then
@@ -713,6 +755,7 @@ SlashCmdList.POWERCASTCOUNT = function(message)
             Say("Use /pcc reagents on, /pcc reagents off, or /pcc reagents to toggle.")
             return
         end
+        NotifySettingsChanged()
         QueueUpdate()
         Say("Cap casts to available reagents = " .. (db.reagents and "on" or "off") .. ".")
     elseif command == "hidefree" then
@@ -725,6 +768,7 @@ SlashCmdList.POWERCASTCOUNT = function(message)
             Say("Use /pcc hidefree on, /pcc hidefree off, or /pcc hidefree to toggle.")
             return
         end
+        NotifySettingsChanged()
         QueueUpdate()
         Say("Hide F on free casts = " .. (db.hideFree and "on" or "off") .. ".")
     elseif command == "format" then
@@ -739,10 +783,12 @@ SlashCmdList.POWERCASTCOUNT = function(message)
             return
         end
         db.format = mode
+        NotifySettingsChanged()
         QueueUpdate()
         Say("Fractional format = " .. mode .. ".")
     elseif command == "on" or command == "off" then
         db.enabled = command == "on"
+        NotifySettingsChanged()
         QueueUpdate()
         Say(command == "on" and "Enabled." or "Disabled.")
     elseif command == "reset" then
@@ -752,6 +798,7 @@ SlashCmdList.POWERCASTCOUNT = function(message)
         for _, overlay in pairs(overlays) do
             Layout(overlay)
         end
+        NotifySettingsChanged()
         QueueUpdate()
         Say("Defaults restored.")
     elseif command == "debug" then
@@ -802,6 +849,7 @@ driver:SetScript("OnEvent", function(self, event, unit)
             self:RegisterUnitEvent("UNIT_AURA", "player")
             self:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
             self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+            NotifySettingsChanged()
         end
         if ready then
             ScanButtons()
@@ -837,3 +885,88 @@ driver:SetScript("OnUpdate", function(_, seconds)
         UpdateAll()
     end
 end)
+
+-- Shared module API for companion ArchmageX HUDs (e.g. PaladinHUD).
+function PCC.CreateExternalOverlay(parent, opts)
+    if not parent then return nil end
+    local overlay = CreateFrame("Frame", nil, parent)
+    overlay:SetAllPoints(parent)
+    overlay:EnableMouse(false)
+    overlay.isExternal = true
+    overlay.maxFontSize = opts and opts.maxFontSize or nil
+    overlay.offsetX = opts and opts.x or nil
+    overlay.offsetY = opts and opts.y or nil
+    overlay.text = overlay:CreateFontString(nil, "OVERLAY")
+    overlay.countLabels = { overlay.text }
+    overlay.overflow = overlay:CreateFontString(nil, "OVERLAY")
+    overlay.fraction = overlay:CreateFontString(nil, "OVERLAY")
+    LayoutExternal(overlay)
+    overlay.overflow:SetText("999+")
+    overlay.overflow:SetTextColor(1, 1, 1, 1)
+    overlay:Hide()
+    externalOverlays[#externalOverlays + 1] = overlay
+    return overlay
+end
+
+function PCC.UpdateExternalOverlay(overlay, spellID)
+    if not overlay then return end
+    if not ready or not db or not db.enabled or not Number(spellID) or spellID <= 0 then
+        overlay.hasPublicCount = false
+        overlay:Hide()
+        return
+    end
+    if type(C_Spell.GetOverrideSpell) == "function" then
+        local override = C_Spell.GetOverrideSpell(spellID)
+        if Number(override) and override > 0 then
+            spellID = override
+        end
+    end
+    local result = ResultForSpell(spellID)
+    Draw(overlay, result)
+end
+
+function PCC.GetOOMState(spellID)
+    if not ready or not Number(spellID) or spellID <= 0 then
+        return "ok"
+    end
+    if type(C_Spell.GetOverrideSpell) == "function" then
+        local override = C_Spell.GetOverrideSpell(spellID)
+        if Number(override) and override > 0 then
+            spellID = override
+        end
+    end
+    local info, _, activePower, hasSecondaryCost = SelectCost(spellID)
+    if not info or Secret(info.cost) or Secret(info.minCost) or Secret(info.costPerSec) then
+        return "ok"
+    end
+    local cost = Number(info.cost) and info.cost >= 0 and info.cost or 0
+    local minCost = (Number(info.minCost) and info.minCost > 0) and info.minCost or 0
+    local requiredCost = (minCost > cost) and minCost or cost
+    local oom = InsufficientPrimaryPower(spellID, info.type, activePower, hasSecondaryCost)
+    if oom then
+        return "oom"
+    end
+    if requiredCost <= 0 then
+        return "ok"
+    end
+    local power = UnitPower("player", info.type)
+    if not Secret(power) then
+        if Number(power) and power < requiredCost then
+            return "oom"
+        end
+        return "ok"
+    end
+    local maxPower = UnitPowerMax("player", info.type)
+    if Number(maxPower) and maxPower > 0 then
+        return "secret", info.type, requiredCost, maxPower
+    end
+    return "ok"
+end
+
+function PCC.OnSettingsChanged(fn)
+    if type(fn) ~= "function" then return end
+    for _, existing in ipairs(settingsListeners) do
+        if existing == fn then return end
+    end
+    settingsListeners[#settingsListeners + 1] = fn
+end

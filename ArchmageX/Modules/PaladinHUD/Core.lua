@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.6, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.8, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.7"
+P.version = "0.1.8"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -885,9 +885,153 @@ function P.GetOrderedCooldownSlots()
     local count = math.min(#list, maxSlots)
     for i = 1, count do
         local slotIndex = startAtBottom and (maxSlots - i + 1) or i
-        slots[slotIndex] = list[i]
+        local entry = list[i]
+        if not entry.spellID and entry.key and P.byKey[entry.key] then
+            entry.spellID = P.byKey[entry.key].id
+        end
+        slots[slotIndex] = entry
     end
     return slots, count
+end
+
+-- Action-bar hotkey discovery for cooldown slots (exact spell ID preferred, family name fallback).
+local ACTION_BAR_GROUPS = {
+    { prefix = "ActionButton",             count = 12, binding = "ACTIONBUTTON" },
+    { prefix = "MultiBarBottomLeftButton", count = 12, binding = "MULTIACTIONBAR1BUTTON" },
+    { prefix = "MultiBarBottomRightButton",count = 12, binding = "MULTIACTIONBAR2BUTTON" },
+    { prefix = "MultiBarRightButton",      count = 12, binding = "MULTIACTIONBAR3BUTTON" },
+    { prefix = "MultiBarLeftButton",       count = 12, binding = "MULTIACTIONBAR4BUTTON" },
+    { prefix = "MultiBar5Button",          count = 12, binding = "MULTIACTIONBAR5BUTTON" },
+    { prefix = "MultiBar6Button",          count = 12, binding = "MULTIACTIONBAR6BUTTON" },
+    { prefix = "MultiBar7Button",          count = 12, binding = "MULTIACTIONBAR7BUTTON" },
+    { prefix = "BonusActionButton",        count = 12, binding = "ACTIONBUTTON" },
+    { prefix = "OverrideActionBarButton",  count = 6,  binding = "OVERRIDEACTIONBARBUTTON" },
+}
+
+local hotkeyByID = {}
+local hotkeyByKey = {}
+P.hotkeysDirty = true
+
+local function ShortenHotkey(raw)
+    if not Text(raw) then return nil end
+    local s = raw:upper()
+    if s == "●" or (Text(_G.RANGE_INDICATOR) and raw == _G.RANGE_INDICATOR) then return nil end
+    s = s:gsub("SHIFT%-", "S-")
+    s = s:gsub("CTRL%-", "C-")
+    s = s:gsub("ALT%-", "A-")
+    s = s:gsub("MOUSEWHEELUP", "MWU")
+    s = s:gsub("MOUSEWHEELDOWN", "MWD")
+    s = s:gsub("NUMPADMULTIPLY", "N*")
+    s = s:gsub("NUMPADDIVIDE", "N/")
+    s = s:gsub("NUMPADPLUS", "N+")
+    s = s:gsub("NUMPADMINUS", "N-")
+    s = s:gsub("NUMPADDECIMAL", "N.")
+    s = s:gsub("NUMPAD", "N")
+    s = s:gsub("BUTTON(%d+)", "M%1")
+    s = s:gsub("MIDDLEMOUSE", "M3")
+    s = s:gsub("PAGEUP", "PU")
+    s = s:gsub("PAGEDOWN", "PD")
+    s = s:gsub("BACKSPACE", "BS")
+    s = s:gsub("DELETE", "Del")
+    s = s:gsub("INSERT", "Ins")
+    s = s:gsub("SPACE", "Spc")
+    s = s:gsub("CAPSLOCK", "CL")
+    s = s:gsub("HOME", "Hm")
+    s = s:gsub("END", "End")
+    s = s:gsub("TAB", "Tab")
+    s = s:gsub("ESCAPE", "Esc")
+    return s
+end
+P.ShortenHotkey = ShortenHotkey
+
+local function ResolveButtonSpell(button)
+    local slot = button.action
+    if not Integer(slot) and type(button.GetAttribute) == "function" then
+        slot = Read(button.GetAttribute, button, "action")
+    end
+    if not Integer(slot) or slot <= 0 or type(GetActionInfo) ~= "function" then return nil end
+    local kind, id = Read(GetActionInfo, slot)
+    if not Text(kind) or not Integer(id) then return nil end
+    local spell
+    if kind == "spell" then
+        spell = id
+    elseif kind == "macro" then
+        if C_ActionBar and type(C_ActionBar.GetSpell) == "function" then
+            spell = Read(C_ActionBar.GetSpell, slot)
+        end
+        if not Integer(spell) or spell <= 0 then
+            if C_Macro and type(C_Macro.GetMacroSpell) == "function" then
+                spell = Read(C_Macro.GetMacroSpell, id)
+            elseif type(GetMacroSpell) == "function" then
+                spell = Read(GetMacroSpell, id)
+            end
+        end
+    end
+    if not Integer(spell) or spell <= 0 then return nil end
+    if C_Spell and type(C_Spell.GetOverrideSpell) == "function" then
+        local ov = Read(C_Spell.GetOverrideSpell, spell)
+        if Integer(ov) and ov > 0 then spell = ov end
+    end
+    return spell
+end
+
+local function ResolveButtonHotkey(button, defaultBinding)
+    local bindCmd = (Text(button.bindingAction) and button.bindingAction) or defaultBinding
+    if Text(bindCmd) and type(GetBindingKey) == "function" then
+        local k1 = Read(GetBindingKey, bindCmd)
+        if Text(k1) then
+            local short = ShortenHotkey(k1)
+            if short then return short end
+        end
+    end
+    local hk = button.HotKey
+    if hk and type(hk.GetText) == "function" then
+        local txt = Read(hk.GetText, hk)
+        if Text(txt) then
+            local short = ShortenHotkey(txt)
+            if short then return short end
+        end
+    end
+    return nil
+end
+
+function P.RebuildHotkeyMap()
+    for k in pairs(hotkeyByID) do hotkeyByID[k] = nil end
+    for k in pairs(hotkeyByKey) do hotkeyByKey[k] = nil end
+    P.hotkeysDirty = false
+    for _, grp in ipairs(ACTION_BAR_GROUPS) do
+        for idx = 1, grp.count do
+            local btn = _G[grp.prefix .. idx]
+            if btn and not (btn.IsForbidden and Read(btn.IsForbidden, btn) == true) then
+                local spell = ResolveButtonSpell(btn)
+                if spell then
+                    local hk = ResolveButtonHotkey(btn, grp.binding .. idx)
+                    if hk then
+                        if not hotkeyByID[spell] then hotkeyByID[spell] = hk end
+                        local key = P.byID[spell]
+                        if not Text(key) then
+                            local name = ReadSpellInfo(spell)
+                            key = name
+                        end
+                        if Text(key) and not hotkeyByKey[key] then
+                            hotkeyByKey[key] = hk
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+function P.GetSpellHotkey(spellID, key)
+    if P.hotkeysDirty then P.RebuildHotkeyMap() end
+    if Integer(spellID) and hotkeyByID[spellID] then return hotkeyByID[spellID] end
+    if Text(key) and hotkeyByKey[key] then return hotkeyByKey[key] end
+    if Text(key) and type(GetBindingKey) == "function" then
+        local direct = Read(GetBindingKey, "SPELL " .. key)
+        if Text(direct) then return ShortenHotkey(direct) end
+    end
+    return nil
 end
 
 function P.SetSpellSelected(key, selected)
@@ -1036,14 +1180,21 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
                 for _, ev in ipairs({
                     "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB",
                     "SPELL_DATA_LOAD_RESULT", "SPELL_UPDATE_COOLDOWN",
+                    "SPELL_UPDATE_USABLE", "ACTIONBAR_UPDATE_USABLE",
+                    "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED",
+                    "UPDATE_BONUS_ACTIONBAR", "UPDATE_OVERRIDE_ACTIONBAR", "UPDATE_MACROS",
+                    "BAG_UPDATE_DELAYED", "SPELL_UPDATE_USES",
                     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "WORLD_MAP_CLOSE",
                 }) do
                     pcall(self.RegisterEvent, self, ev)
                 end
-                local ok = pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player")
-                if not ok then pcall(self.RegisterEvent, self, "UNIT_SPELLCAST_SUCCEEDED") end
-                local okA = pcall(self.RegisterUnitEvent, self, "UNIT_AURA", "player")
-                if not okA then pcall(self.RegisterEvent, self, "UNIT_AURA") end
+                for _, uev in ipairs({
+                    "UNIT_SPELLCAST_SUCCEEDED", "UNIT_AURA",
+                    "UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
+                }) do
+                    local ok = pcall(self.RegisterUnitEvent, self, uev, "player")
+                    if not ok then pcall(self.RegisterEvent, self, uev) end
+                end
             end
             RegisterWithHub()
             if P.SyncDriverTick then P.SyncDriverTick() end
@@ -1054,6 +1205,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     if not P.db then return end
     if event == "PLAYER_ENTERING_WORLD" then
         combatActive = (Read(InCombatLockdown) == true) or (Read(UnitAffectingCombat, "player") == true)
+        P.hotkeysDirty = true
         P.RebuildSpellbook()
         if P.HookWorldMap then P.HookWorldMap() end
         if P.EnsureNativeSeal then P.EnsureNativeSeal() end
@@ -1063,8 +1215,25 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         if P.SyncVisibility then P.SyncVisibility(true) end
         if P.RefreshHUD then P.RefreshHUD() end
     elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then
+        P.hotkeysDirty = true
         P.RebuildSpellbook()
         P.SyncCooldowns()
+    elseif event == "UPDATE_BINDINGS" or event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED"
+        or event == "UPDATE_BONUS_ACTIONBAR" or event == "UPDATE_OVERRIDE_ACTIONBAR" or event == "UPDATE_MACROS" then
+        P.hotkeysDirty = true
+        if P.db.enabled and (P.IsPaladin() or P.preview) and P.RefreshSlotPowerOverlays then
+            P.RefreshSlotPowerOverlays()
+        end
+    elseif event == "UNIT_POWER_FREQUENT" or event == "UNIT_POWER_UPDATE"
+        or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
+        if Public(arg1) and arg1 == "player" and P.db.enabled and (P.IsPaladin() or P.preview) and P.RefreshSlotPowerOverlays then
+            P.RefreshSlotPowerOverlays()
+        end
+    elseif event == "SPELL_UPDATE_USABLE" or event == "ACTIONBAR_UPDATE_USABLE"
+        or event == "BAG_UPDATE_DELAYED" or event == "SPELL_UPDATE_USES" then
+        if P.db.enabled and (P.IsPaladin() or P.preview) and P.RefreshSlotPowerOverlays then
+            P.RefreshSlotPowerOverlays()
+        end
     elseif event == "SPELL_DATA_LOAD_RESULT" then
         if Integer(arg1) and requests[arg1] == "pending" then
             requests[arg1] = "done"
@@ -1115,8 +1284,11 @@ local function OnDriverUpdate(_, dt)
     if #P.activeCooldowns > 0 then
         P.SyncCooldowns()
         if P.RefreshHUD then P.RefreshHUD() end
-    elseif P.RefreshSeal then
-        P.RefreshSeal()
+    else
+        if P.RefreshSeal then P.RefreshSeal() end
+        if P.db.alwaysShowSpells == true and P.RefreshSlotPowerOverlays then
+            P.RefreshSlotPowerOverlays()
+        end
     end
     if P.db.showOnlyWhenActive == true and P.SyncVisibility then
         P.SyncVisibility()

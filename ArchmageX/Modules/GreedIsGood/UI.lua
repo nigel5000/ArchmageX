@@ -169,7 +169,7 @@ function G.ApplyPopoutGeometry()
     frame:SetScale(db.popoutScale or 1.0)
     PositionPopout(frame)
     if frame.title then
-        frame.title:SetText(w < 245 and "GIG" or "GREED IS GOOD")
+        frame.title:SetText(w < 270 and "GIG" or "GREED IS GOOD")
     end
     if frame.chart then frame.chart:Refresh() end
 end
@@ -335,8 +335,11 @@ local function CreatePopout()
     f.cfgBtn = MicroBtn(header, "*", 16, 16, function() if G.OpenSettings then G.OpenSettings() end end, "Settings", "Chart mode, hero size/padding, valuation & forecasting.")
     f.cfgBtn:SetPoint("RIGHT", f.closeBtn, "LEFT", -3, 0)
 
-    f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull() end end, "Full Ledger & Loot Items", "Open full 16:9 chart, looted items (Sell/Keep) & session history.")
-    f.fullBtn:SetPoint("RIGHT", f.cfgBtn, "LEFT", -3, 0)
+    f.nwBtn = MicroBtn(header, "NW", 24, 16, function() if G.OpenFull then G.OpenFull("networth") end end, "Net Worth", "Open permanent Net Worth chart, wealth telemetry & level history.")
+    f.nwBtn:SetPoint("RIGHT", f.cfgBtn, "LEFT", -3, 0)
+
+    f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull("session") end end, "Full Ledger & Loot Items", "Open full 16:9 chart, looted items (Sell/Keep) & session history.")
+    f.fullBtn:SetPoint("RIGHT", f.nwBtn, "LEFT", -3, 0)
 
     f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Candle Interval", "1m / 5m / 15m / 30m / 1h per candlestick. GPH & +1h forecast stay identical across timeframes.")
     f.tfBtn:SetPoint("RIGHT", f.fullBtn, "LEFT", -3, 0)

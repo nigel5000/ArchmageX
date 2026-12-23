@@ -302,6 +302,9 @@ local function BuildNativeSealContainer(parent)
             button:SetSize(ICON_SIZE, ICON_SIZE)
             P.Method(button, "EnableMouse", false)
 
+            local bg = Fill(button, "BACKGROUND", C.black, 0)
+            bg:SetAllPoints(button)
+
             local border = Border(button, C.accentDim, 1, "OVERLAY", 0, 2)
             P.OnTheme(function() border:SetColor(C.accentDim) end)
 
@@ -524,6 +527,222 @@ local function SetReadyGlowVisible(btn, visible)
     end
 end
 
+-- Shared PowerCastCount bridge + secret-safe OOM state & combat step curves.
+local pccHooked = false
+local oomCurves = {}
+
+local function GetPCC()
+    return _AMX and _AMX.Module and _AMX.Module("PowerCastCount") or nil
+end
+
+local function EnsurePCCHook()
+    if pccHooked then return end
+    local pcc = GetPCC()
+    if pcc and type(pcc.OnSettingsChanged) == "function" then
+        pccHooked = true
+        pcc.OnSettingsChanged(function()
+            if P.RefreshSlotPowerOverlays then P.RefreshSlotPowerOverlays() end
+        end)
+    end
+end
+
+local function GetOOMCurves(requiredCost, maxPower)
+    local key = tostring(requiredCost) .. ":" .. tostring(maxPower)
+    local cached = oomCurves[key]
+    if cached then return cached end
+    if not C_CurveUtil or type(C_CurveUtil.CreateCurve) ~= "function"
+        or not Enum or not Enum.LuaCurveType or not Enum.LuaCurveType.Step then
+        return nil
+    end
+    local oomAlpha = C_CurveUtil.CreateCurve()
+    oomAlpha:SetType(Enum.LuaCurveType.Step)
+    oomAlpha:AddPoint(0, 1)
+    if requiredCost <= maxPower then
+        oomAlpha:AddPoint(requiredCost / maxPower, 0)
+    end
+    local fundedAlpha = C_CurveUtil.CreateCurve()
+    fundedAlpha:SetType(Enum.LuaCurveType.Step)
+    fundedAlpha:AddPoint(0, 0)
+    if requiredCost <= maxPower then
+        fundedAlpha:AddPoint(requiredCost / maxPower, 1)
+    end
+    cached = { oomAlpha = oomAlpha, fundedAlpha = fundedAlpha }
+    oomCurves[key] = cached
+    return cached
+end
+
+local function FallbackOOMState(spellID)
+    if not P.Integer(spellID) or spellID <= 0 then return "ok" end
+    local checkUsable = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+    if type(checkUsable) == "function" then
+        local ok, _, oom = pcall(checkUsable, spellID)
+        if ok and P.Public(oom) and oom == true then return "oom" end
+    end
+    if not C_Spell or type(C_Spell.GetSpellPowerCost) ~= "function" or type(UnitPower) ~= "function" then
+        return "ok"
+    end
+    local costs = P.SafeCall(C_Spell.GetSpellPowerCost, spellID)
+    if not P.Table(costs) then return "ok" end
+    local active = type(UnitPowerType) == "function" and P.Read(UnitPowerType, "player") or 0
+    local selected
+    for _, info in ipairs(costs) do
+        if P.Table(info) and P.Number(info.type) and info.type >= 0 and info.type ~= 4 and info.type ~= 5 then
+            local reqAura = info.requiredAuraID
+            if P.Public(reqAura) and P.Public(info.hasRequiredAura) and (not P.Number(reqAura) or reqAura == 0 or info.hasRequiredAura) then
+                if P.Public(active) and info.type == active then
+                    if P.Number(reqAura) and reqAura > 0 and info.hasRequiredAura then
+                        selected = info
+                        break
+                    end
+                    selected = selected or info
+                elseif not selected then
+                    selected = info
+                end
+            end
+        end
+    end
+    if not selected or P.Secret(selected.cost) or P.Secret(selected.minCost) then return "ok" end
+    local cost = P.Number(selected.cost) and selected.cost >= 0 and selected.cost or 0
+    local minCost = (P.Number(selected.minCost) and selected.minCost > 0) and selected.minCost or 0
+    local requiredCost = (minCost > cost) and minCost or cost
+    if requiredCost <= 0 then return "ok" end
+    local power = P.Read(UnitPower, "player", selected.type)
+    if P.Public(power) then
+        if P.Number(power) and power < requiredCost then return "oom" end
+        return "ok"
+    end
+    local maxPower = type(UnitPowerMax) == "function" and P.Read(UnitPowerMax, "player", selected.type) or nil
+    if P.Number(maxPower) and maxPower > 0 then
+        return "secret", selected.type, requiredCost, maxPower
+    end
+    return "ok"
+end
+
+local function GetSlotOOMState(spellID)
+    local pcc = GetPCC()
+    if pcc and type(pcc.GetOOMState) == "function" then
+        return pcc.GetOOMState(spellID)
+    end
+    return FallbackOOMState(spellID)
+end
+
+local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, alwaysShow, wantGlow, slotIdx)
+    if not btn then return end
+    EnsurePCCHook()
+
+    -- 1. Hotkey in top-right corner
+    if btn.hotkey then
+        local hk = P.GetSpellHotkey and P.GetSpellHotkey(spellID, key) or nil
+        if (not hk or hk == "") and P.preview and slotIdx then
+            hk = tostring(slotIdx)
+        end
+        btn.hotkey:SetText(hk or "")
+        btn.hotkey:SetShown(hk ~= nil and hk ~= "")
+    end
+
+    -- 2. Power Cast Count in bottom-left corner (via shared PowerCastCount engine)
+    local pcc = GetPCC()
+    if pcc and type(pcc.CreateExternalOverlay) == "function" and type(pcc.UpdateExternalOverlay) == "function" then
+        if not btn.castCountOverlay and btn.textOverlay then
+            btn.castCountOverlay = pcc.CreateExternalOverlay(btn.textOverlay, { maxFontSize = 12, x = 2, y = 2 })
+        end
+        if btn.castCountOverlay then
+            if P.Integer(spellID) and spellID > 0 then
+                pcc.UpdateExternalOverlay(btn.castCountOverlay, spellID)
+            else
+                btn.castCountOverlay.hasPublicCount = false
+                btn.castCountOverlay:Hide()
+            end
+        end
+    elseif btn.castCountOverlay then
+        btn.castCountOverlay:Hide()
+    end
+
+    -- 3. Out-of-mana desaturated grey-out (public + combat secret-safe step curves)
+    local mode, pType, reqCost, maxP = "ok"
+    if not P.preview and P.Integer(spellID) and spellID > 0 then
+        mode, pType, reqCost, maxP = GetSlotOOMState(spellID)
+    end
+    if mode == "oom" then
+        btn.isOOM = true
+        if btn.oomIcon then
+            btn.oomIcon:SetAlpha(0)
+            btn.oomIcon:Hide()
+        end
+        P.Method(btn.icon, "SetDesaturated", true)
+        if isReady then
+            P.Method(btn.icon, "SetVertexColor", 0.48, 0.50, 0.56, 1)
+        else
+            P.Method(btn.icon, "SetVertexColor", 0.36, 0.38, 0.44, 1)
+        end
+        if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+        SetReadyGlowVisible(btn, false)
+    elseif mode == "secret" and type(UnitPowerPercent) == "function" then
+        local curves = GetOOMCurves(reqCost, maxP)
+        if curves then
+            btn.isOOM = "secret"
+            P.Method(btn.icon, "SetDesaturated", false)
+            if isReady then
+                P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
+            elseif alwaysShow then
+                P.Method(btn.icon, "SetVertexColor", 0.55, 0.55, 0.58, 1)
+            else
+                P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
+            end
+            if btn.oomIcon then
+                btn.oomIcon:SetTexture(iconTex or 134400)
+                btn.oomIcon:Show()
+                local alpha = P.SafeCall(UnitPowerPercent, "player", pType, false, curves.oomAlpha)
+                if alpha ~= nil then P.Method(btn.oomIcon, "SetAlpha", alpha) end
+            end
+            if isReady and wantGlow then
+                SetReadyGlowVisible(btn, true)
+                if btn.readyGlowHost then
+                    local gAlpha = P.SafeCall(UnitPowerPercent, "player", pType, false, curves.fundedAlpha)
+                    if gAlpha ~= nil then P.Method(btn.readyGlowHost, "SetAlpha", gAlpha) end
+                end
+            else
+                if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+                SetReadyGlowVisible(btn, false)
+            end
+        else
+            btn.isOOM = false
+            if btn.oomIcon then btn.oomIcon:SetAlpha(0); btn.oomIcon:Hide() end
+            P.Method(btn.icon, "SetDesaturated", false)
+            if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+            SetReadyGlowVisible(btn, isReady and wantGlow)
+        end
+    else
+        btn.isOOM = false
+        if btn.oomIcon then
+            btn.oomIcon:SetAlpha(0)
+            btn.oomIcon:Hide()
+        end
+        P.Method(btn.icon, "SetDesaturated", false)
+        if isReady then
+            P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
+        elseif alwaysShow then
+            P.Method(btn.icon, "SetVertexColor", 0.55, 0.55, 0.58, 1)
+        else
+            P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
+        end
+        if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+        SetReadyGlowVisible(btn, isReady and wantGlow)
+    end
+end
+
+function P.RefreshSlotPowerOverlays()
+    if not hud or not P.db then return end
+    local alwaysShow = P.db.alwaysShowSpells == true
+    local wantGlow = alwaysShow and (P.db.readyGlow == true)
+    for i = 1, MAX_POOL do
+        local btn = hud.cdSlots[i]
+        if btn and btn:IsShown() and btn.entryKey then
+            ApplySlotPowerAndOverlays(btn, btn.entrySpellID, btn.entryKey, btn.entryIcon, btn.isReady == true, alwaysShow, wantGlow, i)
+        end
+    end
+end
+
 function P.RefreshHUD()
     if not hud or not P.db then return end
     P.RefreshSeal()
@@ -538,22 +757,17 @@ function P.RefreshHUD()
         local btn = hud.cdSlots[i]
         local entry = (i <= maxSlots) and slots[i] or nil
         if entry then
+            local spellID = entry.spellID or (P.byKey[entry.key] and P.byKey[entry.key].id) or nil
             btn.entryKey = entry.key
+            btn.entrySpellID = spellID
+            btn.entryIcon = entry.icon or 134400
             btn.isReady = entry.isReady == true
-            btn.icon:SetTexture(entry.icon or 134400)
+            btn.icon:SetTexture(btn.entryIcon)
             if entry.isReady == true then
-                P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
                 P.Method(btn.cooldown, "Clear")
                 btn.cooldown:Hide()
                 btn.timerText:Hide()
-                SetReadyGlowVisible(btn, wantGlow)
             else
-                if alwaysShow then
-                    P.Method(btn.icon, "SetVertexColor", 0.55, 0.55, 0.58, 1)
-                else
-                    P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
-                end
-                SetReadyGlowVisible(btn, false)
                 local usedObj = entry.durationObj and P.Method(btn.cooldown, "SetCooldownFromDurationObject", entry.durationObj)
                 if usedObj then
                     btn.cooldown:Show()
@@ -570,10 +784,18 @@ function P.RefreshHUD()
                     btn.timerText:Hide()
                 end
             end
+            ApplySlotPowerAndOverlays(btn, spellID, entry.key, btn.entryIcon, entry.isReady == true, alwaysShow, wantGlow, i)
             btn:Show()
         else
             btn.entryKey = nil
+            btn.entrySpellID = nil
+            btn.entryIcon = nil
             btn.isReady = nil
+            btn.isOOM = nil
+            if btn.oomIcon then btn.oomIcon:SetAlpha(0); btn.oomIcon:Hide() end
+            if btn.hotkey then btn.hotkey:Hide() end
+            if btn.castCountOverlay then btn.castCountOverlay:Hide() end
+            if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
             SetReadyGlowVisible(btn, false)
             btn:Hide()
         end
@@ -674,28 +896,39 @@ local function CreateCooldownSlot(parent)
     slot.accentEdge:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 1)
     slot.accentEdge:SetHeight(1)
 
-    slot.icon = slot:CreateTexture(nil, "ARTWORK")
+    slot.icon = slot:CreateTexture(nil, "ARTWORK", nil, 0)
     slot.icon:SetPoint("TOPLEFT", slot, "TOPLEFT", 1, -1)
     slot.icon:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 1)
     P.Method(slot.icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
 
+    -- Combat secret-power desaturated OOM overlay driven by UnitPowerPercent step curve.
+    slot.oomIcon = slot:CreateTexture(nil, "ARTWORK", nil, 1)
+    slot.oomIcon:SetPoint("TOPLEFT", slot, "TOPLEFT", 1, -1)
+    slot.oomIcon:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 1)
+    P.Method(slot.oomIcon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+    P.Method(slot.oomIcon, "SetDesaturated", true)
+    P.Method(slot.oomIcon, "SetVertexColor", 0.45, 0.48, 0.55, 1)
+    slot.oomIcon:SetAlpha(0)
+    slot.oomIcon:Hide()
+
     slot.cooldown = CreateFrame("Cooldown", nil, slot, "CooldownFrameTemplate")
     ConfigureCooldown(slot.cooldown, false)
 
-    local timer = slot:CreateFontString(nil, "OVERLAY")
-    timer:SetFont(FONT_PATH, 13, "OUTLINE")
-    timer:SetPoint("CENTER", slot, "CENTER", 0, 0)
-    timer:SetTextColor(1, 1, 1, 1)
-    timer:Hide()
-    slot.timerText = timer
+    -- Subtle Flight Deck ready-to-cast glow (hosted so secret funded-alpha curves never fight pulse anim).
+    local glowHost = CreateFrame("Frame", nil, slot)
+    glowHost:SetAllPoints(slot)
+    glowHost:EnableMouse(false)
+    if glowHost.SetFrameLevel and slot.GetFrameLevel then
+        pcall(glowHost.SetFrameLevel, glowHost, (slot:GetFrameLevel() or 1) + 2)
+    end
+    slot.readyGlowHost = glowHost
 
-    -- Subtle Flight Deck ready-to-cast glow (used in Always Show mode when readyGlow is enabled).
-    local glow = CreateFrame("Frame", nil, slot)
+    local glow = CreateFrame("Frame", nil, glowHost)
     glow:SetPoint("TOPLEFT", slot, "TOPLEFT", -1, 1)
     glow:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", 1, -1)
     glow:EnableMouse(false)
-    if glow.SetFrameLevel and slot.GetFrameLevel then
-        pcall(glow.SetFrameLevel, glow, (slot:GetFrameLevel() or 1) + 3)
+    if glow.SetFrameLevel and glowHost.GetFrameLevel then
+        pcall(glow.SetFrameLevel, glow, (glowHost:GetFrameLevel() or 1) + 1)
     end
     glow.outer = Border(glow, { C.accent[1], C.accent[2], C.accent[3], 0.42 }, 1, "OVERLAY", 0, 1)
     glow.inner = Border(glow, { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 }, 1, "OVERLAY", 1, 2)
@@ -729,6 +962,33 @@ local function CreateCooldownSlot(parent)
     end
     glow:Hide()
     slot.readyGlow = glow
+
+    -- Dedicated text overlay strictly above cooldown swipe & ready glow (hotkey, cast count, fallback timer).
+    local textOverlay = CreateFrame("Frame", nil, slot)
+    textOverlay:SetAllPoints(slot)
+    textOverlay:EnableMouse(false)
+    if textOverlay.SetFrameLevel and slot.GetFrameLevel then
+        pcall(textOverlay.SetFrameLevel, textOverlay, (slot:GetFrameLevel() or 1) + 5)
+    end
+    slot.textOverlay = textOverlay
+
+    local timer = textOverlay:CreateFontString(nil, "OVERLAY")
+    timer:SetFont(FONT_PATH, 13, "OUTLINE")
+    timer:SetPoint("CENTER", textOverlay, "CENTER", 0, 0)
+    timer:SetTextColor(1, 1, 1, 1)
+    timer:Hide()
+    slot.timerText = timer
+
+    local hotkey = textOverlay:CreateFontString(nil, "OVERLAY")
+    hotkey:SetFont(FONT_PATH, 10, "OUTLINE")
+    hotkey:SetPoint("TOPRIGHT", textOverlay, "TOPRIGHT", -2, -2)
+    hotkey:SetJustifyH("RIGHT")
+    hotkey:SetWordWrap(false)
+    hotkey:SetTextColor(0.86, 0.88, 0.92, 1)
+    P.Method(hotkey, "SetShadowColor", 0, 0, 0, 1)
+    P.Method(hotkey, "SetShadowOffset", 1, -1)
+    hotkey:Hide()
+    slot.hotkey = hotkey
 
     P.OnTheme(function()
         slot.accentEdge:SetColorTexture(unpack(C.accentDim))
@@ -793,12 +1053,29 @@ function P.InitHUD()
     sealSocket:SetSize(ICON_SIZE, ICON_SIZE)
     sealSocket:SetPoint("CENTER", sealBox, "CENTER", 0, 0)
     sealSocket:EnableMouse(false)
+
+    -- Subtle grey Paladin-themed placeholder crest shown whenever no Seal is active.
+    sealSocket.emptyBg = Fill(sealSocket, "BACKGROUND", { 0.145, 0.157, 0.184, 0.96 }, 1)
+    sealSocket.emptyBg:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", 1, -1)
+    sealSocket.emptyBg:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -1, 1)
+    sealSocket.emptyBorder = Border(sealSocket, { 0.280, 0.300, 0.360, 0.80 }, 1, "BORDER", 0, 1)
+    local paladinCoords = (type(CLASS_ICON_TCOORDS) == "table" and type(CLASS_ICON_TCOORDS.PALADIN) == "table")
+        and CLASS_ICON_TCOORDS.PALADIN or { 0, 0.25, 0.5, 0.75 }
+    sealSocket.emptyArt = sealSocket:CreateTexture(nil, "ARTWORK", nil, 0)
+    sealSocket.emptyArt:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", 3, -3)
+    sealSocket.emptyArt:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -3, 3)
+    sealSocket.emptyArt:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+    P.Method(sealSocket.emptyArt, "SetTexCoord", unpack(paladinCoords))
+    P.Method(sealSocket.emptyArt, "SetDesaturated", true)
+    P.Method(sealSocket.emptyArt, "SetVertexColor", 0.76, 0.79, 0.86, 0.45)
     hud.sealSocket = sealSocket
 
     -- Fallback / Preview Seal display inside sealSocket.
     local fb = CreateFrame("Frame", nil, sealSocket)
     fb:SetAllPoints(sealSocket)
     fb:EnableMouse(false)
+    fb.bg = Fill(fb, "BACKGROUND", C.black, 0)
+    fb.bg:SetAllPoints(fb)
     fb.border = Border(fb, C.accentDim, 1, "OVERLAY", 0, 2)
     fb.icon = fb:CreateTexture(nil, "ARTWORK")
     fb.icon:SetPoint("TOPLEFT", fb, "TOPLEFT", 1, -1)
