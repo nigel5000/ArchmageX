@@ -374,6 +374,10 @@ local function CreatePopout()
 
     local function WireDrag(region)
         region:EnableMouse(true)
+        if region.EnableMouseWheel then region:EnableMouseWheel(true) end
+        region:SetScript("OnMouseWheel", function(_, delta)
+            if f.chart and f.chart.ZoomY then f.chart:ZoomY(delta) end
+        end)
         region:RegisterForDrag("LeftButton")
         region:SetScript("OnDragStart", function()
             if G.db and G.db.locked then return end
@@ -388,12 +392,17 @@ local function CreatePopout()
     WireDrag(footer)
 
     -- Stretched Chart Viewport between fixed header & fixed footer
-    local chart = G.CreateChart(f, { isPopout = true, markerWidth = 16, scaleWidth = 36, dragFrame = f, onDragStop = SavePopoutPos })
+    local chart = G.CreateChart(f, { isPopout = true, zoomKey = "popoutYZoom", markerWidth = 16, scaleWidth = 36, dragFrame = f, onDragStop = SavePopoutPos })
     chart:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 3, -3)
     chart:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -3, 3)
     f.chart = chart
 
     AttachDualResizeGrip(f)
+
+    if f.EnableMouseWheel then f:EnableMouseWheel(true) end
+    f:SetScript("OnMouseWheel", function(_, delta)
+        if f.chart and f.chart.ZoomY then f.chart:ZoomY(delta) end
+    end)
 
     f:SetScript("OnDragStart", function(self)
         if G.db and G.db.locked then return end
@@ -1009,6 +1018,11 @@ function G.OpenFull(initialTab)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
+    if f.EnableMouseWheel then f:EnableMouseWheel(true) end
+    f:SetScript("OnMouseWheel", function(_, delta)
+        local target = (f.mainTab == "networth") and f.nwChart or f.chart
+        if target and target.ZoomY then target:ZoomY(delta) end
+    end)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self) self:StartMoving() end)
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
@@ -1060,7 +1074,7 @@ function G.OpenFull(initialTab)
     sessionPane:SetAllPoints()
     f.sessionPane = sessionPane
 
-    local chart = G.CreateChart(sessionPane, { markerWidth = 18, scaleWidth = 44 })
+    local chart = G.CreateChart(sessionPane, { zoomKey = "fullYZoom", markerWidth = 18, scaleWidth = 44 })
     chart:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", 14, -40)
     chart:SetPoint("TOPRIGHT", sessionPane, "TOPRIGHT", -14, -40)
     chart:SetHeight(310)
@@ -1250,7 +1264,7 @@ function G.OpenFull(initialTab)
     f.nwModeBtn:SetPoint("RIGHT", f.nwAthBtn, "LEFT", -4, 0)
 
     -- Shared Chart Engine in Net Worth Mode
-    local nwChart = G.CreateChart(nwPane, { mode = "networth", markerWidth = 18, scaleWidth = 48 })
+    local nwChart = G.CreateChart(nwPane, { mode = "networth", zoomKey = "nwYZoom", markerWidth = 18, scaleWidth = 48 })
     nwChart:SetPoint("TOPLEFT", nwBar, "BOTTOMLEFT", 0, -4)
     nwChart:SetPoint("TOPRIGHT", nwBar, "BOTTOMRIGHT", 0, -4)
     nwChart:SetHeight(282)
@@ -1369,7 +1383,10 @@ function G.OpenFull(initialTab)
     end
 
     nwLeft:SetScript("OnMouseWheel", function(_, delta)
-        if f.nwSubTab ~= "levels" then return end
+        if f.nwSubTab ~= "levels" then
+            if nwChart and nwChart.ZoomY then nwChart:ZoomY(delta) end
+            return
+        end
         local nw = G.GetNetWorthSeries(G.db.nwRange, G.nwSelectedLevel)
         local maxScroll = math.max(0, #(nw.levels or {}) - VISIBLE_LVL_ROWS)
         f.nwLevelScroll = G.Clamp((f.nwLevelScroll or 0) - delta, 0, maxScroll)

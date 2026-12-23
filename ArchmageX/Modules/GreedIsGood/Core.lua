@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.19"
+G.version = "0.1.20"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -177,6 +177,9 @@ local DEFAULTS = {
     showCone = true,
     forecastOverflow = true,
     centerNetValue = true,
+    popoutYZoom = 1.0,
+    fullYZoom = 1.0,
+    nwYZoom = 1.0,
     showEMA = true,
     showVolume = true,
     showGrid = true,
@@ -2245,6 +2248,8 @@ function G.SetOption(key, value)
         if value ~= "line" and value ~= "candles" then return end
     elseif key == "outlierGold" then
         value = G.Clamp(value, 1, 10000)
+    elseif key == "popoutYZoom" or key == "fullYZoom" or key == "nwYZoom" then
+        value = G.Clamp(value, 0.10, 16.0)
     end
     db[key] = value
     if key == "useAuctionator" or key == "subtractAHCut" or key == "useDisenchant" or key == "maxAuctionAgeDays" then
@@ -2338,6 +2343,12 @@ function G.Command(msg)
     elseif cmd == "unlock" then
         G.SetOption("locked", false)
         G.Say("Popout position unlocked. Drag anywhere on the popout to move it.")
+    elseif cmd == "resetzoom" then
+        G.db.popoutYZoom = 1.0
+        G.db.fullYZoom = 1.0
+        G.db.nwYZoom = 1.0
+        if G.RefreshAll then G.RefreshAll() end
+        G.Say("Vertical chart zoom reset to Auto (1.0x).")
     elseif cmd == "resetpos" or cmd == "resetsize" then
         G.db.pos = nil
         G.db.popoutScale = 1.0

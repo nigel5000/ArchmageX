@@ -1,6 +1,7 @@
 local _, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local unpack = unpack or table.unpack
+local YZOOM_MIN, YZOOM_MAX, YZOOM_STEP = 0.10, 16.0, 1.18
 
 local C = {
     well      = { 0.024, 0.027, 0.035, 1.00 },
@@ -317,6 +318,9 @@ function G.CreateChart(parent, opts)
 
     local chart = CreateFrame("Frame", nil, parent)
     chart.opts = opts
+    chart._yZoom = 1.0
+    chart:EnableMouse(true)
+    if chart.EnableMouseWheel then chart:EnableMouseWheel(true) end
     chart.bg = Solid(chart, "BACKGROUND", C.well)
     chart.bg:SetAllPoints()
 
@@ -348,6 +352,7 @@ function G.CreateChart(parent, opts)
     plot:SetPoint("TOPLEFT", chart, "TOPLEFT", 2, -2)
     plot:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -axisW, 2)
     plot:EnableMouse(true)
+    if plot.EnableMouseWheel then plot:EnableMouseWheel(true) end
     if plot.SetClipsChildren then plot:SetClipsChildren(true) end
     if opts.dragFrame then
         plot:RegisterForDrag("LeftButton")
@@ -521,6 +526,80 @@ function G.CreateChart(parent, opts)
 
     chart.athTag = Label(heroLayer, 8, 0.96, 0.84, 0.44, "RIGHT")
     chart.athTag:Hide()
+
+    -- Auto-hiding clickable Y-axis zoom badge (visible only when yZoom ~= 1.0)
+    local zoomBadge = CreateFrame("Button", nil, heroLayer)
+    zoomBadge:SetSize(36, 14)
+    zoomBadge:SetPoint("BOTTOMRIGHT", plot, "BOTTOMRIGHT", -4, (opts.mode == "networth") and 20 or 4)
+    if zoomBadge.SetFrameLevel and heroLayer.GetFrameLevel then
+        zoomBadge:SetFrameLevel((heroLayer:GetFrameLevel() or 1) + 2)
+    end
+    zoomBadge:EnableMouse(true)
+    if zoomBadge.EnableMouseWheel then zoomBadge:EnableMouseWheel(true) end
+    zoomBadge.bg = Solid(zoomBadge, "BACKGROUND", C.pillBg)
+    zoomBadge.bg:SetAllPoints()
+    local zbT = Solid(zoomBadge, "BORDER", C.border); zbT:SetPoint("TOPLEFT"); zbT:SetPoint("TOPRIGHT"); zbT:SetHeight(1)
+    local zbB = Solid(zoomBadge, "BORDER", C.border); zbB:SetPoint("BOTTOMLEFT"); zbB:SetPoint("BOTTOMRIGHT"); zbB:SetHeight(1)
+    local zbL = Solid(zoomBadge, "BORDER", C.border); zbL:SetPoint("TOPLEFT"); zbL:SetPoint("BOTTOMLEFT"); zbL:SetWidth(1)
+    local zbR = Solid(zoomBadge, "BORDER", C.border); zbR:SetPoint("TOPRIGHT"); zbR:SetPoint("BOTTOMRIGHT"); zbR:SetWidth(1)
+    zoomBadge.borders = { zbT, zbB, zbL, zbR }
+    zoomBadge.text = Label(zoomBadge, 8, C.text[1], C.text[2], C.text[3], "CENTER")
+    zoomBadge.text:SetAllPoints()
+    zoomBadge:Hide()
+    chart.zoomBadge = zoomBadge
+
+    function chart:GetZoomY()
+        local key = self.opts and self.opts.zoomKey
+        local val = (key and G.db and G.Number(G.db[key])) and G.db[key] or self._yZoom or 1.0
+        return G.Clamp(val, YZOOM_MIN, YZOOM_MAX)
+    end
+
+    function chart:SetZoomY(val)
+        local z = G.Clamp(G.Number(val) and val or 1.0, YZOOM_MIN, YZOOM_MAX)
+        if math.abs(z - 1.0) < 0.01 then z = 1.0 end
+        self._yZoom = z
+        local key = self.opts and self.opts.zoomKey
+        if key and G.db then G.db[key] = z end
+        if self.Refresh then self:Refresh() end
+        return z
+    end
+
+    function chart:ZoomY(delta)
+        if not G.Number(delta) or delta == 0 then return self:GetZoomY() end
+        local cur = self:GetZoomY()
+        local nextZ = (delta > 0) and (cur * (YZOOM_STEP ^ delta)) or (cur / (YZOOM_STEP ^ (-delta)))
+        if (cur < 1.0 and nextZ >= 0.94 and nextZ <= 1.06)
+            or (cur > 1.0 and nextZ >= 0.94 and nextZ <= 1.06)
+            or math.abs(nextZ - 1.0) < 0.04 then
+            nextZ = 1.0
+        end
+        return self:SetZoomY(nextZ)
+    end
+
+    function chart:ResetZoomY()
+        return self:SetZoomY(1.0)
+    end
+
+    chart:SetScript("OnMouseWheel", function(_, delta) chart:ZoomY(delta) end)
+    plot:SetScript("OnMouseWheel", function(_, delta) chart:ZoomY(delta) end)
+    plot:SetScript("OnMouseUp", function(_, btn)
+        if btn == "MiddleButton" then chart:ResetZoomY() end
+    end)
+    zoomBadge:SetScript("OnMouseWheel", function(_, delta) chart:ZoomY(delta) end)
+    zoomBadge:SetScript("OnClick", function() chart:ResetZoomY() end)
+    zoomBadge:SetScript("OnEnter", function(self)
+        for _, bTex in ipairs(self.borders) do bTex:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1) end
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Vertical Zoom: " .. (self.text:GetText() or "1.0x"), 1, 1, 1)
+            GameTooltip:AddLine("Scroll to zoom Y-axis. Click or middle-click chart to reset to Auto (1.0x).", 0.72, 0.76, 0.82, true)
+            GameTooltip:Show()
+        end
+    end)
+    zoomBadge:SetScript("OnLeave", function(self)
+        for _, bTex in ipairs(self.borders) do bTex:SetColorTexture(C.border[1], C.border[2], C.border[3], C.border[4]) end
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
 
     chart.lastCandles = {}
     chart.lastGeom = nil
@@ -838,6 +917,25 @@ function G.CreateChart(parent, opts)
             minV = anchorV - halfSpan
             maxV = anchorV + halfSpan
         end
+        local yZoom = self:GetZoomY()
+        if math.abs(yZoom - 1.0) >= 0.005 then
+            local mid = (minV + maxV) * 0.5
+            local newSpan = math.max(isNetWorth and 2000 or 1000, (maxV - minV) / yZoom)
+            minV = mid - newSpan * 0.5
+            maxV = mid + newSpan * 0.5
+            if isNetWorth and minV < 0 then
+                minV = 0
+                maxV = newSpan
+            end
+        end
+        if self.zoomBadge then
+            if math.abs(yZoom - 1.0) >= 0.01 then
+                self.zoomBadge.text:SetText((yZoom < 0.2) and string.format("%.2fx", yZoom) or string.format("%.1fx", yZoom))
+                self.zoomBadge:Show()
+            else
+                self.zoomBadge:Hide()
+            end
+        end
         local span = math.max(1, maxV - minV)
         local function MapY(v)
             return padBot + ((v - minV) / span) * plotH
@@ -952,6 +1050,7 @@ function G.CreateChart(parent, opts)
             mode = isLineMode and "line" or "candles",
             rolling = rollingPopout,
             centered = isCentered,
+            yZoom = yZoom,
             winStart = isLineMode and lineWinStart or axisStart,
             winSpan = ROLLING_SPAN,
             winMins = rollingMins,
@@ -1485,10 +1584,11 @@ function G.CreateChart(parent, opts)
         --   Inner Marker Rail (slim 16px/18px): Textless cockpit pointers at EXACT true Y
         --   Outer Graduated Scale Rail: 0g badge + ALL fixed-interval labels + high-res minor ticks
         local liveShown = (isLineMode and #linePts > 0) or (visCount > 0)
+        local liveInView = liveShown and (lastY >= 2 and lastY <= ph - 2)
         local fcInView = fcShown and (yTarget >= 2 and yTarget <= ph - 2)
         local zeroPillShown = hasZero
         local zeroPillY = hasZero and ChartY(zeroY) or nil
-        local ly = liveShown and math.floor(G.Clamp(lastY, 4, ph - 4) + 0.5) or nil
+        local ly = liveInView and math.floor(G.Clamp(lastY, 4, ph - 4) + 0.5) or nil
         local ty = fcInView and math.floor(G.Clamp(yTarget, 4, ph - 4) + 0.5) or nil
         self._markerYs = {
             live = ly,
@@ -1496,7 +1596,7 @@ function G.CreateChart(parent, opts)
             zero = zeroPillShown and zeroPillY or nil,
         }
 
-        if liveShown then
+        if liveInView then
             local liveIsNeg = isNetWorth and ((nw and nw.periodDelta or 0) < -0.5) or ((fc and fc.net or 0) < -0.5)
             local liveC = liveIsNeg and C.liveNeg or C.livePos
             local guideX = isLineMode and lastX or lastRightX

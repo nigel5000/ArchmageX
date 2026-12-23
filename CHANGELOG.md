@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.56] - 2026-12-22
+
+### Greed is Good (`0.1.20`)
+- **Mousewheel Vertical Axis Zoom (Popout & Full Window):** Scroll up or down with the mousewheel while hovering over the **Greed is Good** popout or Full Ledger window (both **Session** and **Net Worth** charts) to smoothly zoom the vertical Y-axis in (`up to 16x`) or out (`down to 0.10x`), while keeping scrollable Looted Items, By Level, and Swings & Milestones lists working normally. Zoom levels persist independently per view (`popout`, `Full Session`, `Net Worth`), snap cleanly through `1.0x`, and show a compact clickable zoom badge (`e.g. 1.4x`) in the bottom-right corner of the chart (or middle-click the chart / run `/gig resetzoom`) to reset instantly to Auto (`1.0x`).
+
 ## [2.4.55] - 2026-12-22
 
 ### Paladin HUD (`0.1.11`)

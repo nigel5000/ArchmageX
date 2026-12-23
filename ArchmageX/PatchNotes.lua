@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.56",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.20)",
+                items = {
+                    { indent = 0, text = "|cffffffffMousewheel Vertical Axis Zoom (Popout & Full Window):|r Scroll up or down with the mousewheel while hovering over the |cffffffffGreed is Good|r popout or Full Ledger window (both |cffffffffSession|r and |cffffffffNet Worth|r charts) to smoothly zoom the vertical Y-axis in (up to 16x) or out (down to 0.10x), while keeping scrollable Looted Items, By Level, and Swings & Milestones lists working normally. Zoom levels persist independently per view (popout, Full Session, Net Worth), snap cleanly through 1.0x, and show a compact clickable zoom badge (e.g. 1.4x) in the bottom-right corner of the chart (or middle-click the chart / run /gig resetzoom) to reset instantly to Auto (1.0x)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.55",
         date = "2026-12-22",
         sections = {
