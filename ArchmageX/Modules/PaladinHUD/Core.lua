@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.11, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.12, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.11"
+P.version = "0.1.12"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -127,6 +127,9 @@ local DEFAULTS = {
     maxSlots = 5,
     scale = 1.0,
     buttonPadding = 1,
+    cooldownFontSize = 13,
+    castCountFontSize = 10,
+    hotkeyFontSize = 10,
     fadeIn = 0.2,
     fadeOut = 0.2,
     cooldownsOnly = true,
@@ -205,6 +208,9 @@ local function NormalizeDB()
     db.maxSlots = math.max(3, math.min(10, math.floor((db.maxSlots or 5) + 0.5)))
     db.scale = math.max(0.5, math.min(2.0, math.floor((db.scale or 1.0) * 100 + 0.5) / 100))
     db.buttonPadding = math.max(0, math.min(10, math.floor((db.buttonPadding or 1) + 0.5)))
+    db.cooldownFontSize = math.max(8, math.min(24, math.floor((db.cooldownFontSize or 13) + 0.5)))
+    db.castCountFontSize = math.max(6, math.min(20, math.floor((db.castCountFontSize or 10) + 0.5)))
+    db.hotkeyFontSize = math.max(6, math.min(20, math.floor((db.hotkeyFontSize or 10) + 0.5)))
     db.fadeIn = math.max(0, math.min(2.0, math.floor(db.fadeIn * 100 + 0.5) / 100))
     db.fadeOut = math.max(0, math.min(2.0, math.floor(db.fadeOut * 100 + 0.5) / 100))
     if not Number(db.x) then db.x = DEFAULTS.x end
@@ -1099,12 +1105,19 @@ function P.SetOption(key, value)
     elseif key == "buttonPadding" then
         if not Number(value) then return end
         P.db.buttonPadding = math.max(0, math.min(10, math.floor(value + 0.5)))
+    elseif key == "cooldownFontSize" then
+        if not Number(value) then return end
+        P.db.cooldownFontSize = math.max(8, math.min(24, math.floor(value + 0.5)))
+    elseif key == "castCountFontSize" or key == "hotkeyFontSize" then
+        if not Number(value) then return end
+        P.db[key] = math.max(6, math.min(20, math.floor(value + 0.5)))
     elseif key == "fadeIn" or key == "fadeOut" then
         if not Number(value) then return end
         P.db[key] = math.max(0, math.min(2.0, math.floor(value * 100 + 0.5) / 100))
     end
     if P.SyncDriverTick then P.SyncDriverTick() end
     if P.ApplyLayout then P.ApplyLayout() end
+    if P.ApplyTextSizes then P.ApplyTextSizes() end
     if P.SyncVisibility then P.SyncVisibility() end
     if P.RefreshHUD then P.RefreshHUD() end
     if P.RefreshSettings then P.RefreshSettings() end
@@ -1157,6 +1170,17 @@ local function HandleSlash(msg)
         end
         P.SetOption("buttonPadding", num)
         Say("Button padding set to " .. tostring(P.db and P.db.buttonPadding or 1) .. "px.")
+    elseif cmd == "cdsize" or cmd == "countsize" or cmd == "hotkeysize" then
+        local num = tonumber(rest)
+        local optKey = (cmd == "cdsize") and "cooldownFontSize" or ((cmd == "countsize") and "castCountFontSize" or "hotkeyFontSize")
+        local label = (cmd == "cdsize") and "Cooldown text" or ((cmd == "countsize") and "Cast count text" or "Hotkey text")
+        local rangeTxt = (cmd == "cdsize") and "<8-24>" or "<6-20>"
+        if not Number(num) then
+            Say("Usage: /phud " .. cmd .. " " .. rangeTxt)
+            return
+        end
+        P.SetOption(optKey, num)
+        Say(label .. " size set to " .. tostring(P.db and P.db[optKey]) .. "px.")
     elseif cmd == "fadein" or cmd == "fadeout" then
         local num = tonumber(rest)
         if not Number(num) then

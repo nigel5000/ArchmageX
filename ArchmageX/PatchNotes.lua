@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.58",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffShrunk Default Cast Count Text Size (10px) & Configurable Text-Size Settings:|r Reduced Paladin HUD's default Power Cast Count font size by 2px (12px -> 10px) so bottom-left cast counts no longer intersect with center cooldown numbers, and added independent |cffffffffCooldown Text Size|r (13px default, 8-24px), |cffffffffCast Count Text Size|r (10px default, 6-20px), and |cffffffffHotkey Text Size|r (10px default, 6-20px) steppers in /phud Settings (plus /phud cdsize, /phud countsize, and /phud hotkeysize slash commands) that live-update all slots and native cooldown countdowns." },
+                },
+            },
+            {
+                title = "Power Cast Count (0.2.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffPer-Overlay External Font Size API:|r Added opts.fontSize and SetExternalOverlayFontSize(overlay, size) to the shared external overlay API so companion ArchmageX HUDs (such as Paladin HUD) can configure their own independent cast-count text sizes live." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.57",
         date = "2026-12-22",
         sections = {

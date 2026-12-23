@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.58] - 2026-12-22
+
+### Paladin HUD (`0.1.12`)
+- **Shrunk Default Cast Count Text Size (`10px`) & Configurable Text-Size Settings:** Reduced Paladin HUD's default Power Cast Count font size by `2px` (`12px` → `10px`) so bottom-left cast counts no longer intersect with center cooldown numbers, and added independent **Cooldown Text Size** (`13px` default, `8–24px`), **Cast Count Text Size** (`10px` default, `6–20px`), and **Hotkey Text Size** (`10px` default, `6–20px`) steppers in `/phud` Settings (plus `/phud cdsize`, `/phud countsize`, and `/phud hotkeysize` slash commands) that live-update all slots and native cooldown countdowns.
+
+### Power Cast Count (`0.2.12`)
+- **Per-Overlay External Font Size API:** Added `opts.fontSize` and `SetExternalOverlayFontSize(overlay, size)` to the shared external overlay API so companion ArchmageX HUDs (such as Paladin HUD) can configure their own independent cast-count text sizes live.
+
 ## [2.4.57] - 2026-12-22
 
 ### Greed is Good (`0.1.21`)

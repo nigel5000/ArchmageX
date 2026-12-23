@@ -27,7 +27,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Power Cast Count",version="0.2.11",alias="pcc",icon="Interface\\AddOns\\ArchmageX\\Modules\\PowerCastCount\\Icon",
+    title="Power Cast Count",version="0.2.12",alias="pcc",icon="Interface\\AddOns\\ArchmageX\\Modules\\PowerCastCount\\Icon",
     description="Available casts on action buttons, including resource progress and reagent limits.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={

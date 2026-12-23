@@ -198,6 +198,33 @@ local function ShowFallbackTimerText()
     return false
 end
 
+local function ApplyCooldownFontSize(cd, size)
+    if not cd or not P.Number(size) then return end
+    local applied = false
+    if type(cd.GetCountdownFontString) == "function" then
+        local fs = P.Read(cd.GetCountdownFontString, cd)
+        if fs and type(fs.SetFont) == "function" then
+            pcall(fs.SetFont, fs, FONT_PATH, size, "OUTLINE")
+            applied = true
+        end
+    end
+    if not applied and type(cd.GetRegions) == "function" then
+        local ok, r1, r2, r3, r4, r5, r6 = pcall(cd.GetRegions, cd)
+        if ok then
+            local regs = { r1, r2, r3, r4, r5, r6 }
+            for i = 1, #regs do
+                local r = regs[i]
+                if r and type(r.GetObjectType) == "function" and P.Read(r.GetObjectType, r) == "FontString"
+                    and type(r.SetFont) == "function" then
+                    pcall(r.SetFont, r, FONT_PATH, size, "OUTLINE")
+                    applied = true
+                end
+            end
+        end
+    end
+    cd._appliedFontSize = applied and size or nil
+end
+
 local function ConfigureCooldown(cd, reverse)
     cd:SetAllPoints()
     P.Method(cd, "EnableMouse", false)
@@ -206,6 +233,7 @@ local function ConfigureCooldown(cd, reverse)
     P.Method(cd, "SetDrawEdge", false)
     P.Method(cd, "SetHideCountdownNumbers", false)
     P.Method(cd, "SetMinimumCountdownDuration", 0)
+    ApplyCooldownFontSize(cd, P.db and P.db.cooldownFontSize or 13)
     return cd
 end
 
@@ -383,6 +411,7 @@ local function BuildNativeSealContainer(parent)
             cd:SetPoint("TOPLEFT", button, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
             cd:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
             P.Method(button, "SetDurationCooldown", cd)
+            button.cooldown = cd
 
             local frameOverlay = CreateFrame("Frame", nil, button)
             frameOverlay:SetAllPoints(button)
@@ -399,7 +428,13 @@ local function BuildNativeSealContainer(parent)
 
             if hud then hud.nativeSealButton = button end
             if type(button.HookScript) == "function" then
-                pcall(button.HookScript, button, "OnShow", function() if P.SyncVisibility then P.SyncVisibility() end end)
+                pcall(button.HookScript, button, "OnShow", function()
+                    local cdSize = P.db and P.db.cooldownFontSize or 13
+                    if button.cooldown and button.cooldown._appliedFontSize ~= cdSize then
+                        ApplyCooldownFontSize(button.cooldown, cdSize)
+                    end
+                    if P.SyncVisibility then P.SyncVisibility() end
+                end)
                 pcall(button.HookScript, button, "OnHide", function() if P.SyncVisibility then P.SyncVisibility() end end)
             end
         end,
@@ -543,6 +578,8 @@ function P.RefreshSeal()
             fb.icon:SetTexture(ps.icon)
             P.Method(fb.cooldown, "SetCooldown", ps.start, ps.duration)
             fb.cooldown:Show()
+            local cdSize = P.db and P.db.cooldownFontSize or 13
+            if fb.cooldown._appliedFontSize ~= cdSize then ApplyCooldownFontSize(fb.cooldown, cdSize) end
             local showTxt = ShowFallbackTimerText()
             if showTxt then
                 local rem = ps.expiresAt - (P.Read(GetTime) or 0)
@@ -570,12 +607,15 @@ function P.RefreshSeal()
     local seal = ScanLuaSealAura()
     if seal then
         fb.icon:SetTexture(seal.icon)
+        local cdSize = P.db and P.db.cooldownFontSize or 13
         local usedObj = seal.durationObj and P.Method(fb.cooldown, "SetCooldownFromDurationObject", seal.durationObj)
         if usedObj then
             fb.cooldown:Show()
+            if fb.cooldown._appliedFontSize ~= cdSize then ApplyCooldownFontSize(fb.cooldown, cdSize) end
         elseif seal.duration > 0 and seal.start > 0 then
             P.Method(fb.cooldown, "SetCooldown", seal.start, seal.duration)
             fb.cooldown:Show()
+            if fb.cooldown._appliedFontSize ~= cdSize then ApplyCooldownFontSize(fb.cooldown, cdSize) end
         else
             fb.cooldown:Hide()
         end
@@ -721,9 +761,12 @@ local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, al
 
     -- 2. Power Cast Count in bottom-left corner (via shared PowerCastCount engine)
     local pcc = GetPCC()
+    local countSize = P.db and P.db.castCountFontSize or 10
     if pcc and type(pcc.CreateExternalOverlay) == "function" and type(pcc.UpdateExternalOverlay) == "function" then
         if not btn.castCountOverlay and btn.textOverlay then
-            btn.castCountOverlay = pcc.CreateExternalOverlay(btn.textOverlay, { maxFontSize = 12, x = 2, y = 2 })
+            btn.castCountOverlay = pcc.CreateExternalOverlay(btn.textOverlay, { fontSize = countSize, x = 2, y = 2 })
+        elseif btn.castCountOverlay and btn.castCountOverlay.fontSize ~= countSize and type(pcc.SetExternalOverlayFontSize) == "function" then
+            pcc.SetExternalOverlayFontSize(btn.castCountOverlay, countSize)
         end
         if btn.castCountOverlay then
             if P.Integer(spellID) and spellID > 0 then
@@ -847,12 +890,15 @@ function P.RefreshHUD()
                 btn.cooldown:Hide()
                 btn.timerText:Hide()
             else
+                local cdSize = P.db and P.db.cooldownFontSize or 13
                 local usedObj = entry.durationObj and P.Method(btn.cooldown, "SetCooldownFromDurationObject", entry.durationObj)
                 if usedObj then
                     btn.cooldown:Show()
+                    if btn.cooldown._appliedFontSize ~= cdSize then ApplyCooldownFontSize(btn.cooldown, cdSize) end
                 elseif entry.start and entry.duration and entry.duration > 0 then
                     P.Method(btn.cooldown, "SetCooldown", entry.start, entry.duration)
                     btn.cooldown:Show()
+                    if btn.cooldown._appliedFontSize ~= cdSize then ApplyCooldownFontSize(btn.cooldown, cdSize) end
                 else
                     btn.cooldown:Hide()
                 end
@@ -923,6 +969,40 @@ function P.ApplyLayout()
     end
     hud:SetScale(P.db.scale)
     P.ApplyPosition()
+    if P.ApplyTextSizes then P.ApplyTextSizes() end
+end
+
+function P.ApplyTextSizes()
+    if not hud or not P.db then return end
+    local cdSize = P.db.cooldownFontSize or 13
+    local countSize = P.db.castCountFontSize or 10
+    local hkSize = P.db.hotkeyFontSize or 10
+    if hud.fallbackSeal then
+        if hud.fallbackSeal.timerText then
+            hud.fallbackSeal.timerText:SetFont(FONT_PATH, cdSize, "OUTLINE")
+        end
+        if hud.fallbackSeal.cooldown then
+            ApplyCooldownFontSize(hud.fallbackSeal.cooldown, cdSize)
+        end
+    end
+    if hud.nativeSealButton and hud.nativeSealButton.cooldown then
+        ApplyCooldownFontSize(hud.nativeSealButton.cooldown, cdSize)
+    end
+    local pcc = GetPCC()
+    for _, slot in ipairs(hud.cdSlots or {}) do
+        if slot.timerText then
+            slot.timerText:SetFont(FONT_PATH, cdSize, "OUTLINE")
+        end
+        if slot.cooldown then
+            ApplyCooldownFontSize(slot.cooldown, cdSize)
+        end
+        if slot.hotkey then
+            slot.hotkey:SetFont(FONT_PATH, hkSize, "OUTLINE")
+        end
+        if slot.castCountOverlay and pcc and type(pcc.SetExternalOverlayFontSize) == "function" then
+            pcc.SetExternalOverlayFontSize(slot.castCountOverlay, countSize)
+        end
+    end
 end
 
 function P.SyncVisibility(instant)

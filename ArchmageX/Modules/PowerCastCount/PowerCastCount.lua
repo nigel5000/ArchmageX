@@ -1,4 +1,4 @@
--- Power Cast Count 0.2.11 for WoW: Forever 1.60.1.
+-- Power Cast Count 0.2.12 for WoW: Forever 1.60.1.
 -- Counts the casts funded by the spell's current primary-resource cost.
 -- Reagent availability optionally caps that count. Cooldowns, regeneration,
 -- charges and secondary power requirements remain outside it.
@@ -96,7 +96,9 @@ end
 local function LayoutExternalLabel(overlay, text)
     local activeDB = db or defaults
     local font = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-    local size = overlay.maxFontSize and math.min(activeDB.size, overlay.maxFontSize) or activeDB.size
+    local size = overlay.fontSize
+        or (overlay.maxFontSize and math.min(activeDB.size, overlay.maxFontSize))
+        or activeDB.size
     local ox = overlay.offsetX ~= nil and overlay.offsetX or activeDB.x
     local oy = overlay.offsetY ~= nil and overlay.offsetY or activeDB.y
     text:SetFont(font, size, "OUTLINE")
@@ -670,7 +672,7 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.11; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.12; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Buttons=" .. discovered .. "; enabled=" .. tostring(db.enabled) ..
         "; size=" .. db.size .. "; x=" .. db.x .. "; y=" .. db.y .. "; color=" .. db.color ..
         "; fractional=" .. tostring(db.fractional) .. "; format=" .. db.format ..
@@ -893,6 +895,7 @@ function PCC.CreateExternalOverlay(parent, opts)
     overlay:SetAllPoints(parent)
     overlay:EnableMouse(false)
     overlay.isExternal = true
+    overlay.fontSize = opts and opts.fontSize or nil
     overlay.maxFontSize = opts and opts.maxFontSize or nil
     overlay.offsetX = opts and opts.x or nil
     overlay.offsetY = opts and opts.y or nil
@@ -906,6 +909,12 @@ function PCC.CreateExternalOverlay(parent, opts)
     overlay:Hide()
     externalOverlays[#externalOverlays + 1] = overlay
     return overlay
+end
+
+function PCC.SetExternalOverlayFontSize(overlay, size)
+    if not overlay then return end
+    overlay.fontSize = (Number(size) and size > 0) and size or nil
+    LayoutExternal(overlay)
 end
 
 function PCC.UpdateExternalOverlay(overlay, spellID)
