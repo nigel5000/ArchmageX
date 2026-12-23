@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.11"
+L.version = "0.1.12"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -206,18 +206,34 @@ function L.NavigateLocation(loc, forcePopup)
     -- 3. Open World Map directly to zone (strictly out of combat)
     local inCombat = type(InCombatLockdown) == "function" and (L.Read(InCombatLockdown) == true)
     if not inCombat and L.Integer(loc.mapID, 1) then
-        if type(OpenWorldMap) == "function" then
-            if pcall(OpenWorldMap, loc.mapID) then mapOpened = true end
-        elseif WorldMapFrame then
-            if not (WorldMapFrame.IsShown and WorldMapFrame:IsShown()) and type(ToggleWorldMap) == "function" then
-                pcall(ToggleWorldMap)
-            end
-            if type(WorldMapFrame.SetMapID) == "function" and pcall(WorldMapFrame.SetMapID, WorldMapFrame, loc.mapID) then
-                mapOpened = true
-            end
+        local apiCalled = false
+        if C_Map and type(C_Map.OpenWorldMap) == "function" then
+            if pcall(C_Map.OpenWorldMap, loc.mapID) then apiCalled = true end
+        elseif type(OpenWorldMap) == "function" then
+            if pcall(OpenWorldMap, loc.mapID) then apiCalled = true end
         end
-        if mapOpened and WorldMapFrame and WorldMapFrame.Raise then
-            pcall(WorldMapFrame.Raise, WorldMapFrame)
+        if WorldMapFrame then
+            local shown = WorldMapFrame.IsShown and L.Read(WorldMapFrame.IsShown, WorldMapFrame) == true
+            if not shown then
+                if type(ShowUIPanel) == "function" then
+                    pcall(ShowUIPanel, WorldMapFrame)
+                elseif type(ToggleWorldMap) == "function" then
+                    pcall(ToggleWorldMap)
+                end
+                shown = WorldMapFrame.IsShown and L.Read(WorldMapFrame.IsShown, WorldMapFrame) == true
+            end
+            if type(WorldMapFrame.SetMapID) == "function" then
+                local curId = type(WorldMapFrame.GetMapID) == "function" and L.Read(WorldMapFrame.GetMapID, WorldMapFrame) or nil
+                if curId ~= loc.mapID then
+                    pcall(WorldMapFrame.SetMapID, WorldMapFrame, loc.mapID)
+                end
+            end
+            if shown then
+                mapOpened = true
+                if WorldMapFrame.Raise then pcall(WorldMapFrame.Raise, WorldMapFrame) end
+            end
+        elseif apiCalled then
+            mapOpened = true
         end
     end
 
@@ -681,6 +697,7 @@ function L.EvaluateAll()
                     minLevel = d.minLevel,
                     maxLevel = d.maxLevel,
                     icon = d.icon,
+                    iconItemID = d.iconItemID,
                     wings = d.wings,
                     pendingData = d.pendingData == true,
                     pendingNote = d.pendingNote,

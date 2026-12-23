@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.43",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Loremaster (0.1.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed World Map & Waypoint Popup Layering ([Map] Links):|r Switched [Map] links to use WoW Forever's native C_Map.OpenWorldMap (with ShowUIPanel / SetMapID / Raise fallbacks) and moved LoremasterWindow to MEDIUM strata so left-clicking [Map] opens Blizzard's World Map cleanly |cffffffffon top|r of Loremaster, and right-clicking [Map] opens the /way Waypoint Popup (DIALOG strata) strictly |cffffffffon top|r of Loremaster instead of behind it." },
+                    { indent = 0, text = "|cffffffffScarlet Monastery Icon:|r Updated Scarlet Monastery's dungeon icon to |cffffffffThe Scarlet Key|r (INV_Misc_Key_01 / item 7146)." },
+                    { indent = 0, text = "|cffffffffCozier Quest Rows:|r Increased quest row vertical padding and line spacing by ~11% (56px base height) for easier, more comfortable reading." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.42",
         date = "2026-12-22",
         sections = {

@@ -567,17 +567,17 @@ local function CreateQuestRow(parent)
     row.rule = Fill(row, "BORDER", C.stepRule)
     row.rule:SetPoint("TOPLEFT", 8, 0); row.rule:SetPoint("TOPRIGHT", -8, 0); row.rule:SetHeight(1)
     row.stripe = Fill(row, "ARTWORK", C.slate)
-    row.stripe:SetPoint("TOPLEFT", 4, -3); row.stripe:SetPoint("BOTTOMLEFT", 4, 3); row.stripe:SetWidth(2)
+    row.stripe:SetPoint("TOPLEFT", 4, -4); row.stripe:SetPoint("BOTTOMLEFT", 4, 4); row.stripe:SetWidth(2)
 
     row.pill = CreateFrame("Frame", nil, row)
-    row.pill:SetPoint("TOPLEFT", 12, -7); row.pill:SetSize(92, 16)
+    row.pill:SetPoint("TOPLEFT", 12, -9); row.pill:SetSize(92, 16)
     row.pillBg = Fill(row.pill, "BACKGROUND", C.slateBg); row.pillBg:SetAllPoints()
     row.pillBorder = Border(row.pill, C.slateBorder, 1, "BORDER", 0)
     row.pillText = Font(row.pill, 8.5, C.slate, "CENTER"); row.pillText:SetAllPoints()
 
     -- Hover-only dark-yellow Share button directly below the status pill (acquired quests only)
     local shareBtn = CreateFrame("Button", nil, row)
-    shareBtn:SetPoint("TOPLEFT", row.pill, "BOTTOMLEFT", 0, -4)
+    shareBtn:SetPoint("TOPLEFT", row.pill, "BOTTOMLEFT", 0, -5)
     shareBtn:SetSize(92, 16)
     shareBtn:EnableMouse(true)
     shareBtn.bg = Fill(shareBtn, "BACKGROUND", C.amberBg); shareBtn.bg:SetAllPoints()
@@ -690,7 +690,7 @@ local function CreateQuestRow(parent)
     end, nil, 8.5,
     function() row._hoverPrereq = true; row.UpdateHover() end,
     function() row._hoverPrereq = false; row.UpdateHover() end)
-    row.prereqBtn:SetPoint("TOPRIGHT", -10, -6)
+    row.prereqBtn:SetPoint("TOPRIGHT", -10, -8)
     row.prereqBtn:Hide()
 
     row.progText = Font(row, 9, C.amber, "RIGHT")
@@ -701,7 +701,7 @@ local function CreateQuestRow(parent)
     row.title:SetPoint("RIGHT", -160, 0)
 
     row.giverBtn = CreateFrame("Button", nil, row)
-    row.giverBtn:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -2)
+    row.giverBtn:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -4)
     row.giverBtn:SetPoint("RIGHT", -14, 0)
     row.giverBtn:SetHeight(14)
 
@@ -713,7 +713,7 @@ local function CreateQuestRow(parent)
         function() row._hoverGiver = false; row.UpdateHover() end)
 
     row.note = Font(row, 9.5, C.dim, "LEFT", true)
-    row.note:SetPoint("TOPLEFT", row.giverBtn, "BOTTOMLEFT", 0, -2)
+    row.note:SetPoint("TOPLEFT", row.giverBtn, "BOTTOMLEFT", 0, -3)
     row.note:SetPoint("RIGHT", -14, 0)
     return row
 end
@@ -849,7 +849,7 @@ local function EnsureWindow()
     L.window = w
     w:Hide()
     w:SetSize(1200, 675)
-    w:SetFrameStrata("DIALOG")
+    w:SetFrameStrata("MEDIUM")
     w:SetClampedToScreen(true)
     w:SetMovable(true)
     w:EnableMouse(true)
@@ -1240,7 +1240,13 @@ function L.RefreshUI()
         local sCol, sBg, sBdr = DungeonStatusPalette(d.status)
         card.stripe:SetColorTexture(unpack(sCol))
         card.border:SetColor(d.status == "completed" and sBdr or C.border)
-        card.icon:SetTexture(d.icon or "Interface\\Icons\\INV_Misc_Book_09")
+        local iconTex = d.icon
+        if d.iconItemID then
+            local liveIcon = (C_Item and type(C_Item.GetItemIconByID) == "function" and L.Read(C_Item.GetItemIconByID, d.iconItemID))
+                or (type(GetItemIcon) == "function" and L.Read(GetItemIcon, d.iconItemID))
+            if liveIcon then iconTex = liveIcon end
+        end
+        card.icon:SetTexture(iconTex or "Interface\\Icons\\INV_Misc_Book_09")
         card.name:SetText(d.name)
         card.levelTag:SetText("Lv " .. (d.levelRange or "?"))
         card.meta:SetText("· " .. (d.entrance or d.zone or ""))
@@ -1312,7 +1318,7 @@ function L.RefreshUI()
                     if hasPrereqs then
                         qr.progText:SetPoint("RIGHT", qr.prereqBtn, "LEFT", -8, 0)
                     else
-                        qr.progText:SetPoint("TOPRIGHT", qr, "TOPRIGHT", -12, -8)
+                        qr.progText:SetPoint("TOPRIGHT", qr, "TOPRIGHT", -12, -10)
                     end
 
                     local rightPad = hasPrereqs and 160 or (progStr ~= "" and 112 or 14)
@@ -1345,9 +1351,9 @@ function L.RefreshUI()
 
                     local visGiver = giverLine:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                     local giverLines = max(1, ceil(#visGiver / 145))
-                    qr.giverBtn:SetHeight(max(13, giverLines * 12))
+                    qr.giverBtn:SetHeight(max(14, giverLines * 13))
                     local noteLines = max(1, ceil(#noteLine / 145))
-                    local qrH = max(50, 26 + giverLines * 12 + noteLines * 12)
+                    local qrH = max(56, 30 + giverLines * 13 + noteLines * 13)
                     qr:ClearAllPoints()
                     qr:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -h)
                     qr:SetPoint("TOPRIGHT", card, "TOPRIGHT", -2, -h)
@@ -1431,6 +1437,7 @@ local function EnsureWaypointPopup()
     p:SetSize(480, 176)
     p:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     p:SetFrameStrata("DIALOG")
+    if p.SetToplevel then p:SetToplevel(true) end
     p:SetClampedToScreen(true)
     p:SetMovable(true)
     p:EnableMouse(true)
@@ -1489,7 +1496,9 @@ local function EnsureWaypointPopup()
     p.closeAction:SetPoint("BOTTOMRIGHT", -12, 10)
 
     p.openMapBtn = AlloyButton(p, "Open Map & Waypoint", 142, 22, function()
-        if p.loc then L.NavigateLocation(p.loc, false) end
+        local loc = p.loc
+        p:Hide()
+        if loc then L.NavigateLocation(loc, false) end
     end, "accent")
     p.openMapBtn:SetPoint("RIGHT", p.closeAction, "LEFT", -8, 0)
 

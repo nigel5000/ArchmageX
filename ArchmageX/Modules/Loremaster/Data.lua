@@ -794,7 +794,8 @@ L.DUNGEONS = {
         levelRange = "26-45",
         minLevel = 26,
         maxLevel = 45,
-        icon = "Interface\\Icons\\INV_Shield_18",
+        icon = "Interface\\Icons\\INV_Misc_Key_01",
+        iconItemID = 7146,
         wings = { "Graveyard", "Library", "Armory", "Cathedral" },
         quests = {
             {

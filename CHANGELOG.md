@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.43] - 2026-12-22
+
+### Loremaster (`0.1.12`)
+- **Fixed World Map & Waypoint Popup Layering (`[Map]` Links):** Switched `[Map]` links to use WoW Forever's native `C_Map.OpenWorldMap` (with `ShowUIPanel` / `SetMapID` / `Raise` fallbacks) and moved `LoremasterWindow` to `MEDIUM` strata so left-clicking `[Map]` opens Blizzard's World Map cleanly **on top** of Loremaster, and right-clicking `[Map]` opens the `/way` Waypoint Popup (`DIALOG` strata) strictly **on top** of Loremaster instead of behind it.
+- **Scarlet Monastery Icon:** Updated Scarlet Monastery's dungeon icon to **The Scarlet Key** (`INV_Misc_Key_01` / item `7146`).
+- **Cozier Quest Rows:** Increased quest row vertical padding and line spacing by ~11% (`56px` base height) for easier, more comfortable reading.
+
 ## [2.4.42] - 2026-12-22
 
 ### Loremaster (`0.1.11`)
