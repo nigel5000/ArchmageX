@@ -389,9 +389,24 @@ local function Toggle(key)
     if not ok and reason then panel.note:SetText(reason) end
 end
 
-local function ReadColor(spell, key)
-    local ready, waiting = K.GetSpellColors(spell)
+local function ReadColor(spell, key, mode)
+    local m = mode or (K.db and K.db.mode)
+    local ready, waiting
+    if m == "thresholds" and K.GetV3SpellColors then
+        ready, waiting = K.GetV3SpellColors(spell)
+    else
+        ready, waiting = K.GetSpellColors(spell)
+    end
     return key == "readycolor" and ready or waiting
+end
+
+local function WriteColor(class, spell, key, hex, mode)
+    local m = mode or (K.db and K.db.mode)
+    if m == "thresholds" and K.SetV3SpellColor then
+        K.SetV3SpellColor(class, spell, key, hex)
+    else
+        K.SetSpellColor(class, spell, key, hex)
+    end
 end
 
 local function ReadV2Color(spell, key)
@@ -447,9 +462,9 @@ local function SwatchButton(parent, x, y, w, h, action)
 end
 
 local function ChooseColor(slot, key, box)
-    local spell, class = slot.key, K.class
+    local spell, class, mode = slot.key, K.class, K.db and K.db.mode
     if not spell then return end
-    OpenColorPicker(ReadColor(spell, key), function(hex) K.SetSpellColor(class, spell, key, hex) end, box)
+    OpenColorPicker(ReadColor(spell, key, mode), function(hex) WriteColor(class, spell, key, hex, mode) end, box)
 end
 
 local function ColorControl(parent, slot, key, title, y)
@@ -460,19 +475,19 @@ local function ColorControl(parent, slot, key, title, y)
     box:SetScript("OnEditFocusGained", function(self)
         self._focused = true
         self._border:SetColor(C.accent)
-        self.spell, self.class = slot.key, K.class
+        self.spell, self.class, self.mode = slot.key, K.class, K.db and K.db.mode
     end)
     box:SetScript("OnEditFocusLost", function(self)
         self._focused = false
         self._border:SetColor(C.border)
         local hex = self:GetText()
-        local spell, class = self.spell, self.class
-        self.spell, self.class = nil, nil
-        if spell then K.SetSpellColor(class, spell, key, hex) end
+        local spell, class, mode = self.spell, self.class, self.mode
+        self.spell, self.class, self.mode = nil, nil, nil
+        if spell then WriteColor(class, spell, key, hex, mode) end
         self:SetText(ReadColor(slot.key, key))
     end)
     box:SetScript("OnEscapePressed", function(self)
-        self.spell, self.class = nil, nil
+        self.spell, self.class, self.mode = nil, nil, nil
         self:ClearFocus()
     end)
     slot[key] = { label = label, button = b, chip = chip, edit = box }
@@ -616,21 +631,58 @@ local function V2Check(field, key, title, x, y, sharedKey)
     return b
 end
 
+local function V3Stepper(field, key, title, y, low, high, step)
+    local label = Label(panel, title, 334, y - 4, 11, C.text)
+    local function Change(delta)
+        local value = math.floor((K.db.v3[key] + delta) * 100 + .5) / 100
+        K.SetV3Option(key, math.max(low, math.min(high, value)))
+    end
+    local less = Button(panel, "-", 584, y, 24, function() Change(-step) end, 20)
+    local value = Label(panel, "", 610, y - 4, 11, C.text, "CENTER")
+    value:SetWidth(70)
+    local more = Button(panel, "+", 682, y, 24, function() Change(step) end, 20)
+    local ctl = {
+        key = key, label = label, less = less, more = more, value = value, low = low, high = high,
+        SetShown = function(_, shown)
+            label:SetShown(shown); less:SetShown(shown); value:SetShown(shown); more:SetShown(shown)
+        end,
+    }
+    panel[field] = ctl
+    return ctl
+end
+
+local function V3Check(field, key, title, x, y, sharedKey)
+    local b = Switch(panel, x, y, function(self)
+        local val = not not self:GetChecked()
+        if sharedKey then Apply(sharedKey, val) else K.SetV3Option(key, val) end
+    end)
+    b.label = Label(panel, title, x + 44, y - 2, 11, C.text)
+    panel[field] = b
+    return b
+end
+
 local function DrawSpells(selected)
+    local isThresholds = K.db and K.db.mode == "thresholds"
+    local source = isThresholds and (K.thresholdSpells or {}) or (K.spells or {})
     local filtered = {}
-    for _, spell in ipairs(K.spells or {}) do
+    for _, spell in ipairs(source) do
         if query == "" or spell.name:lower():find(query, 1, true) or (spell.group or ""):lower():find(query, 1, true) then
             filtered[#filtered + 1] = spell
         end
     end
     local pages = math.max(1, math.ceil(#filtered / PAGE_SIZE))
     page = math.min(page, pages)
-    panel.class:SetText((K.className or K.class or "Class") .. " spells")
+    local classLabel = K.className or K.class or "Class"
+    panel.class:SetText(isThresholds and (classLabel .. " threshold spells") or (classLabel .. " spells"))
     panel.counter:SetText(page .. " / " .. pages)
     panel.prev:SetEnabled(page > 1)
     panel.next:SetEnabled(page < pages)
     panel.empty:SetShown(#filtered == 0)
-    panel.empty:SetText(query == "" and "No damaging spells available." or "No matching spells.")
+    if isThresholds then
+        panel.empty:SetText(query == "" and "No health-threshold spells available." or "No matching threshold spells.")
+    else
+        panel.empty:SetText(query == "" and "No damaging spells available." or "No matching spells.")
+    end
     for i, row in ipairs(panel.rows) do
         local spell = filtered[(page - 1) * PAGE_SIZE + i]
         row.key = spell and spell.key
@@ -638,7 +690,16 @@ local function DrawSpells(selected)
         if spell then
             row.icon:SetTexture(spell.icon or 134400)
             row.name:SetText(spell.name)
-            row.group:SetText(spell.group or "")
+            local sub = spell.group or ""
+            if isThresholds and K.GetThreshold then
+                local thresh = K.GetThreshold(spell.key)
+                if thresh then
+                    local pctTxt = (thresh.below == false and ">= " or "<= ")
+                        .. (K.FormatThresholdPercent and K.FormatThresholdPercent(thresh.percent) or (tostring(thresh.percent) .. "%")) .. " HP"
+                    sub = sub ~= "" and (sub .. " - " .. pctTxt) or pctTxt
+                end
+            end
+            row.group:SetText(sub)
             local isSelected = spell.key == selected[1] or spell.key == selected[2]
             row.check:SetChecked(isSelected)
             row._selected = isSelected
@@ -672,21 +733,37 @@ end
 
 function K.RefreshSlotEstimates()
     if not panel or not panel:IsShown() then return end
+    local isThresholds = K.db and K.db.mode == "thresholds"
     for _, slot in ipairs(panel.slots) do
         local key = slot.key
         local hint = ""
         local warn = false
-        if key and K.byKey[key] then
-            local rows = K.GetDamageRows(key)
-            if not rows then
-                hint = "Estimate unavailable"
+        if isThresholds then
+            if key and K.thresholdByKey and K.thresholdByKey[key] then
+                local thresh = K.GetThreshold and K.GetThreshold(key)
+                if not thresh then
+                    hint = "Threshold unavailable"
+                    warn = true
+                else
+                    hint = (K.FormatThresholdHint and K.FormatThresholdHint(thresh)) or ""
+                end
+            elseif key then
+                hint = "Spell unavailable"
                 warn = true
-            else
-                hint = FormatEstimateHint(rows) or ""
             end
-        elseif key then
-            hint = "Spell unavailable"
-            warn = true
+        else
+            if key and K.byKey[key] then
+                local rows = K.GetDamageRows(key)
+                if not rows then
+                    hint = "Estimate unavailable"
+                    warn = true
+                else
+                    hint = FormatEstimateHint(rows) or ""
+                end
+            elseif key then
+                hint = "Spell unavailable"
+                warn = true
+            end
         end
         slot.hint:SetText(hint)
         local c = warn and C.expText or C.muted
@@ -696,16 +773,25 @@ end
 
 function K.RefreshSettings()
     if not panel or not panel:IsShown() or not K.db then return end
-    local isBlocks = K.db.mode == "blocks"
+    local mode = K.db.mode
+    local isBar = mode == "bar"
+    local isBlocks = mode == "blocks"
+    local isThresholds = mode == "thresholds"
     local v2 = K.db.v2
-    panel.modeBar:SetEnabled(isBlocks)
+    local v3 = K.db.v3
+    panel.modeBar:SetEnabled(not isBar)
     panel.modeBlocks:SetEnabled(not isBlocks)
-    panel.modeHeading:SetText(isBlocks and "v2: Overlay Blocks appearance" or "v1: Vertical Bar appearance")
+    panel.modeThresholds:SetEnabled(not isThresholds)
+    panel.modeHeading:SetText(
+        isBlocks and "Mode: Overlay Blocks appearance"
+        or (isThresholds and "Mode: Thresholds appearance" or "Mode: Vertical Bar appearance")
+    )
     local selected = K.GetSelectedSpells()
     DrawSpells(selected)
+    local catalog = isThresholds and K.thresholdByKey or K.byKey
     for i, slot in ipairs(panel.slots) do
         local key = selected[i]
-        local spell = key and K.byKey and K.byKey[key]
+        local spell = key and catalog and catalog[key]
         slot.key = key
         slot.name:SetText(spell and spell.name or key or "Empty")
         local nameColor = key and C.text or C.dim
@@ -715,10 +801,10 @@ function K.RefreshSettings()
         for _, color in ipairs({ "waitingcolor", "readycolor" }) do
             local control = slot[color]
             local hex = ReadColor(key, color)
-            local showV1 = key ~= nil and not isBlocks
-            control.label:SetShown(showV1)
-            control.button:SetShown(showV1)
-            control.edit:SetShown(showV1)
+            local showBarColors = key ~= nil and not isBlocks
+            control.label:SetShown(showBarColors)
+            control.button:SetShown(showBarColors)
+            control.edit:SetShown(showBarColors)
             PaintChip(control.chip, hex, 1)
             if not control.edit:HasFocus() then control.edit:SetText(hex) end
         end
@@ -739,26 +825,43 @@ function K.RefreshSettings()
     end
     K.RefreshSlotEstimates()
 
-    -- v1-only appearance controls
-    panel.estLabel:SetShown(not isBlocks)
-    panel.estimate:SetShown(not isBlocks)
+    -- Mode: Vertical Bar controls
+    panel.estLabel:SetShown(isBar)
+    panel.estimate:SetShown(isBar)
     panel.estimate:SetText(estimateNames[K.db.estimate])
     for _, key in ipairs({ "lineborder", "thickness", "scale" }) do
         local control = panel[key]
         local value = K.db[key]
-        control:SetShown(not isBlocks)
+        control:SetShown(isBar)
         control.value:SetText(key == "scale" and (math.floor(value * 100 + .5) .. "%") or tostring(value))
         control.less:SetEnabled(value > control.low)
         control.more:SetEnabled(value < control.high)
     end
-    panel.amounts:SetShown(not isBlocks); panel.amounts.label:SetShown(not isBlocks)
+    panel.amounts:SetShown(isBar); panel.amounts.label:SetShown(isBar)
     panel.amounts:SetChecked(K.db.amounts)
-    panel.targetFrame:SetShown(not isBlocks); panel.targetFrame.label:SetShown(not isBlocks)
+    panel.targetFrame:SetShown(isBar); panel.targetFrame.label:SetShown(isBar)
     panel.targetFrame:SetChecked(K.db.targetFrame)
-    panel.enabled:SetShown(not isBlocks); panel.enabled.label:SetShown(not isBlocks)
+    panel.enabled:SetShown(isBar); panel.enabled.label:SetShown(isBar)
     panel.enabled:SetChecked(K.db.enabled)
 
-    -- v2-only appearance + Incoming Cast & Melee Preview controls
+    -- Mode: Thresholds controls
+    for _, pair in ipairs({ { "v3Lineborder", "lineborder" }, { "v3Thickness", "thickness" }, { "v3Scale", "scale" } }) do
+        local control = panel[pair[1]]
+        local key = pair[2]
+        local value = v3[key]
+        control:SetShown(isThresholds)
+        control.value:SetText(key == "scale" and (math.floor(value * 100 + .5) .. "%") or tostring(value))
+        control.less:SetEnabled(value > control.low)
+        control.more:SetEnabled(value < control.high)
+    end
+    panel.v3Amounts:SetShown(isThresholds); panel.v3Amounts.label:SetShown(isThresholds)
+    panel.v3Amounts:SetChecked(v3.amounts)
+    panel.v3TargetFrame:SetShown(isThresholds); panel.v3TargetFrame.label:SetShown(isThresholds)
+    panel.v3TargetFrame:SetChecked(K.db.targetFrame)
+    panel.v3Enabled:SetShown(isThresholds); panel.v3Enabled.label:SetShown(isThresholds)
+    panel.v3Enabled:SetChecked(K.db.enabled)
+
+    -- Mode: Overlay Blocks + Incoming Cast & Melee Preview controls
     panel.v2EstLabel:SetShown(isBlocks)
     panel.v2Estimate:SetShown(isBlocks)
     panel.v2Estimate:SetText(estimateNames[K.db.estimate])
@@ -798,9 +901,11 @@ function K.RefreshSettings()
     panel.v2TargetFrame:SetShown(isBlocks); panel.v2TargetFrame.label:SetShown(isBlocks); panel.v2TargetFrame:SetChecked(K.db.targetFrame)
     panel.v2Enabled:SetShown(isBlocks); panel.v2Enabled.label:SetShown(isBlocks); panel.v2Enabled:SetChecked(K.db.enabled)
 
-    panel.note:SetText(isBlocks and
-        "Kill blocks span 0 to threshold; cast, projectile & melee preview trails inward from current HP." or
-        "Choose up to two spells. Clear both slots to hide their markers.")
+    panel.note:SetText(
+        isBlocks and "Kill blocks span 0 to threshold; cast, projectile & melee preview trails inward from current HP."
+        or (isThresholds and "Choose up to two cast-threshold spells (e.g. Execute, Hammer of Wrath). Markers light up when castable."
+        or "Choose up to two spells. Clear both slots to hide their markers.")
+    )
 end
 
 local function CreatePanel()
@@ -1016,7 +1121,7 @@ local function CreatePanel()
     t1:SetWidth(262)
     t1:SetJustifyH("LEFT")
     Method(t1, "SetWordWrap", true)
-    t1:SetText("Select up to 2 learned damaging spells for your active class. Click any color swatch to open the picker or type a 6-digit hex code.")
+    t1:SetText("Select up to 2 learned spells for the active mode (damaging spells for Vertical Bar / Overlay Blocks, or HP-threshold spells for Thresholds). Click any swatch to open the picker or type a 6-digit hex code.")
     local t2 = tipCard:CreateFontString(nil, "OVERLAY")
     Method(t2, "SetFont", FONT_PATH, 10, "")
     Method(t2, "SetTextColor", C.dim[1], C.dim[2], C.dim[3], 1)
@@ -1027,8 +1132,10 @@ local function CreatePanel()
     t2:SetText("Commands:\n/kc  -  Open settings\n/kc debug [spell]  -  Inspect live estimates")
 
     -- Right Column: Mode Segmented Tabs
-    panel.modeBar = Button(panel, "v1: Vertical Bar", 334, -58, 183, function() Apply("mode", "bar") end, 26, true)
-    panel.modeBlocks = Button(panel, "v2: Overlay Blocks", 523, -58, 183, function() Apply("mode", "blocks") end, 26, true)
+    panel.modeLabel = Label(panel, "Mode:", 334, -64, 11, C.text)
+    panel.modeBar = Button(panel, "Vertical Bar", 380, -58, 104, function() page = 1; Apply("mode", "bar") end, 26, true)
+    panel.modeBlocks = Button(panel, "Overlay Blocks", 490, -58, 112, function() page = 1; Apply("mode", "blocks") end, 26, true)
+    panel.modeThresholds = Button(panel, "Thresholds", 608, -58, 98, function() page = 1; Apply("mode", "thresholds") end, 26, true)
 
     -- Selected Spells Section
     SectionHeader(panel, "SELECTED SPELLS", 334, -94, 372)
@@ -1089,7 +1196,7 @@ local function CreatePanel()
         end
     end
 
-    -- v1 controls
+    -- Mode: Vertical Bar controls
     panel.estLabel = Label(panel, "Damage estimate", 334, -346, 11, C.text)
     panel.estimate = Button(panel, "", 584, -342, 122, CycleEstimate, 22)
     Stepper("lineborder", "Outline thickness", -370, 0, 8, .5)
@@ -1099,7 +1206,15 @@ local function CreatePanel()
     Check("targetFrame", "Show on target frame", 334, -482)
     Check("enabled", "Enable markers", 334, -508)
 
-    -- v2 controls (cleanly isolated from v1)
+    -- Mode: Thresholds controls (cleanly isolated in db.v3)
+    V3Stepper("v3Lineborder", "lineborder", "Outline thickness", -344, 0, 8, .5)
+    V3Stepper("v3Thickness", "thickness", "Bar thickness", -372, 1, 20, .5)
+    V3Stepper("v3Scale", "scale", "Marker scale", -400, .5, 2, .1)
+    V3Check("v3Amounts", "amounts", "Show threshold %", 334, -430)
+    V3Check("v3TargetFrame", "targetFrame", "Show on target frame", 334, -456, "targetFrame")
+    V3Check("v3Enabled", "enabled", "Enable markers", 334, -482, "enabled")
+
+    -- Mode: Overlay Blocks controls (cleanly isolated in db.v2)
     panel.v2EstLabel = Label(panel, "Kill block estimate", 334, -346, 11, C.text)
     panel.v2Estimate = Button(panel, "", 584, -342, 122, CycleEstimate, 22)
     V2Stepper("scale", "Number scale", -368, .5, 2, .1)

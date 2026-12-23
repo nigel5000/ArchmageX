@@ -1,6 +1,8 @@
 local _, _AMX = ...; local K = _AMX and _AMX.Module and _AMX.Module("KillConfirmed") or _AMX
 K.spells, K.byKey = {}, {}
+K.thresholdSpells, K.thresholdByKey = {}, {}
 local cached, combatCache, requests = {}, {}, {}
+local thresholdCached, thresholdCombatCache = {}, {}
 local lastMeleeLo, lastMeleeHi, lastRangedLo, lastRangedHi
 
 local function Public(v) return not (issecretvalue and issecretvalue(v)) end
@@ -264,24 +266,150 @@ local function DealsDamage(text)
     return false
 end
 
+local function ParseThresholdSentence(sentence)
+    if not sentence or sentence == "" then return nil end
+    if not (sentence:find("health", 1, true) or sentence:find("%f[%a]hp%f[%A]")) then
+        return nil
+    end
+    if sentence:find("friendly", 1, true) or sentence:find("%f[%a]ally%f[%A]")
+        or sentence:find("%f[%a]allies%f[%A]") or sentence:find("%f[%a]party%f[%A]")
+        or sentence:find("%f[%a]raid%f[%A]") or sentence:find("yourself", 1, true)
+        or sentence:find("your own", 1, true) or sentence:find("your health", 1, true)
+        or sentence:find("caster's health", 1, true) then
+        return nil
+    end
+    local hasEnemySubject = sentence:find("enem", 1, true) or sentence:find("target", 1, true)
+        or sentence:find("%f[%a]foe")
+    if not hasEnemySubject then return nil end
+    local hasGate = sentence:find("only usable", 1, true)
+        or sentence:find("usable only", 1, true)
+        or sentence:find("can only be used", 1, true)
+        or sentence:find("may only be used", 1, true)
+        or sentence:find("only castable", 1, true)
+        or sentence:find("castable only", 1, true)
+        or sentence:find("can only be cast", 1, true)
+        or sentence:find("may only be cast", 1, true)
+        or sentence:find("must have", 1, true)
+        or sentence:find("must be", 1, true)
+        or sentence:find("requires", 1, true)
+    if not hasGate then return nil end
+
+    local pct = sentence:match("(%d+%.?%d*)%%%s+or%s+less%s+[%a%s]-health")
+        or sentence:match("(%d+%.?%d*)%%%s+or%s+lower%s+[%a%s]-health")
+        or sentence:match("(%d+%.?%d*)%%%s+health%s+or%s+less")
+        or sentence:match("(%d+%.?%d*)%%%s+health%s+or%s+below")
+        or sentence:match("(%d+%.?%d*)%%%s+health%s+or%s+lower")
+        or sentence:match("at%s+or%s+below%s+(%d+%.?%d*)%%")
+        or sentence:match("below%s+(%d+%.?%d*)%%")
+        or sentence:match("under%s+(%d+%.?%d*)%%")
+        or sentence:match("less%s+than%s+(%d+%.?%d*)%%")
+        or sentence:match("at%s+most%s+(%d+%.?%d*)%%")
+        or sentence:match("no%s+more%s+than%s+(%d+%.?%d*)%%")
+        or sentence:match("health%s+is%s+(%d+%.?%d*)%%%s+or%s+less")
+        or sentence:match("health%s+is%s+(%d+%.?%d*)%%%s+or%s+below")
+        or sentence:match("health%s+is%s+(%d+%.?%d*)%%%s+or%s+lower")
+        or sentence:match("<=%s*(%d+%.?%d*)%%")
+        or sentence:match("<%s*(%d+%.?%d*)%%")
+    local below = true
+    if not pct then
+        pct = sentence:match("(%d+%.?%d*)%%%s+or%s+more%s+[%a%s]-health")
+            or sentence:match("(%d+%.?%d*)%%%s+or%s+greater%s+[%a%s]-health")
+            or sentence:match("(%d+%.?%d*)%%%s+or%s+higher%s+[%a%s]-health")
+            or sentence:match("(%d+%.?%d*)%%%s+health%s+or%s+more")
+            or sentence:match("(%d+%.?%d*)%%%s+health%s+or%s+above")
+            or sentence:match("(%d+%.?%d*)%%%s+health%s+or%s+higher")
+            or sentence:match("at%s+or%s+above%s+(%d+%.?%d*)%%")
+            or sentence:match("above%s+(%d+%.?%d*)%%")
+            or sentence:match("over%s+(%d+%.?%d*)%%")
+            or sentence:match("more%s+than%s+(%d+%.?%d*)%%")
+            or sentence:match("greater%s+than%s+(%d+%.?%d*)%%")
+            or sentence:match("at%s+least%s+(%d+%.?%d*)%%")
+            or sentence:match("health%s+is%s+(%d+%.?%d*)%%%s+or%s+more")
+            or sentence:match("health%s+is%s+(%d+%.?%d*)%%%s+or%s+above")
+            or sentence:match("health%s+is%s+(%d+%.?%d*)%%%s+or%s+higher")
+            or sentence:match(">=%s*(%d+%.?%d*)%%")
+            or sentence:match(">%s*(%d+%.?%d*)%%")
+        below = false
+    end
+    local num = tonumber(pct)
+    if num and num > 0 and num < 100 then
+        return { percent = num, below = below }
+    end
+    return nil
+end
+
+local function ParseThreshold(text)
+    if not Text(text) then return nil end
+    local norm = Normalize(text):gsub("%.%s+", "\n"):gsub("%.$", "\n")
+    for sentence in norm:gmatch("[^\n]+") do
+        local found = ParseThresholdSentence(sentence)
+        if found then return found end
+    end
+    return nil
+end
+
+function K.FormatThresholdPercent(pct)
+    if type(pct) ~= "number" then return "" end
+    if pct == math.floor(pct) then
+        return string.format("%d%%", pct)
+    end
+    return (string.format("%.2f", pct):gsub("0+$", ""):gsub("%.$", "")) .. "%"
+end
+
+function K.FormatThresholdHint(thresh)
+    if type(thresh) ~= "table" or type(thresh.percent) ~= "number" then return nil end
+    local pctStr = K.FormatThresholdPercent(thresh.percent)
+    if thresh.below == false then
+        return "Castable at >= " .. pctStr .. " HP"
+    end
+    return "Castable at <= " .. pctStr .. " HP"
+end
+
 function K.RebuildSpellbook()
     local families = {}
     if not (C_SpellBook and ModernBook(C_SpellBook, families)) and not LegacyBook(families) then return false end
     local list, eligible = {}, {}
+    local tList, tEligible = {}, {}
     for key, row in pairs(families) do
-        local desc = Read(C_Spell and C_Spell.GetSpellDescription,row.id)
-        if DealsDamage(desc) or DealsDamage(ReadTooltip(row.id)) then
+        local desc = Read(C_Spell and C_Spell.GetSpellDescription, row.id)
+        local tipRead, tipVal = false, nil
+        local function GetTip()
+            if not tipRead then
+                tipRead = true
+                tipVal = ReadTooltip(row.id)
+            end
+            return tipVal
+        end
+        if DealsDamage(desc) or DealsDamage(GetTip()) then
             list[#list+1], eligible[key] = row, row
         elseif not Text(desc) then
             Request(row.id)
         end
+        local thresh = ParseThreshold(desc) or ParseThreshold(GetTip())
+        if thresh then
+            thresholdCombatCache[row.id] = thresh
+            tList[#tList+1], tEligible[key] = row, row
+        elseif IsInCombat() and thresholdCombatCache[row.id] then
+            tList[#tList+1], tEligible[key] = row, row
+        end
     end
-    table.sort(list, function(a,b)
+    local function SortSpells(a, b)
         if a.order ~= b.order then return a.order < b.order end
         return a.name < b.name
-    end)
+    end
+    table.sort(list, SortSpells)
+    table.sort(tList, SortSpells)
     K.spells, K.byKey, cached = list, eligible, {}
-    if not IsInCombat() then combatCache = {} end
+    K.thresholdSpells, K.thresholdByKey, thresholdCached = tList, tEligible, {}
+    if not IsInCombat() then
+        combatCache = {}
+        -- Keep freshly discovered thresholds in combatCache for combat fallback, clear stale ones
+        local fresh = {}
+        for _, row in ipairs(tList) do
+            if thresholdCombatCache[row.id] then fresh[row.id] = thresholdCombatCache[row.id] end
+        end
+        thresholdCombatCache = fresh
+    end
     return true
 end
 
@@ -454,7 +582,34 @@ local function Estimate(text)
     if totalLow > 0 then return {[0]=Range(totalLow,totalHigh,totalMask>0 and totalMask or nil)} end
 end
 
-function K.ClearDamageCache() cached = {} end
+function K.ClearDamageCache()
+    cached = {}
+    thresholdCached = {}
+end
+
+function K.GetThreshold(key)
+    local spell = (K.thresholdByKey and K.thresholdByKey[key]) or (K.byKey and K.byKey[key])
+    if not spell then return nil end
+    local id = spell.id
+    if thresholdCached[id] ~= nil then return thresholdCached[id] or nil end
+    local desc = Read(C_Spell and C_Spell.GetSpellDescription, id)
+    local thresh = ParseThreshold(desc)
+    if not thresh then
+        thresh = ParseThreshold(ReadTooltip(id))
+        if not thresh and not Text(desc) then Request(id) end
+    end
+    if thresh then
+        thresholdCombatCache[id] = thresh
+        thresholdCached[id] = thresh
+        return thresh
+    end
+    if IsInCombat() and thresholdCombatCache[id] then
+        thresholdCached[id] = thresholdCombatCache[id]
+        return thresholdCombatCache[id]
+    end
+    thresholdCached[id] = false
+    return nil
+end
 
 function K.GetDamageRows(key)
     local spell = K.byKey[key]
@@ -539,17 +694,22 @@ function K.DebugSpells(filter)
     out(string.format("v%s class=%s combat=%s est=%s melee=%s (cached=%s) ranged=%s",
         tostring(K.version), tostring(K.class), tostring(IsInCombat()), tostring(estMode), mStr, cMStr, rStr))
     local query = Text(filter) and filter:lower() or nil
-    local keys = {}
+    local keys, seen = {}, {}
     if query then
-        for _, spell in ipairs(K.spells or {}) do
-            if spell.name:lower():find(query, 1, true) then keys[#keys + 1] = spell.key end
+        for _, source in ipairs({ K.spells or {}, K.thresholdSpells or {} }) do
+            for _, spell in ipairs(source) do
+                if not seen[spell.key] and spell.name:lower():find(query, 1, true) then
+                    seen[spell.key] = true
+                    keys[#keys + 1] = spell.key
+                end
+            end
         end
     else
         for _, key in ipairs(K.GetSelectedSpells and K.GetSelectedSpells() or {}) do keys[#keys + 1] = key end
     end
     if #keys == 0 then out("No matching or selected spells."); return end
     for _, key in ipairs(keys) do
-        local spell = K.byKey and K.byKey[key]
+        local spell = (K.byKey and K.byKey[key]) or (K.thresholdByKey and K.thresholdByKey[key])
         if not spell then
             out(tostring(key) .. ": not in spellbook")
         else
@@ -557,7 +717,9 @@ function K.DebugSpells(filter)
             local rows = K.GetDamageRows(key)
             local r = rows and (rows[0] or rows[1])
             local est = r and string.format("%d/%d/%d (school=%s)", r.minimum, r.midpoint, r.maximum, tostring(r.school)) or "unavailable"
-            out(string.format("%s (id=%d): est=%s", spell.name, spell.id, est))
+            local thresh = K.GetThreshold(key)
+            local tStr = thresh and (" thresh=" .. (thresh.below == false and ">=" or "<=") .. K.FormatThresholdPercent(thresh.percent)) or ""
+            out(string.format("%s (id=%d): est=%s%s", spell.name, spell.id, est, tStr))
             local raw = Text(desc) and desc or ReadTooltip(spell.id)
             if Text(raw) then out("  text: " .. raw:gsub("\n", " | "):sub(1, 220)) else out("  text: <unreadable>") end
         end

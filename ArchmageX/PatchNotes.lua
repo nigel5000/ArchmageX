@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.51",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "KillConfirmed (0.2.25)",
+                items = {
+                    { indent = 0, text = "|cffffffffNew Mode: Thresholds Display Mode:|r Added a dedicated vertical-bar mode for health-threshold-gated enemy spells (such as Warrior |cffffffffExecute|r, Paladin |cffffffffHammer of Wrath|r, and Hunter |cffffffffKill Shot|r). Markers sit at the exact target HP% where the spell becomes castable (e.g., 20%) and flip from |cffffffffNot ready|r to |cffffffffReady|r color the moment target health crosses the threshold - working both out of combat and in combat via secret-safe UnitHealthPercent step curves." },
+                    { indent = 0, text = "|cffffffffStrict Threshold Spell Picker & Isolated Settings:|r In |cffffffffMode: Thresholds|r, the spell list strictly filters to learned enemy health-threshold spells (excluding non-HP gates like Overpower, bonus-damage clauses like Drain Soul, self-health conditions, and friendly heals), with independent per-class selections, per-spell Ready/Not ready colors, Outline/Bar thickness, Marker scale, and |cffffffffShow threshold %|r labels." },
+                    { indent = 0, text = "|cffffffffRenamed Mode Labels (Mode:):|r Replaced the v1: / v2: / v3: labels across /kc Settings with clean |cffffffffMode:|r tabs (|cffffffffVertical Bar|r, |cffffffffOverlay Blocks|r, |cffffffffThresholds|r) and |cffffffffMode: ... appearance|r headings." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.50",
         date = "2026-12-22",
         sections = {

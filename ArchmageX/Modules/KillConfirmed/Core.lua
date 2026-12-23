@@ -1,6 +1,6 @@
 local addon, _AMX = ...; local K = _AMX and _AMX.Module and _AMX.Module("KillConfirmed") or _AMX
 K.title="KillConfirmed"
-K.version="0.2.24"
+K.version="0.2.25"
 
 local function Public(value)
     return not (issecretvalue and issecretvalue(value))
@@ -25,6 +25,11 @@ local V2_DEFAULTS={
     minOffset=0,
 }
 
+local V3_DEFAULTS={
+    waitingcolor="FFFFFF", readycolor="FFD044",
+    amounts=true, scale=1, lineborder=1, thickness=3,
+}
+
 local function LoadSettings()
     if not Public(KillConfirmedDB) or type(KillConfirmedDB)~="table" then KillConfirmedDB={} end
     local db=KillConfirmedDB
@@ -39,7 +44,7 @@ local function LoadSettings()
     if not IsColor(db.waitingcolor) then db.waitingcolor="FFFFFF" end
     if not IsColor(db.readycolor) then db.readycolor="FFD044" end
     if not Public(db.classes) or type(db.classes)~="table" then db.classes={} end
-    if db.mode~="bar" and db.mode~="blocks" then db.mode="bar" end
+    if db.mode~="bar" and db.mode~="blocks" and db.mode~="thresholds" then db.mode="bar" end
     if not Public(db.v2) or type(db.v2)~="table" then db.v2={} end
     local v2=db.v2
     for key,value in pairs(V2_DEFAULTS) do
@@ -56,16 +61,24 @@ local function LoadSettings()
     else v2.edgeThickness=math.floor(v2.edgeThickness*4+.5)/4 end
     v2.minOffset=math.max(-100,math.min(100,math.floor(v2.minOffset+.5)))
     if not Public(v2.spellColors) or type(v2.spellColors)~="table" then v2.spellColors={} end
+    if not Public(db.v3) or type(db.v3)~="table" then db.v3={} end
+    local v3=db.v3
+    for key,value in pairs(V3_DEFAULTS) do
+        if not Public(v3[key]) or type(v3[key])~=type(value) then v3[key]=value end
+    end
+    if not (v3.scale>=0.5 and v3.scale<=2) then v3.scale=1 end
+    if not (v3.lineborder>=0 and v3.lineborder<=8) then v3.lineborder=1 end
+    if not (v3.thickness>=1 and v3.thickness<=20) then v3.thickness=3 end
+    if IsColor(v3.waitingcolor) then v3.waitingcolor=v3.waitingcolor:upper() else v3.waitingcolor=V3_DEFAULTS.waitingcolor end
+    if IsColor(v3.readycolor) then v3.readycolor=v3.readycolor:upper() else v3.readycolor=V3_DEFAULTS.readycolor end
+    if not Public(v3.classes) or type(v3.classes)~="table" then v3.classes={} end
+    if not Public(v3.spellColors) or type(v3.spellColors)~="table" then v3.spellColors={} end
     K.db=db
 end
 
-local function ReadClass()
-    local name,token=UnitClass("player")
-    if not Public(token) or type(token)~="string" or token=="" then return end
-    K.class,K.className=token,Public(name) and name or token
-    local picks=K.db.classes[token]
+local function NormalizeClassPicks(bucket,token)
+    local picks=bucket[token]
     if not Public(picks) or type(picks)~="table" then picks={} end
-    -- Keep learned spell families selected through rank changes or respecs.
     local valid={}
     for index=1,2 do
         local key=picks[index]
@@ -73,12 +86,30 @@ local function ReadClass()
             valid[#valid+1]=key
         end
     end
-    K.db.classes[token]=valid
+    bucket[token]=valid
+end
+
+local function ReadClass()
+    local name,token=UnitClass("player")
+    if not Public(token) or type(token)~="string" or token=="" then return end
+    K.class,K.className=token,Public(name) and name or token
+    -- Keep learned spell families selected through rank changes or respecs.
+    NormalizeClassPicks(K.db.classes,token)
+    NormalizeClassPicks(K.db.v3.classes,token)
 end
 
 local empty={}
-function K.GetSelectedSpells()
-    return K.class and K.db.classes[K.class] or empty
+function K.GetSelectedSpells(mode)
+    if not K.class or not K.db then return empty end
+    local m=mode or K.db.mode
+    if m=="thresholds" then
+        return K.db.v3 and K.db.v3.classes and K.db.v3.classes[K.class] or empty
+    end
+    return K.db.classes[K.class] or empty
+end
+
+function K.GetSelectedThresholdSpells()
+    return K.GetSelectedSpells("thresholds")
 end
 
 local function Palette(class,spell)
@@ -195,6 +226,66 @@ function K.SetV2Option(key,value)
     K.RefreshSettings()
 end
 
+local function V3Palette(class,spell)
+    local palettes=K.db and K.db.v3 and K.db.v3.spellColors
+    if not Public(palettes) or type(palettes)~="table" then return end
+    local classColors=palettes[class]
+    if not Public(classColors) or type(classColors)~="table" then return end
+    local colors=classColors[spell]
+    if Public(colors) and type(colors)=="table" then return colors end
+end
+
+function K.GetV3SpellColors(spell)
+    local v3=K.db.v3
+    local colors=spell and V3Palette(K.class,spell)
+    local ready,waiting
+    if colors then ready,waiting=colors.readycolor,colors.waitingcolor end
+    return IsColor(ready) and ready or v3.readycolor,IsColor(waiting) and waiting or v3.waitingcolor
+end
+
+function K.SetV3SpellColor(class,spell,key,value)
+    if not K.db or not IsColor(value) then return end
+    local colors=V3Palette(class,spell)
+    if not colors then
+        local v3=K.db.v3
+        if not Public(v3.spellColors) or type(v3.spellColors)~="table" then v3.spellColors={} end
+        local classColors=v3.spellColors[class]
+        if not Public(classColors) or type(classColors)~="table" then
+            classColors={}
+            v3.spellColors[class]=classColors
+        end
+        colors={}
+        classColors[spell]=colors
+    end
+    colors[key]=value:upper()
+    K.RefreshPlates()
+    K.RefreshSettings()
+end
+
+function K.SetV3Option(key,value)
+    if not K.db or not Public(value) then return end
+    local v3=K.db.v3
+    local kind=type(V3_DEFAULTS[key])
+    if kind=="nil" then return end
+    if key=="waitingcolor" or key=="readycolor" then
+        if not IsColor(value) then return end
+        v3[key]=value:upper()
+    elseif key=="scale" then
+        if type(value)~="number" then return end
+        v3.scale=math.max(0.5,math.min(2,math.floor(value*10+.5)/10))
+    elseif key=="lineborder" then
+        if type(value)~="number" then return end
+        v3.lineborder=math.max(0,math.min(8,math.floor(value*2+.5)/2))
+    elseif key=="thickness" then
+        if type(value)~="number" then return end
+        v3.thickness=math.max(1,math.min(20,math.floor(value*2+.5)/2))
+    elseif kind=="boolean" then
+        v3[key]=value==true
+    end
+    K.RefreshPlates()
+    K.RefreshSettings()
+end
+
 function K.HasActiveWork()
     return K.db and K.db.enabled and (#K.GetSelectedSpells()>0
         or (K.db.mode=="blocks" and K.db.v2 and K.db.v2.castPreview==true)) or false
@@ -202,7 +293,8 @@ end
 
 function K.ToggleSpell(key)
     if not K.db or not K.class then return false,"Waiting for your class." end
-    local picks=K.GetSelectedSpells()
+    local isThresh=K.db.mode=="thresholds"
+    local picks=K.GetSelectedSpells(isThresh and "thresholds" or "bar")
     local index
     for i=1,#picks do
         if picks[i]==key then index=i;break end
@@ -210,7 +302,8 @@ function K.ToggleSpell(key)
     if index then
         table.remove(picks,index)
     else
-        if not K.byKey or not K.byKey[key] then return false,"This spell is unavailable." end
+        local catalog=isThresh and K.thresholdByKey or K.byKey
+        if not catalog or not catalog[key] then return false,"This spell is unavailable." end
         if #picks>=2 then return false,"Remove a selected spell first." end
         picks[#picks+1]=key
     end

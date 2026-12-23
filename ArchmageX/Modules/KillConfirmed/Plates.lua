@@ -131,17 +131,22 @@ local function Gate(marker,index,points)
     marker.upper:SetValue(points)
 end
 
-local function StyleMarker(view,marker,amount,lane,ready,waiting)
-    local db=K.db
+local function StyleMarker(view,marker,amount,lane,ready,waiting,cfg,labelText,coverLo,coverHi,swapCover)
+    local db=cfg or K.db
     local overlay,vertical,reverse=view.overlay,view.vertical,view.reverse
     local breadth
     if vertical then breadth=overlay:GetWidth() else breadth=overlay:GetHeight() end
     if not Public(breadth) or type(breadth)~="number" then breadth=0 end
     local size=db.scale
+    local txt=db.amounts and (labelText or tostring(amount)) or ""
+    local cLo=coverLo or amount
+    local cHi=coverHi or (amount+1)
+    local swap=swapCover==true
     if marker.vertical==vertical and marker.reverse==reverse and marker.lane==lane
         and marker.breadth==breadth and marker.size==size and marker.border==db.lineborder
         and marker.thickness==db.thickness and marker.ready==ready and marker.waiting==waiting
-        and marker.amount==amount and marker.numbers==db.amounts then return end
+        and marker.amount==amount and marker.numbers==db.amounts and marker.labelText==txt
+        and marker.coverLo==cLo and marker.coverHi==cHi and marker.swapCover==swap then return end
     local stem,texture=marker.stem,marker.scale:GetStatusBarTexture()
     marker.scale:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
     marker.scale:SetReverseFill(reverse)
@@ -163,9 +168,14 @@ local function StyleMarker(view,marker,amount,lane,ready,waiting)
     marker.base:ClearAllPoints()
     marker.base:SetPoint("TOPLEFT",stem,"TOPLEFT",inset,-inset)
     marker.base:SetPoint("BOTTOMRIGHT",stem,"BOTTOMRIGHT",-inset,inset)
-    marker.base:SetColorTexture(RGB(ready))
-    marker.cover:SetStatusBarColor(RGB(waiting))
-    marker.cover:SetMinMaxValues(amount,amount+1)
+    if swap then
+        marker.base:SetColorTexture(RGB(waiting))
+        marker.cover:SetStatusBarColor(RGB(ready))
+    else
+        marker.base:SetColorTexture(RGB(ready))
+        marker.cover:SetStatusBarColor(RGB(waiting))
+    end
+    marker.cover:SetMinMaxValues(cLo,cHi)
     marker.label:ClearAllPoints()
     if vertical then
         marker.label:SetPoint(second and "LEFT" or "RIGHT",stem,second and "RIGHT" or "LEFT",second and size or -size,0)
@@ -174,11 +184,12 @@ local function StyleMarker(view,marker,amount,lane,ready,waiting)
     if marker.font and marker.fontSize and marker.size~=size then
         marker.label:SetFont(marker.font,marker.fontSize*size,marker.flags)
     end
-    marker.label:SetText(db.amounts and tostring(amount) or "")
+    marker.label:SetText(txt)
     marker.vertical,marker.reverse,marker.lane=vertical,reverse,lane
     marker.breadth,marker.size,marker.border=breadth,size,db.lineborder
     marker.thickness,marker.ready,marker.waiting=db.thickness,ready,waiting
     marker.amount,marker.numbers=amount,db.amounts
+    marker.cfg,marker.labelText,marker.coverLo,marker.coverHi,marker.swapCover=db,txt,cLo,cHi,swap
 end
 
 local function HideMarkers(view)
@@ -1701,9 +1712,107 @@ local function OnResize(overlay)
     for _,pool in ipairs(view.markers) do
         for _,marker in pairs(pool) do
             if marker.amount and marker.scale:IsShown() then
-                StyleMarker(view,marker,marker.amount,marker.lane,marker.ready,marker.waiting)
+                StyleMarker(view,marker,marker.amount,marker.lane,marker.ready,marker.waiting,marker.cfg,marker.labelText,marker.coverLo,marker.coverHi,marker.swapCover)
             end
         end
+    end
+end
+
+local thresholdCurves={}
+local thresholdScale100
+
+local function GetThresholdStepCurve(pct,below)
+    local key=(below and "B:" or "A:")..tostring(pct)
+    if thresholdCurves[key]~=nil then return thresholdCurves[key] or nil end
+    if not (C_CurveUtil and type(C_CurveUtil.CreateCurve)=="function"
+        and Enum and Enum.LuaCurveType and Enum.LuaCurveType.Step) then
+        thresholdCurves[key]=false
+        return nil
+    end
+    local ok,curve=pcall(C_CurveUtil.CreateCurve)
+    if not ok or not curve or not Public(curve) then
+        thresholdCurves[key]=false
+        return nil
+    end
+    local frac=Clamp(pct/100,0.001,0.999)
+    local okSet=pcall(curve.SetType,curve,Enum.LuaCurveType.Step)
+    if okSet then
+        if below then
+            okSet=pcall(curve.AddPoint,curve,0,0)
+                and pcall(curve.AddPoint,curve,math.min(1,frac+0.0005),1)
+        else
+            okSet=pcall(curve.AddPoint,curve,0,1)
+                and pcall(curve.AddPoint,curve,math.max(0,frac-0.0005),0)
+        end
+    end
+    thresholdCurves[key]=okSet and curve or false
+    return thresholdCurves[key] or nil
+end
+
+local function GetScale100Curve()
+    if CurveConstants and CurveConstants.ScaleTo100 then return CurveConstants.ScaleTo100 end
+    if thresholdScale100~=nil then return thresholdScale100 or nil end
+    if not (C_CurveUtil and type(C_CurveUtil.CreateCurve)=="function") then
+        thresholdScale100=false
+        return nil
+    end
+    local ok,curve=pcall(C_CurveUtil.CreateCurve)
+    if not ok or not curve or not Public(curve) then
+        thresholdScale100=false
+        return nil
+    end
+    if Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear then
+        pcall(curve.SetType,curve,Enum.LuaCurveType.Linear)
+    end
+    local okPts=pcall(curve.AddPoint,curve,0,0) and pcall(curve.AddPoint,curve,1,100)
+    thresholdScale100=okPts and curve or false
+    return thresholdScale100 or nil
+end
+
+local function ThresholdCoverState(thresh,hp,cap)
+    local pct=thresh.percent
+    local below=thresh.below~=false
+    if Public(hp) and Public(cap) and type(hp)=="number" and type(cap)=="number" and cap>0 then
+        local hpPct=(hp/cap)*100
+        local readyNow
+        if below then readyNow=(hpPct<=pct) else readyNow=(hpPct>=pct) end
+        return readyNow and 0 or 1,0,1,false
+    end
+    if type(UnitHealthPercent)=="function" then
+        local stepCurve=GetThresholdStepCurve(pct,below)
+        if stepCurve then
+            local ok,val=pcall(UnitHealthPercent,"target",true,stepCurve)
+            if ok and val~=nil then return val,0,1,false end
+        end
+        local scale100=GetScale100Curve()
+        if scale100 then
+            local ok,rawPct=pcall(UnitHealthPercent,"target",true,scale100)
+            if ok and rawPct~=nil then
+                if below then return rawPct,pct,pct+0.01,false
+                else return rawPct,math.max(0,pct-0.01),pct,true end
+            end
+        end
+    end
+    return 1,0,1,false
+end
+
+local function PaintThresholdSlot(view,slot,thresh,lane,hp,cap,ready,waiting,v3)
+    local pool=view.markers[slot]
+    for index=1,5 do
+        if pool[index] and pool[index].scale then pool[index].scale:Hide() end
+    end
+    local marker=pool[0]
+    if thresh and thresh.percent then
+        if not marker then marker=NewMarker(view.overlay);pool[0]=marker end
+        marker.scale:SetMinMaxValues(0,100)
+        marker.scale:SetValue(thresh.percent)
+        local coverVal,cLo,cHi,swap=ThresholdCoverState(thresh,hp,cap)
+        local pctLabel=K.FormatThresholdPercent and K.FormatThresholdPercent(thresh.percent) or (tostring(thresh.percent).."%")
+        StyleMarker(view,marker,thresh.percent,lane,ready,waiting,v3,pctLabel,cLo,cHi,swap)
+        marker.cover:SetValue(coverVal)
+        marker.scale:Show()
+    elseif marker then
+        marker.scale:Hide()
     end
 end
 
@@ -1787,6 +1896,24 @@ UpdateMarkers=function()
     end
     if K.db and K.db.mode=="blocks" then
         UpdateBlocks(hp,cap)
+        return
+    end
+    if K.db and K.db.mode=="thresholds" then
+        for _,view in ipairs(views) do
+            if view.anchor then HideBlockLayers(view) end
+        end
+        local v3=K.db.v3
+        for slot=1,2 do
+            local spell=selected[slot]
+            local thresh=spell and K.GetThreshold and K.GetThreshold(spell)
+            local lane=#selected==1 and "full" or (slot==1 and "first" or "second")
+            local ready,waiting
+            if thresh then ready,waiting=K.GetV3SpellColors(spell) end
+            for _,view in ipairs(views) do
+                if view.anchor then PaintThresholdSlot(view,slot,thresh,lane,hp,cap,ready,waiting,v3) end
+            end
+        end
+        for _,view in ipairs(views) do if view.anchor then view.overlay:Show() end end
         return
     end
     for _,view in ipairs(views) do

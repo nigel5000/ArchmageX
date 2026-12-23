@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.51] - 2026-12-22
+
+### KillConfirmed (`0.2.25`)
+- **New `Mode: Thresholds` Display Mode:** Added a dedicated vertical-bar mode for health-threshold-gated enemy spells (such as Warrior **Execute**, Paladin **Hammer of Wrath**, and Hunter **Kill Shot**). Markers sit at the exact target HP% where the spell becomes castable (e.g., `20%`) and flip from **Not ready** to **Ready** color the moment target health crosses the threshold — working both out of combat and in combat via secret-safe `UnitHealthPercent` step curves.
+- **Strict Threshold Spell Picker & Isolated Settings:** In **Mode: Thresholds**, the spell list strictly filters to learned enemy health-threshold spells (excluding non-HP gates like Overpower, bonus-damage clauses like Drain Soul, self-health conditions, and friendly heals), with independent per-class selections, per-spell Ready/Not ready colors, Outline/Bar thickness, Marker scale, and **Show threshold %** labels.
+- **Renamed Mode Labels (`Mode:`):** Replaced the `v1:` / `v2:` / `v3:` labels across `/kc` Settings with clean **`Mode:`** tabs (**Vertical Bar**, **Overlay Blocks**, **Thresholds**) and **`Mode: ... appearance`** headings.
+
 ## [2.4.50] - 2026-12-22
 
 ### Paladin HUD (`0.1.9`)
