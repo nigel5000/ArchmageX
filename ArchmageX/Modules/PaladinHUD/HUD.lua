@@ -13,7 +13,9 @@ local MAX_POOL = 10
 local SEAL_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RetributionAura"
 local TALENT_GRAY_ATLASES = { "talents-node-square-gray", "talents-node-square-locked" }
 local TALENT_GOLD_ATLASES = { "talents-node-square-yellow", "talents-node-square-gold", "talents-node-square-maxed" }
-local TALENT_MASK_ATLASES = { "talents-node-square-sheenmask", "talents-node-square-mask" }
+local TALENT_FRAME_OUTSET = 3.5
+local SEAL_ICON_INSET = 1.5
+local SEAL_CORNER_CAP = 5.4
 
 local function GetSubPad()
     local pad = P.db and P.Number(P.db.buttonPadding) and P.db.buttonPadding or 1
@@ -31,14 +33,10 @@ local function PickAtlas(candidates)
     return candidates[1]
 end
 
-local function ApplyTalentMask(parent, tex)
-    if not parent or not tex or type(parent.CreateMaskTexture) ~= "function" then return nil end
-    local mask = parent:CreateMaskTexture()
-    if not mask then return nil end
-    mask:SetAllPoints(parent)
-    P.Method(mask, "SetAtlas", PickAtlas(TALENT_MASK_ATLASES), false)
-    P.Method(tex, "AddMaskTexture", mask)
-    return mask
+local function AnchorTalentFrame(tex, parent)
+    tex:ClearAllPoints()
+    tex:SetPoint("TOPLEFT", parent, "TOPLEFT", -TALENT_FRAME_OUTSET, TALENT_FRAME_OUTSET)
+    tex:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", TALENT_FRAME_OUTSET, -TALENT_FRAME_OUTSET)
 end
 
 local function ApplyTalentBorder(tex, isGold)
@@ -323,6 +321,29 @@ local function CopySealIDs()
     return copy
 end
 
+local function AddCornerCaps(parent, anchorTo, layer, sublevel)
+    local ul = UPPER_LEFT_VERTEX or 1
+    local ll = LOWER_LEFT_VERTEX or 2
+    local ur = UPPER_RIGHT_VERTEX or 3
+    local lr = LOWER_RIGHT_VERTEX or 4
+    local wellColor = { C.well[1], C.well[2], C.well[3], 1.00 }
+    local specs = {
+        { "TOPLEFT",     lr, 0,  SEAL_CORNER_CAP },
+        { "TOPRIGHT",    ll, 0,  SEAL_CORNER_CAP },
+        { "BOTTOMLEFT",  ur, 0, -SEAL_CORNER_CAP },
+        { "BOTTOMRIGHT", ul, 0, -SEAL_CORNER_CAP },
+    }
+    local caps = {}
+    for i, s in ipairs(specs) do
+        local cap = Fill(parent, layer or "OVERLAY", wellColor, sublevel or 1)
+        cap:SetPoint(s[1], anchorTo, s[1], 0, 0)
+        cap:SetSize(SEAL_CORNER_CAP, SEAL_CORNER_CAP)
+        P.Method(cap, "SetVertexOffset", s[2], s[3], s[4])
+        caps[i] = cap
+    end
+    return caps
+end
+
 local function BuildNativeSealContainer(parent)
     if P.IsInCombat() then return nil end
     if C_AddOns and type(C_AddOns.IsAddOnLoaded) == "function"
@@ -346,20 +367,21 @@ local function BuildNativeSealContainer(parent)
             P.Method(button, "EnableMouse", false)
 
             local bg = Fill(button, "BACKGROUND", C.black, 0)
-            bg:SetAllPoints(button)
-            ApplyTalentMask(button, bg)
+            bg:SetPoint("TOPLEFT", button, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+            bg:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
 
             local icon = button:CreateTexture(nil, "ARTWORK")
-            icon:SetAllPoints(button)
-            P.Method(icon, "SetTexCoord", 0.07, 0.93, 0.07, 0.93)
-            ApplyTalentMask(button, icon)
+            icon:SetPoint("TOPLEFT", button, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+            icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
+            P.Method(icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
             P.Method(button, "SetIcon", icon)
 
             local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
             ConfigureCooldown(cd, true)
+            P.Method(cd, "SetSwipeColor", 0, 0, 0, 0.55)
             cd:ClearAllPoints()
-            cd:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
-            cd:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+            cd:SetPoint("TOPLEFT", button, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+            cd:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
             P.Method(button, "SetDurationCooldown", cd)
 
             local frameOverlay = CreateFrame("Frame", nil, button)
@@ -368,8 +390,9 @@ local function BuildNativeSealContainer(parent)
             if frameOverlay.SetFrameLevel and button.GetFrameLevel then
                 pcall(frameOverlay.SetFrameLevel, frameOverlay, (button:GetFrameLevel() or 1) + 3)
             end
+            button.cornerCaps = AddCornerCaps(frameOverlay, frameOverlay, "OVERLAY", 1)
             local talentFrame = frameOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
-            talentFrame:SetAllPoints(frameOverlay)
+            AnchorTalentFrame(talentFrame, frameOverlay)
             ApplyTalentBorder(talentFrame, true)
             button.frameOverlay = frameOverlay
             button.talentFrame = talentFrame
@@ -1111,23 +1134,24 @@ function P.InitHUD()
     sealSocket:SetPoint("CENTER", sealBox, "CENTER", 0, 0)
     sealSocket:EnableMouse(false)
 
-    -- Inactive Seal state: flush desaturated Seal of Fury icon framed by Blizzard's grey talent square.
+    -- Inactive Seal state: full-bounds desaturated Seal of Fury icon framed by Blizzard's grey talent square.
     sealSocket.emptyBg = Fill(sealSocket, "BACKGROUND", C.black, 0)
-    sealSocket.emptyBg:SetAllPoints(sealSocket)
-    ApplyTalentMask(sealSocket, sealSocket.emptyBg)
+    sealSocket.emptyBg:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+    sealSocket.emptyBg:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
     sealSocket.emptyIcon = sealSocket:CreateTexture(nil, "ARTWORK", nil, 0)
-    sealSocket.emptyIcon:SetAllPoints(sealSocket)
+    sealSocket.emptyIcon:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+    sealSocket.emptyIcon:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
     sealSocket.emptyIcon:SetTexture(SEAL_PLACEHOLDER_ICON)
-    P.Method(sealSocket.emptyIcon, "SetTexCoord", 0.07, 0.93, 0.07, 0.93)
+    P.Method(sealSocket.emptyIcon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
     P.Method(sealSocket.emptyIcon, "SetDesaturated", true)
     P.Method(sealSocket.emptyIcon, "SetVertexColor", 0.72, 0.72, 0.75, 0.92)
-    ApplyTalentMask(sealSocket, sealSocket.emptyIcon)
+    sealSocket.cornerCaps = AddCornerCaps(sealSocket, sealSocket, "OVERLAY", 1)
     sealSocket.emptyFrame = sealSocket:CreateTexture(nil, "OVERLAY", nil, 2)
-    sealSocket.emptyFrame:SetAllPoints(sealSocket)
+    AnchorTalentFrame(sealSocket.emptyFrame, sealSocket)
     ApplyTalentBorder(sealSocket.emptyFrame, false)
     hud.sealSocket = sealSocket
 
-    -- Fallback / Preview Seal display inside sealSocket (gold talent square above cooldown swipe).
+    -- Fallback / Preview Seal display inside sealSocket (gold talent square above translucent cooldown swipe).
     local fb = CreateFrame("Frame", nil, sealSocket)
     fb:SetAllPoints(sealSocket)
     fb:EnableMouse(false)
@@ -1135,25 +1159,27 @@ function P.InitHUD()
         pcall(fb.SetFrameLevel, fb, (sealSocket:GetFrameLevel() or 1) + 2)
     end
     fb.bg = Fill(fb, "BACKGROUND", C.black, 0)
-    fb.bg:SetAllPoints(fb)
-    ApplyTalentMask(fb, fb.bg)
+    fb.bg:SetPoint("TOPLEFT", fb, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+    fb.bg:SetPoint("BOTTOMRIGHT", fb, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
     fb.icon = fb:CreateTexture(nil, "ARTWORK")
-    fb.icon:SetAllPoints(fb)
-    P.Method(fb.icon, "SetTexCoord", 0.07, 0.93, 0.07, 0.93)
-    ApplyTalentMask(fb, fb.icon)
+    fb.icon:SetPoint("TOPLEFT", fb, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+    fb.icon:SetPoint("BOTTOMRIGHT", fb, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
+    P.Method(fb.icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
     fb.cooldown = CreateFrame("Cooldown", nil, fb, "CooldownFrameTemplate")
     ConfigureCooldown(fb.cooldown, true)
+    P.Method(fb.cooldown, "SetSwipeColor", 0, 0, 0, 0.55)
     fb.cooldown:ClearAllPoints()
-    fb.cooldown:SetPoint("TOPLEFT", fb, "TOPLEFT", 2, -2)
-    fb.cooldown:SetPoint("BOTTOMRIGHT", fb, "BOTTOMRIGHT", -2, 2)
+    fb.cooldown:SetPoint("TOPLEFT", fb, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
+    fb.cooldown:SetPoint("BOTTOMRIGHT", fb, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
     fb.frameOverlay = CreateFrame("Frame", nil, fb)
     fb.frameOverlay:SetAllPoints(fb)
     fb.frameOverlay:EnableMouse(false)
     if fb.frameOverlay.SetFrameLevel and fb.GetFrameLevel then
         pcall(fb.frameOverlay.SetFrameLevel, fb.frameOverlay, (fb:GetFrameLevel() or 1) + 3)
     end
+    fb.cornerCaps = AddCornerCaps(fb.frameOverlay, fb.frameOverlay, "OVERLAY", 1)
     fb.talentFrame = fb.frameOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
-    fb.talentFrame:SetAllPoints(fb.frameOverlay)
+    AnchorTalentFrame(fb.talentFrame, fb.frameOverlay)
     ApplyTalentBorder(fb.talentFrame, true)
     fb.timerText = fb.frameOverlay:CreateFontString(nil, "OVERLAY")
     fb.timerText:SetFont(FONT_PATH, 13, "OUTLINE")

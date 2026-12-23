@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.53",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.10)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Seal Bay Talent Frame Sizing, Icon Fill & Cooldown Swipe:|r Removed the hollow talents-node-square-sheenmask ring that was masking out the center of the Seal icon, outset the grey/gold talent frames (talents-node-square-gray / talents-node-square-yellow) by 3.5px so the visible metallic octagon fills the exact 38x38 slot bounds matching adjacent cooldown buttons, expanded the Seal icon edge-to-edge under the metallic bevel with beveled 45-degree corner caps (zero black inner gap, zero corner poke-out), and set the Seal cooldown swipe to a crisp translucent 55% alpha so the Seal artwork stays clearly visible beneath the sweep." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.52",
         date = "2026-12-22",
         sections = {
