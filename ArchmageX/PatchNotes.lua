@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.49",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.17)",
+                items = {
+                    { indent = 0, text = "|cffffffffAutomatic Unsold Auction House Return Mail Exclusion:|r Expired and cancelled Auction House return mails (Auction expired: / Auction cancelled:) are now automatically detected via read-only mailbox hooks (TakeInboxItem / AutoLootMailItem) plus MAIL_INBOX_UPDATE snapshot diffing, so looting your own unsold items back from the mailbox contributes 0c and is not logged to Looted Items or GPH - while real AH sale gold payouts (PLAYER_MONEY) and real mob/world drops continue counting normally." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.48",
         date = "2026-12-22",
         sections = {

@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.49] - 2026-12-22
+
+### Greed is Good (`0.1.17`)
+- **Automatic Unsold Auction House Return Mail Exclusion:** Expired and cancelled Auction House return mails (`Auction expired:` / `Auction cancelled:`) are now automatically detected via read-only mailbox hooks (`TakeInboxItem` / `AutoLootMailItem`) plus `MAIL_INBOX_UPDATE` snapshot diffing, so looting your own unsold items back from the mailbox contributes `0c` and is not logged to Looted Items or GPH — while real AH sale gold payouts (`PLAYER_MONEY`) and real mob/world drops continue counting normally.
+
 ## [2.4.48] - 2026-12-22
 
 ### Greed is Good (`0.1.16`)

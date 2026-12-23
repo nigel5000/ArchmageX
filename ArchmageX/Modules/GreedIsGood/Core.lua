@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.16"
+G.version = "0.1.17"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -509,6 +509,198 @@ local function IsMerchantBuying()
     end
     return false
 end
+
+-- Unsold (expired / cancelled) Auction House return mail exclusion:
+-- Layer 1: read-only hooksecurefunc on TakeInboxItem / AutoLootMailItem (catches manual clicks,
+--          Shift-clicks, Blizzard Open All, Postal, TSM before items hit bags).
+-- Layer 2: MAIL_SHOW / MAIL_INBOX_UPDATE snapshot diffing (catches any mail looting that bypasses
+--          Lua TakeInboxItem/AutoLootMailItem, without double-crediting Layer 1).
+-- Real AH sale payouts (PLAYER_MONEY / invoiceType == "seller") continue counting normally.
+local pendingAHReturns = {}
+local prevUnsoldMailCounts = nil
+local hookCreditedSinceSnap = {}
+local mailHooksInstalled = { take = false, auto = false }
+local AH_RETURN_TTL = 10
+local AH_RETURN_CLOSE_GRACE = 1.5
+
+local function EscapeLuaPattern(s)
+    return (s:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
+end
+
+local function SubjectMatchesGlobal(subject, globalStr)
+    if not G.Text(subject) or not G.Text(globalStr) or globalStr == "" then return false end
+    local pat = "^" .. EscapeLuaPattern(globalStr):gsub("%%%%s", ".+") .. "$"
+    return subject:match(pat) ~= nil
+end
+
+local function IsUnsoldAuctionMail(mailIndex)
+    if not G.Number(mailIndex) or mailIndex <= 0 or type(GetInboxHeaderInfo) ~= "function" then
+        return false
+    end
+    local _, _, _, subject, money, _, _, hasItem = G.Read(GetInboxHeaderInfo, mailIndex)
+    local hasAttachment = (G.Number(hasItem) and hasItem > 0) or hasItem == true
+    if not hasAttachment then return false end
+    if G.Number(money) and money > 0 then return false end
+    if type(GetInboxInvoiceInfo) == "function" then
+        local invoiceType = G.Read(GetInboxInvoiceInfo, mailIndex)
+        if G.Text(invoiceType) and (invoiceType == "seller" or invoiceType == "seller_temp_invoice" or invoiceType == "buyer") then
+            return false
+        end
+    end
+    if not G.Text(subject) or subject == "" then return false end
+    if SubjectMatchesGlobal(subject, _G.AUCTION_EXPIRED_MAIL_SUBJECT)
+        or SubjectMatchesGlobal(subject, _G.AUCTION_REMOVED_MAIL_SUBJECT) then
+        return true
+    end
+    local lower = subject:lower()
+    if lower:find("^auction expired:") or lower:find("^auction cancelled:")
+        or lower:find("^auction canceled:") or lower:find("^auction unsuccessful:") then
+        return true
+    end
+    return false
+end
+G.IsUnsoldAuctionMail = IsUnsoldAuctionMail
+
+local function ReadInboxAttachment(mailIndex, attachIndex)
+    if type(GetInboxItem) ~= "function" then return nil, nil end
+    local a1, a2, a3, a4 = G.Read(GetInboxItem, mailIndex, attachIndex)
+    if a1 == nil then return nil, nil end
+    local itemID, count
+    if G.Number(a2) and a2 > 0 and G.Number(a4) and a4 > 0 then
+        itemID, count = a2, a4
+    elseif G.Number(a3) and a3 > 0 then
+        count = a3
+    elseif G.Number(a4) and a4 > 0 then
+        count = a4
+    end
+    if (not G.Number(itemID) or itemID <= 0) and type(GetInboxItemLink) == "function" then
+        local link = G.Read(GetInboxItemLink, mailIndex, attachIndex)
+        if G.Text(link) then
+            itemID = tonumber(link:match("item:(%d+)"))
+        end
+    end
+    if G.Number(itemID) and itemID > 0 and G.Number(count) and count > 0 then
+        return itemID, count
+    end
+    return nil, nil
+end
+
+local function CreditPendingAHReturn(itemID, count, fromHook)
+    if not G.Number(itemID) or itemID <= 0 or not G.Number(count) or count <= 0 then return end
+    local now = NowClock()
+    local cur = pendingAHReturns[itemID]
+    if cur and cur.expiresAt > now then
+        cur.count = cur.count + count
+        cur.expiresAt = now + AH_RETURN_TTL
+    else
+        pendingAHReturns[itemID] = { count = count, expiresAt = now + AH_RETURN_TTL }
+    end
+    if fromHook then
+        hookCreditedSinceSnap[itemID] = (hookCreditedSinceSnap[itemID] or 0) + count
+    end
+end
+
+local function ConsumePendingAHReturn(itemID, dc)
+    local cur = pendingAHReturns[itemID]
+    if not cur then return 0 end
+    if NowClock() > cur.expiresAt then
+        pendingAHReturns[itemID] = nil
+        return 0
+    end
+    local used = math.min(dc, cur.count)
+    cur.count = cur.count - used
+    if cur.count <= 0 then
+        pendingAHReturns[itemID] = nil
+    end
+    return used
+end
+
+local function ClearAHReturnState()
+    for k in pairs(pendingAHReturns) do pendingAHReturns[k] = nil end
+    for k in pairs(hookCreditedSinceSnap) do hookCreditedSinceSnap[k] = nil end
+    prevUnsoldMailCounts = nil
+end
+
+local function ScanUnsoldMailSnapshot()
+    local snap = {}
+    if type(GetInboxNumItems) ~= "function" then return snap end
+    local numItems = G.Read(GetInboxNumItems)
+    if not G.Number(numItems) or numItems <= 0 then return snap end
+    local maxAttach = G.Number(_G.ATTACHMENTS_MAX_RECEIVE) and _G.ATTACHMENTS_MAX_RECEIVE or 12
+    for i = 1, numItems do
+        if IsUnsoldAuctionMail(i) then
+            for a = 1, maxAttach do
+                local itemID, count = ReadInboxAttachment(i, a)
+                if itemID and count then
+                    snap[itemID] = (snap[itemID] or 0) + count
+                end
+            end
+        end
+    end
+    return snap
+end
+
+local function OnInboxSnapshot(isInitialOpen)
+    local cur = ScanUnsoldMailSnapshot()
+    if not isInitialOpen and prevUnsoldMailCounts then
+        for itemID, prevCount in pairs(prevUnsoldMailCounts) do
+            local drop = prevCount - (cur[itemID] or 0)
+            if drop > 0 then
+                local already = hookCreditedSinceSnap[itemID] or 0
+                local extra = drop - already
+                hookCreditedSinceSnap[itemID] = math.max(0, already - drop)
+                if extra > 0 then
+                    CreditPendingAHReturn(itemID, extra, false)
+                end
+            end
+        end
+    elseif isInitialOpen then
+        for k in pairs(hookCreditedSinceSnap) do hookCreditedSinceSnap[k] = nil end
+    end
+    prevUnsoldMailCounts = cur
+end
+
+local function OnMailClosed()
+    prevUnsoldMailCounts = nil
+    for k in pairs(hookCreditedSinceSnap) do hookCreditedSinceSnap[k] = nil end
+    local cap = NowClock() + AH_RETURN_CLOSE_GRACE
+    for itemID, entry in pairs(pendingAHReturns) do
+        if entry.expiresAt > cap then
+            entry.expiresAt = cap
+        end
+    end
+end
+
+local function CreditMailAttachments(mailIndex, attachIndex)
+    if not IsUnsoldAuctionMail(mailIndex) then return end
+    if G.Number(attachIndex) and attachIndex > 0 then
+        local itemID, count = ReadInboxAttachment(mailIndex, attachIndex)
+        if itemID and count then CreditPendingAHReturn(itemID, count, true) end
+    else
+        local maxAttach = G.Number(_G.ATTACHMENTS_MAX_RECEIVE) and _G.ATTACHMENTS_MAX_RECEIVE or 12
+        for a = 1, maxAttach do
+            local itemID, count = ReadInboxAttachment(mailIndex, a)
+            if itemID and count then CreditPendingAHReturn(itemID, count, true) end
+        end
+    end
+end
+
+local function HookMailLoot()
+    if type(hooksecurefunc) ~= "function" then return end
+    if not mailHooksInstalled.take and type(_G.TakeInboxItem) == "function" then
+        mailHooksInstalled.take = true
+        pcall(hooksecurefunc, "TakeInboxItem", function(mailIndex, attachIndex)
+            CreditMailAttachments(mailIndex, attachIndex)
+        end)
+    end
+    if not mailHooksInstalled.auto and type(_G.AutoLootMailItem) == "function" then
+        mailHooksInstalled.auto = true
+        pcall(hooksecurefunc, "AutoLootMailItem", function(mailIndex)
+            CreditMailAttachments(mailIndex, nil)
+        end)
+    end
+end
+G.HookMailLoot = HookMailLoot
 
 local function ScanBags()
     local total = 0
@@ -1070,6 +1262,12 @@ function G.PollBags()
                 local boundTrans = math.min(dc, tradeRemoved[cur.itemID])
                 dc = dc - boundTrans
                 tradeRemoved[cur.itemID] = tradeRemoved[cur.itemID] - boundTrans
+            end
+            if dc > 0 and G.Number(cur.itemID) then
+                local returned = ConsumePendingAHReturn(cur.itemID, dc)
+                if returned > 0 then
+                    dc = dc - returned
+                end
             end
             if dc > 0 then
                 local unitPrice = cur.unitPrice or 0
@@ -2006,6 +2204,7 @@ function G.ResetSession(archivePrevious)
         end
     end
     db.session = NewSession()
+    ClearAHReturnState()
     G.BaselineLedgers()
     EnsureActiveCandle(db.session, 0)
     if G.RefreshAll then G.RefreshAll() end
@@ -2183,7 +2382,7 @@ driver:RegisterEvent("ADDON_LOADED")
 for _, ev in ipairs({
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_MONEY", "BAG_UPDATE_DELAYED",
     "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW", "MERCHANT_CLOSED",
-    "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED",
+    "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
     "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
     "ZONE_CHANGED_NEW_AREA", "PLAYER_FLAGS_CHANGED", "PLAYER_LEVEL_UP",
 }) do
@@ -2234,6 +2433,7 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             EnsureDB()
+            HookMailLoot()
             RegisterHub()
             if G.SyncTheme then G.SyncTheme() end
         elseif arg1 == "ArchmageX" then
@@ -2297,8 +2497,17 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         merchantClosedAt = NowClock()
     elseif event == "BANKFRAME_OPENED" then G.SetTransferWindow("bank", true)
     elseif event == "BANKFRAME_CLOSED" then G.SetTransferWindow("bank", false)
-    elseif event == "MAIL_SHOW" then G.SetTransferWindow("mail", true)
-    elseif event == "MAIL_CLOSED" then G.SetTransferWindow("mail", false)
+    elseif event == "MAIL_SHOW" then
+        G.SetTransferWindow("mail", true)
+        HookMailLoot()
+        OnInboxSnapshot(true)
+    elseif event == "MAIL_INBOX_UPDATE" then
+        if activeWindows.mail then
+            OnInboxSnapshot(false)
+        end
+    elseif event == "MAIL_CLOSED" then
+        OnMailClosed()
+        G.SetTransferWindow("mail", false)
     elseif event == "TRADE_SHOW" then G.SetTransferWindow("trade", true)
     elseif event == "TRADE_CLOSED" then G.SetTransferWindow("trade", false)
     elseif event == "AUCTION_HOUSE_SHOW" then G.SetTransferWindow("ah", true)
