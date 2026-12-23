@@ -278,6 +278,38 @@ local function ComputeEMA(values, period)
     return out
 end
 
+local function CalcCandleBodyW(slotW, maxW)
+    local gap = (slotW >= 8) and 1.5 or 1
+    local w = math.floor(slotW - gap + 0.001)
+    if maxW then w = math.min(w, math.floor(maxW)) end
+    if w >= 3 and (w % 2) == 0 then w = w - 1 end
+    return math.max(2, w)
+end
+
+local function ClipSegment(x1, y1, x2, y2, minX, minY, maxX, maxY)
+    local dx, dy = x2 - x1, y2 - y1
+    local t0, t1 = 0, 1
+    local function ClipEdge(p, q)
+        if math.abs(p) < 1e-6 then
+            return q >= 0
+        end
+        local r = q / p
+        if p < 0 then
+            if r > t1 then return false end
+            if r > t0 then t0 = r end
+        else
+            if r < t0 then return false end
+            if r < t1 then t1 = r end
+        end
+        return true
+    end
+    if not ClipEdge(-dx, x1 - minX) then return nil end
+    if not ClipEdge(dx, maxX - x1) then return nil end
+    if not ClipEdge(-dy, y1 - minY) then return nil end
+    if not ClipEdge(dy, maxY - y1) then return nil end
+    return x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy
+end
+
 function G.CreateChart(parent, opts)
     opts = opts or {}
     ApplyThemeAccent()
@@ -316,6 +348,7 @@ function G.CreateChart(parent, opts)
     plot:SetPoint("TOPLEFT", chart, "TOPLEFT", 2, -2)
     plot:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -axisW, 2)
     plot:EnableMouse(true)
+    if plot.SetClipsChildren then plot:SetClipsChildren(true) end
     if opts.dragFrame then
         plot:RegisterForDrag("LeftButton")
         plot:SetScript("OnDragStart", function()
@@ -791,6 +824,20 @@ function G.CreateChart(parent, opts)
             minV = isNetWorth and math.max(0, minV - pad) or (minV - pad)
             maxV = maxV + pad
         end
+        local isCentered = (not isNetWorth) and db.forecastOverflow ~= false and db.centerNetValue ~= false
+        if isCentered then
+            local anchorV
+            if isLineMode then
+                anchorV = (#linePts > 0 and (linePts[#linePts].v or 0)) or (fc and fc.net or 0)
+            elseif #visCandles > 0 then
+                anchorV = visCandles[#visCandles].c or (fc and fc.net or 0)
+            else
+                anchorV = (fc and fc.net or 0)
+            end
+            local halfSpan = math.max(1000, (maxV - minV) * 0.5)
+            minV = anchorV - halfSpan
+            maxV = anchorV + halfSpan
+        end
         local span = math.max(1, maxV - minV)
         local function MapY(v)
             return padBot + ((v - minV) / span) * plotH
@@ -877,21 +924,20 @@ function G.CreateChart(parent, opts)
             self.zeroNotch:Hide()
         end
 
-        -- Slot spacing for visible candles (prefer odd bodyW >= 3 so 1px wicks center symmetrically)
+        -- Slot spacing for visible candles (tight minimal padding across all timeframes; prefer odd bodyW >= 3)
         local startIdx, visCount, slotW, bodyW
         local visSlots = nil
+        local maxBodyW = math.max(2, dataW - 4)
         if rollingPopout then
             startIdx = 1
             visCount = #visCandles
             slotW = (tf / ROLLING_SPAN) * dataW
-            bodyW = math.max(2, math.min(13, math.floor(slotW * 0.66)))
-            if bodyW >= 3 and (bodyW % 2) == 0 then bodyW = bodyW - 1 end
+            bodyW = CalcCandleBodyW(slotW, maxBodyW)
             visSlots = {}
-            local halfB = bodyW * 0.5 + 1
             for idx = 1, visCount do
                 local c = visCandles[idx]
                 local rawX = (((c.t or 0) + tf * 0.5 - axisStart) / ROLLING_SPAN) * dataW
-                local cx = G.Clamp(rawX, halfB, math.max(halfB, dataW - halfB))
+                local cx = (tf > ROLLING_SPAN) and (dataW * 0.5) or rawX
                 visSlots[idx] = { cx = cx, candle = c, srcIdx = visCandleSrcIdx[idx] }
             end
         else
@@ -899,25 +945,28 @@ function G.CreateChart(parent, opts)
             startIdx = math.max(1, n - maxVisible + 1)
             visCount = n - startIdx + 1
             slotW = visCount > 0 and (dataW / math.max(visCount, 6)) or 12
-            bodyW = math.max(2, math.min(13, math.floor(slotW * 0.66)))
-            if bodyW >= 3 and (bodyW % 2) == 0 then bodyW = bodyW - 1 end
+            bodyW = CalcCandleBodyW(slotW, maxBodyW)
         end
         self.lastGeom = {
             isNetWorth = isNetWorth,
             mode = isLineMode and "line" or "candles",
             rolling = rollingPopout,
+            centered = isCentered,
             winStart = isLineMode and lineWinStart or axisStart,
             winSpan = ROLLING_SPAN,
             winMins = rollingMins,
             fcMins = fcMins,
             visSlots = visSlots,
-            startIdx = startIdx, visCount = isLineMode and #linePts or visCount, slotW = slotW, dataW = dataW,
-            pw = pw, ph = ph, padBot = padBot, plotH = plotH, minV = minV, span = span,
+            startIdx = startIdx, visCount = isLineMode and #linePts or visCount, slotW = slotW, bodyW = bodyW, dataW = dataW,
+            pw = pw, ph = ph, padBot = padBot, plotH = plotH, minV = minV, maxV = maxV, span = span,
             maxT = (#linePts > 0 and math.max(1, linePts[#linePts].t or 1)) or 1,
             nwMinT = (isNetWorth and #linePts > 0 and (linePts[1].t or 0)) or 0,
             nwSpanT = (isNetWorth and #linePts >= 2 and math.max(1, (linePts[#linePts].t or 0) - (linePts[1].t or 0))) or 1,
             nwPeriodOpen = nw and nw.periodOpen or 0,
         }
+
+        local clipBot, clipTop = 1, ph - 1
+        local maxDrawX = math.max(1, math.floor(dataW - 1))
 
         -- Volume histogram along bottom 18% (Candlestick Mode only; keeps Line Mode razor-clean like Level Tracker)
         local usedVol = 0
@@ -927,17 +976,23 @@ function G.CreateChart(parent, opts)
                 local c = rollingPopout and visSlots[idx].candle or candles[startIdx + idx - 1]
                 local vol = c.vol or 0
                 if vol > 0 then
-                    usedVol = usedVol + 1
-                    local vt = GetTex(self.volBars, usedVol, plot, "BACKGROUND", 2)
-                    local bull = (c.c or 0) >= (c.o or 0)
-                    if fancy then
-                        SetVertGradient(vt, bull and C.bullVolBot or C.bearVolBot, bull and C.bullVolTop or C.bearVolTop)
-                    else
-                        SetFlatColor(vt, bull and C.bullVol or C.bearVol)
-                    end
                     local cx = rollingPopout and visSlots[idx].cx or ((idx - 0.5) * slotW)
-                    local vh = math.max(2, (vol / maxVol) * maxVolH)
-                    Rect(vt, plot, math.floor(cx - bodyW * 0.5 + 0.5), isNetWorth and (padBot - 4) or 2, bodyW, vh)
+                    local bxRaw = math.floor(cx - bodyW * 0.5 + 0.5)
+                    local bxL = math.max(1, bxRaw)
+                    local bxR = math.min(maxDrawX, bxRaw + bodyW)
+                    local drawW = bxR - bxL
+                    if drawW >= 1 then
+                        usedVol = usedVol + 1
+                        local vt = GetTex(self.volBars, usedVol, plot, "BACKGROUND", 2)
+                        local bull = (c.c or 0) >= (c.o or 0)
+                        if fancy then
+                            SetVertGradient(vt, bull and C.bullVolBot or C.bearVolBot, bull and C.bullVolTop or C.bearVolTop)
+                        else
+                            SetFlatColor(vt, bull and C.bullVol or C.bearVol)
+                        end
+                        local vh = math.max(2, (vol / maxVol) * maxVolH)
+                        Rect(vt, plot, bxL, isNetWorth and (padBot - 4) or 2, drawW, vh)
+                    end
                 end
             end
         end
@@ -946,7 +1001,7 @@ function G.CreateChart(parent, opts)
         -- Candlesticks OR Level-Tracker-style Smooth Gradient Line
         local usedWicks, usedBodies, usedGlows, usedRims, usedCaps = 0, 0, 0, 0, 0
         local usedGlow, usedMain, usedArea, usedEMA = 0, 0, 0, 0
-        local lastX, lastY = 4, MapY(isNetWorth and (nw and nw.currentGold or 0) or (fc and fc.net or 0))
+        local lastX, lastRightX, lastY = 4, 4, MapY(isNetWorth and (nw and nw.currentGold or 0) or (fc and fc.net or 0))
 
         local function ApplyAreaGradient(tex, negative)
             local r, g, b = C.lineSeries[1], C.lineSeries[2], C.lineSeries[3]
@@ -969,11 +1024,20 @@ function G.CreateChart(parent, opts)
 
         local function ShadeSegment(x1, y1, x2, y2)
             local w = x2 - x1
-            local baseY = hasZero and zeroY or padBot
+            local baseY
+            if hasZero then
+                baseY = G.Clamp(zeroY, clipBot, clipTop)
+            elseif maxV < 0 then
+                baseY = clipTop
+            else
+                baseY = clipBot
+            end
             if w <= 0.1 then return end
-            local above = (y1 + y2) * 0.5 >= baseY
+            local sy1 = G.Clamp(y1, clipBot, clipTop)
+            local sy2 = G.Clamp(y2, clipBot, clipTop)
+            local above = (sy1 + sy2) * 0.5 >= baseY
             if above then
-                local h1, h2 = math.max(0, y1 - baseY), math.max(0, y2 - baseY)
+                local h1, h2 = math.max(0, sy1 - baseY), math.max(0, sy2 - baseY)
                 local peak = math.max(h1, h2)
                 if peak <= 0.5 then return end
                 usedArea = usedArea + 1
@@ -996,14 +1060,15 @@ function G.CreateChart(parent, opts)
                     end
                 end
             else
-                local d1, d2 = math.max(0, baseY - y1), math.max(0, baseY - y2)
+                local d1, d2 = math.max(0, baseY - sy1), math.max(0, baseY - sy2)
                 local depth = math.max(d1, d2)
                 if depth <= 0.5 then return end
                 usedArea = usedArea + 1
                 local st = GetTex(self.areaStrips, usedArea, plot, "ARTWORK", 0)
                 ApplyAreaGradient(st, true)
-                local lowY = math.max(padBot, baseY - depth)
-                Rect(st, plot, x1, lowY, w, math.max(1, baseY - lowY))
+                local lowY = math.max(clipBot, baseY - depth)
+                local topY = math.min(clipTop, baseY)
+                Rect(st, plot, x1, lowY, w, math.max(1, topY - lowY))
             end
         end
 
@@ -1026,27 +1091,32 @@ function G.CreateChart(parent, opts)
                     return (t / maxT) * dataW
                 end
                 local px, py = MapLineX(linePts[1].t or 0, 1), MapY(linePts[1].v or 0)
-                lastX, lastY = px, py
+                lastX, lastRightX, lastY = px, px, py
                 for i = 2, pCount do
                     local pt = linePts[i]
                     local cx = MapLineX(pt.t or 0, i)
                     local cy = MapY(pt.v or 0)
                     ShadeSegment(px, py, cx, cy)
-                    usedGlow = usedGlow + 1
-                    local gln = GetLine(self.glowLines, usedGlow, plot, "ARTWORK", 2)
-                    DrawSegment(gln, plot, px, py, cx, cy, 4.8, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 0.18)
-                    usedMain = usedMain + 1
-                    local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
-                    DrawSegment(ln, plot, px, py, cx, cy, 2.2, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 1.0)
+                    local lx1, ly1, lx2, ly2 = ClipSegment(px, py, cx, cy, 0, clipBot, dataW, clipTop)
+                    if lx1 then
+                        usedGlow = usedGlow + 1
+                        local gln = GetLine(self.glowLines, usedGlow, plot, "ARTWORK", 2)
+                        DrawSegment(gln, plot, lx1, ly1, lx2, ly2, 4.8, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 0.18)
+                        usedMain = usedMain + 1
+                        local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
+                        DrawSegment(ln, plot, lx1, ly1, lx2, ly2, 2.2, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 1.0)
+                    end
                     px, py = cx, cy
-                    lastX, lastY = cx, cy
+                    lastX, lastRightX, lastY = cx, cx, cy
                 end
             elseif pCount == 1 then
                 local cy = MapY(linePts[1].v or 0)
-                usedMain = usedMain + 1
-                local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
-                DrawSegment(ln, plot, 0, cy, dataW, cy, 2.0, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 0.9)
-                lastX, lastY = dataW, cy
+                if cy >= clipBot and cy <= clipTop then
+                    usedMain = usedMain + 1
+                    local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
+                    DrawSegment(ln, plot, 0, cy, dataW, cy, 2.0, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 0.9)
+                end
+                lastX, lastRightX, lastY = dataW, dataW, cy
             end
         elseif visCount > 0 then
             for idx = 1, visCount do
@@ -1057,57 +1127,82 @@ function G.CreateChart(parent, opts)
                 local yH, yL = MapY(c.h or 0), MapY(c.l or 0)
                 local bull = (c.c or 0) > (c.o or 0)
                 local bear = (c.c or 0) < (c.o or 0)
-                local bx = math.floor(cx - bodyW * 0.5 + 0.5)
-                local wx = bx + math.floor((bodyW - 1) * 0.5)
+                local bxRaw = math.floor(cx - bodyW * 0.5 + 0.5)
+                local bxL = math.max(1, bxRaw)
+                local bxR = math.min(maxDrawX, bxRaw + bodyW)
+                local drawW = bxR - bxL
+                local wx = bxRaw + math.floor((bodyW - 1) * 0.5)
                 local bLow, bHigh = math.min(yO, yC), math.max(yO, yC)
-                local bH = math.max(1.5, bHigh - bLow)
-
-                usedWicks = usedWicks + 1
-                local wk = GetTex(self.wicks, usedWicks, plot, "ARTWORK", 1)
-                SetFlatColor(wk, bull and C.bullWick or (bear and C.bearWick or C.doji))
-                Rect(wk, plot, wx, yL, 1, math.max(1, yH - yL))
-
-                if fancy then
-                    local glowC = bull and C.bullGlow or (bear and C.bearGlow or C.dojiGlow)
-                    usedGlows = usedGlows + 1
-                    local gl = GetTex(self.candleGlows, usedGlows, plot, "ARTWORK", 0)
-                    SetFlatColor(gl, glowC, isLatest and 0.22 or glowC[4])
-                    Rect(gl, plot, bx - 1, bLow - 1, bodyW + 2, bH + 2)
-
-                    local botC = bull and C.bullBot or (bear and C.bearBot or C.dojiBot)
-                    local topC = bull and C.bullTop or (bear and C.bearTop or C.dojiTop)
-                    if bodyW >= 3 and bH >= 2.5 then
-                        usedRims = usedRims + 1
-                        local rm = GetTex(self.candleRims, usedRims, plot, "ARTWORK", 2)
-                        SetFlatColor(rm, bull and C.bullRim or (bear and C.bearRim or C.dojiRim))
-                        Rect(rm, plot, bx, bLow, bodyW, bH)
-
-                        usedBodies = usedBodies + 1
-                        local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 3)
-                        SetVertGradient(bd, botC, topC)
-                        Rect(bd, plot, bx + 1, bLow + 1, math.max(1, bodyW - 2), math.max(1, bH - 2))
-
-                        if bH >= 3 then
-                            usedCaps = usedCaps + 1
-                            local cap = GetTex(self.candleCaps, usedCaps, plot, "ARTWORK", 4)
-                            SetFlatColor(cap, bull and C.capBull or (bear and C.capBear or C.capDoji))
-                            local capY = (bH >= 4) and (bLow + bH - 2) or (bLow + bH - 1)
-                            Rect(cap, plot, bx + 1, capY, math.max(1, bodyW - 2), 1)
-                        end
-                    else
-                        usedBodies = usedBodies + 1
-                        local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 3)
-                        SetVertGradient(bd, botC, topC)
-                        Rect(bd, plot, bx, bLow, bodyW, bH)
-                    end
-                else
-                    usedBodies = usedBodies + 1
-                    local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 2)
-                    SetFlatColor(bd, bull and C.bull or (bear and C.bear or C.doji))
-                    Rect(bd, plot, bx, bLow, bodyW, bH)
+                if bHigh - bLow < 1.5 then
+                    local mid = (bLow + bHigh) * 0.5
+                    bLow = mid - 0.75
+                    bHigh = mid + 0.75
                 end
 
-                lastX, lastY = cx, yC
+                if drawW >= 1 then
+                    if wx >= 1 and wx <= maxDrawX and yH >= clipBot and yL <= clipTop then
+                        local wyL = G.Clamp(yL, clipBot, clipTop)
+                        local wyH = G.Clamp(yH, clipBot, clipTop)
+                        usedWicks = usedWicks + 1
+                        local wk = GetTex(self.wicks, usedWicks, plot, "ARTWORK", 1)
+                        SetFlatColor(wk, bull and C.bullWick or (bear and C.bearWick or C.doji))
+                        Rect(wk, plot, wx, wyL, 1, math.max(1, wyH - wyL))
+                    end
+
+                    if bHigh >= clipBot and bLow <= clipTop then
+                        local cLow = math.max(clipBot, bLow)
+                        local cHigh = math.min(clipTop, bHigh)
+                        local cH = math.max(1, cHigh - cLow)
+
+                        if fancy then
+                            local glowC = bull and C.bullGlow or (bear and C.bearGlow or C.dojiGlow)
+                            local gL = math.max(1, bxL - 1)
+                            local gR = math.min(maxDrawX, bxR + 1)
+                            local gBot = math.max(clipBot, cLow - 1)
+                            local gTop = math.min(clipTop, cHigh + 1)
+                            usedGlows = usedGlows + 1
+                            local gl = GetTex(self.candleGlows, usedGlows, plot, "ARTWORK", 0)
+                            SetFlatColor(gl, glowC, isLatest and 0.22 or glowC[4])
+                            Rect(gl, plot, gL, gBot, math.max(1, gR - gL), math.max(1, gTop - gBot))
+
+                            local botC = bull and C.bullBot or (bear and C.bearBot or C.dojiBot)
+                            local topC = bull and C.bullTop or (bear and C.bearTop or C.dojiTop)
+                            if drawW >= 3 and cH >= 2.5 then
+                                usedRims = usedRims + 1
+                                local rm = GetTex(self.candleRims, usedRims, plot, "ARTWORK", 2)
+                                SetFlatColor(rm, bull and C.bullRim or (bear and C.bearRim or C.dojiRim))
+                                Rect(rm, plot, bxL, cLow, drawW, cH)
+
+                                usedBodies = usedBodies + 1
+                                local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 3)
+                                SetVertGradient(bd, botC, topC)
+                                Rect(bd, plot, bxL + 1, cLow + 1, math.max(1, drawW - 2), math.max(1, cH - 2))
+
+                                if bHigh <= clipTop and cH >= 3 then
+                                    usedCaps = usedCaps + 1
+                                    local cap = GetTex(self.candleCaps, usedCaps, plot, "ARTWORK", 4)
+                                    SetFlatColor(cap, bull and C.capBull or (bear and C.capBear or C.capDoji))
+                                    local capY = (cH >= 4) and (cLow + cH - 2) or (cLow + cH - 1)
+                                    Rect(cap, plot, bxL + 1, capY, math.max(1, drawW - 2), 1)
+                                end
+                            else
+                                usedBodies = usedBodies + 1
+                                local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 3)
+                                SetVertGradient(bd, botC, topC)
+                                Rect(bd, plot, bxL, cLow, drawW, cH)
+                            end
+                        else
+                            usedBodies = usedBodies + 1
+                            local bd = GetTex(self.bodies, usedBodies, plot, "ARTWORK", 2)
+                            SetFlatColor(bd, bull and C.bull or (bear and C.bear or C.doji))
+                            Rect(bd, plot, bxL, cLow, drawW, cH)
+                        end
+                    end
+                end
+
+                lastX = G.Clamp(cx, 1, maxDrawX)
+                lastRightX = G.Clamp(bxR, 1, maxDrawX)
+                lastY = yC
             end
 
             -- Optional thin EMA overlay (computed over full closes so left edge stays continuous)
@@ -1119,10 +1214,13 @@ function G.CreateChart(parent, opts)
                     local px = rollingPopout and visSlots[idx - 1].cx or ((idx - 1.5) * slotW)
                     local cx = rollingPopout and visSlots[idx].cx or ((idx - 0.5) * slotW)
                     if ema[pSrc] and ema[cSrc] then
-                        usedEMA = usedEMA + 1
-                        local ln = GetLine(self.emaLines, usedEMA, plot, "OVERLAY", 1)
-                        DrawSegment(ln, plot, px, MapY(ema[pSrc]), cx, MapY(ema[cSrc]),
-                            1.4, C.emaLine[1], C.emaLine[2], C.emaLine[3], C.emaLine[4] or 0.85)
+                        local ex1, ey1, ex2, ey2 = ClipSegment(px, MapY(ema[pSrc]), cx, MapY(ema[cSrc]), 1, clipBot, maxDrawX, clipTop)
+                        if ex1 then
+                            usedEMA = usedEMA + 1
+                            local ln = GetLine(self.emaLines, usedEMA, plot, "OVERLAY", 1)
+                            DrawSegment(ln, plot, ex1, ey1, ex2, ey2,
+                                1.4, C.emaLine[1], C.emaLine[2], C.emaLine[3], C.emaLine[4] or 0.85)
+                        end
                     end
                 end
             end
@@ -1269,9 +1367,8 @@ function G.CreateChart(parent, opts)
         local usedCone, usedFcLine = 0, 0
         local fcShown = (showFc and fcW >= 14)
         local yTarget = MapY(projTarget)
-        local clipBot, clipTop = 1, ph - 1
         if fcShown then
-            local x0 = rollingPopout and dataW or (lastX + 2)
+            local x0 = rollingPopout and dataW or math.min(dataW, lastRightX + 2)
             Rect(self.nowLine, plot, x0, padBot, 1, plotH)
             local x1 = pw - 2
             local y0 = lastY
@@ -1402,10 +1499,11 @@ function G.CreateChart(parent, opts)
         if liveShown then
             local liveIsNeg = isNetWorth and ((nw and nw.periodDelta or 0) < -0.5) or ((fc and fc.net or 0) < -0.5)
             local liveC = liveIsNeg and C.liveNeg or C.livePos
+            local guideX = isLineMode and lastX or lastRightX
             self.liveGuide:SetColorTexture(liveC[1], liveC[2], liveC[3], 0.48)
-            Rect(self.liveGuide, plot, lastX, ly, math.max(1, pw - lastX), 1)
+            Rect(self.liveGuide, plot, guideX, ly, math.max(1, pw - guideX), 1)
             self.liveDot:SetColorTexture(liveC[1], liveC[2], liveC[3], 1)
-            Rect(self.liveDot, plot, lastX - 2, lastY - 2, 4, 4)
+            Rect(self.liveDot, plot, guideX - 2, ly - 2, 4, 4)
 
             self.liveDotRail:SetColorTexture(liveC[1], liveC[2], liveC[3], 1)
             self.liveDotRail:ClearAllPoints()
@@ -1517,8 +1615,12 @@ function G.CreateChart(parent, opts)
                 snapX = ((best.t or 0) / geom.maxT) * geom.dataW
             end
             local snapY = geom.padBot + (((best.v or 0) - geom.minV) / geom.span) * geom.plotH
-            Rect(chart.crossV, plot, math.floor(snapX + 0.5), 0, 1, geom.ph)
-            Rect(chart.crossH, plot, 0, math.floor(snapY + 0.5), geom.pw, 1)
+            Rect(chart.crossV, plot, math.floor(G.Clamp(snapX, 1, math.max(1, geom.dataW - 1)) + 0.5), 0, 1, geom.ph)
+            if snapY >= 1 and snapY <= geom.ph - 1 then
+                Rect(chart.crossH, plot, 0, math.floor(snapY + 0.5), geom.pw, 1)
+            else
+                chart.crossH:Hide()
+            end
             local strip
             if geom.isNetWorth then
                 local delta = (best.v or 0) - (geom.nwPeriodOpen or 0)
@@ -1554,8 +1656,12 @@ function G.CreateChart(parent, opts)
         end
         if not candle then return end
         local snapY = geom.padBot + (((candle.c or 0) - geom.minV) / geom.span) * geom.plotH
-        Rect(chart.crossV, plot, math.floor(snapX + 0.5), 0, 1, geom.ph)
-        Rect(chart.crossH, plot, 0, math.floor(snapY + 0.5), geom.pw, 1)
+        Rect(chart.crossV, plot, math.floor(G.Clamp(snapX, 1, math.max(1, geom.dataW - 1)) + 0.5), 0, 1, geom.ph)
+        if snapY >= 1 and snapY <= geom.ph - 1 then
+            Rect(chart.crossH, plot, 0, math.floor(snapY + 0.5), geom.pw, 1)
+        else
+            chart.crossH:Hide()
+        end
 
         local delta = (candle.c or 0) - (candle.o or 0)
         local sign = delta >= 0 and "+" or ""

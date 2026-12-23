@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.54] - 2026-12-22
+
+### Greed is Good (`0.1.19`)
+- **Tight Minimal-Padding Candlesticks Across All Timeframes:** Removed the old `13px` width cap and `66%` slot shrink on candlestick bodies so `5m`, `15m`, `30m`, `1h`, Full Ledger, and Net Worth candles now scale cleanly with slot width and nearly touch with crisp `1.5–3px` padding (matching `1m` density), with clean left/right horizontal edge clipping and the Now line / forecast cone anchored cleanly to the right edge of the latest candle.
+- **New Sub-Setting — Center Net Value (Default ON under Scale to Candles):** Added an indented **Center Net Value** toggle directly under **Scale to Candles (Forecast Overflow)** in **Settings → Session & Colors**. When enabled, the live net value stays locked to the vertical midpoint of the chart so upside and downside forecast cones get equal 50/50 vertical headroom while the Y-axis ticks and `0g` baseline scroll smoothly up and down and older off-range candles, wicks, EMA lines, and Line Mode curves clip cleanly at the chart borders.
+
 ## [2.4.53] - 2026-12-22
 
 ### Paladin HUD (`0.1.10`)

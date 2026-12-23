@@ -455,7 +455,7 @@ local function SliderRow(parent, label, y, minV, maxV, step, getVal, fmt, onChan
     return row
 end
 
-local function ToggleRow(parent, label, y, getVal, onToggle, x, colW)
+local function ToggleRow(parent, label, y, getVal, onToggle, x, colW, tipTitle, tipDesc)
     local row = CreateFrame("Frame", nil, parent)
     if x and colW then
         row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -471,9 +471,11 @@ local function ToggleRow(parent, label, y, getVal, onToggle, x, colW)
 
     local btn = MicroBtn(row, "ON", 42, 16, function()
         onToggle(not getVal())
-    end)
+    end, tipTitle, tipDesc)
     btn:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 
+    row.label = lbl
+    row.btn = btn
     row.Sync = function()
         local on = getVal() == true
         btn.label:SetText(on and "ON" or "OFF")
@@ -720,6 +722,25 @@ function G.OpenSettings(initialTab)
     AddL(ToggleRow(sessionPane, "Scale to Candles (Forecast Overflow)", yL,
         function() return G.db.forecastOverflow ~= false end,
         function(v) G.SetOption("forecastOverflow", v) end, LEFT_X, COL_W))
+    local centerRow = ToggleRow(sessionPane, "Center Net Value", yL,
+        function() return G.db.centerNetValue ~= false end,
+        function(v) G.SetOption("centerNetValue", v) end, LEFT_X + 16, COL_W - 16,
+        "Center Net Value",
+        "Locks the live net line to the vertical center so upside and downside forecast cones get equal room. The Y-axis and 0g line scroll up/down and far-away candles clip cleanly at the chart border (requires Scale to Candles).")
+    local lVert = Fill(centerRow, "BORDER", C.muted, 1)
+    lVert:SetSize(1, 13)
+    lVert:SetPoint("TOPLEFT", centerRow, "TOPLEFT", -10, 2)
+    local lHoriz = Fill(centerRow, "BORDER", C.muted, 1)
+    lHoriz:SetSize(7, 1)
+    lHoriz:SetPoint("LEFT", lVert, "BOTTOMLEFT", 0, 0)
+    local baseCenterSync = centerRow.Sync
+    centerRow.Sync = function()
+        baseCenterSync()
+        local parentOn = (G.db.forecastOverflow ~= false)
+        if centerRow.SetAlpha then centerRow:SetAlpha(parentOn and 1.0 or 0.42) end
+    end
+    f.centerNetRow = centerRow
+    AddL(centerRow)
     AddL(ToggleRow(sessionPane, "Rolling Popout Window", yL,
         function() return G.db.popoutRollingHour ~= false end,
         function(v) G.SetOption("popoutRollingHour", v) end, LEFT_X, COL_W))
