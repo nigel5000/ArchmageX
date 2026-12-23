@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.59] - 2026-12-23
+
+### Paladin HUD (`0.1.13`)
+- **Centered Active Seal Octagon in Seal Bay:** Matched the gap between the borderless Seal bay and the Cooldown Well (`SUB_GAP` `5` → `2`) to the `2px` inner margin inside the HUD's outer hull border, centering the beveled grey/gold Seal octagon symmetrically between the outer HUD frame and the cooldown well in both Horizontal and Vertical layouts across all Button Padding and HUD Scale settings.
+
 ## [2.4.58] - 2026-12-22
 
 ### Paladin HUD (`0.1.12`)

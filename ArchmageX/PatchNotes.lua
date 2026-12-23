@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.59",
+        date = "2026-12-23",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.13)",
+                items = {
+                    { indent = 0, text = "|cffffffffCentered Active Seal Octagon in Seal Bay:|r Matched the gap between the borderless Seal bay and the Cooldown Well (SUB_GAP 5 -> 2) to the 2px inner margin inside the HUD's outer hull border, centering the beveled grey/gold Seal octagon symmetrically between the outer HUD frame and the cooldown well in both Horizontal and Vertical layouts across all Button Padding and HUD Scale settings." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.58",
         date = "2026-12-22",
         sections = {

@@ -6,7 +6,7 @@ local FONT_PATH = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
 local ICON_SIZE = 38
 local OUTER_PAD = 4
-local SUB_GAP = 5
+local SUB_GAP = 2
 local SLOT_GAP = 4
 local MAX_POOL = 10
 
