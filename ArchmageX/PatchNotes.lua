@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.47",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Power Cast Count (0.2.10) & Power Cast Bar (0.1.76)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed False 1 Cast Counts When Low on Mana:|r Both |cffffffffPower Cast Count|r and |cffffffffPower Cast Bar|r now cross-check Blizzard's native C_Spell.IsSpellUsable (insufficientPower) state for single-resource primary power spells (strictly secret-guarded in combat, while leaving Rogue combo-point finishers and off-form Druid mana spells untouched), respect info.minCost for the first-cast affordability threshold, and scan all C_Spell.GetSpellPowerCost entries so active aura-modified costs (requiredAuraID > 0 with hasRequiredAura) always take precedence over earlier generic entries." },
+                    { indent = 0, text = "|cffffffffFixed Post-Cast & Low-Mana Refresh Lag:|r Fixed a Wave 1 double-throttle bug in |cffffffffPower Cast Bar|r's TickFinish linger refresh and subscribed PowerCastBar to player UNIT_POWER_FREQUENT / UNIT_POWER_UPDATE / UNIT_MAXPOWER / UNIT_DISPLAYPOWER and SPELL_UPDATE_USABLE (zero idle work when no cast or linger bar is active) so post-cast mana deductions update immediately on the next frame. Added ACTIONBAR_UPDATE_USABLE, UNIT_SPELLCAST_STOP, and UNIT_SPELLCAST_SUCCEEDED to |cffffffffPower Cast Count|r, tightened its out-of-combat fallback poll from 1.0s to 0.4s, and added minCost and non-secret oom status to /pcc debug." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.46",
         date = "2026-12-22",
         sections = {

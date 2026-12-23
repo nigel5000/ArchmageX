@@ -1,4 +1,4 @@
--- Power Cast Count 0.2.3 for WoW: Forever 1.60.1.
+-- Power Cast Count 0.2.10 for WoW: Forever 1.60.1.
 -- Counts the casts funded by the spell's current primary-resource cost.
 -- Reagent availability optionally caps that count. Cooldowns, regeneration,
 -- charges and secondary power requirements remain outside it.
@@ -179,34 +179,84 @@ local function SelectCost(spell)
         return nil, "no-cost"
     end
     local activePower = UnitPowerType("player")
-    local fallback, mana
     local combo = Enum and Enum.PowerType and Enum.PowerType.ComboPoints or 4
     local runes = Enum and Enum.PowerType and Enum.PowerType.Runes or 5
     local manaType = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
+    local activeAura, activeBase
+    local manaAura, manaBase
+    local fallbackAura, fallbackBase
     for _, info in ipairs(costs) do
         if Secret(info) or Secret(info.type) then
+            return nil, "restricted-cost"
+        end
+        local requiredAura = info.requiredAuraID
+        if Secret(requiredAura) or Secret(info.hasRequiredAura) then
             return nil, "restricted-cost"
         end
         local powerType = info.type
         -- Combo points and rune slots are secondary mechanics, not the
         -- spendable primary pool counted by this label.
         if Number(powerType) and powerType >= 0 and powerType ~= combo and powerType ~= runes then
-            local requiredAura = info.requiredAuraID
-            if Secret(requiredAura) or Secret(info.hasRequiredAura) then
-                return nil, "restricted-cost"
-            end
             if not Number(requiredAura) or requiredAura == 0 or info.hasRequiredAura then
-                fallback = fallback or info
-                if powerType == manaType then
-                    mana = info
-                end
+                local isAura = Number(requiredAura) and requiredAura > 0 and info.hasRequiredAura == true
                 if not Secret(activePower) and powerType == activePower then
-                    return info
+                    if isAura then
+                        activeAura = activeAura or info
+                    else
+                        activeBase = activeBase or info
+                    end
+                end
+                if powerType == manaType then
+                    if isAura then
+                        manaAura = manaAura or info
+                    else
+                        manaBase = manaBase or info
+                    end
+                end
+                if isAura then
+                    fallbackAura = fallbackAura or info
+                else
+                    fallbackBase = fallbackBase or info
                 end
             end
         end
     end
-    return mana or fallback, "no-primary-cost"
+    local selected = activeAura or activeBase or manaAura or manaBase or fallbackAura or fallbackBase
+    if not selected then
+        return nil, "no-primary-cost"
+    end
+    local hasSecondaryCost = false
+    for _, info in ipairs(costs) do
+        local powerType = info.type
+        local requiredAura = info.requiredAuraID
+        if Number(powerType) and powerType ~= selected.type and
+            (not Number(requiredAura) or requiredAura == 0 or info.hasRequiredAura) then
+            hasSecondaryCost = true
+            break
+        end
+    end
+    return selected, nil, activePower, hasSecondaryCost
+end
+
+local function InsufficientPrimaryPower(spell, powerType, activePower, hasSecondaryCost)
+    if hasSecondaryCost or Secret(activePower) or powerType ~= activePower then
+        return false, nil
+    end
+    local checkUsable = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+    if type(checkUsable) ~= "function" then
+        return false, nil
+    end
+    local ok, _, oom = pcall(checkUsable, spell)
+    if not ok then
+        return false, nil
+    end
+    if Secret(oom) then
+        return false, "secret"
+    end
+    if oom == true then
+        return true, "true"
+    end
+    return false, "false"
 end
 
 local function CreateStepCurve()
@@ -224,7 +274,14 @@ local function ColorCurve(cost, maxPower, emptyColor, fundedColor)
     return curve
 end
 
-local function CountCurves(cost, maxPower, maxCasts, showFraction)
+local function CastThreshold(value, cost, requiredCost, maxPower)
+    if value <= 0 then
+        return 0
+    end
+    return ((value - 1) * cost + requiredCost) / maxPower
+end
+
+local function CountCurves(cost, requiredCost, maxPower, maxCasts, showFraction)
     local bands = {}
     local countLimit = math.min(MAX_DISPLAY_COUNT, maxCasts)
     -- Give each curve up to 256 consecutive counts. Its alpha curve lets
@@ -233,61 +290,61 @@ local function CountCurves(cost, maxPower, maxCasts, showFraction)
         local last = math.min(first + MAX_CURVE_POINTS - 1, countLimit)
         local count, alpha = CreateStepCurve(), CreateStepCurve()
         for value = first, last do
-            count:AddPoint((value * cost) / maxPower, value)
+            count:AddPoint(CastThreshold(value, cost, requiredCost, maxPower), value)
         end
         local visibleFrom = showFraction and math.max(first, 1) or first
         alpha:AddPoint(0, visibleFrom == 0 and 1 or 0)
         if visibleFrom > 0 and visibleFrom <= maxCasts then
-            alpha:AddPoint((visibleFrom * cost) / maxPower, 1)
+            alpha:AddPoint(CastThreshold(visibleFrom, cost, requiredCost, maxPower), 1)
         end
         if last < maxCasts then
-            alpha:AddPoint(((last + 1) * cost) / maxPower, 0)
+            alpha:AddPoint(CastThreshold(last + 1, cost, requiredCost, maxPower), 0)
         end
         bands[#bands + 1] = { count = count, alpha = alpha }
     end
     return bands
 end
 
-local function CurveBundle(spell, cost, maxPower, r, g, b, reagentLimit)
+local function CurveBundle(spell, cost, requiredCost, maxPower, r, g, b, reagentLimit)
     local fractionMode = db.fractional and db.format or nil
     local old = curvesBySpell[spell]
-    if old and old.cost == cost and old.maxPower == maxPower and
+    if old and old.cost == cost and old.requiredCost == requiredCost and old.maxPower == maxPower and
         old.fundedR == r and old.fundedG == g and old.fundedB == b and
         old.fractionMode == fractionMode and old.reagentLimit == reagentLimit then
         return old
     end
-    local bundle = { cost = cost, maxPower = maxPower,
+    local bundle = { cost = cost, requiredCost = requiredCost, maxPower = maxPower,
         fundedR = r, fundedG = g, fundedB = b, fractionMode = fractionMode,
         reagentLimit = reagentLimit }
-    local maxCasts = math.floor(maxPower / cost)
+    local maxCasts = maxPower < requiredCost and 0 or (1 + math.floor((maxPower - requiredCost) / cost))
     if reagentLimit ~= nil then maxCasts = math.min(maxCasts, reagentLimit) end
-    bundle.countBands = CountCurves(cost, maxPower, maxCasts, fractionMode ~= nil)
+    bundle.countBands = CountCurves(cost, requiredCost, maxPower, maxCasts, fractionMode ~= nil)
     if fractionMode then
         local scale = fractionMode == "percent" and 100 or 10
         local divisor = fractionMode == "percent" and 1 or 10
         bundle.fraction = CreateStepCurve()
         bundle.fraction:AddPoint(0, 0)
         for step = 1, scale - 1 do
-            local threshold = (step * cost) / (scale * maxPower)
+            local threshold = (step * requiredCost) / (scale * maxPower)
             if threshold <= 1 then
                 bundle.fraction:AddPoint(threshold, step / divisor)
             end
         end
         -- Select progress or whole-count text without inspecting protected power.
-        bundle.fractionAlpha = ColorCurve(cost, maxPower, 1, 0)
+        bundle.fractionAlpha = ColorCurve(requiredCost, maxPower, 1, 0)
     end
     if r == 1 and g == 1 and b == 1 then
         -- White can share one curve for the green and blue channels.
-        bundle.tone = ColorCurve(cost, maxPower, 0.25, 1)
+        bundle.tone = ColorCurve(requiredCost, maxPower, 0.25, 1)
     else
         -- Native curves preserve the red zero warning without inspecting a
         -- protected count or doing arithmetic on protected color channels.
-        bundle.red = ColorCurve(cost, maxPower, 1, r)
-        bundle.green = ColorCurve(cost, maxPower, 0.25, g)
-        bundle.blue = ColorCurve(cost, maxPower, 0.25, b)
+        bundle.red = ColorCurve(requiredCost, maxPower, 1, r)
+        bundle.green = ColorCurve(requiredCost, maxPower, 0.25, g)
+        bundle.blue = ColorCurve(requiredCost, maxPower, 0.25, b)
     end
     if maxCasts > MAX_DISPLAY_COUNT then
-        bundle.overflowAlpha = ColorCurve((MAX_DISPLAY_COUNT + 1) * cost, maxPower, 0, 1)
+        bundle.overflowAlpha = ColorCurve(MAX_DISPLAY_COUNT * cost + requiredCost, maxPower, 0, 1)
     end
     -- Bounded to one current bundle per spell, including variable-cost spells.
     curvesBySpell[spell] = bundle
@@ -317,7 +374,7 @@ local function ReagentLimit(spell)
 end
 
 local resultPool = {}
-local function PooledResult(spell, kind, reason, value, fractionFormat, r, g, b, powerType, cost, reagentLimit)
+local function PooledResult(spell, kind, reason, value, fractionFormat, r, g, b, powerType, cost, reagentLimit, requiredCost, oomState)
     local res = resultPool[spell]
     if not res then res = {}; resultPool[spell] = res end
     res.kind = kind
@@ -328,6 +385,8 @@ local function PooledResult(spell, kind, reason, value, fractionFormat, r, g, b,
     res.powerType = powerType
     res.cost = cost
     res.reagentLimit = reagentLimit
+    res.requiredCost = requiredCost
+    res.oomState = oomState
     res.countBands = nil
     res.fraction = nil
     res.fractionAlpha = nil
@@ -337,11 +396,11 @@ local function PooledResult(spell, kind, reason, value, fractionFormat, r, g, b,
 end
 
 local function ResultForSpell(spell)
-    local info, reason = SelectCost(spell)
+    local info, reason, activePower, hasSecondaryCost = SelectCost(spell)
     if not info then
         return PooledResult(spell, reason == "restricted-cost" and "unknown" or "hidden", reason)
     end
-    if Secret(info.cost) or Secret(info.costPerSec) then
+    if Secret(info.cost) or Secret(info.costPerSec) or Secret(info.minCost) then
         return PooledResult(spell, "unknown", "restricted-cost")
     end
     local cost = info.cost
@@ -351,39 +410,48 @@ local function ResultForSpell(spell)
     if Number(info.costPerSec) and info.costPerSec > 0 then
         return PooledResult(spell, "unknown", "ongoing-drain")
     end
+    local minCost = (Number(info.minCost) and info.minCost > 0) and info.minCost or 0
+    local requiredCost = (minCost > cost) and minCost or cost
+    local spendCost = cost > 0 and cost or requiredCost
     local r, g, b = CountColor(info.type)
     local reagentLimit, reagentReason = ReagentLimit(spell)
     if reagentReason then
-        return PooledResult(spell, "unknown", reagentReason, nil, nil, nil, nil, nil, info.type, cost)
+        return PooledResult(spell, "unknown", reagentReason, nil, nil, nil, nil, nil, info.type, spendCost, nil, requiredCost)
     end
+    local oom, oomState = InsufficientPrimaryPower(spell, info.type, activePower, hasSecondaryCost)
     if reagentLimit == 0 then
-        return PooledResult(spell, "number", nil, 0, nil, 1, 0.25, 0.25, info.type, cost, 0)
+        return PooledResult(spell, "number", nil, 0, nil, 1, 0.25, 0.25, info.type, spendCost, 0, requiredCost, oomState)
     end
-    if cost == 0 then
-        if reagentLimit ~= nil then
-            return PooledResult(spell, "number", nil, reagentLimit, nil, r, g, b, info.type, 0, reagentLimit)
+    if spendCost == 0 then
+        if oom then
+            return PooledResult(spell, "number", nil, 0, nil, 1, 0.25, 0.25, info.type, 0, reagentLimit, 0, oomState)
         end
-        return PooledResult(spell, "free", nil, nil, nil, r, g, b, info.type, 0)
+        if reagentLimit ~= nil then
+            return PooledResult(spell, "number", nil, reagentLimit, nil, r, g, b, info.type, 0, reagentLimit, 0, oomState)
+        end
+        return PooledResult(spell, "free", nil, nil, nil, r, g, b, info.type, 0, nil, 0, oomState)
     end
     local power = UnitPower("player", info.type)
     if not Secret(power) then
         if not Number(power) then
             return PooledResult(spell, "unknown", "unavailable-power")
         end
-        local value = math.floor(power / cost)
-        if reagentLimit ~= nil then value = math.min(value, reagentLimit) end
-        local fractionFormat
-        if power < cost then
+        if power < requiredCost or oom then
             r, g, b = 1, 0.25, 0.25
+            local value = 0
+            local fractionFormat
             if db.fractional then
                 -- Round down and cap before readiness in either display format.
                 local scale = db.format == "percent" and 100 or 10
                 local divisor = db.format == "percent" and 1 or 10
-                value = math.min(scale - 1, math.floor(math.max(0, power) * scale / cost)) / divisor
+                value = math.min(scale - 1, math.floor(math.max(0, power) * scale / requiredCost)) / divisor
                 fractionFormat = fractionFormats[db.format]
             end
+            return PooledResult(spell, "number", nil, value, fractionFormat, r, g, b, info.type, spendCost, reagentLimit, requiredCost, oomState)
         end
-        return PooledResult(spell, "number", nil, value, fractionFormat, r, g, b, info.type, cost, reagentLimit)
+        local value = 1 + math.floor((power - requiredCost) / spendCost)
+        if reagentLimit ~= nil then value = math.min(value, reagentLimit) end
+        return PooledResult(spell, "number", nil, value, nil, r, g, b, info.type, spendCost, reagentLimit, requiredCost, oomState)
     end
     -- Never divide a secret resource amount in addon Lua. The supported
     -- percentage API evaluates our step curve inside the game engine and
@@ -392,12 +460,30 @@ local function ResultForSpell(spell)
     if not Number(maxPower) or maxPower <= 0 then
         return PooledResult(spell, "unknown", "restricted-maximum")
     end
+    if oom and not db.fractional then
+        return PooledResult(spell, "number", nil, 0, nil, 1, 0.25, 0.25, info.type, spendCost, reagentLimit, requiredCost, oomState)
+    end
     if not C_CurveUtil or type(C_CurveUtil.CreateCurve) ~= "function" or
         not Enum or not Enum.LuaCurveType or not Enum.LuaCurveType.Step or
         type(UnitPowerPercent) ~= "function" then
         return PooledResult(spell, "unknown", "curve-api-unavailable")
     end
-    local bundle = CurveBundle(spell, cost, maxPower, r, g, b, reagentLimit)
+    local bundle = CurveBundle(spell, spendCost, requiredCost, maxPower, r, g, b, reagentLimit)
+    if oom and bundle.fraction then
+        return {
+            kind = "secret-number",
+            countBands = { { value = 0, alpha = 0 } },
+            r = 1, g = 0.25, b = 0.25,
+            powerType = info.type,
+            cost = spendCost,
+            requiredCost = requiredCost,
+            oomState = oomState,
+            fraction = UnitPowerPercent("player", info.type, false, bundle.fraction),
+            fractionFormat = fractionFormats[bundle.fractionMode],
+            fractionAlpha = 1,
+            reagentLimit = reagentLimit,
+        }
+    end
     if bundle.tone then
         local tone = UnitPowerPercent("player", info.type, false, bundle.tone)
         r, g, b = 1, tone, tone
@@ -407,7 +493,8 @@ local function ResultForSpell(spell)
         b = UnitPowerPercent("player", info.type, false, bundle.blue)
     end
     local result = { kind = "secret-number", countBands = {},
-        r = r, g = g, b = b, powerType = info.type, cost = cost,
+        r = r, g = g, b = b, powerType = info.type, cost = spendCost,
+        requiredCost = requiredCost, oomState = oomState,
         fractionAlpha = 0, reagentLimit = reagentLimit }
     for i, band in ipairs(bundle.countBands) do
         result.countBands[i] = {
@@ -544,7 +631,7 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.9; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.10; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("Buttons=" .. discovered .. "; enabled=" .. tostring(db.enabled) ..
         "; size=" .. db.size .. "; x=" .. db.x .. "; y=" .. db.y .. "; color=" .. db.color ..
         "; fractional=" .. tostring(db.fractional) .. "; format=" .. db.format ..
@@ -556,6 +643,12 @@ local function Debug()
         end
         if Number(result.cost) then
             description = description .. "; cost=" .. result.cost .. "; powerType=" .. result.powerType
+        end
+        if Number(result.requiredCost) and Number(result.cost) and result.requiredCost > result.cost then
+            description = description .. "; minCost=" .. result.requiredCost
+        end
+        if result.oomState then
+            description = description .. "; oom=" .. result.oomState
         end
         if Number(result.reagentLimit) then
             description = description .. "; reagent-funded casts=" .. result.reagentLimit
@@ -679,6 +772,7 @@ end
 
 local eventNames = {
     "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED",
+    "ACTIONBAR_UPDATE_USABLE",
     "UPDATE_BONUS_ACTIONBAR", "UPDATE_OVERRIDE_ACTIONBAR", "UPDATE_VEHICLE_ACTIONBAR",
     "UPDATE_SHAPESHIFT_FORM", "SPELLS_CHANGED", "UPDATE_MACROS", "MODIFIER_STATE_CHANGED",
     "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
@@ -706,6 +800,8 @@ driver:SetScript("OnEvent", function(self, event, unit)
             self:RegisterUnitEvent("UNIT_MAXPOWER", "player")
             self:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
             self:RegisterUnitEvent("UNIT_AURA", "player")
+            self:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
+            self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
         end
         if ready then
             ScanButtons()
@@ -720,7 +816,7 @@ driver:SetScript("OnEvent", function(self, event, unit)
 end)
 
 -- Coalesce rapid events on the next frame with zero timer allocations.
--- Periodic safety refresh runs at 5 Hz in combat and backs off to 1 Hz
+-- Periodic safety refresh runs at 5 Hz in combat and backs off to 2.5 Hz
 -- while idle out of combat (all resource/aura/actionbar events remain instant).
 local elapsed = 0
 driver:SetScript("OnUpdate", function(_, seconds)
@@ -735,7 +831,7 @@ driver:SetScript("OnUpdate", function(_, seconds)
     end
     elapsed = elapsed + (seconds or 0)
     local inCombat = type(InCombatLockdown) == "function" and InCombatLockdown() == true
-    local interval = inCombat and 0.2 or 1.0
+    local interval = inCombat and 0.2 or 0.4
     if elapsed >= interval then
         elapsed = 0
         UpdateAll()

@@ -1,5 +1,5 @@
 local _, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("PowerCastBar") or _AMX
-M.version = "0.1.75"
+M.version = "0.1.76"
 M.icon = "Interface\\AddOns\\ArchmageX\\Modules\\PowerCastBar\\Icon"
 M.defaults = {
     enabled = true, color = "438ACA", progressColor = "252525", backgroundBar = "1A1A1C", specColor = false, globalColorCentered = false, spellColor = false, latency = true,
@@ -686,21 +686,49 @@ local function SelectCost(spell)
     local active = M.Read(UnitPowerType, "player")
     local types = Enum and Enum.PowerType or {}
     local manaType, comboType, runeType = types.Mana or 0, types.ComboPoints or 4, types.Runes or 5
-    local first, mana
+    local activeAura, activeBase
+    local manaAura, manaBase
+    local fallbackAura, fallbackBase
     for _, entry in ipairs(costs) do
         if M.Secret(entry) or type(entry) ~= "table" or M.Secret(entry.type) then return end
+        local aura = entry.requiredAuraID
+        if M.Secret(aura) or M.Secret(entry.hasRequiredAura) then return end
         local power = entry.type
         if M.Number(power) and power >= 0 and power ~= comboType and power ~= runeType then
-            local aura = entry.requiredAuraID
-            if M.Secret(aura) or M.Secret(entry.hasRequiredAura) then return end
             if not M.Number(aura) or aura == 0 or entry.hasRequiredAura then
-                if not M.Secret(active) and power == active then return entry end
-                first = first or entry
-                if power == manaType then mana = entry end
+                local isAura = M.Number(aura) and aura > 0 and entry.hasRequiredAura == true
+                if not M.Secret(active) and power == active then
+                    if isAura then activeAura = activeAura or entry else activeBase = activeBase or entry end
+                end
+                if power == manaType then
+                    if isAura then manaAura = manaAura or entry else manaBase = manaBase or entry end
+                end
+                if isAura then fallbackAura = fallbackAura or entry else fallbackBase = fallbackBase or entry end
             end
         end
     end
-    return mana or first, next(costs) == nil
+    local selected = activeAura or activeBase or manaAura or manaBase or fallbackAura or fallbackBase
+    local hasSecondaryCost = false
+    if selected then
+        for _, entry in ipairs(costs) do
+            local power = entry.type
+            local aura = entry.requiredAuraID
+            if M.Number(power) and power ~= selected.type and
+                (not M.Number(aura) or aura == 0 or entry.hasRequiredAura) then
+                hasSecondaryCost = true
+                break
+            end
+        end
+    end
+    return selected, next(costs) == nil, active, hasSecondaryCost
+end
+
+local function InsufficientPrimaryPower(spell, powerType, activePower, hasSecondaryCost)
+    if hasSecondaryCost or M.Secret(activePower) or powerType ~= activePower then return false end
+    local check = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+    if type(check) ~= "function" then return false end
+    local ok, _, oom = pcall(check, spell)
+    return ok and not M.Secret(oom) and oom == true
 end
 
 -- Proc attribution requires an explicit, readable mana price. An empty
@@ -727,10 +755,17 @@ end
 
 function M.PaidCapacity(spell)
     local info = SelectCost(spell)
-    if not info or not M.Number(info.cost) or info.cost <= 0 or M.Secret(info.costPerSec)
-        or (M.Number(info.costPerSec) and info.costPerSec > 0) then return end
+    if not info or not M.Number(info.cost) or info.cost < 0 or M.Secret(info.costPerSec)
+        or M.Secret(info.minCost) or (M.Number(info.costPerSec) and info.costPerSec > 0) then return end
+    local minCost = (M.Number(info.minCost) and info.minCost > 0) and info.minCost or 0
+    local requiredCost = (minCost > info.cost) and minCost or info.cost
+    local spendCost = info.cost > 0 and info.cost or requiredCost
+    if spendCost <= 0 then return end
     local maximum = M.Read(UnitPowerMax, "player", info.type)
-    if M.Number(maximum) and maximum > 0 then return math.max(1, math.floor(maximum / info.cost)) end
+    if M.Number(maximum) and maximum > 0 then
+        if maximum < requiredCost then return 1 end
+        return math.max(1, 1 + math.floor((maximum - requiredCost) / spendCost))
+    end
 end
 
 local lastCurves
@@ -740,16 +775,37 @@ local function CreateStep()
     return curve
 end
 
-local function ProgressCurve(cost, maximum, capacity, limit)
+local function CastThreshold(count, cost, requiredCost, maximum)
+    if count <= 0 then return 0 end
+    return ((count - 1) * cost + requiredCost) / maximum
+end
+
+local function ProgressCurve(cost, requiredCost, maximum, capacity, limit)
     local kind=Enum.LuaCurveType.Linear
     if not M.Number(kind) then return end
     local curve=C_CurveUtil.CreateCurve()
     curve:SetType(kind)
-    local full=math.min(capacity,maximum/cost,limit or math.huge)
-    local at=math.min(1,full*cost/maximum)
     curve:AddPoint(0,0)
-    if at>0 then curve:AddPoint(at,full) end
-    if at<1 then curve:AddPoint(1,full) end
+    if requiredCost == cost then
+        local full=math.min(capacity,maximum/cost,limit or math.huge)
+        local at=math.min(1,full*cost/maximum)
+        if at>0 then curve:AddPoint(at,full) end
+        if at<1 then curve:AddPoint(1,full) end
+    else
+        local maxAfford = maximum < requiredCost and (maximum / requiredCost) or (1 + (maximum - requiredCost) / cost)
+        local full = math.min(capacity, maxAfford, limit or math.huge)
+        if full <= 1 then
+            local at = math.min(1, full * requiredCost / maximum)
+            if at > 0 then curve:AddPoint(at, full) end
+            if at < 1 then curve:AddPoint(1, full) end
+        else
+            local firstAt = math.min(1, requiredCost / maximum)
+            if firstAt > 0 then curve:AddPoint(firstAt, 1) end
+            local at = math.min(1, ((full - 1) * cost + requiredCost) / maximum)
+            if at > firstAt then curve:AddPoint(at, full) end
+            if at < 1 then curve:AddPoint(1, full) end
+        end
+    end
     return curve
 end
 
@@ -757,7 +813,7 @@ function M.SeparateBudgetProgress()
     return M.db.budgetBlocks and M.db.budgetProgress and M.db.budgetSeparateProgress
 end
 
-local function NextCastCurve(cost, maximum, maxCount)
+local function NextCastCurve(cost, requiredCost, maximum, maxCount)
     local kind = Enum.LuaCurveType.Linear
     if not M.Number(kind) then return end
     local curve = C_CurveUtil.CreateCurve()
@@ -767,21 +823,25 @@ local function NextCastCurve(cost, maximum, maxCount)
     -- threshold. A narrow ramp at the end avoids duplicate curve keys.
     local edge = 1 / 512
     for count = 1, maxCount do
-        curve:AddPoint((count - edge) * cost / maximum, 1 - edge)
-        curve:AddPoint(count * cost / maximum, 0)
+        local prevAt = count == 1 and 0 or CastThreshold(count - 1, cost, requiredCost, maximum)
+        local nextAt = CastThreshold(count, cost, requiredCost, maximum)
+        curve:AddPoint(prevAt + (1 - edge) * (nextAt - prevAt), 1 - edge)
+        curve:AddPoint(nextAt, 0)
     end
-    if maxCount * cost < maximum then curve:AddPoint(1, 0) end
+    local lastAt = maxCount > 0 and CastThreshold(maxCount, cost, requiredCost, maximum) or 0
+    if lastAt < 1 then curve:AddPoint(1, 0) end
     return curve
 end
 
-local function BuildCurves(cost, maximum, limit, fractional, percent, progress, separate)
-    local capacity = math.max(1, math.floor(maximum / cost))
-    local maxCount = math.min(math.floor(maximum / cost), limit or math.huge)
+local function BuildCurves(cost, requiredCost, maximum, limit, fractional, percent, progress, separate)
+    local affordMax = maximum < requiredCost and 0 or (1 + math.floor((maximum - requiredCost) / cost))
+    local capacity = math.max(1, affordMax)
+    local maxCount = math.min(affordMax, limit or math.huge)
     if maxCount > 999 then return end
-    local result = { cost = cost, maximum = maximum, limit = limit, fractional = fractional, percent = percent, progress = progress,
+    local result = { cost = cost, requiredCost = requiredCost, maximum = maximum, limit = limit, fractional = fractional, percent = percent, progress = progress,
         separate = separate, capacity = capacity, count = CreateStep() }
     result.count:AddPoint(0, 0)
-    for count = 1, maxCount do result.count:AddPoint(count * cost / maximum, count) end
+    for count = 1, maxCount do result.count:AddPoint(CastThreshold(count, cost, requiredCost, maximum), count) end
     if fractional and limit ~= 0 then
         result.partial, result.partialAlpha, result.wholeAlpha, result.fill = CreateStep(), CreateStep(), CreateStep(), CreateStep()
         result.partial:AddPoint(0, 0)
@@ -790,14 +850,14 @@ local function BuildCurves(cost, maximum, limit, fractional, percent, progress, 
         result.wholeAlpha:AddPoint(0, 0)
         local steps = percent and 100 or 10
         for n = 1, steps - 1 do
-            local at = n * cost / (maximum * steps)
+            local at = n * requiredCost / (maximum * steps)
             if at > 1 then break end
             result.partial:AddPoint(at, percent and n or n / steps)
             result.fill:AddPoint(at, n / steps)
         end
-        for count = 1, maxCount do result.fill:AddPoint(count * cost / maximum, count) end
-        if cost <= maximum then
-            local at = cost / maximum
+        for count = 1, maxCount do result.fill:AddPoint(CastThreshold(count, cost, requiredCost, maximum), count) end
+        if requiredCost <= maximum then
+            local at = requiredCost / maximum
             result.partialAlpha:AddPoint(at, 0)
             result.wholeAlpha:AddPoint(at, 1)
         end
@@ -805,27 +865,40 @@ local function BuildCurves(cost, maximum, limit, fractional, percent, progress, 
     if progress then
         -- The client evaluates its hidden resource percentage against this
         -- public linear curve. Only the native status bar receives the result.
-        result.fill=M.Safe(ProgressCurve,cost,maximum,capacity,limit) or result.fill
+        result.fill=M.Safe(ProgressCurve,cost,requiredCost,maximum,capacity,limit) or result.fill
     end
-    if separate then result.nextFill=M.Safe(NextCastCurve,cost,maximum,maxCount) end
+    if separate then result.nextFill=M.Safe(NextCastCurve,cost,requiredCost,maximum,maxCount) end
     return result
 end
 
-local function ProtectedBudget(result, cost, maximum, limit)
+local function ProtectedBudget(result, cost, requiredCost, maximum, limit, oom)
     if not C_CurveUtil or type(C_CurveUtil.CreateCurve) ~= "function" or
         not Enum or not Enum.LuaCurveType or type(UnitPowerPercent) ~= "function" then return end
     local fractional, percent, progress = M.db.fractional, M.db.percent, M.db.budgetProgress
     local separate = M.SeparateBudgetProgress()
     local curves = lastCurves
-    if not curves or curves.cost ~= cost or curves.maximum ~= maximum or curves.limit ~= limit
+    if not curves or curves.cost ~= cost or curves.requiredCost ~= requiredCost or curves.maximum ~= maximum or curves.limit ~= limit
         or curves.fractional ~= fractional or curves.percent ~= percent or curves.progress ~= progress
         or curves.separate ~= separate then
-        curves = M.Safe(BuildCurves, cost, maximum, limit, fractional, percent, progress, separate)
+        curves = M.Safe(BuildCurves, cost, requiredCost, maximum, limit, fractional, percent, progress, separate)
         lastCurves = curves
     end
     if not curves then return end
     local function Evaluate(curve)
         return M.Safe(UnitPowerPercent, "player", result.powerType, false, curve)
+    end
+    if oom then
+        result.value = 0
+        result.wholeFill = 0
+        result.capacity = curves.capacity
+        if curves.partial then
+            result.partial = Evaluate(curves.partial)
+            result.partialAlpha = 1
+            result.wholeAlpha = 0
+        end
+        if curves.nextFill then result.nextFill = Evaluate(curves.nextFill) end
+        result.fill = curves.nextFill and result.nextFill or 0
+        return result
     end
     result.value = Evaluate(curves.count)
     if not M.Present(result.value) then return end
@@ -843,18 +916,27 @@ end
 
 function M.Budget(spell)
     if not M.Number(spell) or spell <= 0 then return end
-    local info, noCost = SelectCost(spell)
+    local info, noCost, activePower, hasSecondaryCost = SelectCost(spell)
     if not info and not noCost then return end
-    local cost = 0
+    local cost, minCost = 0, 0
     if info then
         cost = info.cost
         local drain = info.costPerSec
-        if not M.Number(cost) or cost < 0 or M.Secret(drain) or (M.Number(drain) and drain > 0) then return end
+        if not M.Number(cost) or cost < 0 or M.Secret(drain) or M.Secret(info.minCost)
+            or (M.Number(drain) and drain > 0) then return end
+        minCost = (M.Number(info.minCost) and info.minCost > 0) and info.minCost or 0
     end
+    local requiredCost = (minCost > cost) and minCost or cost
+    local spendCost = cost > 0 and cost or requiredCost
     local limit, known = ReagentLimit(spell)
     if not known then return end
-    local result = { powerType = info and info.type, paid = cost > 0 }
-    if cost == 0 then
+    local oom = info and InsufficientPrimaryPower(spell, info.type, activePower, hasSecondaryCost) or false
+    local result = { powerType = info and info.type, paid = spendCost > 0 }
+    if spendCost == 0 then
+        if oom then
+            result.paid, result.free, result.value, result.wholeFill, result.nextFill, result.capacity = true, false, 0, 0, 0, 1
+            return result
+        end
         result.free, result.value, result.capacity = limit == nil, limit or 1, math.max(1, limit or 1)
         result.wholeFill = result.value
         return result
@@ -862,23 +944,38 @@ function M.Budget(spell)
     local power = M.Read(UnitPower, "player", result.powerType)
     local maximum = M.Read(UnitPowerMax, "player", result.powerType)
     if not M.Number(maximum) or maximum <= 0 then return end
-    result.capacity = math.max(1, math.floor(maximum / cost))
+    local affordMax = maximum < requiredCost and 0 or (1 + math.floor((maximum - requiredCost) / spendCost))
+    result.capacity = math.max(1, affordMax)
     if limit == 0 then result.value, result.wholeFill, result.nextFill = 0, 0, 0; return result end
-    if M.Secret(power) then return ProtectedBudget(result, cost, maximum, limit) end
+    if M.Secret(power) then return ProtectedBudget(result, spendCost, requiredCost, maximum, limit, oom) end
     if not M.Number(power) then return end
-    local raw = math.max(0, power / cost)
-    result.value = math.min(math.floor(raw), limit or math.huge)
-    result.wholeFill = result.value
-    if M.db.budgetProgress then result.fill = math.min(raw,result.capacity,limit or math.huge) end
-    if M.SeparateBudgetProgress() then
-        local cap = math.min(math.floor(maximum / cost), limit or math.huge)
-        result.nextFill = result.wholeFill < cap and (raw - math.floor(raw)) or 0
+    if power < requiredCost or oom then
+        local raw = math.max(0, power / requiredCost)
+        if oom and raw >= 1 then raw = 0.9999 end
+        result.value = 0
+        result.wholeFill = 0
+        if M.db.budgetProgress then result.fill = math.min(raw, result.capacity, limit or math.huge) end
+        if M.SeparateBudgetProgress() then
+            local cap = math.min(affordMax, limit or math.huge)
+            result.nextFill = cap > 0 and raw or 0
+        end
+        if M.db.fractional then
+            local step = M.db.percent and 100 or 10
+            local scaled = math.min(step - 1, math.floor(raw * step))
+            result.value = raw
+            result.text = M.db.percent and ("%d%%"):format(scaled) or ("%.1f"):format(scaled / 10)
+        end
+        return result
     end
-    if raw < 1 and M.db.fractional then
-        local step = M.db.percent and 100 or 10
-        local scaled = math.min(step - 1, math.floor(raw * step))
-        result.value = raw
-        result.text = M.db.percent and ("%d%%"):format(scaled) or ("%.1f"):format(scaled / 10)
+    local casts = 1 + math.floor((power - requiredCost) / spendCost)
+    local frac = ((power - requiredCost) - (casts - 1) * spendCost) / spendCost
+    local raw = casts + frac
+    result.value = math.min(casts, limit or math.huge)
+    result.wholeFill = result.value
+    if M.db.budgetProgress then result.fill = math.min(raw, result.capacity, limit or math.huge) end
+    if M.SeparateBudgetProgress() then
+        local cap = math.min(affordMax, limit or math.huge)
+        result.nextFill = result.wholeFill < cap and frac or 0
     end
     return result
 end

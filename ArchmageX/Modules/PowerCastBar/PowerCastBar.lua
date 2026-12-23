@@ -2942,8 +2942,11 @@ local function TickFinish(now)
     end
     -- Power and reagents can update after the cast-stop event. Recheck on
     -- the next frame, then keep the budget live at 10 Hz until the bar disappears.
-    if elapsed > 0 and (not finishing.nextBudgetAt or now >= finishing.nextBudgetAt) then
-        finishing.nextBudgetAt = now + 0.1
+    if elapsed > 0 then
+        if not finishing.rechecked then
+            finishing.rechecked = true
+            finishing.nextBudget = 0
+        end
         RefreshBudget(finishing, finishing.cast, now)
     end
     EnsureStockSuppressed()
@@ -3255,13 +3258,17 @@ driver:SetScript("OnEvent", function(self, event, a, b, c, d, e, f)
             RegisterGroup(starts, true)
             RegisterGroup(updates, true)
             RegisterGroup(ends, true)
-            RegisterGroup({UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_SENT = true, UNIT_AURA = true}, true)
+            RegisterGroup({
+                UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_SENT = true, UNIT_AURA = true,
+                UNIT_POWER_FREQUENT = true, UNIT_POWER_UPDATE = true, UNIT_MAXPOWER = true, UNIT_DISPLAYPOWER = true,
+            }, true)
             RegisterGroup(colorEvents)
             pcall(driver.RegisterEvent, driver, "PLAYER_REGEN_DISABLED")
             pcall(driver.RegisterEvent, driver, "PLAYER_REGEN_ENABLED")
             pcall(driver.RegisterEvent, driver, "PLAYER_DEAD")
             RegisterGroup({SPELL_ACTIVATION_OVERLAY_SHOW=true, SPELL_ACTIVATION_OVERLAY_HIDE=true})
             pcall(driver.RegisterEvent, driver, "SPELL_TEXT_UPDATE")
+            pcall(driver.RegisterEvent, driver, "SPELL_UPDATE_USABLE")
             pcall(driver.RegisterEvent, driver, "SPELLS_CHANGED")
             pcall(driver.RegisterEvent, driver, "PLAYER_LEVEL_UP")
             pcall(driver.RegisterEvent, driver, "SPELL_DATA_LOAD_RESULT")
@@ -3327,9 +3334,18 @@ driver:SetScript("OnEvent", function(self, event, a, b, c, d, e, f)
             PaintCastColor(cast)
             cast.nextBudget = 0
         end
+    elseif event == "SPELL_UPDATE_USABLE" then
+        if M.db.enabled then
+            if cast and not cast.utility and not cast.unavailable then cast.nextBudget = 0
+            elseif finishing and finishing.cast and not finishing.cast.utility then finishing.nextBudget = 0 end
+        end
     elseif M.db.enabled then
         if not M.Secret(a) and a ~= "player" then return end
-        if event == "UNIT_SPELLCAST_SENT" then
+        if event == "UNIT_POWER_FREQUENT" or event == "UNIT_POWER_UPDATE"
+            or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
+            if cast and not cast.utility and not cast.unavailable then cast.nextBudget = 0
+            elseif finishing and finishing.cast and not finishing.cast.utility then finishing.nextBudget = 0 end
+        elseif event == "UNIT_SPELLCAST_SENT" then
             sentProc, sentBarrage, sentMageEffect = nil, nil, nil
             if PublicID(c) and M.Number(d) and (blastRanks[d] or d == 12042) then sentMageEffect = {id=c, spell=d} end
             if M.Number(d) and missilesRanks[d] and not M.Secret(a) and a == "player" then
@@ -3366,6 +3382,8 @@ driver:SetScript("OnEvent", function(self, event, a, b, c, d, e, f)
                     M.DrawCastBuffs()
                 end
             end
+            if cast and not cast.utility and not cast.unavailable then cast.nextBudget = 0
+            elseif finishing and finishing.cast and not finishing.cast.utility then finishing.nextBudget = 0 end
             if not cast then RememberCapacity(spell, M.Budget(spell), true) end
         elseif starts[event] or updates[event] then
             if updates[event] and (settle or finishing) then return end
