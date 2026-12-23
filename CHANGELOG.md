@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.46] - 2026-12-22
+
+### Greed is Good (`0.1.15`)
+- **Permanent Net Worth Tab (`/gig nw` / Full Ledger → Net Worth):** Added a dedicated, non-resettable **Net Worth** tab to the Full Ledger window (`GreedIsGoodFull`) using the exact same TradingView-style candlestick and line chart engine. Tracks your real character liquid gold continuously across sessions, logins, bank/mail/AH payouts, and level-ups — never wiped by **New Session**, login resets, or instance prompts. On existing characters, first run starts cleanly at your current gold and level.
+- **Multi-Range Zoom & Click-to-Zoom Levels:** Zoom seamlessly across **`1D`**, **`1W`**, **`1M`**, **`3M`**, **`YTD`**, **`1Y`**, **`This Lvl`**, and **`All`** with adaptive multi-tier OHLCV resolution (`15m` / `1h` / `1d` sparse buckets) and dated X-axis ticks + hover OHLC readouts. Switch the bottom-left **Wealth Telemetry** panel between **Overview** (6 KPI tiles: Liquid Gold + Bag Estimate, Period Change %, All-Time High & `% off ATH`, All-Time Low, Range High/Low + Max Drawdown, and Lifetime Earned/Spent) and **By Level** (click any level row to zoom the chart directly to that level), alongside a scrollable **Swings & Milestones** feed (level-ups, new ATHs, and coalesced major gains/spends).
+- **Independent Net Worth Visibility Settings & Demo Preview:** Added quick toolbar toggles (`C/L`, `ATH`, `Lvls`, `0g`) plus a dedicated **Net Worth** tab in **Greed is Good → Settings** controlling all 12 Net Worth display options independently from your Session popout (Candles/Line, Fancy Candles, EMA, Volume/Gold Flow, Grid, Crosshair, ATH Reference Line, Period Start Baseline, Level-Up Markers, `%` Change, Bag Value Estimate, and Anchor Y-Axis at `0g`). Toggle **Demo** on the Net Worth tab to preview a full 180-day Lv 40–60 progression across every zoom range without touching your live ledger.
+
 ## [2.4.45] - 2026-12-22
 
 ### Loremaster (`0.1.13`) & Gatekeeper (`0.1.9`)

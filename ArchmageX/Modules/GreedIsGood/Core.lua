@@ -1,11 +1,25 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.14"
+G.version = "0.1.15"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
 G.TIMEFRAMES = { 60, 300, 900, 1800, 3600 }
 G.TIMEFRAME_LABELS = { [60] = "1m", [300] = "5m", [900] = "15m", [1800] = "30m", [3600] = "1h" }
+G.NW_RANGES = {
+    { key = "1d",    label = "1D" },
+    { key = "1w",    label = "1W" },
+    { key = "1m",    label = "1M" },
+    { key = "3m",    label = "3M" },
+    { key = "ytd",   label = "YTD" },
+    { key = "1y",    label = "1Y" },
+    { key = "level", label = "This Lvl" },
+    { key = "all",   label = "All" },
+}
+G.NW_RANGE_SET = {
+    ["1d"] = true, ["1w"] = true, ["1m"] = true, ["3m"] = true,
+    ["ytd"] = true, ["1y"] = true, ["level"] = true, ["all"] = true,
+}
 
 local BASE_TF = 60
 local MAX_BASE_CANDLES = 720
@@ -178,6 +192,20 @@ local DEFAULTS = {
     ignoreMailTradeTransfers = false,
     dampenOutliers = true,
     outlierGold = 25,
+
+    nwRange = "all",
+    nwChartMode = "candles",
+    nwFancyCandles = true,
+    nwShowEMA = true,
+    nwShowVolume = true,
+    nwShowGrid = true,
+    nwShowCrosshair = true,
+    nwShowATH = true,
+    nwShowStartLine = true,
+    nwShowLevelMarkers = true,
+    nwShowPercentChange = true,
+    nwShowBagValue = true,
+    nwIncludeZero = false,
 }
 
 G.DEFAULT_COLORS = {
@@ -325,11 +353,20 @@ local function EnsureDB()
     if db.metric ~= "gph" and db.metric ~= "net" then db.metric = "gph" end
     if not G.TIMEFRAME_LABELS[db.timeframe] then db.timeframe = 300 end
     if db.valuationMode ~= "combined" and db.valuationMode ~= "liquid" then db.valuationMode = "combined" end
+    if not G.NW_RANGE_SET[db.nwRange] then db.nwRange = "all" end
+    if db.nwChartMode ~= "line" and db.nwChartMode ~= "candles" then db.nwChartMode = "candles" end
     db.outlierGold = G.Clamp(db.outlierGold or 25, 1, 10000)
     db.maxAuctionAgeDays = G.Clamp(db.maxAuctionAgeDays or 14, 1, 365)
     if type(db.history) ~= "table" then db.history = {} end
     if type(db.itemRules) ~= "table" then db.itemRules = {} end
     if type(db.lootHistory) ~= "table" then db.lootHistory = {} end
+    if type(db.netWorth) == "table" then
+        if type(db.netWorth.candles15m) ~= "table" then db.netWorth.candles15m = {} end
+        if type(db.netWorth.candles1h) ~= "table" then db.netWorth.candles1h = {} end
+        if type(db.netWorth.candles1d) ~= "table" then db.netWorth.candles1d = {} end
+        if type(db.netWorth.levels) ~= "table" then db.netWorth.levels = {} end
+        if type(db.netWorth.milestones) ~= "table" then db.netWorth.milestones = {} end
+    end
     if type(db.colors) ~= "table" then db.colors = {} end
     for k, def in pairs(G.DEFAULT_COLORS) do
         db.colors[k] = G.NormalizeHex(db.colors[k]) or def
@@ -454,6 +491,7 @@ end
 -- Bag snapshot engine (zero-double-count two-ledger tracking)
 local lastMoney = nil
 local lastBagValue = nil
+local lastCarriedBagValue = 0
 local lastBagItems = nil
 local transferDepth = 0
 local transferDirty = false
@@ -511,6 +549,7 @@ local function ScanBags()
             end
         end
     end
+    local carriedTotal = total
     -- Include equipped inventory slots (1..19) so swapping weapons, shields, trinkets,
     -- or Dual Spec / Equipment Sets keeps item count 1 -> 1 (0c delta, zero phantom loot/loss).
     if type(GetInventoryItemID) == "function" then
@@ -545,7 +584,12 @@ local function ScanBags()
             end
         end
     end
+    lastCarriedBagValue = carriedTotal
     return total, items
+end
+
+function G.GetCarriedBagValue()
+    return G.Number(lastCarriedBagValue) and lastCarriedBagValue or 0
 end
 
 function G.BaselineLedgers()
@@ -918,6 +962,7 @@ end
 function G.PollMoney()
     local m = G.Read(GetMoney)
     if not G.Number(m) then return end
+    if G.RecordNetWorth then G.RecordNetWorth(m) end
     if lastMoney == nil then
         lastMoney = m
         return
@@ -1307,9 +1352,636 @@ function G.BuildDemoSession()
     }
 end
 
+-- Permanent, non-resettable Net Worth Ledger (multi-tier sparse OHLCV)
+local NW_TF_15M = 900
+local NW_TF_1H = 3600
+local NW_TF_1D = 86400
+local MAX_NW_15M = 720
+local MAX_NW_1H = 1440
+local MAX_NW_MILESTONES = 60
+
+function G.FormatTimestamp(ts, fmt)
+    local fn = date or (os and os.date)
+    if type(fn) == "function" and G.Number(ts) and ts > 0 then
+        local ok, res = pcall(fn, fmt or "%b %d", ts)
+        if ok and G.Text(res) then return res end
+    end
+    return ""
+end
+
+local function YearStartStamp(ts)
+    local fn = date or (os and os.date)
+    local tFn = time or (os and os.time)
+    if type(fn) == "function" and type(tFn) == "function" and G.Number(ts) and ts > 0 then
+        local ok, d = pcall(fn, "*t", ts)
+        if ok and type(d) == "table" and d.year then
+            local ok2, y0 = pcall(tFn, { year = d.year, month = 1, day = 1, hour = 0, min = 0, sec = 0 })
+            if ok2 and G.Number(y0) then return y0 end
+        end
+    end
+    return math.max(0, (ts or 0) - 365 * 86400)
+end
+
+function G.FormatShortDate(ts, spanSec)
+    if not G.Number(ts) or ts <= 0 then return "" end
+    local span = G.Number(spanSec) and spanSec or 86400
+    if span <= 86400 * 1.5 then
+        return G.FormatTimestamp(ts, "%H:%M")
+    elseif span <= 86400 * 180 then
+        return G.FormatTimestamp(ts, "%b %d")
+    else
+        return G.FormatTimestamp(ts, "%b '%y")
+    end
+end
+
+function G.FormatHoverDate(ts)
+    if not G.Number(ts) or ts <= 0 then return "" end
+    return G.FormatTimestamp(ts, "%b %d %H:%M")
+end
+
+local function CurrentPlayerLevel()
+    if type(UnitLevel) ~= "function" then return 1 end
+    local lvl = G.Read(UnitLevel, "player")
+    if G.Number(lvl) and lvl >= 1 then return math.floor(lvl) end
+    return nil
+end
+
+local function UpsertNWCandle(arr, tf, maxLen, ts, money, absDelta, level)
+    local bStart = math.floor(ts / tf) * tf
+    local n = #arr
+    if n == 0 then
+        arr[1] = { t = bStart, o = money, h = money, l = money, c = money, vol = absDelta, lvl = level }
+        return arr[1]
+    end
+    local last = arr[n]
+    if bStart <= (last.t or 0) then
+        if money > (last.h or money) then last.h = money end
+        if money < (last.l or money) then last.l = money end
+        last.c = money
+        last.vol = (last.vol or 0) + absDelta
+        last.lvl = level
+        return last
+    end
+    local prevC = G.Number(last.c) and last.c or money
+    local bar = {
+        t = bStart,
+        o = prevC,
+        h = math.max(prevC, money),
+        l = math.min(prevC, money),
+        c = money,
+        vol = absDelta,
+        lvl = level,
+    }
+    arr[n + 1] = bar
+    if maxLen and #arr > maxLen then
+        table.remove(arr, 1)
+    end
+    return bar
+end
+
+local function AddNWMilestone(nw, kind, ts, gold, delta, level, zone, note)
+    if not nw or type(nw.milestones) ~= "table" then return end
+    local list = nw.milestones
+    if kind == "gain" or kind == "spend" or kind == "ath" then
+        local scanMax = math.min(3, #list)
+        for i = 1, scanMax do
+            local m = list[i]
+            if m and m.kind == kind and math.abs(ts - (m.t or 0)) <= 15 and m.zone == zone then
+                m.t = ts
+                m.gold = gold
+                if kind == "ath" then
+                    m.delta = delta or m.delta or 0
+                else
+                    m.delta = (m.delta or 0) + (delta or 0)
+                end
+                m.level = level
+                return
+            end
+        end
+    end
+    table.insert(list, 1, {
+        t = ts,
+        kind = kind,
+        gold = gold,
+        delta = delta or 0,
+        level = level,
+        zone = zone,
+        note = note or zone or "",
+    })
+    while #list > MAX_NW_MILESTONES do
+        table.remove(list)
+    end
+end
+
+function G.RecordNetWorth(explicitMoney, explicitLevel)
+    local db = G.db or EnsureDB()
+    local money = G.Number(explicitMoney) and explicitMoney or G.Read(GetMoney)
+    if not G.Number(money) or money < 0 then return nil end
+    local level = (G.Number(explicitLevel) and explicitLevel >= 1) and math.floor(explicitLevel) or CurrentPlayerLevel()
+    if not level then return nil end
+    local now = NowStamp()
+    local zone = CurrentZoneLabel()
+
+    local nw = db.netWorth
+    if not G.Table(nw) or not G.Number(nw.initializedAt) or nw.initializedAt <= 0 then
+        nw = {
+            initializedAt = now,
+            startGold = money,
+            currentGold = money,
+            currentLevel = level,
+            ath = money,
+            athAt = now,
+            atl = money,
+            atlAt = now,
+            totalEarned = 0,
+            totalSpent = 0,
+            candles15m = {},
+            candles1h = {},
+            candles1d = {},
+            levels = {},
+            milestones = {},
+        }
+        db.netWorth = nw
+        UpsertNWCandle(nw.candles15m, NW_TF_15M, MAX_NW_15M, now, money, 0, level)
+        UpsertNWCandle(nw.candles1h, NW_TF_1H, MAX_NW_1H, now, money, 0, level)
+        UpsertNWCandle(nw.candles1d, NW_TF_1D, nil, now, money, 0, level)
+        nw.levels[1] = {
+            level = level,
+            startedAt = now,
+            startGold = money,
+            endAt = nil,
+            endGold = money,
+            highGold = money,
+            lowGold = money,
+            earned = 0,
+            spent = 0,
+        }
+        AddNWMilestone(nw, "start", now, money, 0, level, zone, "Tracking started")
+        return nw
+    end
+
+    if type(nw.candles15m) ~= "table" then nw.candles15m = {} end
+    if type(nw.candles1h) ~= "table" then nw.candles1h = {} end
+    if type(nw.candles1d) ~= "table" then nw.candles1d = {} end
+    if type(nw.levels) ~= "table" then nw.levels = {} end
+    if type(nw.milestones) ~= "table" then nw.milestones = {} end
+
+    local prevGold = G.Number(nw.currentGold) and nw.currentGold or money
+    local delta = money - prevGold
+    local absDelta = math.abs(delta)
+
+    if level > (nw.currentLevel or 0) then
+        local prevLvl = nw.levels[#nw.levels]
+        if prevLvl and not prevLvl.endAt then
+            prevLvl.endAt = now
+            prevLvl.endGold = prevGold
+        end
+        nw.levels[#nw.levels + 1] = {
+            level = level,
+            startedAt = now,
+            startGold = money,
+            endAt = nil,
+            endGold = money,
+            highGold = money,
+            lowGold = money,
+            earned = 0,
+            spent = 0,
+        }
+        nw.currentLevel = level
+        AddNWMilestone(nw, "level", now, money, 0, level, zone, "Reached Lv " .. level)
+    elseif #nw.levels == 0 then
+        nw.levels[1] = {
+            level = level,
+            startedAt = nw.initializedAt or now,
+            startGold = nw.startGold or money,
+            endAt = nil,
+            endGold = money,
+            highGold = money,
+            lowGold = money,
+            earned = 0,
+            spent = 0,
+        }
+        nw.currentLevel = level
+    end
+
+    nw.currentGold = money
+    local curLvl = nw.levels[#nw.levels]
+    if curLvl then
+        curLvl.endGold = money
+        if money > (curLvl.highGold or money) then curLvl.highGold = money end
+        if money < (curLvl.lowGold or money) then curLvl.lowGold = money end
+    end
+
+    if delta > 0 then
+        nw.totalEarned = (nw.totalEarned or 0) + delta
+        if curLvl then curLvl.earned = (curLvl.earned or 0) + delta end
+    elseif delta < 0 then
+        nw.totalSpent = (nw.totalSpent or 0) + absDelta
+        if curLvl then curLvl.spent = (curLvl.spent or 0) + absDelta end
+    end
+
+    if money > (nw.ath or 0) then
+        local brokeATH = (nw.ath or 0) > 0 and (money - (nw.ath or 0)) >= 10000
+        nw.ath = money
+        nw.athAt = now
+        if brokeATH and (now - (nw.initializedAt or now)) >= 60 then
+            AddNWMilestone(nw, "ath", now, money, delta, level, zone, "New All-Time High")
+        end
+    end
+    if nw.atl == nil or money < nw.atl then
+        nw.atl = money
+        nw.atlAt = now
+    end
+
+    local swingMin = (money < 500000) and 10000 or 50000
+    if absDelta >= swingMin then
+        AddNWMilestone(nw, delta > 0 and "gain" or "spend", now, money, delta, level, zone, zone)
+    end
+
+    local last15 = nw.candles15m[#nw.candles15m]
+    if delta ~= 0 or not last15 or (now - (last15.t or 0)) >= NW_TF_15M then
+        UpsertNWCandle(nw.candles15m, NW_TF_15M, MAX_NW_15M, now, money, absDelta, level)
+        UpsertNWCandle(nw.candles1h, NW_TF_1H, MAX_NW_1H, now, money, absDelta, level)
+        UpsertNWCandle(nw.candles1d, NW_TF_1D, nil, now, money, absDelta, level)
+    end
+    return nw
+end
+
+local function FilterNWCandles(src, winStart, winEnd)
+    local out = {}
+    local priorClose = nil
+    if type(src) ~= "table" then return out, nil end
+    for i = 1, #src do
+        local b = src[i]
+        if b then
+            local bt = b.t or 0
+            if bt < winStart then
+                priorClose = b.c
+            elseif bt <= winEnd then
+                out[#out + 1] = b
+            end
+        end
+    end
+    return out, priorClose
+end
+
+local function RebucketNWCandles(src, tf)
+    local out = {}
+    local cur, curBucket = nil, nil
+    for i = 1, #src do
+        local b = src[i]
+        local bStart = math.floor((b.t or 0) / tf) * tf
+        if not cur or bStart ~= curBucket then
+            cur = {
+                t = bStart,
+                o = b.o or 0,
+                h = b.h or 0,
+                l = b.l or 0,
+                c = b.c or 0,
+                vol = b.vol or 0,
+                lvl = b.lvl,
+            }
+            curBucket = bStart
+            out[#out + 1] = cur
+        else
+            if (b.h or 0) > cur.h then cur.h = b.h end
+            if (b.l or 0) < cur.l then cur.l = b.l end
+            cur.c = b.c or 0
+            cur.vol = cur.vol + (b.vol or 0)
+            if b.lvl then cur.lvl = b.lvl end
+        end
+    end
+    return out
+end
+
+function G.GetNetWorthSeries(rangeKey, levelFilter)
+    local db = G.db or EnsureDB()
+    local nw = (G.demoMode and G.demoNetWorth) or db.netWorth
+    if not G.Table(nw) or not G.Number(nw.initializedAt) or nw.initializedAt <= 0 then
+        nw = G.RecordNetWorth()
+    end
+    local now = NowStamp()
+    if not G.Table(nw) then
+        local m = G.Read(GetMoney) or 0
+        return {
+            candles = {}, points = {}, bucketSec = NW_TF_15M,
+            winStart = now, winEnd = now, spanSec = 900,
+            rangeKey = rangeKey or "all", rangeLabel = "All Time", selectedLevel = nil,
+            currentGold = m, periodOpen = m, periodClose = m, periodDelta = 0, periodPct = nil,
+            periodHigh = m, periodLow = m, maxDrawdown = 0, maxDrawdownPct = 0,
+            ath = m, athAt = now, pctFromATH = 0, atl = m, atlAt = now,
+            totalEarned = 0, totalSpent = 0, initializedAt = now,
+            bagValue = G.GetCarriedBagValue(), currentLevel = CurrentPlayerLevel() or 1,
+            levelMarkers = {}, levels = {}, milestones = {},
+        }
+    end
+
+    local key = G.NW_RANGE_SET[rangeKey] and rangeKey or (db.nwRange or "all")
+    local winStart, winEnd, rangeLabel, selectedLevel = nw.initializedAt or 0, now, "All Time", nil
+    local matchedLevelRec = nil
+    if G.Number(levelFilter) and type(nw.levels) == "table" then
+        for i = #nw.levels, 1, -1 do
+            if nw.levels[i] and nw.levels[i].level == levelFilter then
+                matchedLevelRec = nw.levels[i]
+                break
+            end
+        end
+    end
+    if matchedLevelRec then
+        winStart = matchedLevelRec.startedAt or nw.initializedAt or 0
+        winEnd = matchedLevelRec.endAt or now
+        rangeLabel = "Level " .. matchedLevelRec.level
+        selectedLevel = matchedLevelRec.level
+    elseif key == "1d" then
+        winStart = now - 86400; rangeLabel = "1D"
+    elseif key == "1w" then
+        winStart = now - 7 * 86400; rangeLabel = "1W"
+    elseif key == "1m" then
+        winStart = now - 30 * 86400; rangeLabel = "1M"
+    elseif key == "3m" then
+        winStart = now - 90 * 86400; rangeLabel = "3M"
+    elseif key == "ytd" then
+        winStart = YearStartStamp(now); rangeLabel = "YTD"
+    elseif key == "1y" then
+        winStart = now - 365 * 86400; rangeLabel = "1Y"
+    elseif key == "level" then
+        local activeLvl = nw.levels and nw.levels[#nw.levels]
+        winStart = (activeLvl and activeLvl.startedAt) or nw.initializedAt or 0
+        rangeLabel = "Lv " .. tostring((activeLvl and activeLvl.level) or nw.currentLevel or 1)
+    else
+        key = "all"
+        winStart = nw.initializedAt or 0
+        rangeLabel = "All Time"
+    end
+
+    local c15, p15 = FilterNWCandles(nw.candles15m, winStart, winEnd)
+    local c1h, p1h = FilterNWCandles(nw.candles1h, winStart, winEnd)
+    local c1d, p1d = FilterNWCandles(nw.candles1d, winStart, winEnd)
+
+    local spanWindow = math.max(900, winEnd - winStart)
+    local chosen, priorClose, bucketSec
+    if key == "1d" and not selectedLevel then
+        chosen, priorClose, bucketSec = c15, p15, NW_TF_15M
+    elseif key == "1w" and not selectedLevel then
+        chosen, priorClose, bucketSec = c1h, p1h, NW_TF_1H
+        if #chosen < 4 and #c15 > #chosen then chosen, priorClose, bucketSec = c15, p15, NW_TF_15M end
+    elseif key == "level" or selectedLevel then
+        if spanWindow <= 2 * 86400 then
+            chosen, priorClose, bucketSec = c15, p15, NW_TF_15M
+        elseif spanWindow <= 21 * 86400 then
+            chosen, priorClose, bucketSec = c1h, p1h, NW_TF_1H
+            if #chosen < 4 and #c15 > #chosen then chosen, priorClose, bucketSec = c15, p15, NW_TF_15M end
+        else
+            chosen, priorClose, bucketSec = c1d, p1d, NW_TF_1D
+            if #chosen < 4 and #c1h > #chosen then chosen, priorClose, bucketSec = c1h, p1h, NW_TF_1H end
+            if #chosen < 4 and #c15 > #chosen then chosen, priorClose, bucketSec = c15, p15, NW_TF_15M end
+        end
+    else
+        chosen, priorClose, bucketSec = c1d, p1d, NW_TF_1D
+        if #chosen < 4 and #c1h > #chosen then chosen, priorClose, bucketSec = c1h, p1h, NW_TF_1H end
+        if #chosen < 4 and #c15 > #chosen then chosen, priorClose, bucketSec = c15, p15, NW_TF_15M end
+    end
+
+    if #chosen == 0 then
+        local fallbackGold = (matchedLevelRec and matchedLevelRec.endGold) or priorClose or nw.currentGold or 0
+        local fallbackLvl = (matchedLevelRec and matchedLevelRec.level) or nw.currentLevel or 1
+        chosen = { { t = winEnd, o = fallbackGold, h = fallbackGold, l = fallbackGold, c = fallbackGold, vol = 0, lvl = fallbackLvl } }
+    end
+
+    local rebucketSteps = { 1800, 3600, 14400, 43200, 86400, 604800 }
+    for _, step in ipairs(rebucketSteps) do
+        if #chosen <= 110 then break end
+        if step > bucketSec then
+            chosen = RebucketNWCandles(chosen, step)
+            bucketSec = step
+        end
+    end
+
+    local periodOpen = priorClose or (matchedLevelRec and matchedLevelRec.startGold) or chosen[1].o or nw.startGold or 0
+    local periodClose = chosen[#chosen].c or nw.currentGold or 0
+    local periodDelta = periodClose - periodOpen
+    local periodPct = (periodOpen > 0) and ((periodDelta / periodOpen) * 100) or nil
+
+    local periodHigh, periodLow = -math.huge, math.huge
+    local peakSoFar = periodOpen
+    local maxDrawdown, maxDrawdownPct = 0, 0
+    local points = {}
+    for i = 1, #chosen do
+        local c = chosen[i]
+        local hi = c.h or c.c or 0
+        local lo = c.l or c.c or 0
+        if hi > periodHigh then periodHigh = hi end
+        if lo < periodLow then periodLow = lo end
+        if hi > peakSoFar then peakSoFar = hi end
+        local dd = peakSoFar - lo
+        if dd > maxDrawdown then
+            maxDrawdown = dd
+            maxDrawdownPct = (peakSoFar > 0) and ((dd / peakSoFar) * 100) or 0
+        end
+        points[i] = { t = c.t or winEnd, v = c.c or 0, lvl = c.lvl }
+    end
+    if periodHigh == -math.huge then periodHigh = periodClose end
+    if periodLow == math.huge then periodLow = periodClose end
+
+    local firstT = chosen[1].t or winStart
+    local lastT = chosen[#chosen].t or winEnd
+    local spanSec = math.max(bucketSec, lastT - firstT)
+
+    local levelMarkers = {}
+    if type(nw.levels) == "table" and not selectedLevel then
+        for i = 2, #nw.levels do
+            local lv = nw.levels[i]
+            if lv and G.Number(lv.startedAt) and lv.startedAt >= firstT and lv.startedAt <= (lastT + bucketSec) then
+                levelMarkers[#levelMarkers + 1] = { t = lv.startedAt, level = lv.level, gold = lv.startGold }
+            end
+        end
+    end
+
+    local ath = nw.ath or periodHigh
+    local curGold = nw.currentGold or periodClose
+    local pctFromATH = (ath > 0) and (((curGold - ath) / ath) * 100) or 0
+
+    return {
+        candles = chosen,
+        points = points,
+        bucketSec = bucketSec,
+        winStart = firstT,
+        winEnd = lastT,
+        spanSec = spanSec,
+        rangeKey = key,
+        rangeLabel = rangeLabel,
+        selectedLevel = selectedLevel,
+        currentGold = curGold,
+        periodOpen = periodOpen,
+        periodClose = periodClose,
+        periodDelta = periodDelta,
+        periodPct = periodPct,
+        periodHigh = periodHigh,
+        periodLow = periodLow,
+        maxDrawdown = maxDrawdown,
+        maxDrawdownPct = maxDrawdownPct,
+        ath = ath,
+        athAt = nw.athAt or now,
+        pctFromATH = pctFromATH,
+        atl = nw.atl or periodLow,
+        atlAt = nw.atlAt or now,
+        totalEarned = nw.totalEarned or 0,
+        totalSpent = nw.totalSpent or 0,
+        initializedAt = nw.initializedAt or now,
+        bagValue = G.demoMode and 425000 or G.GetCarriedBagValue(),
+        currentLevel = nw.currentLevel or 1,
+        levelMarkers = levelMarkers,
+        levels = nw.levels or {},
+        milestones = nw.milestones or {},
+    }
+end
+
+function G.BuildDemoNetWorth()
+    local now = NowStamp()
+    local days = 180
+    local startTs = now - days * 86400
+    local c1d, c1h, c15 = {}, {}, {}
+    local levels = {}
+    local milestones = {}
+    local gold = 480000 -- 48g at Lv 40
+    local startGold = gold
+    local ath, athAt = gold, startTs
+    local atl, atlAt = gold, startTs
+    local totalEarned, totalSpent = 0, 0
+    local curLvl = 40
+
+    levels[1] = {
+        level = 40, startedAt = startTs, startGold = gold,
+        endAt = nil, endGold = gold, highGold = gold, lowGold = gold, earned = 0, spent = 0,
+    }
+    milestones[1] = { t = startTs, kind = "start", gold = gold, delta = 0, level = 40, zone = "Tanaris", note = "Tracking started" }
+
+    for d = 0, days do
+        local ts = startTs + d * 86400
+        local targetLvl = math.min(60, 40 + math.floor(d / 8))
+        if targetLvl > curLvl then
+            local prev = levels[#levels]
+            prev.endAt = ts
+            prev.endGold = gold
+            curLvl = targetLvl
+            levels[#levels + 1] = {
+                level = curLvl, startedAt = ts, startGold = gold,
+                endAt = nil, endGold = gold, highGold = gold, lowGold = gold, earned = 0, spent = 0,
+            }
+            table.insert(milestones, 1, {
+                t = ts, kind = "level", gold = gold, delta = 0, level = curLvl,
+                zone = curLvl >= 55 and "Eastern Plaguelands" or "Un'Goro Crater",
+                note = "Reached Lv " .. curLvl,
+            })
+        end
+
+        local wave = math.sin(d * 0.37) * 45000 + math.cos(d * 0.19) * 30000
+        local delta = math.floor(72000 + wave)
+        if d == 5 then delta = -380000 end   -- Lv 40 mount purchase dip
+        if d == 160 then delta = -650000 end -- Lv 60 epic mount / gear craft dip
+        if d == 112 then delta = 420000 end  -- BoE epic AH sale
+        if d == 172 then delta = 310000 end  -- Raid/AH surge
+
+        local o = gold
+        local c = math.max(80000, gold + delta)
+        local realD = c - o
+        local h = math.max(o, c) + math.floor(math.abs(realD) * 0.25 + 15000)
+        local l = math.max(40000, math.min(o, c) - math.floor(math.abs(realD) * 0.20 + 10000))
+        local vol = math.abs(realD) + 45000
+        local bDay = math.floor(ts / NW_TF_1D) * NW_TF_1D
+        c1d[#c1d + 1] = { t = bDay, o = o, h = h, l = l, c = c, vol = vol, lvl = curLvl }
+
+        if realD > 0 then
+            totalEarned = totalEarned + realD
+            levels[#levels].earned = levels[#levels].earned + realD
+        else
+            totalSpent = totalSpent + math.abs(realD)
+            levels[#levels].spent = levels[#levels].spent + math.abs(realD)
+        end
+        levels[#levels].endGold = c
+        if h > levels[#levels].highGold then levels[#levels].highGold = h end
+        if l < levels[#levels].lowGold then levels[#levels].lowGold = l end
+
+        if h > ath then
+            ath = h; athAt = ts
+        end
+        if l < atl then
+            atl = l; atlAt = ts
+        end
+        if math.abs(realD) >= 250000 then
+            table.insert(milestones, 1, {
+                t = ts, kind = realD > 0 and "gain" or "spend",
+                gold = c, delta = realD, level = curLvl,
+                zone = realD > 0 and "Stormwind City" or "Ironforge",
+                note = realD > 0 and "Auction House Payout" or "Mount & Training",
+            })
+        end
+
+        -- Populate fine hourly bars for last 14 days
+        if d >= days - 14 then
+            local subCur = o
+            for hr = 0, 23 do
+                local hTs = bDay + hr * NW_TF_1H
+                if hTs <= now then
+                    local frac = (hr + 1) / 24
+                    local target = o + realD * frac + math.sin(hr * 0.9 + d) * 18000
+                    if hr == 23 then target = c end
+                    local hc = math.max(40000, math.floor(target))
+                    c1h[#c1h + 1] = {
+                        t = hTs, o = subCur,
+                        h = math.max(subCur, hc) + 8000,
+                        l = math.max(40000, math.min(subCur, hc) - 6000),
+                        c = hc, vol = math.floor(vol / 24), lvl = curLvl,
+                    }
+                    -- Populate 15m bars for last 2 days
+                    if d >= days - 1 then
+                        local qCur = subCur
+                        for q = 0, 3 do
+                            local qTs = hTs + q * NW_TF_15M
+                            if qTs <= now then
+                                local qc = (q == 3) and hc or math.floor(subCur + (hc - subCur) * ((q + 1) / 4))
+                                c15[#c15 + 1] = {
+                                    t = qTs, o = qCur,
+                                    h = math.max(qCur, qc) + 3000,
+                                    l = math.max(40000, math.min(qCur, qc) - 2500),
+                                    c = qc, vol = math.floor(vol / 96), lvl = curLvl,
+                                }
+                                qCur = qc
+                            end
+                        end
+                    end
+                    subCur = hc
+                end
+            end
+        end
+        gold = c
+    end
+
+    while #milestones > MAX_NW_MILESTONES do table.remove(milestones) end
+
+    return {
+        initializedAt = startTs,
+        startGold = startGold,
+        currentGold = gold,
+        currentLevel = curLvl,
+        ath = ath,
+        athAt = athAt,
+        atl = atl,
+        atlAt = atlAt,
+        totalEarned = totalEarned,
+        totalSpent = totalSpent,
+        candles15m = c15,
+        candles1h = c1h,
+        candles1d = c1d,
+        levels = levels,
+        milestones = milestones,
+    }
+end
+
 function G.SetDemoMode(on)
     G.demoMode = on == true
     G.demoSession = G.demoMode and G.BuildDemoSession() or nil
+    G.demoNetWorth = G.demoMode and G.BuildDemoNetWorth() or nil
     if G.RefreshAll then G.RefreshAll() end
 end
 
@@ -1365,6 +2037,11 @@ function G.SetOption(key, value)
         value = G.Snap(value, 5, 5, 180)
     elseif key == "timeframe" then
         if not G.TIMEFRAME_LABELS[value] then return end
+    elseif key == "nwRange" then
+        if not G.NW_RANGE_SET[value] then return end
+        G.nwSelectedLevel = nil
+    elseif key == "nwChartMode" then
+        if value ~= "line" and value ~= "candles" then return end
     elseif key == "outlierGold" then
         value = G.Clamp(value, 1, 10000)
     end
@@ -1444,6 +2121,8 @@ function G.Command(msg)
         if G.OpenSettings then G.OpenSettings() end
     elseif cmd == "full" or cmd == "ledger" or cmd == "items" or cmd == "loot" then
         if G.OpenFull then G.OpenFull() end
+    elseif cmd == "nw" or cmd == "networth" or cmd == "wealth" then
+        if G.OpenFull then G.OpenFull("networth") end
     elseif cmd == "demo" or cmd == "preview" then
         G.SetDemoMode(not G.demoMode)
         if G.ShowPopout then G.ShowPopout() end
@@ -1485,7 +2164,7 @@ local function RegisterHub()
         cardAction = "open",
         toggleLabel = "Live popout",
         icon = "Interface\\AddOns\\ArchmageX\\Modules\\GreedIsGood\\Icon",
-        description = "TradingView-style Gold-per-Hour & session profit popout with candlesticks, line charts, Auctionator valuation, and forecasting.",
+        description = "TradingView-style Gold-per-Hour popout, candlesticks, forecasts, and permanent multi-timeframe Net Worth charts.",
         isEnabled = function() return G.db and G.db.popoutOpen == true or false end,
         setEnabled = function(v) G.SetOption("popoutOpen", v == true) end,
         open = function()
@@ -1506,7 +2185,7 @@ for _, ev in ipairs({
     "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW", "MERCHANT_CLOSED",
     "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED",
     "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
-    "ZONE_CHANGED_NEW_AREA", "PLAYER_FLAGS_CHANGED",
+    "ZONE_CHANGED_NEW_AREA", "PLAYER_FLAGS_CHANGED", "PLAYER_LEVEL_UP",
 }) do
     pcall(driver.RegisterEvent, driver, ev)
 end
@@ -1567,6 +2246,7 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "PLAYER_LOGIN" then
         RegisterHub()
         G.BaselineLedgers()
+        G.RecordNetWorth()
         G.UpdateAFKState()
         if G.db.session and #(G.db.session.baseCandles or {}) == 0 then
             EnsureActiveCandle(G.db.session, G.SessionNet(G.db.session))
@@ -1585,6 +2265,7 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         else
             G.BaselineLedgers()
         end
+        G.RecordNetWorth()
         if isInitial or isReload then
             loginBagSettleUntil = NowClock() + 2.0
         end
@@ -1596,6 +2277,10 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         if G.db.popoutOpen and G.ShowPopout then G.ShowPopout() end
         if G.RefreshAll then G.RefreshAll() end
         G.CheckInstanceEntry(isInitial, isReload, didReset)
+    elseif event == "PLAYER_LEVEL_UP" then
+        local newLvl = G.Number(arg1) and arg1 or nil
+        G.RecordNetWorth(nil, newLvl)
+        if G.RefreshAll then G.RefreshAll() end
     elseif event == "PLAYER_FLAGS_CHANGED" then
         if G.Public(arg1) and arg1 == "player" then
             G.UpdateAFKState()

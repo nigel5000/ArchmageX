@@ -42,6 +42,7 @@ function G.SyncTheme()
     for _, fn in ipairs(themeCallbacks) do pcall(fn) end
     if G.popout and G.popout.chart then G.popout.chart:SyncTheme() end
     if G.fullWin and G.fullWin.chart then G.fullWin.chart:SyncTheme() end
+    if G.fullWin and G.fullWin.nwChart then G.fullWin.nwChart:SyncTheme() end
 end
 
 local function Fill(parent, layer, color, sub)
@@ -612,8 +613,11 @@ local function ColorRow(parent, label, y, colorKey, x, colW)
     return row
 end
 
-function G.OpenSettings()
+function G.OpenSettings(initialTab)
     if G.settingsWin then
+        if initialTab and G.settingsWin.SetSettingsTab then
+            G.settingsWin.SetSettingsTab(initialTab)
+        end
         G.settingsWin:Show()
         if G.RefreshAll then G.RefreshAll() end
         return G.settingsWin
@@ -648,6 +652,26 @@ function G.OpenSettings()
     local close = MicroBtn(f, "X", 20, 20, function() f:Hide() end)
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10)
 
+    local sessionPane = CreateFrame("Frame", nil, f)
+    sessionPane:SetAllPoints()
+    f.sessionTabPane = sessionPane
+
+    local nwPane = CreateFrame("Frame", nil, f)
+    nwPane:SetAllPoints()
+    nwPane:Hide()
+    f.nwTabPane = nwPane
+
+    f.settingsTab = "session"
+    f.settingsTabSession = MicroBtn(f, "Session & Colors", 112, 18, function()
+        f.SetSettingsTab("session")
+    end, "Session & Colors", "Popout display, accounting, forecasting, and shared chart colors.")
+    f.settingsTabSession:SetPoint("LEFT", title, "RIGHT", 16, 0)
+
+    f.settingsTabNW = MicroBtn(f, "Net Worth", 78, 18, function()
+        f.SetSettingsTab("networth")
+    end, "Net Worth Display", "Independent chart & overlay visibility settings for the Net Worth tab.")
+    f.settingsTabNW:SetPoint("LEFT", f.settingsTabSession, "RIGHT", 6, 0)
+
     local controls = {}
     local COL_W = 364
     local LEFT_X = 14
@@ -655,8 +679,8 @@ function G.OpenSettings()
     local yL, yR = -40, -40
 
     local function SecL(text)
-        local fs = Font(f, 8.5, C.muted, "LEFT")
-        fs:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT_X, yL)
+        local fs = Font(sessionPane, 8.5, C.muted, "LEFT")
+        fs:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", LEFT_X, yL)
         fs:SetText(text)
         yL = yL - 16
     end
@@ -665,8 +689,8 @@ function G.OpenSettings()
         yL = yL - 24
     end
     local function SecR(text)
-        local fs = Font(f, 8.5, C.muted, "LEFT")
-        fs:SetPoint("TOPLEFT", f, "TOPLEFT", RIGHT_X, yR)
+        local fs = Font(sessionPane, 8.5, C.muted, "LEFT")
+        fs:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", RIGHT_X, yR)
         fs:SetText(text)
         yR = yR - 16
         return fs
@@ -678,111 +702,203 @@ function G.OpenSettings()
 
     -- Left Column: Display, Hero Overlay, Popout Scale & Position
     SecL("CHART & TRADINGVIEW DISPLAY")
-    AddL(ToggleRow(f, "Candlestick Mode (OFF = Line)", yL,
+    AddL(ToggleRow(sessionPane, "Candlestick Mode (OFF = Line)", yL,
         function() return G.db.chartMode == "candles" end,
         function(v) G.SetOption("chartMode", v and "candles" or "line") end, LEFT_X, COL_W))
-    AddL(ToggleRow(f, "Fancy Candles", yL,
+    AddL(ToggleRow(sessionPane, "Fancy Candles", yL,
         function() return G.db.fancyCandles ~= false end,
         function(v) G.SetOption("fancyCandles", v) end, LEFT_X, COL_W))
-    AddL(ToggleRow(f, "Hero Shows GPH (OFF = Cumulative Net)", yL,
+    AddL(ToggleRow(sessionPane, "Hero Shows GPH (OFF = Cumulative Net)", yL,
         function() return G.db.metric == "gph" end,
         function(v) G.SetOption("metric", v and "gph" or "net") end, LEFT_X, COL_W))
-    AddL(ToggleRow(f, "Forecast Projection & Confidence Cone", yL,
+    AddL(ToggleRow(sessionPane, "Forecast Projection & Confidence Cone", yL,
         function() return G.db.showForecast end,
         function(v) G.SetOption("showForecast", v); G.SetOption("showCone", v) end, LEFT_X, COL_W))
-    AddL(ToggleRow(f, "Rolling Popout Window", yL,
+    AddL(ToggleRow(sessionPane, "Rolling Popout Window", yL,
         function() return G.db.popoutRollingHour ~= false end,
         function(v) G.SetOption("popoutRollingHour", v) end, LEFT_X, COL_W))
-    AddL(SliderRow(f, "Rolling Window (min)", yL, 5, 360, 5,
+    AddL(SliderRow(sessionPane, "Rolling Window (min)", yL, 5, 360, 5,
         function() return G.db.popoutWindowMinutes or 60 end,
         function(v) return v .. "m" end,
         function(v) G.SetOption("popoutWindowMinutes", v) end, LEFT_X, COL_W))
-    AddL(SliderRow(f, "Popout Forecast (min)", yL, 5, 180, 5,
+    AddL(SliderRow(sessionPane, "Popout Forecast (min)", yL, 5, 180, 5,
         function() return G.db.popoutForecastMinutes or 15 end,
         function(v) return v .. "m" end,
         function(v) G.SetOption("popoutForecastMinutes", v) end, LEFT_X, COL_W))
-    AddL(ToggleRow(f, "EMA Trend Line & Volume Bars", yL,
+    AddL(ToggleRow(sessionPane, "EMA Trend Line & Volume Bars", yL,
         function() return G.db.showEMA end,
         function(v) G.SetOption("showEMA", v); G.SetOption("showVolume", v) end, LEFT_X, COL_W))
 
     yL = yL - 6
     SecL("HERO VALUE OVERLAY (TOP-LEFT)")
-    AddL(SliderRow(f, "Hero Text Size", yL, 16, 64, 2,
+    AddL(SliderRow(sessionPane, "Hero Text Size", yL, 16, 64, 2,
         function() return G.db.heroFontSize end,
         function(v) return v .. "px" end,
         function(v) G.SetOption("heroFontSize", v) end, LEFT_X, COL_W))
-    AddL(SliderRow(f, "Hero Padding X", yL, 0, 60, 2,
+    AddL(SliderRow(sessionPane, "Hero Padding X", yL, 0, 60, 2,
         function() return G.db.heroPadX end,
         function(v) return v .. "px" end,
         function(v) G.SetOption("heroPadX", v) end, LEFT_X, COL_W))
-    AddL(SliderRow(f, "Hero Padding Y", yL, 0, 60, 2,
+    AddL(SliderRow(sessionPane, "Hero Padding Y", yL, 0, 60, 2,
         function() return G.db.heroPadY end,
         function(v) return v .. "px" end,
         function(v) G.SetOption("heroPadY", v) end, LEFT_X, COL_W))
-    AddL(ToggleRow(f, "Show Decimals (e.g. 20.4g vs 20g)", yL,
+    AddL(ToggleRow(sessionPane, "Show Decimals (e.g. 20.4g vs 20g)", yL,
         function() return G.db.heroDecimals end,
         function(v) G.SetOption("heroDecimals", v) end, LEFT_X, COL_W))
 
     yL = yL - 6
     SecL("POPOUT SCALE & POSITION (SHIFT + DRAG = 5% STRETCH)")
-    AddL(ToggleRow(f, "Lock Popout Position", yL,
+    AddL(ToggleRow(sessionPane, "Lock Popout Position", yL,
         function() return G.db.locked end,
         function(v) G.SetOption("locked", v) end, LEFT_X, COL_W))
-    AddL(SliderRow(f, "Uniform Scale", yL, 0.50, 2.50, 0.05,
+    AddL(SliderRow(sessionPane, "Uniform Scale", yL, 0.50, 2.50, 0.05,
         function() return G.db.popoutScale end,
         function(v) return math.floor(v * 100 + 0.5) .. "%" end,
         function(v) G.SetOption("popoutScale", v) end, LEFT_X, COL_W))
-    AddL(SliderRow(f, "Width Stretch (5% ticks)", yL, 60, 300, 5,
+    AddL(SliderRow(sessionPane, "Width Stretch (5% ticks)", yL, 60, 300, 5,
         function() return G.db.popoutWidthPct end,
         function(v) return v .. "%" end,
         function(v) G.SetOption("popoutWidthPct", v) end, LEFT_X, COL_W))
-    AddL(SliderRow(f, "Height Stretch (5% ticks)", yL, 60, 300, 5,
+    AddL(SliderRow(sessionPane, "Height Stretch (5% ticks)", yL, 60, 300, 5,
         function() return G.db.popoutHeightPct end,
         function(v) return v .. "%" end,
         function(v) G.SetOption("popoutHeightPct", v) end, LEFT_X, COL_W))
 
     -- Right Column: Accounting & Forecasting + Chart Colors
     SecR("ACCOUNTING & FORECASTING")
-    AddR(ToggleRow(f, "Include Loot Bag Value (OFF = Liquid Only)", yR,
+    AddR(ToggleRow(sessionPane, "Include Loot Bag Value (OFF = Liquid Only)", yR,
         function() return G.db.valuationMode == "combined" end,
         function(v) G.SetOption("valuationMode", v and "combined" or "liquid") end, RIGHT_X, COL_W))
-    AddR(ToggleRow(f, "Use Auctionator Prices (-5% AH Cut)", yR,
+    AddR(ToggleRow(sessionPane, "Use Auctionator Prices (-5% AH Cut)", yR,
         function() return G.db.useAuctionator end,
         function(v) G.SetOption("useAuctionator", v) end, RIGHT_X, COL_W))
-    AddR(ToggleRow(f, "Auto-Pause on AFK (Auto-Resume)", yR,
+    AddR(ToggleRow(sessionPane, "Auto-Pause on AFK (Auto-Resume)", yR,
         function() return G.db.pauseOnAFK end,
         function(v) G.SetOption("pauseOnAFK", v) end, RIGHT_X, COL_W))
-    AddR(ToggleRow(f, "Reset Session on Login", yR,
+    AddR(ToggleRow(sessionPane, "Reset Session on Login", yR,
         function() return G.db.resetOnLogin end,
         function(v) G.SetOption("resetOnLogin", v) end, RIGHT_X, COL_W))
-    AddR(ToggleRow(f, "Prompt Reset on Instance Entry", yR,
+    AddR(ToggleRow(sessionPane, "Prompt Reset on Instance Entry", yR,
         function() return G.db.promptInstanceReset end,
         function(v) G.SetOption("promptInstanceReset", v) end, RIGHT_X, COL_W))
-    AddR(ToggleRow(f, "Ignore Bank Transfers", yR,
+    AddR(ToggleRow(sessionPane, "Ignore Bank Transfers", yR,
         function() return G.db.ignoreBankTransfers end,
         function(v) G.SetOption("ignoreBankTransfers", v) end, RIGHT_X, COL_W))
-    AddR(ToggleRow(f, "Ignore Mail / AH / Trade Transfers", yR,
+    AddR(ToggleRow(sessionPane, "Ignore Mail / AH / Trade Transfers", yR,
         function() return G.db.ignoreMailTradeTransfers end,
         function(v) G.SetOption("ignoreMailTradeTransfers", v) end, RIGHT_X, COL_W))
-    AddR(ToggleRow(f, "Dampen Jackpot Outliers in Forecast", yR,
+    AddR(ToggleRow(sessionPane, "Dampen Jackpot Outliers in Forecast", yR,
         function() return G.db.dampenOutliers end,
         function(v) G.SetOption("dampenOutliers", v) end, RIGHT_X, COL_W))
 
     yR = yR - 6
     local colorSecY = yR
     SecR("CHART COLORS")
-    local resetColorsBtn = MicroBtn(f, "Reset Defaults", 86, 15, function()
+    local resetColorsBtn = MicroBtn(sessionPane, "Reset Defaults", 86, 15, function()
         G.ResetChartColors()
     end, "Reset Chart Colors", "Restore all candle and line colors to their factory defaults.")
-    resetColorsBtn:SetPoint("TOPRIGHT", f, "TOPLEFT", RIGHT_X + COL_W, colorSecY + 2)
+    resetColorsBtn:SetPoint("TOPRIGHT", sessionPane, "TOPLEFT", RIGHT_X + COL_W, colorSecY + 2)
     f.resetColorsBtn = resetColorsBtn
 
     f.colorRows = {}
     for _, opt in ipairs(G.COLOR_OPTIONS or {}) do
-        local crow = ColorRow(f, opt.label, yR, opt.key, RIGHT_X, COL_W)
+        local crow = ColorRow(sessionPane, opt.label, yR, opt.key, RIGHT_X, COL_W)
         f.colorRows[opt.key] = crow
         AddR(crow)
     end
+
+    -- Net Worth Settings Tab (independent visibility settings)
+    local nwYL, nwYR = -40, -40
+    local function NwSecL(text)
+        local fs = Font(nwPane, 8.5, C.muted, "LEFT")
+        fs:SetPoint("TOPLEFT", nwPane, "TOPLEFT", LEFT_X, nwYL)
+        fs:SetText(text)
+        nwYL = nwYL - 18
+    end
+    local function NwAddL(ctrl)
+        controls[#controls + 1] = ctrl
+        nwYL = nwYL - 26
+    end
+    local function NwSecR(text)
+        local fs = Font(nwPane, 8.5, C.muted, "LEFT")
+        fs:SetPoint("TOPLEFT", nwPane, "TOPLEFT", RIGHT_X, nwYR)
+        fs:SetText(text)
+        nwYR = nwYR - 18
+    end
+    local function NwAddR(ctrl)
+        controls[#controls + 1] = ctrl
+        nwYR = nwYR - 26
+    end
+
+    f.nwControls = {}
+    NwSecL("NET WORTH CHART DISPLAY")
+    f.nwControls.nwChartMode = ToggleRow(nwPane, "Candlestick Mode (OFF = Line)", nwYL,
+        function() return G.db.nwChartMode == "candles" end,
+        function(v) G.SetOption("nwChartMode", v and "candles" or "line") end, LEFT_X, COL_W)
+    NwAddL(f.nwControls.nwChartMode)
+    f.nwControls.nwFancyCandles = ToggleRow(nwPane, "Fancy Candles", nwYL,
+        function() return G.db.nwFancyCandles ~= false end,
+        function(v) G.SetOption("nwFancyCandles", v) end, LEFT_X, COL_W)
+    NwAddL(f.nwControls.nwFancyCandles)
+    f.nwControls.nwShowEMA = ToggleRow(nwPane, "EMA Trend Line", nwYL,
+        function() return G.db.nwShowEMA ~= false end,
+        function(v) G.SetOption("nwShowEMA", v) end, LEFT_X, COL_W)
+    NwAddL(f.nwControls.nwShowEMA)
+    f.nwControls.nwShowVolume = ToggleRow(nwPane, "Volume / Gold Flow Bars", nwYL,
+        function() return G.db.nwShowVolume ~= false end,
+        function(v) G.SetOption("nwShowVolume", v) end, LEFT_X, COL_W)
+    NwAddL(f.nwControls.nwShowVolume)
+    f.nwControls.nwShowGrid = ToggleRow(nwPane, "Gridlines & Graduated Scale", nwYL,
+        function() return G.db.nwShowGrid ~= false end,
+        function(v) G.SetOption("nwShowGrid", v) end, LEFT_X, COL_W)
+    NwAddL(f.nwControls.nwShowGrid)
+    f.nwControls.nwShowCrosshair = ToggleRow(nwPane, "Hover Crosshair & OHLC Readout", nwYL,
+        function() return G.db.nwShowCrosshair ~= false end,
+        function(v) G.SetOption("nwShowCrosshair", v) end, LEFT_X, COL_W)
+    NwAddL(f.nwControls.nwShowCrosshair)
+
+    NwSecR("NET WORTH OVERLAYS & DETAILS")
+    f.nwControls.nwShowATH = ToggleRow(nwPane, "All-Time High (ATH) Reference Line", nwYR,
+        function() return G.db.nwShowATH ~= false end,
+        function(v) G.SetOption("nwShowATH", v) end, RIGHT_X, COL_W)
+    NwAddR(f.nwControls.nwShowATH)
+    f.nwControls.nwShowStartLine = ToggleRow(nwPane, "Period Start Baseline", nwYR,
+        function() return G.db.nwShowStartLine ~= false end,
+        function(v) G.SetOption("nwShowStartLine", v) end, RIGHT_X, COL_W)
+    NwAddR(f.nwControls.nwShowStartLine)
+    f.nwControls.nwShowLevelMarkers = ToggleRow(nwPane, "Level-Up Milestone Markers", nwYR,
+        function() return G.db.nwShowLevelMarkers ~= false end,
+        function(v) G.SetOption("nwShowLevelMarkers", v) end, RIGHT_X, COL_W)
+    NwAddR(f.nwControls.nwShowLevelMarkers)
+    f.nwControls.nwShowPercentChange = ToggleRow(nwPane, "Show % Change in Header", nwYR,
+        function() return G.db.nwShowPercentChange ~= false end,
+        function(v) G.SetOption("nwShowPercentChange", v) end, RIGHT_X, COL_W)
+    NwAddR(f.nwControls.nwShowPercentChange)
+    f.nwControls.nwShowBagValue = ToggleRow(nwPane, "Show Bag Value Estimate in Subline", nwYR,
+        function() return G.db.nwShowBagValue ~= false end,
+        function(v) G.SetOption("nwShowBagValue", v) end, RIGHT_X, COL_W)
+    NwAddR(f.nwControls.nwShowBagValue)
+    f.nwControls.nwIncludeZero = ToggleRow(nwPane, "Anchor Y-Axis at 0g (OFF = Auto-Zoom)", nwYR,
+        function() return G.db.nwIncludeZero == true end,
+        function(v) G.SetOption("nwIncludeZero", v) end, RIGHT_X, COL_W)
+    NwAddR(f.nwControls.nwIncludeZero)
+
+    local nwNoteBox = CreateFrame("Frame", nil, nwPane)
+    nwNoteBox:SetPoint("TOPLEFT", nwPane, "TOPLEFT", LEFT_X, math.min(nwYL, nwYR) - 14)
+    nwNoteBox:SetPoint("TOPRIGHT", nwPane, "TOPRIGHT", -LEFT_X, math.min(nwYL, nwYR) - 14)
+    nwNoteBox:SetHeight(64)
+    nwNoteBox.bg = Fill(nwNoteBox, "BACKGROUND", C.card); nwNoteBox.bg:SetAllPoints()
+    nwNoteBox.border = Border(nwNoteBox, C.hairline)
+    local nwNote1 = Font(nwNoteBox, 9.5, C.text, "LEFT")
+    nwNote1:SetPoint("TOPLEFT", nwNoteBox, "TOPLEFT", 12, -10)
+    nwNote1:SetText("PERMANENT CHARACTER NET WORTH LEDGER")
+    local nwNote2 = Font(nwNoteBox, 9, C.muted, "LEFT")
+    nwNote2:SetPoint("TOPLEFT", nwNote1, "BOTTOMLEFT", 0, -6)
+    nwNote2:SetText("Net Worth tracks your real liquid gold continuously across sessions, logins, bank/mail, and level-ups.")
+    local nwNote3 = Font(nwNoteBox, 9, C.muted, "LEFT")
+    nwNote3:SetPoint("TOPLEFT", nwNote2, "BOTTOMLEFT", 0, -4)
+    nwNote3:SetText("It cannot be reset by New Session or login resets. Candle & line colors are shared with Session & Colors.")
 
     local lowestY = math.min(yL, yR)
     f._lastRowBottomY = lowestY
@@ -790,10 +906,15 @@ function G.OpenSettings()
     local totalH = math.abs(lowestY) + 56
     f:SetSize(780, totalH)
 
-    local colDiv = Fill(f, "BORDER", C.hairline)
-    colDiv:SetPoint("TOPLEFT", f, "TOPLEFT", 390, -38)
-    colDiv:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 390, 48)
+    local colDiv = Fill(sessionPane, "BORDER", C.hairline)
+    colDiv:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", 390, -38)
+    colDiv:SetPoint("BOTTOMLEFT", sessionPane, "BOTTOMLEFT", 390, 48)
     colDiv:SetWidth(1)
+
+    local nwColDiv = Fill(nwPane, "BORDER", C.hairline)
+    nwColDiv:SetPoint("TOPLEFT", nwPane, "TOPLEFT", 390, -38)
+    nwColDiv:SetPoint("BOTTOMLEFT", nwPane, "BOTTOMLEFT", 390, 224)
+    nwColDiv:SetWidth(1)
 
     local footerSep = Fill(f, "BORDER", C.hairline)
     footerSep:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 42)
@@ -819,21 +940,35 @@ function G.OpenSettings()
     resetSess:SetPoint("LEFT", resetSize, "RIGHT", 13, 0)
 
     local fullBtn = MicroBtn(f, "Full Ledger", 178, 22, function()
-        if G.OpenFull then G.OpenFull() end
+        if G.OpenFull then G.OpenFull(f.settingsTab == "networth" and "networth" or "session") end
     end)
     fullBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
+
+    f.SetSettingsTab = function(tab)
+        f.settingsTab = (tab == "networth") and "networth" or "session"
+        sessionPane:SetShown(f.settingsTab == "session")
+        nwPane:SetShown(f.settingsTab == "networth")
+        f.settingsTabSession:SetActive(f.settingsTab == "session")
+        f.settingsTabNW:SetActive(f.settingsTab == "networth")
+    end
 
     f.Sync = function()
         for _, c in ipairs(controls) do c.Sync() end
         demoBtn:SetActive(G.demoMode == true)
+        f.settingsTabSession:SetActive(f.settingsTab == "session")
+        f.settingsTabNW:SetActive(f.settingsTab == "networth")
     end
+    f.SetSettingsTab(initialTab or "session")
     f.Sync()
     return f
 end
 
--- Full 16:9 Ledger & History Window
-function G.OpenFull()
+-- Full 16:9 Ledger, Loot Items & Permanent Net Worth Window
+function G.OpenFull(initialTab)
     if G.fullWin then
+        if initialTab and G.fullWin.SetMainTab then
+            G.fullWin.SetMainTab(initialTab)
+        end
         G.fullWin:Show()
         if G.RefreshAll then G.RefreshAll() end
         return G.fullWin
@@ -863,11 +998,24 @@ function G.OpenFull()
 
     local title = Font(f, 13, C.text, "LEFT")
     title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -12)
-    title:SetText("GREED IS GOOD  |  GOLD TELEMETRY")
+    title:SetText("GREED IS GOOD")
+
+    f.mainTab = "session"
+    f.tabSessionBtn = MicroBtn(f, "Session", 70, 20, function()
+        f.SetMainTab("session")
+    end, "Session Telemetry", "Active GPH session chart, looted items (Sell/Keep), and recent sessions.")
+    f.tabSessionBtn:SetPoint("LEFT", title, "RIGHT", 14, 0)
+
+    f.tabNetWorthBtn = MicroBtn(f, "Net Worth", 82, 20, function()
+        f.SetMainTab("networth")
+    end, "Permanent Net Worth", "Non-resettable lifetime character gold history with zoom ranges & level milestones.")
+    f.tabNetWorthBtn:SetPoint("LEFT", f.tabSessionBtn, "RIGHT", 6, 0)
 
     local close = MicroBtn(f, "X", 22, 20, function() f:Hide() end)
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -10)
-    local cfg = MicroBtn(f, "Settings", 64, 20, function() G.OpenSettings() end)
+    local cfg = MicroBtn(f, "Settings", 64, 20, function()
+        G.OpenSettings(f.mainTab == "networth" and "networth" or "session")
+    end)
     cfg:SetPoint("RIGHT", close, "LEFT", -6, 0)
     local pop = MicroBtn(f, "Popout", 56, 20, function() G.SetOption("popoutOpen", true) end)
     pop:SetPoint("RIGHT", cfg, "LEFT", -6, 0)
@@ -876,18 +1024,24 @@ function G.OpenFull()
     local reset = MicroBtn(f, "New Session", 78, 20, function() G.ResetSession(true) end)
     reset:SetPoint("RIGHT", demo, "LEFT", -6, 0)
     f.demoBtn = demo
+    f.resetBtn = reset
 
-    -- Large chart canvas on top
-    local chart = G.CreateChart(f, { markerWidth = 18, scaleWidth = 44 })
-    chart:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -40)
-    chart:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -40)
+    -- =========================================================================
+    -- TAB 1: SESSION PANE (100% preserved layout & fields)
+    -- =========================================================================
+    local sessionPane = CreateFrame("Frame", nil, f)
+    sessionPane:SetAllPoints()
+    f.sessionPane = sessionPane
+
+    local chart = G.CreateChart(sessionPane, { markerWidth = 18, scaleWidth = 44 })
+    chart:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", 14, -40)
+    chart:SetPoint("TOPRIGHT", sessionPane, "TOPRIGHT", -14, -40)
     chart:SetHeight(310)
     f.chart = chart
 
-    -- Bottom split: Left = Interactive Looted Items (Sell/Keep), Right = Session History
-    local leftBox = CreateFrame("Frame", nil, f)
+    local leftBox = CreateFrame("Frame", nil, sessionPane)
     leftBox:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -10)
-    leftBox:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
+    leftBox:SetPoint("BOTTOMLEFT", sessionPane, "BOTTOMLEFT", 14, 14)
     leftBox:SetWidth(548)
     leftBox:EnableMouse(true)
     if leftBox.EnableMouseWheel then leftBox:EnableMouseWheel(true) end
@@ -989,9 +1143,9 @@ function G.OpenFull()
         f.Refresh()
     end)
 
-    local rightBox = CreateFrame("Frame", nil, f)
+    local rightBox = CreateFrame("Frame", nil, sessionPane)
     rightBox:SetPoint("TOPRIGHT", chart, "BOTTOMRIGHT", 0, -10)
-    rightBox:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14)
+    rightBox:SetPoint("BOTTOMRIGHT", sessionPane, "BOTTOMRIGHT", -14, 14)
     rightBox:SetWidth(372)
     rightBox.bg = Fill(rightBox, "BACKGROUND", C.card); rightBox.bg:SetAllPoints()
     rightBox.border = Border(rightBox, C.hairline)
@@ -1006,9 +1160,370 @@ function G.OpenFull()
         f.histLines[i] = row
     end
 
+    -- =========================================================================
+    -- TAB 2: PERMANENT NET WORTH PANE
+    -- =========================================================================
+    local nwPane = CreateFrame("Frame", nil, f)
+    nwPane:SetAllPoints()
+    nwPane:Hide()
+    f.netWorthPane = nwPane
+
+    -- Zoom & Quick Visibility Toolbar
+    local nwBar = CreateFrame("Frame", nil, nwPane)
+    nwBar:SetPoint("TOPLEFT", nwPane, "TOPLEFT", 14, -38)
+    nwBar:SetPoint("TOPRIGHT", nwPane, "TOPRIGHT", -14, -38)
+    nwBar:SetHeight(24)
+    nwBar.bg = Fill(nwBar, "BACKGROUND", C.chrome); nwBar.bg:SetAllPoints()
+    nwBar.border = Border(nwBar, C.hairline)
+
+    f.nwRangeBtns = {}
+    local prevRangeBtn = nil
+    for _, r in ipairs(G.NW_RANGES or {}) do
+        local w = (r.key == "level") and 56 or 38
+        local rb = MicroBtn(nwBar, r.label, w, 17, function()
+            G.nwSelectedLevel = nil
+            G.SetOption("nwRange", r.key)
+        end, "Zoom: " .. r.label, "View Net Worth history over " .. r.label .. ".")
+        if prevRangeBtn then
+            rb:SetPoint("LEFT", prevRangeBtn, "RIGHT", 4, 0)
+        else
+            rb:SetPoint("LEFT", nwBar, "LEFT", 5, 0)
+        end
+        f.nwRangeBtns[r.key] = rb
+        prevRangeBtn = rb
+    end
+
+    f.nwSelectedBadge = Font(nwBar, 8.5, C.accentBright, "LEFT")
+    f.nwSelectedBadge:SetPoint("LEFT", prevRangeBtn, "RIGHT", 10, 0)
+    f.nwSelectedBadge:SetText("")
+
+    f.nwCfgBtn = MicroBtn(nwBar, "View", 44, 17, function()
+        G.OpenSettings("networth")
+    end, "Net Worth Visibility Settings", "Configure all independent Net Worth chart & overlay visibility options.")
+    f.nwCfgBtn:SetPoint("RIGHT", nwBar, "RIGHT", -5, 0)
+
+    f.nwZeroBtn = MicroBtn(nwBar, "0g", 26, 17, function()
+        G.SetOption("nwIncludeZero", not (G.db.nwIncludeZero == true))
+    end, "Anchor Y-Axis at 0g", "Toggle between Auto-Zoom (OFF) and 0g baseline scale (ON).")
+    f.nwZeroBtn:SetPoint("RIGHT", f.nwCfgBtn, "LEFT", -4, 0)
+
+    f.nwLvlBtn = MicroBtn(nwBar, "Lvls", 34, 17, function()
+        G.SetOption("nwShowLevelMarkers", not (G.db.nwShowLevelMarkers ~= false))
+    end, "Level-Up Markers", "Show or hide vertical level-up markers on the Net Worth chart.")
+    f.nwLvlBtn:SetPoint("RIGHT", f.nwZeroBtn, "LEFT", -4, 0)
+
+    f.nwAthBtn = MicroBtn(nwBar, "ATH", 34, 17, function()
+        G.SetOption("nwShowATH", not (G.db.nwShowATH ~= false))
+    end, "All-Time High Line", "Show or hide the horizontal All-Time High reference line.")
+    f.nwAthBtn:SetPoint("RIGHT", f.nwLvlBtn, "LEFT", -4, 0)
+
+    f.nwModeBtn = MicroBtn(nwBar, "C", 22, 17, function()
+        G.SetOption("nwChartMode", (G.db.nwChartMode == "candles") and "line" or "candles")
+    end, "Net Worth Chart Mode", "Toggle Net Worth independently between Candlesticks (C) and Smooth Line (L).")
+    f.nwModeBtn:SetPoint("RIGHT", f.nwAthBtn, "LEFT", -4, 0)
+
+    -- Shared Chart Engine in Net Worth Mode
+    local nwChart = G.CreateChart(nwPane, { mode = "networth", markerWidth = 18, scaleWidth = 48 })
+    nwChart:SetPoint("TOPLEFT", nwBar, "BOTTOMLEFT", 0, -4)
+    nwChart:SetPoint("TOPRIGHT", nwBar, "BOTTOMRIGHT", 0, -4)
+    nwChart:SetHeight(282)
+    f.nwChart = nwChart
+
+    -- Bottom Left: Wealth Telemetry (Overview 6 KPI Tiles / By Level scrollable breakdown)
+    local nwLeft = CreateFrame("Frame", nil, nwPane)
+    nwLeft:SetPoint("TOPLEFT", nwChart, "BOTTOMLEFT", 0, -10)
+    nwLeft:SetPoint("BOTTOMLEFT", nwPane, "BOTTOMLEFT", 14, 14)
+    nwLeft:SetWidth(548)
+    nwLeft:EnableMouse(true)
+    if nwLeft.EnableMouseWheel then nwLeft:EnableMouseWheel(true) end
+    nwLeft.bg = Fill(nwLeft, "BACKGROUND", C.card); nwLeft.bg:SetAllPoints()
+    nwLeft.border = Border(nwLeft, C.hairline)
+
+    local nwLt = Font(nwLeft, 9.5, C.muted, "LEFT")
+    nwLt:SetPoint("TOPLEFT", nwLeft, "TOPLEFT", 10, -7)
+    nwLt:SetText("WEALTH TELEMETRY")
+
+    f.nwSubTab = "overview"
+    f.nwLevelScroll = 0
+    f.nwOverviewTab = MicroBtn(nwLeft, "Overview", 60, 15, function()
+        f.nwSubTab = "overview"; f.Refresh()
+    end, "Wealth Overview", "Key lifetime & zoomed-period gold statistics.")
+    f.nwOverviewTab:SetPoint("LEFT", nwLt, "RIGHT", 10, 0)
+
+    f.nwLevelsTab = MicroBtn(nwLeft, "By Level", 58, 15, function()
+        f.nwSubTab = "levels"; f.nwLevelScroll = 0; f.Refresh()
+    end, "Gold by Level", "Per-level starting gold, ending gold, net change, and peak. Click any level to zoom.")
+    f.nwLevelsTab:SetPoint("LEFT", f.nwOverviewTab, "RIGHT", 4, 0)
+
+    f.nwSinceTxt = Font(nwLeft, 8.5, C.dim, "RIGHT")
+    f.nwSinceTxt:SetPoint("TOPRIGHT", nwLeft, "TOPRIGHT", -10, -8)
+
+    local nwLeftSep = Fill(nwLeft, "BORDER", C.hairline)
+    nwLeftSep:SetPoint("TOPLEFT", nwLeft, "TOPLEFT", 6, -26)
+    nwLeftSep:SetPoint("TOPRIGHT", nwLeft, "TOPRIGHT", -6, -26)
+    nwLeftSep:SetHeight(1)
+
+    -- Overview 3x2 KPI tiles
+    local nwOverviewPane = CreateFrame("Frame", nil, nwLeft)
+    nwOverviewPane:SetPoint("TOPLEFT", nwLeft, "TOPLEFT", 8, -32)
+    nwOverviewPane:SetPoint("BOTTOMRIGHT", nwLeft, "BOTTOMRIGHT", -8, 8)
+    f.nwOverviewPane = nwOverviewPane
+
+    local tileDefs = {
+        { key = "liquid",   label = "LIQUID GOLD" },
+        { key = "period",   label = "PERIOD CHANGE" },
+        { key = "ath",      label = "ALL-TIME HIGH" },
+        { key = "atl",      label = "ALL-TIME LOW" },
+        { key = "range",    label = "RANGE HIGH / LOW" },
+        { key = "flow",     label = "LIFETIME FLOW" },
+    }
+    f.nwTiles = {}
+    local tileW, tileH = 172, 58
+    for idx, td in ipairs(tileDefs) do
+        local col = (idx - 1) % 3
+        local row = math.floor((idx - 1) / 3)
+        local tile = CreateFrame("Frame", nil, nwOverviewPane)
+        tile:SetSize(tileW, tileH)
+        tile:SetPoint("TOPLEFT", nwOverviewPane, "TOPLEFT", col * (tileW + 8), -row * (tileH + 8))
+        tile.bg = Fill(tile, "BACKGROUND", C.hull); tile.bg:SetAllPoints()
+        tile.border = Border(tile, C.hairline)
+        tile.lbl = Font(tile, 8, C.muted, "LEFT")
+        tile.lbl:SetPoint("TOPLEFT", tile, "TOPLEFT", 8, -7)
+        tile.lbl:SetText(td.label)
+        tile.val = Font(tile, 12.5, C.text, "LEFT")
+        tile.val:SetPoint("TOPLEFT", tile.lbl, "BOTTOMLEFT", 0, -4)
+        tile.val:SetWidth(tileW - 16)
+        tile.sub = Font(tile, 8.5, C.dim, "LEFT")
+        tile.sub:SetPoint("TOPLEFT", tile.val, "BOTTOMLEFT", 0, -3)
+        tile.sub:SetWidth(tileW - 16)
+        f.nwTiles[td.key] = tile
+    end
+
+    -- By Level scrollable breakdown (6 rows, click to zoom to level)
+    local nwLevelsPane = CreateFrame("Frame", nil, nwLeft)
+    nwLevelsPane:SetPoint("TOPLEFT", nwLeft, "TOPLEFT", 6, -30)
+    nwLevelsPane:SetPoint("BOTTOMRIGHT", nwLeft, "BOTTOMRIGHT", -6, 6)
+    nwLevelsPane:Hide()
+    f.nwLevelsPane = nwLevelsPane
+
+    local VISIBLE_LVL_ROWS = 6
+    f.nwLevelRows = {}
+    for i = 1, VISIBLE_LVL_ROWS do
+        local row = CreateFrame("Button", nil, nwLevelsPane)
+        row:SetPoint("TOPLEFT", nwLevelsPane, "TOPLEFT", 0, -(i - 1) * 21)
+        row:SetPoint("TOPRIGHT", nwLevelsPane, "TOPRIGHT", 0, -(i - 1) * 21)
+        row:SetHeight(20)
+        row.bg = Fill(row, "BACKGROUND", { 1, 1, 1, 0.03 }, 1)
+        row.bg:SetAllPoints()
+        row.bg:Hide()
+        row.lvlTxt = Font(row, 9, C.accentBright, "LEFT")
+        row.lvlTxt:SetPoint("LEFT", row, "LEFT", 6, 0); row.lvlTxt:SetWidth(46)
+        row.spanTxt = Font(row, 8.5, C.text, "LEFT")
+        row.spanTxt:SetPoint("LEFT", row.lvlTxt, "RIGHT", 6, 0); row.spanTxt:SetWidth(190)
+        row.deltaTxt = Font(row, 8.5, C.live, "RIGHT")
+        row.deltaTxt:SetPoint("RIGHT", row, "RIGHT", -124, 0); row.deltaTxt:SetWidth(110)
+        row.peakTxt = Font(row, 8.5, C.muted, "RIGHT")
+        row.peakTxt:SetPoint("RIGHT", row, "RIGHT", -8, 0); row.peakTxt:SetWidth(108)
+        row:SetScript("OnEnter", function(self) self.bg:Show() end)
+        row:SetScript("OnLeave", function(self)
+            if self._level ~= G.nwSelectedLevel then self.bg:Hide() end
+        end)
+        row:SetScript("OnClick", function(self)
+            if not self._level then return end
+            if G.nwSelectedLevel == self._level then
+                G.nwSelectedLevel = nil
+            else
+                G.nwSelectedLevel = self._level
+            end
+            if G.RefreshAll then G.RefreshAll() end
+        end)
+        row:Hide()
+        f.nwLevelRows[i] = row
+    end
+
+    nwLeft:SetScript("OnMouseWheel", function(_, delta)
+        if f.nwSubTab ~= "levels" then return end
+        local nw = G.GetNetWorthSeries(G.db.nwRange, G.nwSelectedLevel)
+        local maxScroll = math.max(0, #(nw.levels or {}) - VISIBLE_LVL_ROWS)
+        f.nwLevelScroll = G.Clamp((f.nwLevelScroll or 0) - delta, 0, maxScroll)
+        f.Refresh()
+    end)
+
+    -- Bottom Right: Swings & Milestones Feed (7 scrollable rows)
+    local nwRight = CreateFrame("Frame", nil, nwPane)
+    nwRight:SetPoint("TOPRIGHT", nwChart, "BOTTOMRIGHT", 0, -10)
+    nwRight:SetPoint("BOTTOMRIGHT", nwPane, "BOTTOMRIGHT", -14, 14)
+    nwRight:SetWidth(372)
+    nwRight:EnableMouse(true)
+    if nwRight.EnableMouseWheel then nwRight:EnableMouseWheel(true) end
+    nwRight.bg = Fill(nwRight, "BACKGROUND", C.card); nwRight.bg:SetAllPoints()
+    nwRight.border = Border(nwRight, C.hairline)
+
+    local nwRt = Font(nwRight, 9.5, C.muted, "LEFT")
+    nwRt:SetPoint("TOPLEFT", nwRight, "TOPLEFT", 10, -8)
+    nwRt:SetText("SWINGS & MILESTONES")
+
+    f.nwMileScroll = 0
+    local VISIBLE_MILE_ROWS = 7
+    f.nwMileLines = {}
+    for i = 1, VISIBLE_MILE_ROWS do
+        local row = Font(nwRight, 8.8, C.text, "LEFT")
+        row:SetPoint("TOPLEFT", nwRight, "TOPLEFT", 10, -26 - (i - 1) * 19)
+        row:SetWidth(352)
+        f.nwMileLines[i] = row
+    end
+
+    nwRight:SetScript("OnMouseWheel", function(_, delta)
+        local nw = G.GetNetWorthSeries(G.db.nwRange, G.nwSelectedLevel)
+        local maxScroll = math.max(0, #(nw.milestones or {}) - VISIBLE_MILE_ROWS)
+        f.nwMileScroll = G.Clamp((f.nwMileScroll or 0) - delta, 0, maxScroll)
+        f.Refresh()
+    end)
+
+    f.SetMainTab = function(tab)
+        f.mainTab = (tab == "networth") and "networth" or "session"
+        sessionPane:SetShown(f.mainTab == "session")
+        nwPane:SetShown(f.mainTab == "networth")
+        reset:SetShown(f.mainTab == "session")
+        f.tabSessionBtn:SetActive(f.mainTab == "session")
+        f.tabNetWorthBtn:SetActive(f.mainTab == "networth")
+        if f.Refresh then f.Refresh() end
+    end
+
     f.Refresh = function()
-        chart:Refresh()
         demo:SetActive(G.demoMode == true)
+        f.tabSessionBtn:SetActive(f.mainTab == "session")
+        f.tabNetWorthBtn:SetActive(f.mainTab == "networth")
+        reset:SetShown(f.mainTab == "session")
+
+        if f.mainTab == "networth" then
+            local db = G.db or G.EnsureDB()
+            for _, r in ipairs(G.NW_RANGES or {}) do
+                local rb = f.nwRangeBtns[r.key]
+                if rb then rb:SetActive((not G.nwSelectedLevel) and db.nwRange == r.key) end
+            end
+            f.nwSelectedBadge:SetText(G.nwSelectedLevel and ("Zoomed: Level " .. tostring(G.nwSelectedLevel)) or "")
+            f.nwModeBtn.label:SetText(db.nwChartMode == "candles" and "C" or "L")
+            f.nwAthBtn:SetActive(db.nwShowATH ~= false)
+            f.nwLvlBtn:SetActive(db.nwShowLevelMarkers ~= false)
+            f.nwZeroBtn:SetActive(db.nwIncludeZero == true)
+            f.nwOverviewTab:SetActive(f.nwSubTab == "overview")
+            f.nwLevelsTab:SetActive(f.nwSubTab == "levels")
+            nwOverviewPane:SetShown(f.nwSubTab == "overview")
+            nwLevelsPane:SetShown(f.nwSubTab == "levels")
+
+            nwChart:Refresh()
+            local nw = nwChart.lastNetWorth or G.GetNetWorthSeries(db.nwRange, G.nwSelectedLevel)
+            local sinceStr = G.FormatTimestamp(nw.initializedAt, "%b %d, %Y")
+            f.nwSinceTxt:SetText(sinceStr ~= "" and ("Since " .. sinceStr) or "Permanent Ledger")
+
+            -- Populate Overview 6 KPI tiles
+            local tLiq = f.nwTiles.liquid
+            tLiq.val:SetText(G.FormatGold(nw.currentGold, false))
+            tLiq.val:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+            tLiq.sub:SetText(string.format("Bags ~%s  |  Lv %d", G.FormatGold(nw.bagValue or 0, true), nw.currentLevel or 1))
+
+            local tPer = f.nwTiles.period
+            local pd = nw.periodDelta or 0
+            local pSign = pd > 0 and "+" or ""
+            tPer.val:SetText(pSign .. G.FormatGold(pd, true))
+            if pd > 0.5 then tPer.val:SetTextColor(0.133, 0.773, 0.369, 1)
+            elseif pd < -0.5 then tPer.val:SetTextColor(1.0, 0.416, 0.0, 1)
+            else tPer.val:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1) end
+            if G.Number(nw.periodPct) then
+                tPer.sub:SetText(string.format("%s: %+.1f%%", nw.rangeLabel or "Range", nw.periodPct))
+            else
+                tPer.sub:SetText((nw.rangeLabel or "Range") .. " open: " .. G.FormatGold(nw.periodOpen or 0, true))
+            end
+
+            local tAth = f.nwTiles.ath
+            tAth.val:SetText(G.FormatGold(nw.ath or 0, true))
+            tAth.val:SetTextColor(0.96, 0.84, 0.44, 1)
+            local athDt = G.FormatTimestamp(nw.athAt, "%b %d")
+            local pctOff = nw.pctFromATH or 0
+            tAth.sub:SetText((math.abs(pctOff) < 0.05) and ("AT PEAK  |  " .. athDt) or string.format("%.1f%% off  |  %s", pctOff, athDt))
+
+            local tAtl = f.nwTiles.atl
+            tAtl.val:SetText(G.FormatGold(nw.atl or 0, true))
+            tAtl.val:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+            local atlDt = G.FormatTimestamp(nw.atlAt, "%b %d")
+            tAtl.sub:SetText(atlDt ~= "" and ("Low on " .. atlDt) or "Recorded low")
+
+            local tRng = f.nwTiles.range
+            tRng.val:SetText(G.FormatAxisGold(nw.periodHigh or 0) .. " / " .. G.FormatAxisGold(nw.periodLow or 0))
+            tRng.val:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+            if (nw.maxDrawdown or 0) > 0 then
+                tRng.sub:SetText(string.format("Max DD: -%s (-%.1f%%)", G.FormatAxisGold(nw.maxDrawdown), nw.maxDrawdownPct or 0))
+            else
+                tRng.sub:SetText("Max DD: 0g (no drawdown)")
+            end
+
+            local tFlw = f.nwTiles.flow
+            tFlw.val:SetText("+" .. G.FormatAxisGold(nw.totalEarned or 0))
+            tFlw.val:SetTextColor(0.133, 0.773, 0.369, 1)
+            tFlw.sub:SetText("Spent: -" .. G.FormatAxisGold(nw.totalSpent or 0))
+
+            -- Populate By Level table (newest first)
+            local lvls = nw.levels or {}
+            local nLvls = #lvls
+            local maxLvlScroll = math.max(0, nLvls - VISIBLE_LVL_ROWS)
+            f.nwLevelScroll = G.Clamp(f.nwLevelScroll or 0, 0, maxLvlScroll)
+            for i = 1, VISIBLE_LVL_ROWS do
+                local row = f.nwLevelRows[i]
+                local idx = nLvls - (f.nwLevelScroll + i - 1)
+                local lv = (idx >= 1) and lvls[idx] or nil
+                if lv then
+                    row._level = lv.level
+                    row.lvlTxt:SetText("Lv " .. tostring(lv.level))
+                    row.spanTxt:SetText(G.FormatGold(lv.startGold or 0, true) .. " -> " .. G.FormatGold(lv.endGold or 0, true))
+                    local d = (lv.endGold or 0) - (lv.startGold or 0)
+                    row.deltaTxt:SetText((d > 0 and "+" or "") .. G.FormatGold(d, true))
+                    if d > 0.5 then row.deltaTxt:SetTextColor(0.133, 0.773, 0.369, 1)
+                    elseif d < -0.5 then row.deltaTxt:SetTextColor(1.0, 0.416, 0.0, 1)
+                    else row.deltaTxt:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1) end
+                    row.peakTxt:SetText("Peak " .. G.FormatAxisGold(lv.highGold or 0))
+                    row.bg:SetShown(G.nwSelectedLevel == lv.level)
+                    row:Show()
+                else
+                    row._level = nil
+                    row:Hide()
+                end
+            end
+
+            -- Populate Swings & Milestones feed
+            local miles = nw.milestones or {}
+            local maxMScroll = math.max(0, #miles - VISIBLE_MILE_ROWS)
+            f.nwMileScroll = G.Clamp(f.nwMileScroll or 0, 0, maxMScroll)
+            for i = 1, VISIBLE_MILE_ROWS do
+                local fs = f.nwMileLines[i]
+                local m = miles[f.nwMileScroll + i]
+                if m then
+                    local dt = G.FormatTimestamp(m.t, "%b %d %H:%M")
+                    if m.kind == "level" then
+                        fs:SetTextColor(C.accentBright[1], C.accentBright[2], C.accentBright[3], 1)
+                        fs:SetText(string.format("%s  |  Reached Lv %d  |  %s", dt, m.level or 1, G.FormatGold(m.gold or 0, true)))
+                    elseif m.kind == "ath" then
+                        fs:SetTextColor(0.96, 0.84, 0.44, 1)
+                        fs:SetText(string.format("%s  |  New ATH: %s", dt, G.FormatGold(m.gold or 0, true)))
+                    elseif m.kind == "gain" then
+                        fs:SetTextColor(0.133, 0.773, 0.369, 1)
+                        fs:SetText(string.format("%s  |  +%s  |  %s", dt, G.FormatGold(m.delta or 0, true), m.note or m.zone or ""))
+                    elseif m.kind == "spend" then
+                        fs:SetTextColor(1.0, 0.416, 0.0, 1)
+                        fs:SetText(string.format("%s  |  %s  |  %s", dt, G.FormatGold(m.delta or 0, true), m.note or m.zone or ""))
+                    else
+                        fs:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+                        fs:SetText(string.format("%s  |  Started at %s (Lv %d)", dt, G.FormatGold(m.gold or 0, true), m.level or 1))
+                    end
+                else
+                    fs:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+                    fs:SetText(i == 1 and "Milestones & major gold swings appear here." or "")
+                end
+            end
+            return
+        end
+
+        chart:Refresh()
         f.sessTab:SetActive(f.lootTab == "session")
         f.histTab:SetActive(f.lootTab == "history")
 
@@ -1104,7 +1619,7 @@ function G.OpenFull()
         end
     end
 
-    f.Refresh()
+    f.SetMainTab(initialTab or "session")
     return f
 end
 

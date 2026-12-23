@@ -365,6 +365,13 @@ function G.CreateChart(parent, opts)
     chart.emaLines = {}
     chart.coneStrips = {}
     chart.forecastLines = {}
+    chart.athDashes = {}
+    chart.levelLines = {}
+    chart.levelLabels = {}
+    chart.xLabels = {}
+
+    chart.startLine = Solid(plot, "ARTWORK", { 0.680, 0.750, 0.860, 0.240 }, 0)
+    chart.startLine:Hide()
 
     chart.zeroLine = Solid(plot, "ARTWORK", C.zeroLine, 1)
     chart.zeroLine:Hide()
@@ -479,6 +486,9 @@ function G.CreateChart(parent, opts)
     chart.ohlcStrip:SetPoint("TOPRIGHT", plot, "TOPRIGHT", -4, -3)
     chart.ohlcStrip:Hide()
 
+    chart.athTag = Label(heroLayer, 8, 0.96, 0.84, 0.44, "RIGHT")
+    chart.athTag:Hide()
+
     chart.lastCandles = {}
     chart.lastGeom = nil
 
@@ -523,71 +533,127 @@ function G.CreateChart(parent, opts)
         if self._colorRev ~= (G._colorRev or 0) then
             self:ApplyColors()
         end
-        local sess = G.GetActiveSession()
-        local fc = G.ComputeForecast(sess)
+        local isNetWorth = (self.opts.mode == "networth")
+        local sess, fc, nw
         self:ApplyHeroLayout()
 
-        -- Update hero value readout
-        local heroCopper = (db.metric == "net") and fc.net or fc.gph
-        self.heroText:SetText(G.FormatHeroValue(heroCopper, db.heroDecimals == true))
-        self.heroUnit:SetText((db.metric == "net") and "net" or "/hr")
-        if heroCopper > 0.5 then
+        if isNetWorth then
+            nw = G.GetNetWorthSeries(db.nwRange, G.nwSelectedLevel)
+            self.lastNetWorth = nw
+            self.heroText:SetText(G.FormatHeroValue(nw.currentGold or 0, db.heroDecimals == true))
             self.heroText:SetTextColor(0.95, 0.98, 0.96, 1)
-        elseif heroCopper < -0.5 then
-            self.heroText:SetTextColor(1.0, 0.36, 0.38, 1)
-        else
-            self.heroText:SetTextColor(0.72, 0.76, 0.82, 1)
-        end
-        if db.heroSubline ~= false then
-            local sub
-            if fc.warmingUp and fc.activeElapsed > 0 and not G.demoMode then
-                sub = string.format("%s net  |  warming up (%s)", G.FormatGold(fc.net, true), G.FormatDuration(fc.activeElapsed))
-            elseif db.valuationMode == "combined" then
-                sub = string.format("%s net  |  %s coin  |  %s loot",
-                    G.FormatGold(fc.net, true), G.FormatGold(fc.coinNet, true), G.FormatGold(fc.lootNet, true))
+            local pd = nw.periodDelta or 0
+            if math.abs(pd) >= 0.5 then
+                local sign = pd > 0 and "+" or ""
+                local unitStr = sign .. G.FormatGold(pd, true)
+                if db.nwShowPercentChange ~= false and G.Number(nw.periodPct) then
+                    unitStr = unitStr .. string.format(" (%+.1f%%)", nw.periodPct)
+                end
+                self.heroUnit:SetText(unitStr)
+                local uc = (pd < -0.5) and C.liveNeg or C.livePos
+                self.heroUnit:SetTextColor(uc[1], uc[2], uc[3], 1)
             else
-                sub = string.format("%s net  |  liquid only", G.FormatGold(fc.net, true))
+                self.heroUnit:SetText("gold")
+                self.heroUnit:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
             end
-            self.heroSub:SetText(sub)
+            if db.heroSubline ~= false then
+                local sub = string.format("%s  |  ATH %s  |  ATL %s",
+                    nw.rangeLabel or "All Time", G.FormatAxisGold(nw.ath or 0), G.FormatAxisGold(nw.atl or 0))
+                if db.nwShowBagValue ~= false and G.Number(nw.bagValue) and nw.bagValue > 0 then
+                    sub = sub .. "  |  Bags ~" .. G.FormatAxisGold(nw.bagValue)
+                end
+                self.heroSub:SetText(sub)
+            end
+        else
+            sess = G.GetActiveSession()
+            fc = G.ComputeForecast(sess)
+            -- Update hero value readout
+            local heroCopper = (db.metric == "net") and fc.net or fc.gph
+            self.heroText:SetText(G.FormatHeroValue(heroCopper, db.heroDecimals == true))
+            self.heroUnit:SetText((db.metric == "net") and "net" or "/hr")
+            self.heroUnit:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+            if heroCopper > 0.5 then
+                self.heroText:SetTextColor(0.95, 0.98, 0.96, 1)
+            elseif heroCopper < -0.5 then
+                self.heroText:SetTextColor(1.0, 0.36, 0.38, 1)
+            else
+                self.heroText:SetTextColor(0.72, 0.76, 0.82, 1)
+            end
+            if db.heroSubline ~= false then
+                local sub
+                if fc.warmingUp and fc.activeElapsed > 0 and not G.demoMode then
+                    sub = string.format("%s net  |  warming up (%s)", G.FormatGold(fc.net, true), G.FormatDuration(fc.activeElapsed))
+                elseif db.valuationMode == "combined" then
+                    sub = string.format("%s net  |  %s coin  |  %s loot",
+                        G.FormatGold(fc.net, true), G.FormatGold(fc.coinNet, true), G.FormatGold(fc.lootNet, true))
+                else
+                    sub = string.format("%s net  |  liquid only", G.FormatGold(fc.net, true))
+                end
+                self.heroSub:SetText(sub)
+            end
         end
 
         local pw = G.Read(plot.GetWidth, plot) or 0
         local ph = G.Read(plot.GetHeight, plot) or 0
         if pw < 24 or ph < 24 then return end
 
-        local candles = G.GetCandles and G.GetCandles(sess, db.timeframe) or (sess and sess.candles or {})
-        local n = #candles
-        local isLineMode = db.chartMode == "line"
-        local rollingPopout = (self.opts.isPopout == true) and (db.popoutRollingHour ~= false)
+        local isLineMode = isNetWorth and (db.nwChartMode == "line") or (db.chartMode == "line")
+        local fancy = isNetWorth and (db.nwFancyCandles ~= false) or (db.fancyCandles ~= false)
+        local showEMA = isNetWorth and (db.nwShowEMA ~= false) or (db.showEMA ~= false)
+        local showVol = isNetWorth and (db.nwShowVolume ~= false) or (db.showVolume ~= false)
+        local showGrid = isNetWorth and (db.nwShowGrid ~= false) or (db.showGrid ~= false)
+        local showATH = isNetWorth and (db.nwShowATH ~= false)
+        local showStartLine = isNetWorth and (db.nwShowStartLine ~= false)
+        local showLevelMarkers = isNetWorth and (db.nwShowLevelMarkers ~= false)
+        local includeZero = isNetWorth and (db.nwIncludeZero == true)
+
+        local candles, n
+        if isNetWorth then
+            candles = (nw and nw.candles) or {}
+            n = #candles
+        else
+            candles = G.GetCandles and G.GetCandles(sess, db.timeframe) or (sess and sess.candles or {})
+            n = #candles
+        end
+
+        local rollingPopout = (not isNetWorth) and (self.opts.isPopout == true) and (db.popoutRollingHour ~= false)
         local rollingMins = db.popoutWindowMinutes or 60
         local fcMins = db.popoutForecastMinutes or 15
         local ROLLING_SPAN = rollingMins * 60
-        local tf = db.timeframe or 300
+        local tf = isNetWorth and (nw and nw.bucketSec or 900) or (db.timeframe or 300)
 
         -- Build line points for smooth Level-Tracker-style Line Mode
         local linePts = {}
         if isLineMode then
-            if sess and type(sess.points) == "table" and #sess.points >= 2 then
-                for i = 1, #sess.points do linePts[i] = sess.points[i] end
-            elseif n > 0 then
-                linePts[1] = { t = 0, v = candles[1].o or 0 }
-                for i = 1, n do
-                    linePts[#linePts + 1] = { t = (candles[i].t or 0) + tf, v = candles[i].c or 0 }
+            if isNetWorth then
+                local srcPts = nw and nw.points or {}
+                for i = 1, #srcPts do linePts[i] = srcPts[i] end
+                if #linePts == 0 then
+                    linePts[1] = { t = nw and nw.winEnd or 0, v = nw and nw.currentGold or 0, lvl = nw and nw.currentLevel }
                 end
             else
-                linePts[1] = { t = 0, v = 0 }
-            end
-            local curElapsed = fc.activeElapsed or 0
-            local lastPt = linePts[#linePts]
-            if lastPt and curElapsed > (lastPt.t or 0) + 0.5 then
-                linePts[#linePts + 1] = { t = curElapsed, v = fc.net or 0 }
+                if sess and type(sess.points) == "table" and #sess.points >= 2 then
+                    for i = 1, #sess.points do linePts[i] = sess.points[i] end
+                elseif n > 0 then
+                    linePts[1] = { t = 0, v = candles[1].o or 0 }
+                    for i = 1, n do
+                        linePts[#linePts + 1] = { t = (candles[i].t or 0) + tf, v = candles[i].c or 0 }
+                    end
+                else
+                    linePts[1] = { t = 0, v = 0 }
+                end
+                local curElapsed = fc.activeElapsed or 0
+                local lastPt = linePts[#linePts]
+                if lastPt and curElapsed > (lastPt.t or 0) + 0.5 then
+                    linePts[#linePts + 1] = { t = curElapsed, v = fc.net or 0 }
+                end
             end
         end
 
         local curBucketEnd = (n > 0 and ((candles[n].t or 0) + tf)) or tf
-        local axisEnd = math.max(fc.activeElapsed or 0, curBucketEnd)
+        local axisEnd = math.max((fc and fc.activeElapsed or 0), curBucketEnd)
         local axisStart = axisEnd - ROLLING_SPAN
-        local lineWinEnd = math.max(fc.activeElapsed or 0, (#linePts > 0 and (linePts[#linePts].t or 0) or 0))
+        local lineWinEnd = math.max((fc and fc.activeElapsed or 0), (#linePts > 0 and (linePts[#linePts].t or 0) or 0))
         local lineWinStart = lineWinEnd - ROLLING_SPAN
 
         local visCandles = candles
@@ -630,7 +696,7 @@ function G.CreateChart(parent, opts)
         self.lastCandles = visCandles
         self.lastLinePoints = linePts
 
-        local showFc = db.showForecast ~= false and (n >= 1 or #linePts >= 2) and (fc.activeElapsed or 0) >= 15
+        local showFc = (not isNetWorth) and db.showForecast ~= false and (n >= 1 or #linePts >= 2) and (fc.activeElapsed or 0) >= 15
         local dataW
         if showFc then
             if rollingPopout then
@@ -643,7 +709,8 @@ function G.CreateChart(parent, opts)
             dataW = pw - 4
         end
         local fcW = showFc and (pw - dataW - 2) or 0
-        local padTop, padBot = 10, 8
+        local padTop = 10
+        local padBot = isNetWorth and 20 or 8
         local plotH = math.max(16, ph - padTop - padBot)
 
         -- Compute Y range across visible series + optional forecast projection
@@ -651,7 +718,9 @@ function G.CreateChart(parent, opts)
         for i = 1, n do closes[i] = candles[i].c or 0 end
         local scrolledPastZero = rollingPopout and ((isLineMode and lineWinStart or axisStart) > 0)
         local minV, maxV
-        if scrolledPastZero then
+        if isNetWorth then
+            if includeZero then minV, maxV = 0, 0 else minV, maxV = math.huge, -math.huge end
+        elseif scrolledPastZero then
             minV, maxV = math.huge, -math.huge
         else
             minV, maxV = 0, 0
@@ -671,11 +740,22 @@ function G.CreateChart(parent, opts)
                 if v > maxV then maxV = v end
             end
         end
-        local projTarget, projSigma
-        if rollingPopout then
-            projTarget, projSigma = G.ProjectHorizon(fc, fcMins)
-        else
-            projTarget, projSigma = fc.projected60m or 0, fc.sigma60m or 0
+        if isNetWorth and nw then
+            if showStartLine and G.Number(nw.periodOpen) then
+                if nw.periodOpen < minV then minV = nw.periodOpen end
+                if nw.periodOpen > maxV then maxV = nw.periodOpen end
+            end
+            if showATH and G.Number(nw.ath) and maxV > -math.huge and nw.ath > maxV and nw.ath <= maxV * 1.35 then
+                maxV = nw.ath
+            end
+        end
+        local projTarget, projSigma = 0, 0
+        if not isNetWorth then
+            if rollingPopout then
+                projTarget, projSigma = G.ProjectHorizon(fc, fcMins)
+            else
+                projTarget, projSigma = fc.projected60m or 0, fc.sigma60m or 0
+            end
         end
         local projHi = projTarget + (db.showCone and projSigma or 0)
         local projLo = projTarget - (db.showCone and projSigma or 0)
@@ -691,8 +771,12 @@ function G.CreateChart(parent, opts)
             minV, maxV = 0, 0
         end
         if maxV == 0 and minV == 0 then
-            minV = -5000
+            minV = isNetWorth and 0 or -5000
             maxV = 25000
+        elseif isNetWorth and (maxV - minV) < 10000 then
+            local pad = math.max(10000, math.abs(maxV) * 0.05)
+            minV = math.max(0, minV - pad)
+            maxV = maxV + pad
         elseif maxV - minV < 10000 then
             local pad = math.max(500, (maxV - minV) * 0.16)
             minV = minV - pad
@@ -704,7 +788,7 @@ function G.CreateChart(parent, opts)
             end
         else
             local pad = (maxV - minV) * 0.12
-            minV = minV - pad
+            minV = isNetWorth and math.max(0, minV - pad) or (minV - pad)
             maxV = maxV + pad
         end
         local span = math.max(1, maxV - minV)
@@ -737,7 +821,7 @@ function G.CreateChart(parent, opts)
         local subDivs = G.GetMinorSubdivisions(tickStep, span, plotH)
         local minorStep = tickStep / subDivs
         self.lastMinorStep = minorStep
-        if db.showGrid ~= false then
+        if showGrid then
             for i = 1, #ticks do
                 local val = ticks[i]
                 if val ~= 0 then
@@ -818,9 +902,8 @@ function G.CreateChart(parent, opts)
             bodyW = math.max(2, math.min(13, math.floor(slotW * 0.66)))
             if bodyW >= 3 and (bodyW % 2) == 0 then bodyW = bodyW - 1 end
         end
-        local fancy = db.fancyCandles ~= false
-
         self.lastGeom = {
+            isNetWorth = isNetWorth,
             mode = isLineMode and "line" or "candles",
             rolling = rollingPopout,
             winStart = isLineMode and lineWinStart or axisStart,
@@ -831,11 +914,14 @@ function G.CreateChart(parent, opts)
             startIdx = startIdx, visCount = isLineMode and #linePts or visCount, slotW = slotW, dataW = dataW,
             pw = pw, ph = ph, padBot = padBot, plotH = plotH, minV = minV, span = span,
             maxT = (#linePts > 0 and math.max(1, linePts[#linePts].t or 1)) or 1,
+            nwMinT = (isNetWorth and #linePts > 0 and (linePts[1].t or 0)) or 0,
+            nwSpanT = (isNetWorth and #linePts >= 2 and math.max(1, (linePts[#linePts].t or 0) - (linePts[1].t or 0))) or 1,
+            nwPeriodOpen = nw and nw.periodOpen or 0,
         }
 
         -- Volume histogram along bottom 18% (Candlestick Mode only; keeps Line Mode razor-clean like Level Tracker)
         local usedVol = 0
-        if (not isLineMode) and db.showVolume ~= false and maxVol > 0 and visCount > 0 then
+        if (not isLineMode) and showVol and maxVol > 0 and visCount > 0 then
             local maxVolH = math.max(8, plotH * 0.18)
             for idx = 1, visCount do
                 local c = rollingPopout and visSlots[idx].candle or candles[startIdx + idx - 1]
@@ -851,7 +937,7 @@ function G.CreateChart(parent, opts)
                     end
                     local cx = rollingPopout and visSlots[idx].cx or ((idx - 0.5) * slotW)
                     local vh = math.max(2, (vol / maxVol) * maxVolH)
-                    Rect(vt, plot, math.floor(cx - bodyW * 0.5 + 0.5), 2, bodyW, vh)
+                    Rect(vt, plot, math.floor(cx - bodyW * 0.5 + 0.5), isNetWorth and (padBot - 4) or 2, bodyW, vh)
                 end
             end
         end
@@ -860,7 +946,7 @@ function G.CreateChart(parent, opts)
         -- Candlesticks OR Level-Tracker-style Smooth Gradient Line
         local usedWicks, usedBodies, usedGlows, usedRims, usedCaps = 0, 0, 0, 0, 0
         local usedGlow, usedMain, usedArea, usedEMA = 0, 0, 0, 0
-        local lastX, lastY = 4, MapY(fc.net or 0)
+        local lastX, lastY = 4, MapY(isNetWorth and (nw and nw.currentGold or 0) or (fc and fc.net or 0))
 
         local function ApplyAreaGradient(tex, negative)
             local r, g, b = C.lineSeries[1], C.lineSeries[2], C.lineSeries[3]
@@ -924,18 +1010,26 @@ function G.CreateChart(parent, opts)
         if isLineMode then
             local pCount = #linePts
             if pCount >= 2 then
+                local minT = isNetWorth and (linePts[1].t or 0) or 0
                 local maxT = math.max(1, linePts[pCount].t or 1)
-                local function MapLineX(t)
+                local spanT = math.max(1, maxT - minT)
+                local function MapLineX(t, i)
+                    if isNetWorth then
+                        if maxT > minT then
+                            return G.Clamp(((t - minT) / spanT) * dataW, 0, dataW)
+                        end
+                        return ((i - 1) / math.max(1, pCount - 1)) * dataW
+                    end
                     if rollingPopout then
                         return G.Clamp(((t - lineWinStart) / ROLLING_SPAN) * dataW, 0, dataW)
                     end
                     return (t / maxT) * dataW
                 end
-                local px, py = MapLineX(linePts[1].t or 0), MapY(linePts[1].v or 0)
+                local px, py = MapLineX(linePts[1].t or 0, 1), MapY(linePts[1].v or 0)
                 lastX, lastY = px, py
                 for i = 2, pCount do
                     local pt = linePts[i]
-                    local cx = MapLineX(pt.t or 0)
+                    local cx = MapLineX(pt.t or 0, i)
                     local cy = MapY(pt.v or 0)
                     ShadeSegment(px, py, cx, cy)
                     usedGlow = usedGlow + 1
@@ -1016,8 +1110,8 @@ function G.CreateChart(parent, opts)
                 lastX, lastY = cx, yC
             end
 
-            -- Optional thin Spec-Theme EMA overlay (computed over full closes so left edge stays continuous)
-            if db.showEMA ~= false and visCount >= 2 then
+            -- Optional thin EMA overlay (computed over full closes so left edge stays continuous)
+            if showEMA and visCount >= 2 then
                 local ema = ComputeEMA(closes, 5)
                 for idx = 2, visCount do
                     local pSrc = rollingPopout and visSlots[idx - 1].srcIdx or (startIdx + idx - 2)
@@ -1051,6 +1145,125 @@ function G.CreateChart(parent, opts)
             end
         end
         HidePool(self.emaLines, usedEMA)
+
+        -- Net Worth overlays: Period Open baseline, All-Time High dashed line, Level-Up vertical markers & X-axis dates
+        local usedAth, usedLvlLine, usedLvlLbl, usedXLbl = 0, 0, 0, 0
+        if isNetWorth and nw then
+            if showStartLine and G.Number(nw.periodOpen) and nw.periodOpen >= minV and nw.periodOpen <= maxV then
+                local sy = math.floor(MapY(nw.periodOpen) + 0.5)
+                Rect(self.startLine, plot, 0, sy, pw, 1)
+            else
+                self.startLine:Hide()
+            end
+
+            if showATH and G.Number(nw.ath) and nw.ath >= minV and nw.ath <= maxV then
+                local ay = math.floor(MapY(nw.ath) + 0.5)
+                local dashW, gapW = 7, 5
+                local dx = 2
+                while dx < pw - 4 do
+                    usedAth = usedAth + 1
+                    local dt = GetTex(self.athDashes, usedAth, plot, "ARTWORK", 1)
+                    dt:SetColorTexture(0.96, 0.84, 0.44, 0.52)
+                    Rect(dt, plot, dx, ay, math.min(dashW, pw - 2 - dx), 1)
+                    dx = dx + dashW + gapW
+                end
+                self.athTag:SetText("ATH " .. G.FormatAxisGold(nw.ath))
+                self.athTag:ClearAllPoints()
+                local tagY = G.Clamp(ay + 2, padBot + 2, ph - 14)
+                self.athTag:SetPoint("BOTTOMRIGHT", plot, "BOTTOMRIGHT", -4, tagY)
+                self.athTag:Show()
+            else
+                self.athTag:Hide()
+            end
+
+            local function MapNWTimeX(ts)
+                if isLineMode then
+                    local pCount = #linePts
+                    if pCount <= 1 then return dataW * 0.5 end
+                    local t0 = linePts[1].t or 0
+                    local t1 = linePts[pCount].t or t0
+                    if t1 <= t0 then return dataW * 0.5 end
+                    return G.Clamp(((ts - t0) / (t1 - t0)) * dataW, 2, dataW - 2)
+                else
+                    if visCount <= 0 then return dataW * 0.5 end
+                    local bestIdx = 1
+                    local bestDist = math.huge
+                    for idx = 1, visCount do
+                        local c = candles[startIdx + idx - 1]
+                        local d = math.abs((c.t or 0) - ts)
+                        if d < bestDist then bestDist = d; bestIdx = idx end
+                    end
+                    return (bestIdx - 0.5) * slotW
+                end
+            end
+
+            if showLevelMarkers and type(nw.levelMarkers) == "table" and #nw.levelMarkers > 0 then
+                local lastTagX = -999
+                for i = 1, #nw.levelMarkers do
+                    local lm = nw.levelMarkers[i]
+                    local lx = math.floor(MapNWTimeX(lm.t) + 0.5)
+                    if lx >= 6 and lx <= dataW - 6 then
+                        usedLvlLine = usedLvlLine + 1
+                        local ll = GetTex(self.levelLines, usedLvlLine, plot, "BACKGROUND", 2)
+                        ll:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.34)
+                        Rect(ll, plot, lx, padBot, 1, plotH)
+                        if (lx - lastTagX) >= 38 then
+                            usedLvlLbl = usedLvlLbl + 1
+                            local lfs = self.levelLabels[usedLvlLbl]
+                            if not lfs then
+                                lfs = Label(heroLayer, 7.5, C.accent[1], C.accent[2], C.accent[3], "CENTER")
+                                self.levelLabels[usedLvlLbl] = lfs
+                            end
+                            lfs:SetTextColor(math.min(1, C.accent[1] + 0.25), math.min(1, C.accent[2] + 0.25), math.min(1, C.accent[3] + 0.25), 0.92)
+                            lfs:SetText("Lv" .. tostring(lm.level))
+                            lfs:ClearAllPoints()
+                            lfs:SetPoint("BOTTOM", plot, "BOTTOMLEFT", lx, padBot + 2)
+                            lfs:Show()
+                            lastTagX = lx
+                        end
+                    end
+                end
+            end
+
+            local xCount = isLineMode and #linePts or visCount
+            if xCount >= 1 then
+                local maxTicks = math.max(2, math.min(6, math.floor(dataW / 110)))
+                local stepIdx = (xCount <= maxTicks) and 1 or math.max(1, math.floor((xCount - 1) / (maxTicks - 1)))
+                local lastXPos = -999
+                for idx = 1, xCount, stepIdx do
+                    local ts, tx
+                    if isLineMode then
+                        ts = linePts[idx] and linePts[idx].t or 0
+                        tx = MapNWTimeX(ts)
+                    else
+                        local c = candles[startIdx + idx - 1]
+                        ts = c and c.t or 0
+                        tx = (idx - 0.5) * slotW
+                    end
+                    local labelTxt = G.FormatShortDate(ts, nw.spanSec)
+                    if labelTxt ~= "" and (tx - lastXPos) >= 64 and tx >= 18 and tx <= dataW - 18 then
+                        usedXLbl = usedXLbl + 1
+                        local xl = self.xLabels[usedXLbl]
+                        if not xl then
+                            xl = Label(heroLayer, 8, C.axisText[1], C.axisText[2], C.axisText[3], "CENTER")
+                            self.xLabels[usedXLbl] = xl
+                        end
+                        xl:SetText(labelTxt)
+                        xl:ClearAllPoints()
+                        xl:SetPoint("BOTTOM", plot, "BOTTOMLEFT", math.floor(tx + 0.5), 3)
+                        xl:Show()
+                        lastXPos = tx
+                    end
+                end
+            end
+        else
+            self.startLine:Hide()
+            self.athTag:Hide()
+        end
+        HidePool(self.athDashes, usedAth)
+        HidePool(self.levelLines, usedLvlLine)
+        HidePool(self.levelLabels, usedLvlLbl)
+        HidePool(self.xLabels, usedXLbl)
 
         -- Right-side Forecast Zone (dotted projection + translucent +/- 1 sigma cone)
         local usedCone, usedFcLine = 0, 0
@@ -1148,7 +1361,8 @@ function G.CreateChart(parent, opts)
         }
 
         if liveShown then
-            local liveC = ((fc.net or 0) < -0.5) and C.liveNeg or C.livePos
+            local liveIsNeg = isNetWorth and ((nw and nw.periodDelta or 0) < -0.5) or ((fc and fc.net or 0) < -0.5)
+            local liveC = liveIsNeg and C.liveNeg or C.livePos
             self.liveGuide:SetColorTexture(liveC[1], liveC[2], liveC[3], 0.48)
             Rect(self.liveGuide, plot, lastX, ly, math.max(1, pw - lastX), 1)
             self.liveDot:SetColorTexture(liveC[1], liveC[2], liveC[3], 1)
@@ -1195,7 +1409,7 @@ function G.CreateChart(parent, opts)
 
         -- Outer Graduated Scale Rail labels: every non-zero fixed interval stays 100% visible
         local usedLbl = 0
-        if db.showGrid ~= false then
+        if showGrid then
             for i = 1, #ticks do
                 local val = ticks[i]
                 if val ~= 0 then
@@ -1223,7 +1437,8 @@ function G.CreateChart(parent, opts)
     local function UpdateHover()
         local db = G.db or G.EnsureDB()
         local geom = chart.lastGeom
-        if db.showCrosshair == false or not geom or geom.visCount <= 0 then
+        local allowCross = (geom and geom.isNetWorth) and (db.nwShowCrosshair ~= false) or (db.showCrosshair ~= false)
+        if not allowCross or not geom or geom.visCount <= 0 then
             chart.crossV:Hide(); chart.crossH:Hide(); chart.ohlcStrip:Hide()
             return
         end
@@ -1242,7 +1457,9 @@ function G.CreateChart(parent, opts)
             local pts = chart.lastLinePoints or {}
             if #pts == 0 then return end
             local targetT
-            if geom.rolling then
+            if geom.isNetWorth then
+                targetT = geom.nwMinT + G.Clamp(lx / math.max(1, geom.dataW), 0, 1) * geom.nwSpanT
+            elseif geom.rolling then
                 targetT = geom.winStart + G.Clamp(lx / math.max(1, geom.dataW), 0, 1) * geom.winSpan
             else
                 targetT = G.Clamp(lx / math.max(1, geom.dataW), 0, 1) * geom.maxT
@@ -1253,7 +1470,9 @@ function G.CreateChart(parent, opts)
                 if d < bestDist then best, bestDist = pts[i], d end
             end
             local snapX
-            if geom.rolling then
+            if geom.isNetWorth then
+                snapX = G.Clamp(((best.t or 0) - geom.nwMinT) / geom.nwSpanT * geom.dataW, 0, geom.dataW)
+            elseif geom.rolling then
                 snapX = G.Clamp(((best.t or 0) - geom.winStart) / geom.winSpan * geom.dataW, 0, geom.dataW)
             else
                 snapX = ((best.t or 0) / geom.maxT) * geom.dataW
@@ -1261,10 +1480,21 @@ function G.CreateChart(parent, opts)
             local snapY = geom.padBot + (((best.v or 0) - geom.minV) / geom.span) * geom.plotH
             Rect(chart.crossV, plot, math.floor(snapX + 0.5), 0, 1, geom.ph)
             Rect(chart.crossH, plot, 0, math.floor(snapY + 0.5), geom.pw, 1)
-            local pace = (best.t or 0) >= 60 and ((best.v or 0) / best.t * 3600) or nil
-            local strip = string.format("%s  |  %s net%s",
-                G.FormatDuration(best.t or 0), G.FormatGold(best.v or 0, true),
-                pace and ("  (" .. G.FormatHeroValue(pace, false) .. "/hr)") or "")
+            local strip
+            if geom.isNetWorth then
+                local delta = (best.v or 0) - (geom.nwPeriodOpen or 0)
+                local sign = delta >= 0 and "+" or ""
+                local dtStr = G.FormatHoverDate(best.t or 0)
+                strip = string.format("%s  |  %s (%s%s)",
+                    dtStr ~= "" and dtStr or "Snapshot",
+                    G.FormatGold(best.v or 0, true), sign, G.FormatAxisGold(delta))
+                if best.lvl then strip = strip .. "  [Lv " .. tostring(best.lvl) .. "]" end
+            else
+                local pace = (best.t or 0) >= 60 and ((best.v or 0) / best.t * 3600) or nil
+                strip = string.format("%s  |  %s net%s",
+                    G.FormatDuration(best.t or 0), G.FormatGold(best.v or 0, true),
+                    pace and ("  (" .. G.FormatHeroValue(pace, false) .. "/hr)") or "")
+            end
             chart.ohlcStrip:SetText(strip)
             chart.ohlcStrip:Show()
             return
@@ -1290,11 +1520,22 @@ function G.CreateChart(parent, opts)
 
         local delta = (candle.c or 0) - (candle.o or 0)
         local sign = delta >= 0 and "+" or ""
-        local strip = string.format("O %s  H %s  L %s  C %s  (%s%s)",
-            G.FormatAxisGold(candle.o), G.FormatAxisGold(candle.h),
-            G.FormatAxisGold(candle.l), G.FormatAxisGold(candle.c),
-            sign, G.FormatAxisGold(delta))
-        if candle.topItem then strip = strip .. "  [" .. candle.topItem .. "]" end
+        local strip
+        if geom.isNetWorth then
+            local dtStr = G.FormatHoverDate(candle.t or 0)
+            strip = string.format("%s  |  O %s  H %s  L %s  C %s  (%s%s)",
+                dtStr ~= "" and dtStr or "Bar",
+                G.FormatAxisGold(candle.o), G.FormatAxisGold(candle.h),
+                G.FormatAxisGold(candle.l), G.FormatAxisGold(candle.c),
+                sign, G.FormatAxisGold(delta))
+            if candle.lvl then strip = strip .. "  [Lv " .. tostring(candle.lvl) .. "]" end
+        else
+            strip = string.format("O %s  H %s  L %s  C %s  (%s%s)",
+                G.FormatAxisGold(candle.o), G.FormatAxisGold(candle.h),
+                G.FormatAxisGold(candle.l), G.FormatAxisGold(candle.c),
+                sign, G.FormatAxisGold(delta))
+            if candle.topItem then strip = strip .. "  [" .. candle.topItem .. "]" end
+        end
         chart.ohlcStrip:SetText(strip)
         chart.ohlcStrip:Show()
     end

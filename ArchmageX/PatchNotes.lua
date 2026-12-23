@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.46",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.15)",
+                items = {
+                    { indent = 0, text = "|cffffffffPermanent Net Worth Tab (/gig nw / Full Ledger -> Net Worth):|r Added a dedicated, non-resettable |cffffffffNet Worth|r tab to the Full Ledger window (GreedIsGoodFull) using the exact same TradingView-style candlestick and line chart engine. Tracks your real character liquid gold continuously across sessions, logins, bank/mail/AH payouts, and level-ups - never wiped by |cffffffffNew Session|r, login resets, or instance prompts. On existing characters, first run starts cleanly at your current gold and level." },
+                    { indent = 0, text = "|cffffffffMulti-Range Zoom & Click-to-Zoom Levels:|r Zoom seamlessly across |cffffffff1D|r, |cffffffff1W|r, |cffffffff1M|r, |cffffffff3M|r, |cffffffffYTD|r, |cffffffff1Y|r, |cffffffffThis Lvl|r, and |cffffffffAll|r with adaptive multi-tier OHLCV resolution (15m / 1h / 1d sparse buckets) and dated X-axis ticks + hover OHLC readouts. Switch the bottom-left |cffffffffWealth Telemetry|r panel between |cffffffffOverview|r (6 KPI tiles: Liquid Gold + Bag Estimate, Period Change %, All-Time High & % off ATH, All-Time Low, Range High/Low + Max Drawdown, and Lifetime Earned/Spent) and |cffffffffBy Level|r (click any level row to zoom the chart directly to that level), alongside a scrollable |cffffffffSwings & Milestones|r feed (level-ups, new ATHs, and coalesced major gains/spends)." },
+                    { indent = 0, text = "|cffffffffIndependent Net Worth Visibility Settings & Demo Preview:|r Added quick toolbar toggles (C/L, ATH, Lvls, 0g) plus a dedicated |cffffffffNet Worth|r tab in |cffffffffGreed is Good -> Settings|r controlling all 12 Net Worth display options independently from your Session popout (Candles/Line, Fancy Candles, EMA, Volume/Gold Flow, Grid, Crosshair, ATH Reference Line, Period Start Baseline, Level-Up Markers, % Change, Bag Value Estimate, and Anchor Y-Axis at 0g). Toggle |cffffffffDemo|r on the Net Worth tab to preview a full 180-day Lv 40-60 progression across every zoom range without touching your live ledger." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.45",
         date = "2026-12-22",
         sections = {
