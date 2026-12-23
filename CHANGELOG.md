@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.42] - 2026-12-22
+
+### Loremaster (`0.1.11`)
+- **Hover-Only Quest Row Share Button:** Hovering anywhere over an acquired quest row (`ON QUEST`, `IN PROGRESS`, or `DONE`) now reveals a dark-yellow/amber **`SHARE`** button directly underneath the status badge (matching the amber header badge). Clicking **`SHARE`** pushes the quest to your party via WoW's native Quest Share (`QuestLogPushQuest`) while preserving your current Quest Log selection. The button stays completely hidden when not hovered (or on unacquired/completed quests) and appears greyed out with a tooltip explanation if you are solo, in combat, or the quest cannot be shared.
+
 ## [2.4.41] - 2026-12-22
 
 ### Greed is Good (`0.1.14`)

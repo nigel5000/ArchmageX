@@ -42,6 +42,9 @@ local C = {
     amber        = { 0.961, 0.722, 0.180, 1.00 },
     amberBg      = { 0.165, 0.122, 0.036, 0.96 },
     amberBorder  = { 0.780, 0.560, 0.140, 0.85 },
+    amberBtnHov  = { 0.255, 0.188, 0.055, 0.98 },
+    amberBtnDn   = { 0.115, 0.084, 0.025, 0.98 },
+    amberBright  = { 1.000, 0.840, 0.360, 1.00 },
     blue         = { 0.298, 0.659, 1.000, 1.00 },
     blueBg       = { 0.048, 0.112, 0.195, 0.96 },
     blueBorder   = { 0.235, 0.520, 0.820, 0.85 },
@@ -178,7 +181,7 @@ local function CornerTicks(target, color, lenH, lenV, thickness, inset, levelOff
     return overlay
 end
 
-local function AlloyButton(parent, labelText, width, height, click, style, fontSize)
+local function AlloyButton(parent, labelText, width, height, click, style, fontSize, onEnterCb, onLeaveCb)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(width, height or 22)
     btn:EnableMouse(true)
@@ -208,8 +211,8 @@ local function AlloyButton(parent, labelText, width, height, click, style, fontS
     function btn:SetText(value) text:SetText(value) end
     function btn:SetActive(flag) active = flag == true; Paint() end
     function btn:IsActive() return active end
-    btn:SetScript("OnEnter", function() hovered = true; Paint() end)
-    btn:SetScript("OnLeave", function() hovered = false; Paint() end)
+    btn:SetScript("OnEnter", function(self) hovered = true; Paint(); if onEnterCb then onEnterCb(self) end end)
+    btn:SetScript("OnLeave", function(self) hovered = false; Paint(); if onLeaveCb then onLeaveCb(self) end end)
     btn:SetScript("OnMouseDown", function() bg:SetColorTexture(unpack((isAccent or active) and C.accentBtnDn or C.btnDown)) end)
     btn:SetScript("OnMouseUp", Paint)
     btn:SetScript("OnClick", click)
@@ -500,10 +503,11 @@ local function HideLocationTooltip()
     if GameTooltip then GameTooltip:Hide() end
 end
 
-local function BindLocationClick(btn, textFS)
+local function BindLocationClick(btn, textFS, onEnterCb, onLeaveCb)
     btn:EnableMouse(true)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     btn:SetScript("OnEnter", function(self)
+        if onEnterCb then onEnterCb(self) end
         if not self.loc then return end
         textFS:SetTextColor(unpack(C.accentBright))
         ShowLocationTooltip(self, self.loc)
@@ -511,6 +515,7 @@ local function BindLocationClick(btn, textFS)
     btn:SetScript("OnLeave", function(self)
         textFS:SetTextColor(unpack(C.muted))
         HideLocationTooltip()
+        if onLeaveCb then onLeaveCb(self) end
     end)
     btn:SetScript("OnClick", function(self, button)
         if not self.loc then return end
@@ -557,6 +562,7 @@ end
 
 local function CreateQuestRow(parent)
     local row = CreateFrame("Frame", nil, parent)
+    row:EnableMouse(true)
     row.bg = Fill(row, "BACKGROUND", C.drawer); row.bg:SetAllPoints()
     row.rule = Fill(row, "BORDER", C.stepRule)
     row.rule:SetPoint("TOPLEFT", 8, 0); row.rule:SetPoint("TOPRIGHT", -8, 0); row.rule:SetHeight(1)
@@ -569,9 +575,121 @@ local function CreateQuestRow(parent)
     row.pillBorder = Border(row.pill, C.slateBorder, 1, "BORDER", 0)
     row.pillText = Font(row.pill, 8.5, C.slate, "CENTER"); row.pillText:SetAllPoints()
 
+    -- Hover-only dark-yellow Share button directly below the status pill (acquired quests only)
+    local shareBtn = CreateFrame("Button", nil, row)
+    shareBtn:SetPoint("TOPLEFT", row.pill, "BOTTOMLEFT", 0, -4)
+    shareBtn:SetSize(92, 16)
+    shareBtn:EnableMouse(true)
+    shareBtn.bg = Fill(shareBtn, "BACKGROUND", C.amberBg); shareBtn.bg:SetAllPoints()
+    shareBtn.border = Border(shareBtn, C.amberBorder, 1, "BORDER", 0)
+    shareBtn.text = Font(shareBtn, 8.5, C.amber, "CENTER"); shareBtn.text:SetAllPoints()
+    shareBtn.text:SetText("SHARE")
+    shareBtn:Hide()
+    row.shareBtn = shareBtn
+
+    row._hoverSelf = false
+    row._hoverShare = false
+    row._hoverGiver = false
+    row._hoverPrereq = false
+    row.canShowShare = false
+    row.shareEnabled = false
+    row.shareReason = nil
+
+    function row.PaintShareBtn(pressed)
+        if row.shareEnabled then
+            if pressed then
+                shareBtn.bg:SetColorTexture(unpack(C.amberBtnDn))
+            else
+                shareBtn.bg:SetColorTexture(unpack(row._hoverShare and C.amberBtnHov or C.amberBg))
+            end
+            shareBtn.border:SetColor(row._hoverShare and C.amber or C.amberBorder)
+            shareBtn.text:SetTextColor(unpack(row._hoverShare and C.amberBright or C.amber))
+        else
+            shareBtn.bg:SetColorTexture(unpack(C.skippedBg))
+            shareBtn.border:SetColor(C.skippedBorder)
+            shareBtn.text:SetTextColor(unpack(C.dim))
+        end
+    end
+
+    function row.SyncShareState()
+        if row.canShowShare and row.shareQuestId and type(L.GetQuestShareState) == "function" then
+            local canShare, reason = L.GetQuestShareState(row.shareQuestId, row.shareLogIndex)
+            row.shareEnabled = canShare == true
+            row.shareReason = reason
+        else
+            row.shareEnabled = false
+            row.shareReason = nil
+        end
+        row.PaintShareBtn(false)
+    end
+
+    function row.UpdateHover()
+        local hovered = row._hoverSelf or row._hoverShare or row._hoverGiver or row._hoverPrereq
+            or (type(row.IsMouseOver) == "function" and L.Read(row.IsMouseOver, row) == true)
+        if hovered and row.canShowShare then
+            row.SyncShareState()
+            shareBtn:Show()
+        else
+            shareBtn:Hide()
+        end
+    end
+
+    row:SetScript("OnEnter", function()
+        row._hoverSelf = true
+        row.UpdateHover()
+    end)
+    row:SetScript("OnLeave", function()
+        row._hoverSelf = false
+        row.UpdateHover()
+    end)
+    row:SetScript("OnHide", function()
+        row._hoverSelf = false
+        row._hoverShare = false
+        row._hoverGiver = false
+        row._hoverPrereq = false
+        shareBtn:Hide()
+    end)
+
+    shareBtn:SetScript("OnEnter", function(self)
+        row._hoverShare = true
+        row.UpdateHover()
+        row.PaintShareBtn(false)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("Share Quest", 1, 1, 1)
+            if row.shareEnabled then
+                local qName = row.shareQuestName or "this quest"
+                GameTooltip:AddLine("Click to share " .. qName .. " with your party.", C.amber[1], C.amber[2], C.amber[3], true)
+            else
+                GameTooltip:AddLine(row.shareReason or "This quest cannot be shared.", C.muted[1], C.muted[2], C.muted[3], true)
+            end
+            GameTooltip:Show()
+        end
+    end)
+    shareBtn:SetScript("OnLeave", function()
+        row._hoverShare = false
+        row.PaintShareBtn(false)
+        row.UpdateHover()
+        HideLocationTooltip()
+    end)
+    shareBtn:SetScript("OnMouseDown", function()
+        if row.shareEnabled then row.PaintShareBtn(true) end
+    end)
+    shareBtn:SetScript("OnMouseUp", function()
+        row.PaintShareBtn(false)
+    end)
+    shareBtn:SetScript("OnClick", function()
+        row.SyncShareState()
+        if row.shareEnabled and row.shareQuestId and type(L.ShareQuest) == "function" then
+            L.ShareQuest(row.shareQuestId, row.shareQuestName, row.shareLogIndex)
+        end
+    end)
+
     row.prereqBtn = AlloyButton(row, "", 138, 17, function()
         if row.questId then L.TogglePrereqs(row.questId, row.prereqsExpanded) end
-    end, nil, 8.5)
+    end, nil, 8.5,
+    function() row._hoverPrereq = true; row.UpdateHover() end,
+    function() row._hoverPrereq = false; row.UpdateHover() end)
     row.prereqBtn:SetPoint("TOPRIGHT", -10, -6)
     row.prereqBtn:Hide()
 
@@ -590,7 +708,9 @@ local function CreateQuestRow(parent)
     row.giver = Font(row.giverBtn, 9.5, C.muted, "LEFT", true)
     row.giver:SetPoint("TOPLEFT", 0, 0)
     row.giver:SetPoint("RIGHT", 0, 0)
-    BindLocationClick(row.giverBtn, row.giver)
+    BindLocationClick(row.giverBtn, row.giver,
+        function() row._hoverGiver = true; row.UpdateHover() end,
+        function() row._hoverGiver = false; row.UpdateHover() end)
 
     row.note = Font(row, 9.5, C.dim, "LEFT", true)
     row.note:SetPoint("TOPLEFT", row.giverBtn, "BOTTOMLEFT", 0, -2)
@@ -1065,7 +1185,12 @@ function L.RefreshUI()
     -- Hide all pooled widgets
     for _, hdr in ipairs(w.headers) do hdr:Hide() end
     for _, card in ipairs(w.cards) do card:Hide(); card.pendingBanner:Hide() end
-    for _, qr in ipairs(w.questPool) do qr:Hide() end
+    for _, qr in ipairs(w.questPool) do
+        qr.canShowShare = false
+        qr._hoverSelf, qr._hoverShare, qr._hoverGiver, qr._hoverPrereq = false, false, false, false
+        if qr.shareBtn then qr.shareBtn:Hide() end
+        qr:Hide()
+    end
     for _, pr in ipairs(w.prereqPool) do pr:Hide() end
 
     local shown = report.dungeons
@@ -1154,6 +1279,11 @@ function L.RefreshUI()
                     end
                     if qr:GetParent() ~= card then qr:SetParent(card) end
                     qr.questId = qEv.id
+                    local isAcquired = (qEv.status == "on_quest" or qEv.status == "in_progress" or qEv.status == "done")
+                    qr.canShowShare = isAcquired
+                    qr.shareQuestId = isAcquired and (qEv.activeQuestId or qEv.id) or nil
+                    qr.shareLogIndex = isAcquired and qEv.logIndex or nil
+                    qr.shareQuestName = qEv.name
 
                     local qCol, qBg, qBdr, qTxt = QuestStatusPalette(qEv.status)
                     qr.stripe:SetColorTexture(unpack(qCol))
@@ -1217,12 +1347,14 @@ function L.RefreshUI()
                     local giverLines = max(1, ceil(#visGiver / 145))
                     qr.giverBtn:SetHeight(max(13, giverLines * 12))
                     local noteLines = max(1, ceil(#noteLine / 145))
-                    local qrH = 26 + giverLines * 12 + noteLines * 12
+                    local qrH = max(50, 26 + giverLines * 12 + noteLines * 12)
                     qr:ClearAllPoints()
                     qr:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -h)
                     qr:SetPoint("TOPRIGHT", card, "TOPRIGHT", -2, -h)
                     qr:SetHeight(qrH)
+                    qr._hoverSelf, qr._hoverShare, qr._hoverGiver, qr._hoverPrereq = false, false, false, false
                     qr:Show()
+                    qr.UpdateHover()
                     h = h + qrH
 
                     -- Level 3: Indented prerequisite lead-up sub-sub-list

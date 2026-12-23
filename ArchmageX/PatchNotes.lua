@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.42",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Loremaster (0.1.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffHover-Only Quest Row Share Button:|r Hovering anywhere over an acquired quest row (ON QUEST, IN PROGRESS, or DONE) now reveals a dark-yellow/amber |cffffffffSHARE|r button directly underneath the status badge (matching the amber header badge). Clicking |cffffffffSHARE|r pushes the quest to your party via WoW's native Quest Share (QuestLogPushQuest) while preserving your current Quest Log selection. The button stays completely hidden when not hovered (or on unacquired/completed quests) and appears greyed out with a tooltip explanation if you are solo, in combat, or the quest cannot be shared." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.41",
         date = "2026-12-22",
         sections = {

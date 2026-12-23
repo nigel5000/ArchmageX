@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.10"
+L.version = "0.1.11"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -445,35 +445,36 @@ local function ScanQuests()
         end
     end
 
-    return { done = doneSet, active = activeSet, progress = progressMap }
+    return { done = doneSet, active = activeSet, progress = progressMap, logIndex = logIndexMap }
 end
 
 local function ClassifyQuest(qid, altIds, scan)
     local function checkOne(id)
-        if not L.Integer(id, 1) then return nil, nil end
-        if scan.done[id] then return "completed", nil end
+        if not L.Integer(id, 1) then return nil, nil, nil, nil end
+        if scan.done[id] then return "completed", nil, nil, nil end
         if scan.active[id] then
             local prog = scan.progress[id]
+            local logIdx = scan.logIndex and scan.logIndex[id] or nil
             if prog and prog.isComplete then
-                return "done", prog
+                return "done", prog, id, logIdx
             end
             if prog and prog.hasProgress then
-                return "in_progress", prog
+                return "in_progress", prog, id, logIdx
             end
-            return "on_quest", prog
+            return "on_quest", prog, id, logIdx
         end
-        return nil, nil
+        return nil, nil, nil, nil
     end
 
-    local st, prog = checkOne(qid)
-    if st then return st, prog end
+    local st, prog, matchedId, logIdx = checkOne(qid)
+    if st then return st, prog, matchedId, logIdx end
     if type(altIds) == "table" then
         for _, aid in ipairs(altIds) do
-            st, prog = checkOne(aid)
-            if st then return st, prog end
+            st, prog, matchedId, logIdx = checkOne(aid)
+            if st then return st, prog, matchedId, logIdx end
         end
     end
-    return "not_acquired", nil
+    return "not_acquired", nil, nil, nil
 end
 
 local function QuestMatchesSearch(dungeon, qEv, needle)
@@ -534,7 +535,7 @@ function L.EvaluateAll()
                     or (cat == "profession" and showProf)
                     or (cat == "epic" and showEpic)
                 if catAllowed and MatchesFaction(q.faction, faction) and MatchesClass(q.class, classToken) then
-                    local mainStatus, mainProg = ClassifyQuest(q.id, q.altIds, scan)
+                    local mainStatus, mainProg, mainActiveId, mainLogIndex = ClassifyQuest(q.id, q.altIds, scan)
                     local prereqsEv = {}
                     local highestActiveOrDone = 0
                     for idx, pr in ipairs(q.prereqs or {}) do
@@ -604,6 +605,8 @@ function L.EvaluateAll()
                         note = q.note,
                         status = mainStatus,
                         progress = mainProg,
+                        activeQuestId = mainActiveId,
+                        logIndex = mainLogIndex,
                         prereqs = prereqsEv,
                         prereqDone = prereqDone,
                         prereqTotal = prereqTotal,
@@ -762,6 +765,116 @@ function L.SetAllExpanded(flag)
     if L.RefreshUI then L.RefreshUI() end
 end
 
+local function ResolveQuestLogIndex(questId, cachedLogIndex)
+    if not L.Integer(questId, 1) then return nil end
+    if C_QuestLog and type(C_QuestLog.GetLogIndexForQuestID) == "function" then
+        local idx = L.Read(C_QuestLog.GetLogIndexForQuestID, questId)
+        if L.Integer(idx, 1) then return idx end
+    end
+    if C_QuestLog and type(C_QuestLog.GetNumQuestLogEntries) == "function" and type(C_QuestLog.GetInfo) == "function" then
+        local total = L.Read(C_QuestLog.GetNumQuestLogEntries)
+        if L.Integer(total, 1, 500) then
+            for i = 1, total do
+                local info = L.Read(C_QuestLog.GetInfo, i)
+                if L.Table(info) and info.questID == questId and not info.isHeader then
+                    return i
+                end
+            end
+        end
+    end
+    if L.Integer(cachedLogIndex, 1) then return cachedLogIndex end
+    return nil
+end
+
+function L.GetQuestShareState(questId, cachedLogIndex)
+    if not L.Integer(questId, 1) then
+        return false, "This quest cannot be shared.", nil
+    end
+    local logIndex = ResolveQuestLogIndex(questId, cachedLogIndex)
+
+    local pushable = false
+    if C_QuestLog and type(C_QuestLog.IsPushableQuest) == "function" then
+        pushable = L.Read(C_QuestLog.IsPushableQuest, questId) == true
+    elseif logIndex and type(GetQuestLogPushable) == "function" then
+        local prevIdx = type(GetQuestLogSelection) == "function" and L.Read(GetQuestLogSelection) or nil
+        if type(SelectQuestLogEntry) == "function" then
+            pcall(SelectQuestLogEntry, logIndex)
+        end
+        local res = L.Read(GetQuestLogPushable)
+        pushable = (res == true or res == 1)
+        if prevIdx and prevIdx ~= 0 and prevIdx ~= logIndex and type(SelectQuestLogEntry) == "function" then
+            pcall(SelectQuestLogEntry, prevIdx)
+        end
+    end
+
+    if not pushable then
+        return false, "This quest cannot be shared.", logIndex
+    end
+
+    local inGroup = (type(IsInGroup) == "function" and L.Read(IsInGroup) == true)
+        or (type(IsInRaid) == "function" and L.Read(IsInRaid) == true)
+    if not inGroup then
+        return false, "Join a party or raid to share this quest.", logIndex
+    end
+
+    local inCombat = type(InCombatLockdown) == "function" and L.Read(InCombatLockdown) == true
+    if inCombat then
+        return false, "Cannot share quests while in combat.", logIndex
+    end
+
+    return true, nil, logIndex
+end
+
+function L.ShareQuest(questId, questName, cachedLogIndex)
+    if not L.Integer(questId, 1) then return false, "Invalid quest." end
+    local canShare, reason, logIndex = L.GetQuestShareState(questId, cachedLogIndex)
+    if not canShare then
+        return false, reason
+    end
+    if type(QuestLogPushQuest) ~= "function" then
+        return false, "Quest sharing API is unavailable."
+    end
+
+    local prevSelectedId, prevSelectedIdx
+    if C_QuestLog and type(C_QuestLog.GetSelectedQuest) == "function" then
+        prevSelectedId = L.Read(C_QuestLog.GetSelectedQuest)
+    elseif type(GetQuestLogSelection) == "function" then
+        prevSelectedIdx = L.Read(GetQuestLogSelection)
+    end
+
+    if C_QuestLog and type(C_QuestLog.SetSelectedQuest) == "function" then
+        pcall(C_QuestLog.SetSelectedQuest, questId)
+    elseif logIndex and type(SelectQuestLogEntry) == "function" then
+        pcall(SelectQuestLogEntry, logIndex)
+    end
+
+    local ok
+    if L.Integer(logIndex, 1) then
+        ok = pcall(QuestLogPushQuest, logIndex)
+    else
+        ok = pcall(QuestLogPushQuest)
+    end
+
+    if prevSelectedId and prevSelectedId ~= 0 and prevSelectedId ~= questId
+        and C_QuestLog and type(C_QuestLog.SetSelectedQuest) == "function" then
+        pcall(C_QuestLog.SetSelectedQuest, prevSelectedId)
+    elseif prevSelectedIdx and prevSelectedIdx ~= 0 and prevSelectedIdx ~= logIndex
+        and type(SelectQuestLogEntry) == "function" then
+        pcall(SelectQuestLogEntry, prevSelectedIdx)
+    end
+
+    if ok then
+        if type(PlaySound) == "function" and SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_OPEN then
+            pcall(PlaySound, SOUNDKIT.IG_QUEST_LOG_OPEN)
+        end
+        if L.Text(questName) and questName ~= "" then
+            L.Say("Shared quest: " .. questName)
+        end
+        return true
+    end
+    return false, "Unable to share quest right now."
+end
+
 local refreshPending = false
 local function QueueRefresh()
     if refreshPending or not L.db then return end
@@ -851,6 +964,7 @@ events:RegisterEvent("ADDON_LOADED")
 for _, name in ipairs({
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
     "QUEST_ACCEPTED", "QUEST_REMOVED", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP",
+    "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 }) do
     pcall(events.RegisterEvent, events, name)
 end
