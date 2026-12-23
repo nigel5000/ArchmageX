@@ -392,7 +392,7 @@ local function CreatePopout()
     WireDrag(footer)
 
     -- Stretched Chart Viewport between fixed header & fixed footer
-    local chart = G.CreateChart(f, { isPopout = true, zoomKey = "popoutYZoom", markerWidth = 16, scaleWidth = 36, dragFrame = f, onDragStop = SavePopoutPos })
+    local chart = G.CreateChart(f, { isPopout = true, zoomKey = "popoutYZoom", markerWidth = 9, scaleWidth = 36, dragFrame = f, onDragStop = SavePopoutPos })
     chart:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 3, -3)
     chart:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -3, 3)
     f.chart = chart
@@ -764,6 +764,25 @@ function G.OpenSettings(initialTab)
     AddL(ToggleRow(sessionPane, "EMA Trend Line & Volume Bars", yL,
         function() return G.db.showEMA end,
         function(v) G.SetOption("showEMA", v); G.SetOption("showVolume", v) end, LEFT_X, COL_W))
+    local markerRow = CreateFrame("Frame", nil, sessionPane)
+    markerRow:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", LEFT_X, yL)
+    markerRow:SetSize(COL_W, 22)
+    local mLbl = Font(markerRow, 9.5, C.text, "LEFT")
+    mLbl:SetPoint("LEFT", markerRow, "LEFT", 0, 0)
+    mLbl:SetText("Axis Marker Style")
+    local mBtn = MicroBtn(markerRow, "ARROW", 48, 16, function()
+        G.SetOption("markerStyle", (G.db.markerStyle == "block") and "arrow" or "block")
+    end, "Axis Marker Style", "Switch inner vertical axis live & forecast markers between right-pointing Chevrons (ARROW) and solid Cubes (BLOCK).")
+    mBtn:SetPoint("RIGHT", markerRow, "RIGHT", 0, 0)
+    markerRow.label = mLbl
+    markerRow.btn = mBtn
+    markerRow.Sync = function()
+        local isBlock = (G.db.markerStyle == "block")
+        mBtn.label:SetText(isBlock and "BLOCK" or "ARROW")
+        mBtn:SetActive(not isBlock)
+    end
+    f.markerStyleRow = markerRow
+    AddL(markerRow)
 
     yL = yL - 6
     SecL("HERO VALUE OVERLAY (TOP-LEFT)")
@@ -1074,7 +1093,7 @@ function G.OpenFull(initialTab)
     sessionPane:SetAllPoints()
     f.sessionPane = sessionPane
 
-    local chart = G.CreateChart(sessionPane, { zoomKey = "fullYZoom", markerWidth = 18, scaleWidth = 44 })
+    local chart = G.CreateChart(sessionPane, { zoomKey = "fullYZoom", markerWidth = 10, scaleWidth = 44 })
     chart:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", 14, -40)
     chart:SetPoint("TOPRIGHT", sessionPane, "TOPRIGHT", -14, -40)
     chart:SetHeight(310)
@@ -1264,7 +1283,7 @@ function G.OpenFull(initialTab)
     f.nwModeBtn:SetPoint("RIGHT", f.nwAthBtn, "LEFT", -4, 0)
 
     -- Shared Chart Engine in Net Worth Mode
-    local nwChart = G.CreateChart(nwPane, { mode = "networth", zoomKey = "nwYZoom", markerWidth = 18, scaleWidth = 48 })
+    local nwChart = G.CreateChart(nwPane, { mode = "networth", zoomKey = "nwYZoom", markerWidth = 10, scaleWidth = 48 })
     nwChart:SetPoint("TOPLEFT", nwBar, "BOTTOMLEFT", 0, -4)
     nwChart:SetPoint("TOPRIGHT", nwBar, "BOTTOMRIGHT", 0, -4)
     nwChart:SetHeight(282)

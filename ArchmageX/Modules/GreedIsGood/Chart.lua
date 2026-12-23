@@ -343,9 +343,9 @@ function G.CreateChart(parent, opts)
     chart.borderR:SetWidth(1)
 
     -- Double vertical right axis:
-    --   Inner Marker Rail (markerW): Slim textless cockpit pointers (Live & +1h Forecast)
+    --   Inner Marker Rail (markerW): Ultra-slim textless chevron or block pointers (Live & Forecast)
     --   Outer Graduated Scale Rail (scaleW): Unobstructed fixed-interval labels + minor ticks
-    local markerW = opts.markerWidth or 16
+    local markerW = opts.markerWidth or 9
     local scaleW = opts.scaleWidth or 36
     local axisW = markerW + scaleW
     local plot = CreateFrame("Frame", nil, chart)
@@ -416,12 +416,6 @@ function G.CreateChart(parent, opts)
     chart.zeroNotch = Solid(chart, "OVERLAY", C.zeroPillBorder, 2)
     chart.zeroNotch:SetSize(6, 1)
     chart.zeroNotch:Hide()
-    chart.liveDotRail = Solid(chart, "OVERLAY", C.accent, 4)
-    chart.liveDotRail:SetSize(4, 4)
-    chart.liveDotRail:Hide()
-    chart.fcDotRail = Solid(chart, "OVERLAY", C.forecast, 3)
-    chart.fcDotRail:SetSize(4, 4)
-    chart.fcDotRail:Hide()
     chart.nowLine = Solid(plot, "ARTWORK", C.nowLine, 0)
     chart.nowLine:Hide()
     chart.liveGuide = Solid(plot, "ARTWORK", { C.accent[1], C.accent[2], C.accent[3], 0.48 }, 1)
@@ -450,56 +444,49 @@ function G.CreateChart(parent, opts)
     zeroPill:Hide()
     chart.zeroPill = zeroPill
 
-    -- Textless cockpit pointer markers in slim Inner Marker Rail (exact true Y, zero text clutter)
-    local liveMarker = CreateFrame("Frame", nil, chart)
-    liveMarker:SetSize(math.max(10, markerW - 1), 9)
-    if liveMarker.SetFrameLevel and chart.GetFrameLevel then
-        liveMarker:SetFrameLevel((chart:GetFrameLevel() or 1) + 5)
+    -- Pure right-pointing chevron (ARROW) or solid cube (BLOCK) markers in ultra-slim Inner Marker Rail
+    local function CreateAxisMarker(w, h, blockSize, levelOff, color)
+        local m = CreateFrame("Frame", nil, chart)
+        m:SetSize(w, h)
+        if m.SetFrameLevel and chart.GetFrameLevel then
+            m:SetFrameLevel((chart:GetFrameLevel() or 1) + levelOff)
+        end
+        local slices = {}
+        for i = 1, w do
+            local sh = math.max(1, h - (i - 1) * 2)
+            local sl = Solid(m, "OVERLAY", color, 2)
+            sl:SetSize(1, sh)
+            sl:SetPoint("RIGHT", m, "RIGHT", -(w - i), 0)
+            slices[i] = sl
+        end
+        m.slices = slices
+        m.tip1 = slices[1]
+        m.block = Solid(m, "OVERLAY", color, 2)
+        m.block:SetSize(blockSize, blockSize)
+        m.block:SetPoint("CENTER", m, "CENTER", 0, 0)
+        m.block:Hide()
+        m._style = "arrow"
+        function m:SetStyle(style)
+            local isBlock = (style == "block")
+            self._style = isBlock and "block" or "arrow"
+            for i = 1, #self.slices do
+                self.slices[i]:SetShown(not isBlock)
+            end
+            self.block:SetShown(isBlock)
+        end
+        function m:SetColor(r, g, b, a)
+            a = a or 1
+            for i = 1, #self.slices do
+                self.slices[i]:SetColorTexture(r, g, b, a)
+            end
+            self.block:SetColorTexture(r, g, b, a)
+        end
+        m:Hide()
+        return m
     end
-    liveMarker.tip3 = Solid(liveMarker, "OVERLAY", C.accent, 2)
-    liveMarker.tip3:SetSize(2, 3); liveMarker.tip3:SetPoint("RIGHT", liveMarker, "RIGHT", 0, 0)
-    liveMarker.tip2 = Solid(liveMarker, "OVERLAY", C.accent, 2)
-    liveMarker.tip2:SetSize(2, 5); liveMarker.tip2:SetPoint("RIGHT", liveMarker, "RIGHT", -2, 0)
-    liveMarker.tip1 = Solid(liveMarker, "OVERLAY", C.accent, 2)
-    liveMarker.tip1:SetSize(2, 7); liveMarker.tip1:SetPoint("RIGHT", liveMarker, "RIGHT", -4, 0)
-    liveMarker.stem = Solid(liveMarker, "OVERLAY", C.accent, 2)
-    liveMarker.stem:SetHeight(2)
-    liveMarker.stem:SetPoint("LEFT", liveMarker, "LEFT", 1, 0)
-    liveMarker.stem:SetPoint("RIGHT", liveMarker, "RIGHT", -6, 0)
-    function liveMarker:SetColor(r, g, b, a)
-        a = a or 1
-        self.tip3:SetColorTexture(r, g, b, a)
-        self.tip2:SetColorTexture(r, g, b, a)
-        self.tip1:SetColorTexture(r, g, b, a)
-        self.stem:SetColorTexture(r, g, b, a)
-    end
-    liveMarker:Hide()
-    chart.liveMarker = liveMarker
 
-    local fcMarker = CreateFrame("Frame", nil, chart)
-    fcMarker:SetSize(math.max(10, markerW - 1), 7)
-    if fcMarker.SetFrameLevel and chart.GetFrameLevel then
-        fcMarker:SetFrameLevel((chart:GetFrameLevel() or 1) + 3)
-    end
-    fcMarker.tip3 = Solid(fcMarker, "OVERLAY", C.forecast, 1)
-    fcMarker.tip3:SetSize(2, 1); fcMarker.tip3:SetPoint("RIGHT", fcMarker, "RIGHT", 0, 0)
-    fcMarker.tip2 = Solid(fcMarker, "OVERLAY", C.forecast, 1)
-    fcMarker.tip2:SetSize(2, 3); fcMarker.tip2:SetPoint("RIGHT", fcMarker, "RIGHT", -2, 0)
-    fcMarker.tip1 = Solid(fcMarker, "OVERLAY", C.forecast, 1)
-    fcMarker.tip1:SetSize(2, 5); fcMarker.tip1:SetPoint("RIGHT", fcMarker, "RIGHT", -4, 0)
-    fcMarker.stem = Solid(fcMarker, "OVERLAY", C.forecast, 1)
-    fcMarker.stem:SetHeight(1)
-    fcMarker.stem:SetPoint("LEFT", fcMarker, "LEFT", 1, 0)
-    fcMarker.stem:SetPoint("RIGHT", fcMarker, "RIGHT", -6, 0)
-    function fcMarker:SetColor(r, g, b, a)
-        a = a or 1
-        self.tip3:SetColorTexture(r, g, b, a)
-        self.tip2:SetColorTexture(r, g, b, a)
-        self.tip1:SetColorTexture(r, g, b, a)
-        self.stem:SetColorTexture(r, g, b, a)
-    end
-    fcMarker:Hide()
-    chart.fcMarker = fcMarker
+    chart.liveMarker = CreateAxisMarker(5, 9, 5, 5, C.accent)
+    chart.fcMarker = CreateAxisMarker(4, 7, 4, 3, C.forecast)
 
     -- Huge top-left Hero Value overlay (customizable text size & padding)
     local heroLayer = CreateFrame("Frame", nil, plot)
@@ -1051,6 +1038,7 @@ function G.CreateChart(parent, opts)
             rolling = rollingPopout,
             centered = isCentered,
             yZoom = yZoom,
+            markerStyle = (db.markerStyle == "block") and "block" or "arrow",
             winStart = isLineMode and lineWinStart or axisStart,
             winSpan = ROLLING_SPAN,
             winMins = rollingMins,
@@ -1596,6 +1584,7 @@ function G.CreateChart(parent, opts)
             zero = zeroPillShown and zeroPillY or nil,
         }
 
+        local mStyle = (db.markerStyle == "block") and "block" or "arrow"
         if liveInView then
             local liveIsNeg = isNetWorth and ((nw and nw.periodDelta or 0) < -0.5) or ((fc and fc.net or 0) < -0.5)
             local liveC = liveIsNeg and C.liveNeg or C.livePos
@@ -1605,11 +1594,7 @@ function G.CreateChart(parent, opts)
             self.liveDot:SetColorTexture(liveC[1], liveC[2], liveC[3], 1)
             Rect(self.liveDot, plot, guideX - 2, ly - 2, 4, 4)
 
-            self.liveDotRail:SetColorTexture(liveC[1], liveC[2], liveC[3], 1)
-            self.liveDotRail:ClearAllPoints()
-            self.liveDotRail:SetPoint("CENTER", self.axisSep1, "BOTTOMLEFT", 0, ly)
-            self.liveDotRail:Show()
-
+            self.liveMarker:SetStyle(mStyle)
             self.liveMarker:SetColor(liveC[1], liveC[2], liveC[3], 1)
             self.liveMarker:ClearAllPoints()
             self.liveMarker:SetPoint("RIGHT", self.axisSep2, "BOTTOMLEFT", -1, ly)
@@ -1617,22 +1602,16 @@ function G.CreateChart(parent, opts)
         else
             self.liveGuide:Hide()
             self.liveDot:Hide()
-            self.liveDotRail:Hide()
             self.liveMarker:Hide()
         end
 
         if fcInView then
-            self.fcDotRail:SetColorTexture(C.forecast[1], C.forecast[2], C.forecast[3], 0.95)
-            self.fcDotRail:ClearAllPoints()
-            self.fcDotRail:SetPoint("CENTER", self.axisSep1, "BOTTOMLEFT", 0, ty)
-            self.fcDotRail:Show()
-
+            self.fcMarker:SetStyle(mStyle)
             self.fcMarker:SetColor(C.forecast[1], C.forecast[2], C.forecast[3], 0.95)
             self.fcMarker:ClearAllPoints()
             self.fcMarker:SetPoint("RIGHT", self.axisSep2, "BOTTOMLEFT", -1, ty)
             self.fcMarker:Show()
         else
-            self.fcDotRail:Hide()
             self.fcMarker:Hide()
         end
 

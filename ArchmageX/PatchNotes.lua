@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.57",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.21)",
+                items = {
+                    { indent = 0, text = "|cffffffffSlimmer Inner Marker Rail & Pure Arrow/Chevron Markers:|r Slimmed the inner Marker Rail down to 9px (popout) / 10px (Full Ledger) while keeping the outer graduated Scale Rail identical, and replaced the old dot-and-stem pointers with pure crisp right-pointing chevrons (▶) pointing directly at the scale ticks." },
+                    { indent = 0, text = "|cffffffffNew Axis Marker Style Setting (ARROW / BLOCK):|r Added an |cffffffffAxis Marker Style|r toggle in |cffffffffSettings -> Session & Colors|r so you can switch the inner vertical axis live and forecast pointers between right-pointing |cffffffffChevrons (ARROW, default)|r and solid |cffffffffCubes (BLOCK)|r across both the Popout and Full Ledger charts." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.56",
         date = "2026-12-22",
         sections = {

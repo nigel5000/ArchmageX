@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.57] - 2026-12-22
+
+### Greed is Good (`0.1.21`)
+- **Slimmer Inner Marker Rail & Pure Arrow/Chevron Markers:** Slimmed the inner Marker Rail down to `9px` (popout) / `10px` (Full Ledger) while keeping the outer graduated Scale Rail identical, and replaced the old dot-and-stem pointers with pure crisp right-pointing chevrons (`▶`) pointing directly at the scale ticks.
+- **New `Axis Marker Style` Setting (`ARROW` / `BLOCK`):** Added an **Axis Marker Style** toggle in **Settings → Session & Colors** so you can switch the inner vertical axis live and forecast pointers between right-pointing **Chevrons (`ARROW`, default)** and solid **Cubes (`BLOCK`)** across both the Popout and Full Ledger charts.
+
 ## [2.4.56] - 2026-12-22
 
 ### Greed is Good (`0.1.20`)

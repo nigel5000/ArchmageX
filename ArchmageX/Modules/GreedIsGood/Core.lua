@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.20"
+G.version = "0.1.21"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -177,6 +177,7 @@ local DEFAULTS = {
     showCone = true,
     forecastOverflow = true,
     centerNetValue = true,
+    markerStyle = "arrow",
     popoutYZoom = 1.0,
     fullYZoom = 1.0,
     nwYZoom = 1.0,
@@ -2246,6 +2247,8 @@ function G.SetOption(key, value)
         G.nwSelectedLevel = nil
     elseif key == "nwChartMode" then
         if value ~= "line" and value ~= "candles" then return end
+    elseif key == "markerStyle" then
+        if value ~= "arrow" and value ~= "block" then return end
     elseif key == "outlierGold" then
         value = G.Clamp(value, 1, 10000)
     elseif key == "popoutYZoom" or key == "fullYZoom" or key == "nwYZoom" then
