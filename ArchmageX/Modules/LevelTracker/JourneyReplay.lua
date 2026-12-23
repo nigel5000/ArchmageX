@@ -1407,6 +1407,7 @@ local function Create()
     -- The main dashboard and its plot controls occupy DIALOG strata.
     -- A separate dialog above that layer keeps the replay clickable.
     f:SetFrameStrata("FULLSCREEN_DIALOG");f:SetMovable(true);f:EnableMouse(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     if f.SetFrameLevel then f:SetFrameLevel(10) end
     PCS.UIPanel(f,.98,{crown=true,corners=true,headerH=34,emblem=false,bandY=-503,bandH=123})
     local iconSock=CreateFrame("Frame",nil,f)

@@ -72,7 +72,7 @@ N.DEFAULT_THEME = DEFAULT_THEME
 -- Neutral forged obsidian carbon surfaces + live-updated theme accent slots.
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.031, 0.035, 0.043, 0.97 },
+    hull         = { 0.031, 0.035, 0.043, 1.00 },
     chrome       = { 0.051, 0.057, 0.071, 1.00 },
     card         = { 0.071, 0.078, 0.094, 0.96 },
     cardHover    = { 0.114, 0.086, 0.102, 1.00 },
@@ -615,6 +615,7 @@ local function Panel(name, title, width, height, headerHeight, footerHeight)
     frame:SetSize(width, height)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
+    if N.MakeToplevel then N.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetMovable(true)

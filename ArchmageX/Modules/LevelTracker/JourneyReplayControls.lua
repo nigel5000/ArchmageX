@@ -249,6 +249,10 @@ function PCS.SetJourneyReplayFullscreen(frame,enabled)
         frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
         frame.replayScale=fsScale
         if frame.resizeGrip then frame.resizeGrip:Hide() end
+        if frame.fullscreenBackdrop.SetFrameLevel then
+            local lvl=(frame.GetFrameLevel and frame:GetFrameLevel()) or 10
+            frame.fullscreenBackdrop:SetFrameLevel(math.max(1,lvl-2))
+        end
         frame.fullscreenBackdrop:SetShown(frame:IsShown()==true)
     else
         frame.fullscreenBackdrop:Hide()

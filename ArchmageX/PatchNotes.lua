@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.44",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "ArchmageX Suite (All Modules)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Suite-Wide Window Layering & Opacity:|r Audited every standalone window, popout, settings panel, and modal dialog across all 32 ArchmageX modules and added a shared ArchmageX.MakeToplevel(frame) layering helper (SetToplevel(true) + automatic Raise() on show) alongside 100% solid opaque obsidian window hulls (alpha = 1.00). Overlapping ArchmageX windows, Blizzard default frames, and third-party addon windows no longer interleave child FrameLevels (e.g., buttons, pills, chart overlays, or resize grips punching through another window) or faintly ghost behind each other." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.43",
         date = "2026-12-22",
         sections = {

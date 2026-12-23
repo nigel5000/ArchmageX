@@ -150,6 +150,7 @@ local function Create()
     local C=PCS.UI.C
     local f=CreateFrame("Frame","LevelTrackerDashboard",UIParent)
     f:SetSize(width,height);f:SetFrameStrata("DIALOG");f:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     f:SetScale(math.max(.5,math.min(1,(UIParent:GetWidth()-30)/width,(UIParent:GetHeight()-30)/height)))
     f:SetMovable(true);f:EnableMouse(true);f:RegisterForDrag("LeftButton")
     PCS.UIPanel(f,.98,{crown=true,corners=true,headerH=38,footerH=32,bandY=-42,bandH=34})

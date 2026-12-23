@@ -24,7 +24,7 @@ end
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.028, 0.032, 0.041, 0.96 },
+    hull         = { 0.028, 0.032, 0.041, 1.00 },
     chrome       = { 0.048, 0.054, 0.068, 1.00 },
     subChrome    = { 0.036, 0.041, 0.052, 0.96 },
     well         = { 0.018, 0.021, 0.028, 0.96 },
@@ -804,6 +804,7 @@ function A:CreateWindow()
     f:SetSize(WIDTH, TOP + self.db.rowHeight + PAD)
     f:SetScale(self.db.scale)
     f:SetFrameStrata("MEDIUM")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -1035,6 +1036,7 @@ function A:ToggleOptions(force)
         f:SetSize(436, 456)
         f:SetPoint("CENTER")
         f:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
         f:SetClampedToScreen(true)
         f:EnableMouse(true)
         f:SetMovable(true)

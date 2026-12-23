@@ -5,7 +5,7 @@ local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black = { 0, 0, 0, 1 },
-    hull = { 0.025, 0.029, 0.037, 0.98 },
+    hull = { 0.025, 0.029, 0.037, 1.00 },
     chrome = { 0.043, 0.048, 0.060, 1 },
     well = { 0.017, 0.020, 0.026, 0.99 },
     border = { 0.165, 0.182, 0.218, 0.95 },
@@ -229,6 +229,7 @@ local function CreateWindow()
     frame:SetSize(width, height)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     Level(frame, 100, 0)
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)

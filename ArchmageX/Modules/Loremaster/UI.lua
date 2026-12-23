@@ -6,7 +6,7 @@ local FONT_PATH = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.028, 0.032, 0.041, 0.97 },
+    hull         = { 0.028, 0.032, 0.041, 1.00 },
     chrome       = { 0.048, 0.054, 0.068, 1.00 },
     well         = { 0.018, 0.021, 0.028, 0.98 },
     card         = { 0.046, 0.052, 0.064, 0.98 },
@@ -850,6 +850,7 @@ local function EnsureWindow()
     w:Hide()
     w:SetSize(1200, 675)
     w:SetFrameStrata("MEDIUM")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(w) elseif w.SetToplevel then w:SetToplevel(true) end
     w:SetClampedToScreen(true)
     w:SetMovable(true)
     w:EnableMouse(true)
@@ -1437,7 +1438,7 @@ local function EnsureWaypointPopup()
     p:SetSize(480, 176)
     p:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     p:SetFrameStrata("DIALOG")
-    if p.SetToplevel then p:SetToplevel(true) end
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(p) elseif p.SetToplevel then p:SetToplevel(true) end
     p:SetClampedToScreen(true)
     p:SetMovable(true)
     p:EnableMouse(true)

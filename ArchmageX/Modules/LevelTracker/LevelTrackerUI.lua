@@ -258,6 +258,7 @@ local function CreateMilestoneSettings()
     local footerY=-104-rowsPerPage*24
     frame:SetSize(527,-footerY+31);frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
     frame:SetFrameStrata("DIALOG");frame:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetMovable(true);frame:EnableMouse(true);frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart",function(self) self:StartMoving() end)
     frame:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
@@ -529,6 +530,7 @@ local function CreatePopout()
     local frame=CreateFrame("Frame","LevelTrackerLevelPopout",UIParent)
     PCS.levelTrackerPopout=frame;frame.viewKey,frame.endgameKey="levelPopoutCurrent","levelPopoutEndgame";frame.compact=true
     frame:SetSize(440,250);frame:SetFrameStrata("MEDIUM");frame:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetMovable(true);frame:EnableMouse(true);frame:RegisterForDrag("LeftButton")
     PCS.UIPanel(frame,.95,{crown=true,corners=true,headerH=27})
     frame:Hide();PositionPopout(frame)

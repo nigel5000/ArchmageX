@@ -27,7 +27,7 @@ end
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.031, 0.035, 0.043, 0.97 },
+    hull         = { 0.031, 0.035, 0.043, 1.00 },
     chrome       = { 0.051, 0.057, 0.071, 1.00 },
     card         = { 0.071, 0.078, 0.094, 0.96 },
     cardHover    = { 0.114, 0.086, 0.102, 1.00 },
@@ -812,6 +812,7 @@ local function CreatePanel()
     panel:SetSize(720, 708)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(panel) elseif panel.SetToplevel then panel:SetToplevel(true) end
     panel:SetClampedToScreen(true)
     panel:SetMovable(true); panel:EnableMouse(true)
     panel:RegisterForDrag("LeftButton")

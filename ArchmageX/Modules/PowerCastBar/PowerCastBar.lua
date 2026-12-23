@@ -47,7 +47,7 @@ M.UI = UI
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.028, 0.032, 0.041, 0.96 },
+    hull         = { 0.028, 0.032, 0.041, 1.00 },
     hudHull      = { 0.026, 0.030, 0.039, 0.94 },
     chrome       = { 0.048, 0.054, 0.068, 1.00 },
     well         = { 0.018, 0.021, 0.028, 0.96 },
@@ -273,6 +273,7 @@ end
 function UI.StyleWindow(panel, title, badgeText, width, height, closeFn)
     panel:SetSize(width, height)
     panel:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(panel) elseif panel.SetToplevel then panel:SetToplevel(true) end
     panel:SetClampedToScreen(true)
     panel:SetMovable(true)
     panel:EnableMouse(true)

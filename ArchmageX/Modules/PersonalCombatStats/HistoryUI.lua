@@ -334,6 +334,7 @@ local function CreateHistory()
     local detailWidth=windowWidth-detailLeft-inset-scrollGutter
     frame.detailLeft,frame.detailWidth=detailLeft,detailWidth
     frame:SetSize(windowWidth,windowHeight);frame:SetFrameStrata("DIALOG");frame:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetScale(math.max(0.5,math.min(1,(UIParent:GetWidth()-30)/windowWidth,(UIParent:GetHeight()-30)/windowHeight)))
     frame:SetMovable(true);frame:EnableMouse(true);frame:RegisterForDrag("LeftButton")
     Panel(frame,0.98,{crown=true,corners=true,headerH=38,bandY=-42,bandH=34,footerH=30})

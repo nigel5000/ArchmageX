@@ -184,6 +184,7 @@ local function Monitor()
         local frame=CreateFrame("Frame","PersonalCombatStatsAltitudeProbe",UIParent);state.window=frame
         frame:SetSize(386,188);frame:SetPoint("CENTER",UIParent,"CENTER",290,-180)
         frame:SetFrameStrata("DIALOG");frame:SetClampedToScreen(true);frame:SetMovable(true);frame:EnableMouse(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
         frame:RegisterForDrag("LeftButton");frame:SetScript("OnDragStart",function(self) self:StartMoving() end)
         frame:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
         PCS.UIPanel(frame,0.96,{crown=true,corners=true,headerH=28})

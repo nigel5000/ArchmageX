@@ -69,7 +69,7 @@ local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.025, 0.029, 0.037, 0.97 },
+    hull         = { 0.025, 0.029, 0.037, 1.00 },
     chrome       = { 0.043, 0.048, 0.060, 1.00 },
     surface      = { 0.036, 0.041, 0.052, 0.98 },
     card         = { 0.050, 0.056, 0.070, 0.96 },
@@ -548,6 +548,7 @@ function PCS.RequestReset()
         PCS.resetConfirmation = frame
         frame:SetSize(376,162); frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
         frame:SetFrameStrata("FULLSCREEN_DIALOG"); frame:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
         frame:EnableMouse(true); Panel(frame,0.98,{crown=true,corners=true,headerH=36,footerH=44})
         Font(frame,"RESET LIVE STATS?",14):SetPoint("TOPLEFT",frame,"TOPLEFT",24,-14)
         local message = Font(frame,"Save this session to Reset History, then restart the live stats and tracking clock? Cumulative and level records, row order and settings will be kept.",10.5)
@@ -572,6 +573,7 @@ function PCS.ShowReport(text,title)
         PCS.report = frame
         frame:SetSize(660,466); frame:SetPoint("CENTER", UIParent, "CENTER", 0,0)
         frame:SetFrameStrata("DIALOG"); frame:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
         frame:EnableMouse(true); Panel(frame,0.99,{crown=true,corners=true,headerH=38,footerH=42})
         frame.reportTitle=Font(frame,"NATIVE EVENT REPORT",14)
         frame.reportTitle:SetPoint("TOPLEFT",frame,"TOPLEFT",24,-14)
@@ -1111,6 +1113,7 @@ function PCS.CreateUI()
     PCS.window = frame
     frame:Hide()
     frame:SetFrameStrata("MEDIUM"); frame:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetMovable(true); frame:EnableMouse(true); frame:RegisterForDrag("LeftButton")
     Panel(frame, PCS.db.alpha, {crown=true, corners=true, tickW=6, tickH=4})
     frame.title=Font(frame,"Personal Stats",13.5);frame.title:SetPoint("TOPLEFT",frame,"TOPLEFT",10,-10)

@@ -7,7 +7,7 @@ local unpack = unpack or table.unpack
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black = { 0, 0, 0, 1 },
-    hull = { 0.025, 0.029, 0.037, 0.96 },
+    hull = { 0.025, 0.029, 0.037, 1.00 },
     well = { 0.017, 0.020, 0.026, 0.99 },
     border = { 0.165, 0.182, 0.218, 0.95 },
     hairline = { 0.105, 0.116, 0.142, 0.88 },

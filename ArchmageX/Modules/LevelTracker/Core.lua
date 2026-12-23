@@ -67,7 +67,7 @@ local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.025, 0.029, 0.037, 0.97 },
+    hull         = { 0.025, 0.029, 0.037, 1.00 },
     chrome       = { 0.043, 0.048, 0.060, 1.00 },
     surface      = { 0.036, 0.041, 0.052, 0.98 },
     card         = { 0.050, 0.056, 0.070, 0.96 },

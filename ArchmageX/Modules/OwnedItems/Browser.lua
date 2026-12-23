@@ -13,7 +13,7 @@ local window, refreshQueued
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.028, 0.032, 0.041, 0.97 },
+    hull         = { 0.028, 0.032, 0.041, 1.00 },
     chrome       = { 0.048, 0.054, 0.068, 1.00 },
     subChrome    = { 0.036, 0.041, 0.052, 0.98 },
     well         = { 0.018, 0.021, 0.028, 0.98 },
@@ -485,6 +485,7 @@ end
 function UI.BuildChrome(frame, titleText, width, height, closeHandler)
     frame:SetSize(width, height)
     frame:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)

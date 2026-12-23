@@ -179,6 +179,7 @@ local function Create()
     frame:SetSize(width,height);frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
     frame:SetScale(math.min(1,(UIParent:GetWidth()-30)/width,(UIParent:GetHeight()-30)/height))
     frame:SetFrameStrata("FULLSCREEN_DIALOG");frame:SetClampedToScreen(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:EnableMouse(true);frame:SetMovable(true);frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart",function(self) self:StartMoving() end)
     frame:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)

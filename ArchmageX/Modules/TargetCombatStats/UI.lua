@@ -5,7 +5,7 @@ local unpack = unpack or table.unpack
 local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local DEFAULT_ACCENT = {r = 0.910, g = 0.129, b = 0.153}
 local C = {
-    black = {0, 0, 0, 1}, hull = {0.024, 0.028, 0.036, 0.97}, chrome = {0.043, 0.048, 0.060, 1},
+    black = {0, 0, 0, 1}, hull = {0.024, 0.028, 0.036, 1.00}, chrome = {0.043, 0.048, 0.060, 1},
     card = {0.050, 0.056, 0.070, 0.96}, cardAlt = {0.041, 0.046, 0.058, 0.96},
     rowEven = {0.038, 0.043, 0.055, 0.55}, rowOdd = {0.026, 0.030, 0.039, 0.35},
     rowHover = {0.074, 0.082, 0.100, 0.85}, well = {0.017, 0.020, 0.026, 0.99},
@@ -610,6 +610,7 @@ function TCS.CreateUI()
     TCS.window = frame
     frame:Hide()
     frame:SetFrameStrata("LOW")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(frame) elseif frame.SetToplevel then frame:SetToplevel(true) end
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -689,6 +690,7 @@ function TCS.CreateUI()
     local panel = CreateFrame("Frame", "TargetCombatStatsOptions", UIParent)
     TCS.options = panel
     panel:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(panel) elseif panel.SetToplevel then panel:SetToplevel(true) end
     panel:SetSize(540, 896)
     panel:SetScale(math.min(1, math.max(0.5, (UIParent:GetHeight() - 24) / 896)))
     panel:SetPoint("CENTER")
@@ -698,7 +700,7 @@ function TCS.CreateUI()
     panel:RegisterForDrag("LeftButton")
     panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
     panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    BlackBox(panel, 0.98, 2, {crown = true, corners = true, headerH = 38, footerH = 92})
+    BlackBox(panel, 1.00, 2, {crown = true, corners = true, headerH = 38, footerH = 92})
     local title = Font(panel, 14, C.text)
     title:SetPoint("TOPLEFT", panel, "TOPLEFT", 46, -15)
     title:SetText("TARGET COMBAT STATS")
@@ -829,11 +831,12 @@ function TCS.CreateUI()
     local orderPanel = CreateFrame("Frame", "TargetCombatStatsRowOrder", panel)
     TCS.orderWindow = orderPanel
     orderPanel:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(orderPanel) elseif orderPanel.SetToplevel then orderPanel:SetToplevel(true) end
     orderPanel:SetSize(504, 536)
     orderPanel:SetPoint("CENTER", panel, "CENTER", 0, 0)
     orderPanel:SetClampedToScreen(true)
     orderPanel:EnableMouse(true)
-    BlackBox(orderPanel, 0.98, 2, {crown = true, corners = true, headerH = 38, footerH = 44})
+    BlackBox(orderPanel, 1.00, 2, {crown = true, corners = true, headerH = 38, footerH = 44})
     local orderTitle = Font(orderPanel, 14, C.text)
     orderTitle:SetPoint("TOPLEFT", orderPanel, "TOPLEFT", 46, -15)
     orderTitle:SetText("ROW ORDER")

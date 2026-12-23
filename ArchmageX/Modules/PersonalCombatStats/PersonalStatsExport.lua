@@ -164,6 +164,7 @@ local function Create()
     local f=CreateFrame("Frame","PersonalCombatStatsExport",UIParent)
     f:SetSize(700,448);f:SetPoint("CENTER",UIParent,"CENTER",0,0)
     f:SetFrameStrata("FULLSCREEN_DIALOG");UI.Level(f,200,0);f:SetClampedToScreen(true);f:EnableMouse(true)
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     PCS.UIPanel(f,.99,{crown=true,corners=true,headerH=38,footerH=44})
     local function Label(text,size,x,y,color)
         local label=PCS.UIFont(f,text,size);label:SetPoint("TOPLEFT",f,"TOPLEFT",x,y)

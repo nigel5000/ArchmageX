@@ -6,7 +6,32 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.4.43"
+N.version="2.4.44"
+function N.MakeToplevel(frame)
+    if not frame then return frame end
+    if type(frame.SetToplevel)=="function" then pcall(frame.SetToplevel,frame,true) end
+    if not frame._amxToplevelHooked then
+        frame._amxToplevelHooked=true
+        local function RaiseOnShow(self)
+            if type(self.Raise)=="function" then pcall(self.Raise,self) end
+            if self.fullscreenBackdrop and self.isFullscreen and type(self.fullscreenBackdrop.SetFrameLevel)=="function" then
+                local lvl=(self.GetFrameLevel and self:GetFrameLevel()) or 10
+                pcall(self.fullscreenBackdrop.SetFrameLevel,self.fullscreenBackdrop,math.max(1,lvl-2))
+            end
+        end
+        if type(frame.HookScript)=="function" then
+            pcall(frame.HookScript,frame,"OnShow",RaiseOnShow)
+        elseif type(frame.GetScript)=="function" and type(frame.SetScript)=="function" then
+            local prev=frame:GetScript("OnShow")
+            if prev then
+                frame:SetScript("OnShow",function(self,...) RaiseOnShow(self); return prev(self,...) end)
+            else
+                frame:SetScript("OnShow",RaiseOnShow)
+            end
+        end
+    end
+    return frame
+end
 N.modules={}
 N.ordered={}
 N.CORE_MODULES={

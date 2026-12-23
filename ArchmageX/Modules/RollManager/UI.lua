@@ -6,7 +6,7 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
 -- SpaceX / Tesla Roadster Flight Deck Palette
 local C = {
-    bg      = { 0.045, 0.050, 0.062, 0.97 },
+    bg      = { 0.045, 0.050, 0.062, 1.00 },
     hdr     = { 0.065, 0.072, 0.088, 1.00 },
     panel   = { 0.070, 0.078, 0.095, 0.96 },
     card    = { 0.088, 0.098, 0.118, 0.96 },
@@ -310,6 +310,7 @@ local function CreateShellWindow(globalName, w, h, titleText, badgeText)
     f:SetSize(w, h)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:SetMovable(true)
@@ -1414,6 +1415,7 @@ local function EnsureMiniWindow()
     local f = CreateFrame("Frame", "ArchmageXRollManagerMini", UIParent)
     f:SetSize(348, 108)
     f:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:SetMovable(true)
@@ -1437,7 +1439,7 @@ local function EnsureMiniWindow()
     R.miniFrame = f
     miniFrame = f
 
-    f.bg = Solid(f, C.bg[1], C.bg[2], C.bg[3], 0.96)
+    f.bg = Solid(f, C.bg[1], C.bg[2], C.bg[3], 1.00)
     f.bg:SetAllPoints()
     f.bdr = Border(f, C.border[1], C.border[2], C.border[3], 1)
 

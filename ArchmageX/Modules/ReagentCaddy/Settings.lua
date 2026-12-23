@@ -5,7 +5,7 @@ local fontPath = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local COLORS = {
     black = { 0, 0, 0, 1 },
-    hull = { 0.025, 0.029, 0.037, 0.98 },
+    hull = { 0.025, 0.029, 0.037, 1.00 },
     chrome = { 0.043, 0.048, 0.060, 1 },
     card = { 0.050, 0.056, 0.070, 0.96 },
     cardAlt = { 0.041, 0.046, 0.058, 0.96 },
@@ -230,6 +230,7 @@ local function CreatePanel()
     panel:SetWidth(352)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(panel) elseif panel.SetToplevel then panel:SetToplevel(true) end
     panel:SetClampedToScreen(true)
     panel:SetMovable(true)
     panel:EnableMouse(true)

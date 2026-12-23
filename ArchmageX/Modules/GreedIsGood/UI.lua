@@ -3,7 +3,7 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local unpack = unpack or table.unpack
 
 local C = {
-    hull        = { 0.031, 0.035, 0.043, 0.96 },
+    hull        = { 0.031, 0.035, 0.043, 1.00 },
     chrome      = { 0.051, 0.057, 0.071, 1.00 },
     card        = { 0.071, 0.078, 0.094, 0.96 },
     border      = { 0.188, 0.204, 0.239, 1.00 },
@@ -291,6 +291,7 @@ local function CreatePopout()
     G.popout = f
     f:SetSize(G.POPOUT_BASE_W, G.POPOUT_BASE_H)
     f:SetFrameStrata("MEDIUM")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -622,6 +623,7 @@ function G.OpenSettings()
     f:SetSize(780, 540)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -841,6 +843,7 @@ function G.OpenFull()
     f:SetSize(960, 540)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("HIGH")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -1153,6 +1156,7 @@ function G.ShowInstanceResetPrompt(instName)
         f:SetSize(336, 126)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
         f:SetFrameStrata("DIALOG")
+        if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
         f:SetClampedToScreen(true)
         f:SetMovable(true)
         f:EnableMouse(true)

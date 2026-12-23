@@ -803,6 +803,7 @@ function PCS.OpenJourneyKillReport()
         reportWindow=f
         f:SetSize(720,450);f:SetPoint("CENTER",UIParent,"CENTER",0,0)
         f:SetFrameStrata("FULLSCREEN_DIALOG");UI.Level(f,300,0);f:SetClampedToScreen(true);f:EnableMouse(true)
+        if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
         PCS.UIPanel(f,.99,{crown=true,corners=true,headerH=38,footerH=42})
         local title=PCS.UIFont(f,"JOURNEY KILL PORTRAIT REPORT",14.5);title:SetPoint("TOPLEFT",f,"TOPLEFT",46,-13)
         local help=PCS.UIFont(f,"Wait for Recovery: Complete, then Select Text and Ctrl+C.",10.5)

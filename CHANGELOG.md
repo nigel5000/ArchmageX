@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.44] - 2026-12-22
+
+### ArchmageX Suite (All Modules)
+- **Fixed Suite-Wide Window Layering & Opacity:** Audited every standalone window, popout, settings panel, and modal dialog across all 32 ArchmageX modules and added a shared `ArchmageX.MakeToplevel(frame)` layering helper (`SetToplevel(true)` + automatic `Raise()` on show) alongside 100% solid opaque obsidian window hulls (`alpha = 1.00`). Overlapping ArchmageX windows, Blizzard default frames, and third-party addon windows no longer interleave child FrameLevels (e.g., buttons, pills, chart overlays, or resize grips punching through another window) or faintly ghost behind each other.
+
 ## [2.4.43] - 2026-12-22
 
 ### Loremaster (`0.1.12`)

@@ -48,6 +48,7 @@ function D.ShowOptions()
         local panel=CreateFrame("Frame","DoubleTargetFrameOptions",UIParent);D.options=panel
         local checkRows=math.ceil(#checks/2)
         panel:SetSize(512,188+checkRows*26+#sliders*46);panel:SetPoint("CENTER");panel:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(panel) elseif panel.SetToplevel then panel:SetToplevel(true) end
         panel:SetClampedToScreen(true);panel:EnableMouse(true);panel:SetMovable(true)
         panel:RegisterForDrag("LeftButton")
         panel:SetScript("OnDragStart",function(self) self:StartMoving() end)
