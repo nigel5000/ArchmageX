@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.52",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Greed is Good (0.1.18)",
+                items = {
+                    { indent = 0, text = "|cffffffffScale to Candles / Forecast Overflow (Default ON):|r Added a |cffffffffScale to Candles (Forecast Overflow)|r toggle in |cffffffffSettings -> Session & Colors|r (default |cffffffffON|r) so the chart's Y-axis scales tightly to your visible candle/line min and max instead of getting squashed by wide forecast cones or steep +15m/+1h projections. Both the ±1σ confidence cone and dashed forecast trajectory preserve their exact true slopes and clip cleanly off-canvas at the top/bottom plot edges, while the right-rail forecast arrow hides automatically whenever the projected endpoint is off-canvas (and exact projected gold remains visible in the footer)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.51",
         date = "2026-12-22",
         sections = {

@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.52] - 2026-12-22
+
+### Greed is Good (`0.1.18`)
+- **Scale to Candles / Forecast Overflow (Default ON):** Added a **Scale to Candles (Forecast Overflow)** toggle in **Settings → Session & Colors** (default **ON**) so the chart's Y-axis scales tightly to your visible candle/line min and max instead of getting squashed by wide forecast cones or steep `+15m`/`+1h` projections. Both the `±1σ` confidence cone and dashed forecast trajectory preserve their exact true slopes and clip cleanly off-canvas at the top/bottom plot edges, while the right-rail forecast arrow hides automatically whenever the projected endpoint is off-canvas (and exact projected gold remains visible in the footer).
+
 ## [2.4.51] - 2026-12-22
 
 ### KillConfirmed (`0.2.25`)

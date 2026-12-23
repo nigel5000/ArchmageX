@@ -759,7 +759,7 @@ function G.CreateChart(parent, opts)
         end
         local projHi = projTarget + (db.showCone and projSigma or 0)
         local projLo = projTarget - (db.showCone and projSigma or 0)
-        if showFc then
+        if showFc and db.forecastOverflow == false then
             if projTarget > maxV then maxV = projTarget end
             if projTarget < minV then minV = projTarget end
             if db.showCone then
@@ -1269,64 +1269,102 @@ function G.CreateChart(parent, opts)
         local usedCone, usedFcLine = 0, 0
         local fcShown = (showFc and fcW >= 14)
         local yTarget = MapY(projTarget)
+        local clipBot, clipTop = 1, ph - 1
         if fcShown then
             local x0 = rollingPopout and dataW or (lastX + 2)
             Rect(self.nowLine, plot, x0, padBot, 1, plotH)
             local x1 = pw - 2
             local y0 = lastY
-            if db.showCone ~= false then
-                local yTop1 = G.Clamp(MapY(projHi), padBot, ph - padTop)
-                local yBot1 = G.Clamp(MapY(projLo), padBot, ph - padTop)
-                local boxBot = math.min(y0, yBot1)
-                local boxTop = math.max(y0, yTop1)
-                local boxH = boxTop - boxBot
-                if boxH >= 1 and (x1 - x0) >= 2 then
-                    local probe = GetTex(self.coneStrips, 1, plot, "BACKGROUND", 3)
-                    if probe.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(LOWER_LEFT_VERTEX)
-                        and G.Number(UPPER_RIGHT_VERTEX) and G.Number(LOWER_RIGHT_VERTEX) then
-                        usedCone = 1
-                        if type(CreateColor) == "function" and probe.SetGradient then
-                            probe:SetColorTexture(1, 1, 1, 1)
-                            probe:SetGradient("HORIZONTAL",
-                                CreateColor(C.cone[1], C.cone[2], C.cone[3], 0.16),
-                                CreateColor(C.cone[1], C.cone[2], C.cone[3], 0.05))
-                        else
-                            probe:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.12)
+            if db.showCone ~= false and (x1 - x0) >= 2 then
+                local yTopRaw = MapY(projHi)
+                local yBotRaw = MapY(projLo)
+                if yBotRaw > yTopRaw then yBotRaw, yTopRaw = yTopRaw, yBotRaw end
+                local probe = GetTex(self.coneStrips, 1, plot, "BACKGROUND", 3)
+                if probe.SetVertexOffset and G.Number(UPPER_LEFT_VERTEX) and G.Number(LOWER_LEFT_VERTEX)
+                    and G.Number(UPPER_RIGHT_VERTEX) and G.Number(LOWER_RIGHT_VERTEX) then
+                    local cuts = { 0, 1 }
+                    local function AddCut(yEnd, bound)
+                        local dy = yEnd - y0
+                        if math.abs(dy) > 1e-4 then
+                            local t = (bound - y0) / dy
+                            if t > 0.001 and t < 0.999 then cuts[#cuts + 1] = t end
                         end
-                        Rect(probe, plot, x0, boxBot, x1 - x0, boxH)
-                        probe:SetVertexOffset(UPPER_LEFT_VERTEX, 0, y0 - boxTop)
-                        probe:SetVertexOffset(LOWER_LEFT_VERTEX, 0, y0 - boxBot)
-                        probe:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, yTop1 - boxTop)
-                        probe:SetVertexOffset(LOWER_RIGHT_VERTEX, 0, yBot1 - boxBot)
-                    else
-                        local steps = 24
-                        local segW = (x1 - x0) / steps
-                        for s = 1, steps do
-                            local frac = (s - 0.5) / steps
-                            local yTop = y0 + (yTop1 - y0) * frac
-                            local yBot = y0 + (yBot1 - y0) * frac
-                            local lo, hi = math.min(yTop, yBot), math.max(yTop, yBot)
-                            if hi - lo >= 1 then
+                    end
+                    AddCut(yTopRaw, clipTop)
+                    AddCut(yTopRaw, clipBot)
+                    AddCut(yBotRaw, clipTop)
+                    AddCut(yBotRaw, clipBot)
+                    table.sort(cuts)
+                    for ci = 1, #cuts - 1 do
+                        local tA, tB = cuts[ci], cuts[ci + 1]
+                        if (tB - tA) > 1e-4 then
+                            local xA = x0 + (x1 - x0) * tA
+                            local xB = x0 + (x1 - x0) * tB
+                            local segW = xB - xA
+                            local topA = G.Clamp(y0 + (yTopRaw - y0) * tA, clipBot, clipTop)
+                            local botA = G.Clamp(y0 + (yBotRaw - y0) * tA, clipBot, clipTop)
+                            local topB = G.Clamp(y0 + (yTopRaw - y0) * tB, clipBot, clipTop)
+                            local botB = G.Clamp(y0 + (yBotRaw - y0) * tB, clipBot, clipTop)
+                            local boxBot = math.min(botA, botB)
+                            local boxTop = math.max(topA, topB)
+                            local boxH = boxTop - boxBot
+                            if segW >= 0.5 and boxH >= 0.5 and ((topA - botA) > 0.1 or (topB - botB) > 0.1) then
                                 usedCone = usedCone + 1
                                 local cs = GetTex(self.coneStrips, usedCone, plot, "BACKGROUND", 3)
-                                cs:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.12)
-                                Rect(cs, plot, x0 + (s - 1) * segW, math.max(padBot, lo), math.ceil(segW), math.min(ph - padBot, hi - lo))
+                                if type(CreateColor) == "function" and cs.SetGradient then
+                                    local aA = 0.16 + (0.05 - 0.16) * tA
+                                    local aB = 0.16 + (0.05 - 0.16) * tB
+                                    cs:SetColorTexture(1, 1, 1, 1)
+                                    cs:SetGradient("HORIZONTAL",
+                                        CreateColor(C.cone[1], C.cone[2], C.cone[3], aA),
+                                        CreateColor(C.cone[1], C.cone[2], C.cone[3], aB))
+                                else
+                                    cs:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.12)
+                                end
+                                Rect(cs, plot, xA, boxBot, segW, boxH)
+                                cs:SetVertexOffset(UPPER_LEFT_VERTEX, 0, topA - boxTop)
+                                cs:SetVertexOffset(LOWER_LEFT_VERTEX, 0, botA - boxBot)
+                                cs:SetVertexOffset(UPPER_RIGHT_VERTEX, 0, topB - boxTop)
+                                cs:SetVertexOffset(LOWER_RIGHT_VERTEX, 0, botB - boxBot)
                             end
+                        end
+                    end
+                else
+                    local steps = 24
+                    local segW = (x1 - x0) / steps
+                    for s = 1, steps do
+                        local frac = (s - 0.5) / steps
+                        local yTop = G.Clamp(y0 + (yTopRaw - y0) * frac, clipBot, clipTop)
+                        local yBot = G.Clamp(y0 + (yBotRaw - y0) * frac, clipBot, clipTop)
+                        local lo, hi = math.min(yTop, yBot), math.max(yTop, yBot)
+                        if hi - lo >= 0.5 then
+                            usedCone = usedCone + 1
+                            local cs = GetTex(self.coneStrips, usedCone, plot, "BACKGROUND", 3)
+                            cs:SetColorTexture(C.cone[1], C.cone[2], C.cone[3], 0.12)
+                            Rect(cs, plot, x0 + (s - 1) * segW, lo, math.ceil(segW), hi - lo)
                         end
                     end
                 end
             end
-            -- Dashed forecast trajectory
+            -- Dashed forecast trajectory (clipped cleanly at plot top/bottom along its true slope)
+            local tMax = 1
+            if yTarget > clipTop and yTarget > y0 then
+                tMax = G.Clamp((clipTop - y0) / (yTarget - y0), 0, 1)
+            elseif yTarget < clipBot and yTarget < y0 then
+                tMax = G.Clamp((clipBot - y0) / (yTarget - y0), 0, 1)
+            end
             local dashes = 8
             for d = 0, dashes - 1 do
                 local f1 = d / dashes
-                local f2 = math.min(1, (d + 0.56) / dashes)
-                usedFcLine = usedFcLine + 1
-                local fl = GetLine(self.forecastLines, usedFcLine, plot, "OVERLAY", 2)
-                DrawSegment(fl, plot,
-                    x0 + (x1 - x0) * f1, y0 + (yTarget - y0) * f1,
-                    x0 + (x1 - x0) * f2, y0 + (yTarget - y0) * f2,
-                    1.6, C.forecast[1], C.forecast[2], C.forecast[3], 0.88)
+                local f2 = math.min(tMax, math.min(1, (d + 0.56) / dashes))
+                if f1 < tMax and (f2 - f1) > 0.005 then
+                    usedFcLine = usedFcLine + 1
+                    local fl = GetLine(self.forecastLines, usedFcLine, plot, "OVERLAY", 2)
+                    DrawSegment(fl, plot,
+                        x0 + (x1 - x0) * f1, y0 + (yTarget - y0) * f1,
+                        x0 + (x1 - x0) * f2, y0 + (yTarget - y0) * f2,
+                        1.6, C.forecast[1], C.forecast[2], C.forecast[3], 0.88)
+                end
             end
         else
             self.nowLine:Hide()
@@ -1350,10 +1388,11 @@ function G.CreateChart(parent, opts)
         --   Inner Marker Rail (slim 16px/18px): Textless cockpit pointers at EXACT true Y
         --   Outer Graduated Scale Rail: 0g badge + ALL fixed-interval labels + high-res minor ticks
         local liveShown = (isLineMode and #linePts > 0) or (visCount > 0)
+        local fcInView = fcShown and (yTarget >= 2 and yTarget <= ph - 2)
         local zeroPillShown = hasZero
         local zeroPillY = hasZero and ChartY(zeroY) or nil
         local ly = liveShown and math.floor(G.Clamp(lastY, 4, ph - 4) + 0.5) or nil
-        local ty = fcShown and math.floor(G.Clamp(yTarget, 4, ph - 4) + 0.5) or nil
+        local ty = fcInView and math.floor(G.Clamp(yTarget, 4, ph - 4) + 0.5) or nil
         self._markerYs = {
             live = ly,
             fc = ty,
@@ -1384,7 +1423,7 @@ function G.CreateChart(parent, opts)
             self.liveMarker:Hide()
         end
 
-        if fcShown then
+        if fcInView then
             self.fcDotRail:SetColorTexture(C.forecast[1], C.forecast[2], C.forecast[3], 0.95)
             self.fcDotRail:ClearAllPoints()
             self.fcDotRail:SetPoint("CENTER", self.axisSep1, "BOTTOMLEFT", 0, ty)

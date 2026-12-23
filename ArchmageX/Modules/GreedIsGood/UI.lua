@@ -717,6 +717,9 @@ function G.OpenSettings(initialTab)
     AddL(ToggleRow(sessionPane, "Forecast Projection & Confidence Cone", yL,
         function() return G.db.showForecast end,
         function(v) G.SetOption("showForecast", v); G.SetOption("showCone", v) end, LEFT_X, COL_W))
+    AddL(ToggleRow(sessionPane, "Scale to Candles (Forecast Overflow)", yL,
+        function() return G.db.forecastOverflow ~= false end,
+        function(v) G.SetOption("forecastOverflow", v) end, LEFT_X, COL_W))
     AddL(ToggleRow(sessionPane, "Rolling Popout Window", yL,
         function() return G.db.popoutRollingHour ~= false end,
         function(v) G.SetOption("popoutRollingHour", v) end, LEFT_X, COL_W))

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.17"
+G.version = "0.1.18"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -175,6 +175,7 @@ local DEFAULTS = {
     popoutWindowMinutes = 60,
     popoutForecastMinutes = 15,
     showCone = true,
+    forecastOverflow = true,
     showEMA = true,
     showVolume = true,
     showGrid = true,
