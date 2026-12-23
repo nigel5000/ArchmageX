@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.50",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.9)",
+                items = {
+                    { indent = 0, text = "|cffffffffTalent-Style Seal Bay Frames & Flush Seal of Fury Placeholder:|r Updated the Active Seal slot to use Blizzard's beveled square talent frames - displaying the |cffffffffgrey|r talent frame around a flush, full-bounds desaturated |cffffffffSeal of Fury|r icon when no Seal is active, and switching to the |cffffffffgold|r talent frame (layered cleanly above the duration swipe) whenever any Paladin Seal is active." },
+                    { indent = 0, text = "|cffffffffAdjustable Button Padding (1px default):|r Added a |cffffffffButton Padding|r (0-10px, default 1px) setting in /phud Settings (and /phud padding <0-10>) controlling the clear gap between the Seal/cooldown buttons and their subframe borders across both Vertical and Horizontal layouts." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.49",
         date = "2026-12-22",
         sections = {

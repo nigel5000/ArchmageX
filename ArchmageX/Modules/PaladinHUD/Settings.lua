@@ -391,6 +391,11 @@ function P.RefreshSettings()
     panel.scaleLess:SetEnabled(db.scale > 0.5)
     panel.scaleMore:SetEnabled(db.scale < 2.0)
 
+    local pad = db.buttonPadding or 1
+    panel.paddingVal:SetText(tostring(pad) .. "px")
+    panel.paddingLess:SetEnabled(pad > 0)
+    panel.paddingMore:SetEnabled(pad < 10)
+
     panel.fadeInVal:SetText(FormatFadeSeconds(db.fadeIn))
     panel.fadeInLess:SetEnabled(db.fadeIn > 0)
     panel.fadeInMore:SetEnabled(db.fadeIn < 2.0)
@@ -408,7 +413,7 @@ local function CreateSettingsWindow()
     if panel then return panel end
     local C = P.C
     panel = CreateFrame("Frame", "PaladinHUDSettings", UIParent)
-    panel:SetSize(760, 672)
+    panel:SetSize(760, 700)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     panel:SetFrameStrata("DIALOG")
     if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(panel) elseif panel.SetToplevel then panel:SetToplevel(true) end
@@ -458,7 +463,7 @@ local function CreateSettingsWindow()
 
     -- LEFT COLUMN: Spell Selection Card
     local leftCard = CreateFrame("Frame", nil, panel)
-    leftCard:SetSize(356, 600)
+    leftCard:SetSize(356, 628)
     leftCard:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -58)
     P.Fill(leftCard, "BACKGROUND", C.well):SetAllPoints()
     P.Border(leftCard, C.hairline, 1, "BORDER", 0)
@@ -512,19 +517,19 @@ local function CreateSettingsWindow()
     P.Method(panel.empty, "SetWordWrap", true)
 
     -- Pagination & Quick Select footer
-    panel.prev = Button(leftCard, "<", 10, -526, 28, 22, function() page = math.max(1, page - 1); DrawSpells() end)
-    panel.counter = Label(leftCard, "1 / 1", 44, -531, 10.5, C.muted, "CENTER")
+    panel.prev = Button(leftCard, "<", 10, -554, 28, 22, function() page = math.max(1, page - 1); DrawSpells() end)
+    panel.counter = Label(leftCard, "1 / 1", 44, -559, 10.5, C.muted, "CENTER")
     panel.counter:SetWidth(60)
-    panel.next = Button(leftCard, ">", 110, -526, 28, 22, function() page = page + 1; DrawSpells() end)
+    panel.next = Button(leftCard, ">", 110, -554, 28, 22, function() page = page + 1; DrawSpells() end)
 
-    panel.selectAllBtn = Button(leftCard, "Select All CDs", 150, -526, 114, 22, function()
+    panel.selectAllBtn = Button(leftCard, "Select All CDs", 150, -554, 114, 22, function()
         P.SelectAllCooldownSpells()
     end)
-    panel.clearAll = Button(leftCard, "Clear All", 270, -526, 76, 22, function()
+    panel.clearAll = Button(leftCard, "Clear All", 270, -554, 76, 22, function()
         P.ClearSelectedSpells()
     end)
 
-    Label(leftCard, "Seal bay tracks all Paladin Seals automatically.", 12, -562, 9.5, C.dim)
+    Label(leftCard, "Seal bay tracks all Paladin Seals automatically.", 12, -590, 9.5, C.dim)
 
     -- RIGHT COLUMN TOP CARD: Selected Spells
     local selCard = CreateFrame("Frame", nil, panel)
@@ -548,7 +553,7 @@ local function CreateSettingsWindow()
 
     -- RIGHT COLUMN BOTTOM CARD: HUD Layout & Behavior
     local optCard = CreateFrame("Frame", nil, panel)
-    optCard:SetSize(366, 468)
+    optCard:SetSize(366, 496)
     optCard:SetPoint("TOPLEFT", selCard, "BOTTOMLEFT", 0, -10)
     P.Fill(optCard, "BACKGROUND", C.well):SetAllPoints()
     P.Border(optCard, C.hairline, 1, "BORDER", 0)
@@ -605,32 +610,39 @@ local function CreateSettingsWindow()
     panel.scaleVal:SetWidth(54)
     panel.scaleMore = Button(optCard, "+", 324, -302, 26, 22, function() P.SetOption("scale", P.db.scale + 0.05) end)
 
+    -- Button Padding stepper (0-10px clear gap inside subframe border)
+    Label(optCard, "Button Padding", 12, -334, 11, C.text)
+    panel.paddingLess = Button(optCard, "-", 236, -330, 26, 22, function() P.SetOption("buttonPadding", (P.db.buttonPadding or 1) - 1) end)
+    panel.paddingVal = Label(optCard, "1px", 266, -335, 11, C.text, "CENTER")
+    panel.paddingVal:SetWidth(54)
+    panel.paddingMore = Button(optCard, "+", 324, -330, 26, 22, function() P.SetOption("buttonPadding", (P.db.buttonPadding or 1) + 1) end)
+
     -- Fade-In Duration stepper (0 = instant)
-    Label(optCard, "Fade-In Time", 12, -334, 11, C.text)
-    panel.fadeInLess = Button(optCard, "-", 236, -330, 26, 22, function() P.SetOption("fadeIn", P.db.fadeIn - 0.05) end)
-    panel.fadeInVal = Label(optCard, "0.20s", 266, -335, 11, C.text, "CENTER")
+    Label(optCard, "Fade-In Time", 12, -362, 11, C.text)
+    panel.fadeInLess = Button(optCard, "-", 236, -358, 26, 22, function() P.SetOption("fadeIn", P.db.fadeIn - 0.05) end)
+    panel.fadeInVal = Label(optCard, "0.20s", 266, -363, 11, C.text, "CENTER")
     panel.fadeInVal:SetWidth(54)
-    panel.fadeInMore = Button(optCard, "+", 324, -330, 26, 22, function() P.SetOption("fadeIn", P.db.fadeIn + 0.05) end)
+    panel.fadeInMore = Button(optCard, "+", 324, -358, 26, 22, function() P.SetOption("fadeIn", P.db.fadeIn + 0.05) end)
 
     -- Fade-Out Duration stepper (0 = instant)
-    Label(optCard, "Fade-Out Time", 12, -362, 11, C.text)
-    panel.fadeOutLess = Button(optCard, "-", 236, -358, 26, 22, function() P.SetOption("fadeOut", P.db.fadeOut - 0.05) end)
-    panel.fadeOutVal = Label(optCard, "0.20s", 266, -363, 11, C.text, "CENTER")
+    Label(optCard, "Fade-Out Time", 12, -390, 11, C.text)
+    panel.fadeOutLess = Button(optCard, "-", 236, -386, 26, 22, function() P.SetOption("fadeOut", P.db.fadeOut - 0.05) end)
+    panel.fadeOutVal = Label(optCard, "0.20s", 266, -391, 11, C.text, "CENTER")
     panel.fadeOutVal:SetWidth(54)
-    panel.fadeOutMore = Button(optCard, "+", 324, -358, 26, 22, function() P.SetOption("fadeOut", P.db.fadeOut + 0.05) end)
+    panel.fadeOutMore = Button(optCard, "+", 324, -386, 26, 22, function() P.SetOption("fadeOut", P.db.fadeOut + 0.05) end)
 
     -- Action buttons row
-    panel.previewBtn = Button(optCard, "Preview Mode", 12, -396, 112, 24, function()
+    panel.previewBtn = Button(optCard, "Preview Mode", 12, -424, 112, 24, function()
         P.SetPreview(not P.preview)
     end)
-    panel.simCastBtn = Button(optCard, "Simulate Cast", 130, -396, 110, 24, function()
+    panel.simCastBtn = Button(optCard, "Simulate Cast", 130, -424, 110, 24, function()
         P.SimulatePreviewCast()
     end)
-    panel.resetPosBtn = Button(optCard, "Reset Pos", 246, -396, 104, 24, function()
+    panel.resetPosBtn = Button(optCard, "Reset Pos", 246, -424, 104, 24, function()
         P.ResetPosition()
     end)
 
-    local mapHint = Label(optCard, "Hides behind the fullscreen World Map. Set fade to 0s for instant.", 12, -434, 9.5, C.dim)
+    local mapHint = Label(optCard, "Hides behind the fullscreen World Map. Set fade to 0s for instant.", 12, -460, 9.5, C.dim)
     mapHint:SetWidth(342)
     P.Method(mapHint, "SetWordWrap", true)
 

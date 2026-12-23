@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.8, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.9, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.8"
+P.version = "0.1.9"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -126,6 +126,7 @@ local DEFAULTS = {
     stackOutward = false,
     maxSlots = 5,
     scale = 1.0,
+    buttonPadding = 1,
     fadeIn = 0.2,
     fadeOut = 0.2,
     cooldownsOnly = true,
@@ -203,6 +204,7 @@ local function NormalizeDB()
     if not VALID_POINTS[db.relativePoint] then db.relativePoint = DEFAULTS.relativePoint end
     db.maxSlots = math.max(3, math.min(10, math.floor((db.maxSlots or 5) + 0.5)))
     db.scale = math.max(0.5, math.min(2.0, math.floor((db.scale or 1.0) * 100 + 0.5) / 100))
+    db.buttonPadding = math.max(0, math.min(10, math.floor((db.buttonPadding or 1) + 0.5)))
     db.fadeIn = math.max(0, math.min(2.0, math.floor(db.fadeIn * 100 + 0.5) / 100))
     db.fadeOut = math.max(0, math.min(2.0, math.floor(db.fadeOut * 100 + 0.5) / 100))
     if not Number(db.x) then db.x = DEFAULTS.x end
@@ -1094,6 +1096,9 @@ function P.SetOption(key, value)
     elseif key == "scale" then
         if not Number(value) then return end
         P.db.scale = math.max(0.5, math.min(2.0, math.floor(value * 100 + 0.5) / 100))
+    elseif key == "buttonPadding" then
+        if not Number(value) then return end
+        P.db.buttonPadding = math.max(0, math.min(10, math.floor(value + 0.5)))
     elseif key == "fadeIn" or key == "fadeOut" then
         if not Number(value) then return end
         P.db[key] = math.max(0, math.min(2.0, math.floor(value * 100 + 0.5) / 100))
@@ -1144,6 +1149,14 @@ local function HandleSlash(msg)
         Say("Preview mode " .. (P.preview and "enabled." or "disabled."))
     elseif cmd == "reset" then
         P.ResetPosition(); Say("Position reset.")
+    elseif cmd == "padding" then
+        local num = tonumber(rest)
+        if not Number(num) then
+            Say("Usage: /phud padding <0-10> (pixels)")
+            return
+        end
+        P.SetOption("buttonPadding", num)
+        Say("Button padding set to " .. tostring(P.db and P.db.buttonPadding or 1) .. "px.")
     elseif cmd == "fadein" or cmd == "fadeout" then
         local num = tonumber(rest)
         if not Number(num) then

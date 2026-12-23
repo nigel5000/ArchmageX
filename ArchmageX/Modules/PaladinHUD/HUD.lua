@@ -5,11 +5,54 @@ local unpack = unpack or table.unpack
 local FONT_PATH = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
 local ICON_SIZE = 38
-local SUB_PAD = 4
 local OUTER_PAD = 4
 local SUB_GAP = 5
 local SLOT_GAP = 4
 local MAX_POOL = 10
+
+local SEAL_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RetributionAura"
+local TALENT_GRAY_ATLASES = { "talents-node-square-gray", "talents-node-square-locked" }
+local TALENT_GOLD_ATLASES = { "talents-node-square-yellow", "talents-node-square-gold", "talents-node-square-maxed" }
+local TALENT_MASK_ATLASES = { "talents-node-square-sheenmask", "talents-node-square-mask" }
+
+local function GetSubPad()
+    local pad = P.db and P.Number(P.db.buttonPadding) and P.db.buttonPadding or 1
+    return 1 + math.max(0, math.min(10, math.floor(pad + 0.5)))
+end
+
+local function PickAtlas(candidates)
+    if C_Texture and type(C_Texture.GetAtlasInfo) == "function" then
+        for _, name in ipairs(candidates) do
+            if P.Read(C_Texture.GetAtlasInfo, name) then
+                return name
+            end
+        end
+    end
+    return candidates[1]
+end
+
+local function ApplyTalentMask(parent, tex)
+    if not parent or not tex or type(parent.CreateMaskTexture) ~= "function" then return nil end
+    local mask = parent:CreateMaskTexture()
+    if not mask then return nil end
+    mask:SetAllPoints(parent)
+    P.Method(mask, "SetAtlas", PickAtlas(TALENT_MASK_ATLASES), false)
+    P.Method(tex, "AddMaskTexture", mask)
+    return mask
+end
+
+local function ApplyTalentBorder(tex, isGold)
+    local atlas = PickAtlas(isGold and TALENT_GOLD_ATLASES or TALENT_GRAY_ATLASES)
+    tex.talentAtlas = atlas
+    local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
+    if not ok then
+        if isGold then
+            tex:SetColorTexture(0.95, 0.78, 0.20, 0.90)
+        else
+            tex:SetColorTexture(0.45, 0.48, 0.54, 0.85)
+        end
+    end
+end
 
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
@@ -304,19 +347,32 @@ local function BuildNativeSealContainer(parent)
 
             local bg = Fill(button, "BACKGROUND", C.black, 0)
             bg:SetAllPoints(button)
-
-            local border = Border(button, C.accentDim, 1, "OVERLAY", 0, 2)
-            P.OnTheme(function() border:SetColor(C.accentDim) end)
+            ApplyTalentMask(button, bg)
 
             local icon = button:CreateTexture(nil, "ARTWORK")
-            icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-            icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
-            P.Method(icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+            icon:SetAllPoints(button)
+            P.Method(icon, "SetTexCoord", 0.07, 0.93, 0.07, 0.93)
+            ApplyTalentMask(button, icon)
             P.Method(button, "SetIcon", icon)
 
             local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
             ConfigureCooldown(cd, true)
+            cd:ClearAllPoints()
+            cd:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
+            cd:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
             P.Method(button, "SetDurationCooldown", cd)
+
+            local frameOverlay = CreateFrame("Frame", nil, button)
+            frameOverlay:SetAllPoints(button)
+            frameOverlay:EnableMouse(false)
+            if frameOverlay.SetFrameLevel and button.GetFrameLevel then
+                pcall(frameOverlay.SetFrameLevel, frameOverlay, (button:GetFrameLevel() or 1) + 3)
+            end
+            local talentFrame = frameOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
+            talentFrame:SetAllPoints(frameOverlay)
+            ApplyTalentBorder(talentFrame, true)
+            button.frameOverlay = frameOverlay
+            button.talentFrame = talentFrame
 
             if hud then hud.nativeSealButton = button end
             if type(button.HookScript) == "function" then
@@ -812,8 +868,9 @@ function P.ApplyLayout()
     if not hud or not P.db then return end
     local maxSlots = P.db.maxSlots
     local horiz = P.db.horizontalMode == true
-    local subSpan = ICON_SIZE + SUB_PAD * 2
-    local cdSpan = maxSlots * ICON_SIZE + (maxSlots - 1) * SLOT_GAP + SUB_PAD * 2
+    local subPad = GetSubPad()
+    local subSpan = ICON_SIZE + subPad * 2
+    local cdSpan = maxSlots * ICON_SIZE + (maxSlots - 1) * SLOT_GAP + subPad * 2
 
     hud.cdBox:ClearAllPoints()
     if horiz then
@@ -826,7 +883,7 @@ function P.ApplyLayout()
         for i = 1, MAX_POOL do
             local slot = hud.cdSlots[i]
             slot:ClearAllPoints()
-            slot:SetPoint("LEFT", hud.cdBox, "LEFT", SUB_PAD + (i - 1) * (ICON_SIZE + SLOT_GAP), 0)
+            slot:SetPoint("LEFT", hud.cdBox, "LEFT", subPad + (i - 1) * (ICON_SIZE + SLOT_GAP), 0)
         end
     else
         local totalW = subSpan + OUTER_PAD * 2
@@ -838,7 +895,7 @@ function P.ApplyLayout()
         for i = 1, MAX_POOL do
             local slot = hud.cdSlots[i]
             slot:ClearAllPoints()
-            slot:SetPoint("TOP", hud.cdBox, "TOP", 0, -(SUB_PAD + (i - 1) * (ICON_SIZE + SLOT_GAP)))
+            slot:SetPoint("TOP", hud.cdBox, "TOP", 0, -(subPad + (i - 1) * (ICON_SIZE + SLOT_GAP)))
         end
     end
     hud:SetScale(P.db.scale)
@@ -1054,38 +1111,53 @@ function P.InitHUD()
     sealSocket:SetPoint("CENTER", sealBox, "CENTER", 0, 0)
     sealSocket:EnableMouse(false)
 
-    -- Subtle grey Paladin-themed placeholder crest shown whenever no Seal is active.
-    sealSocket.emptyBg = Fill(sealSocket, "BACKGROUND", { 0.145, 0.157, 0.184, 0.96 }, 1)
-    sealSocket.emptyBg:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", 1, -1)
-    sealSocket.emptyBg:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -1, 1)
-    sealSocket.emptyBorder = Border(sealSocket, { 0.280, 0.300, 0.360, 0.80 }, 1, "BORDER", 0, 1)
-    local paladinCoords = (type(CLASS_ICON_TCOORDS) == "table" and type(CLASS_ICON_TCOORDS.PALADIN) == "table")
-        and CLASS_ICON_TCOORDS.PALADIN or { 0, 0.25, 0.5, 0.75 }
-    sealSocket.emptyArt = sealSocket:CreateTexture(nil, "ARTWORK", nil, 0)
-    sealSocket.emptyArt:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", 3, -3)
-    sealSocket.emptyArt:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -3, 3)
-    sealSocket.emptyArt:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
-    P.Method(sealSocket.emptyArt, "SetTexCoord", unpack(paladinCoords))
-    P.Method(sealSocket.emptyArt, "SetDesaturated", true)
-    P.Method(sealSocket.emptyArt, "SetVertexColor", 0.76, 0.79, 0.86, 0.45)
+    -- Inactive Seal state: flush desaturated Seal of Fury icon framed by Blizzard's grey talent square.
+    sealSocket.emptyBg = Fill(sealSocket, "BACKGROUND", C.black, 0)
+    sealSocket.emptyBg:SetAllPoints(sealSocket)
+    ApplyTalentMask(sealSocket, sealSocket.emptyBg)
+    sealSocket.emptyIcon = sealSocket:CreateTexture(nil, "ARTWORK", nil, 0)
+    sealSocket.emptyIcon:SetAllPoints(sealSocket)
+    sealSocket.emptyIcon:SetTexture(SEAL_PLACEHOLDER_ICON)
+    P.Method(sealSocket.emptyIcon, "SetTexCoord", 0.07, 0.93, 0.07, 0.93)
+    P.Method(sealSocket.emptyIcon, "SetDesaturated", true)
+    P.Method(sealSocket.emptyIcon, "SetVertexColor", 0.72, 0.72, 0.75, 0.92)
+    ApplyTalentMask(sealSocket, sealSocket.emptyIcon)
+    sealSocket.emptyFrame = sealSocket:CreateTexture(nil, "OVERLAY", nil, 2)
+    sealSocket.emptyFrame:SetAllPoints(sealSocket)
+    ApplyTalentBorder(sealSocket.emptyFrame, false)
     hud.sealSocket = sealSocket
 
-    -- Fallback / Preview Seal display inside sealSocket.
+    -- Fallback / Preview Seal display inside sealSocket (gold talent square above cooldown swipe).
     local fb = CreateFrame("Frame", nil, sealSocket)
     fb:SetAllPoints(sealSocket)
     fb:EnableMouse(false)
+    if fb.SetFrameLevel and sealSocket.GetFrameLevel then
+        pcall(fb.SetFrameLevel, fb, (sealSocket:GetFrameLevel() or 1) + 2)
+    end
     fb.bg = Fill(fb, "BACKGROUND", C.black, 0)
     fb.bg:SetAllPoints(fb)
-    fb.border = Border(fb, C.accentDim, 1, "OVERLAY", 0, 2)
+    ApplyTalentMask(fb, fb.bg)
     fb.icon = fb:CreateTexture(nil, "ARTWORK")
-    fb.icon:SetPoint("TOPLEFT", fb, "TOPLEFT", 1, -1)
-    fb.icon:SetPoint("BOTTOMRIGHT", fb, "BOTTOMRIGHT", -1, 1)
-    P.Method(fb.icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+    fb.icon:SetAllPoints(fb)
+    P.Method(fb.icon, "SetTexCoord", 0.07, 0.93, 0.07, 0.93)
+    ApplyTalentMask(fb, fb.icon)
     fb.cooldown = CreateFrame("Cooldown", nil, fb, "CooldownFrameTemplate")
     ConfigureCooldown(fb.cooldown, true)
-    fb.timerText = fb:CreateFontString(nil, "OVERLAY")
+    fb.cooldown:ClearAllPoints()
+    fb.cooldown:SetPoint("TOPLEFT", fb, "TOPLEFT", 2, -2)
+    fb.cooldown:SetPoint("BOTTOMRIGHT", fb, "BOTTOMRIGHT", -2, 2)
+    fb.frameOverlay = CreateFrame("Frame", nil, fb)
+    fb.frameOverlay:SetAllPoints(fb)
+    fb.frameOverlay:EnableMouse(false)
+    if fb.frameOverlay.SetFrameLevel and fb.GetFrameLevel then
+        pcall(fb.frameOverlay.SetFrameLevel, fb.frameOverlay, (fb:GetFrameLevel() or 1) + 3)
+    end
+    fb.talentFrame = fb.frameOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
+    fb.talentFrame:SetAllPoints(fb.frameOverlay)
+    ApplyTalentBorder(fb.talentFrame, true)
+    fb.timerText = fb.frameOverlay:CreateFontString(nil, "OVERLAY")
     fb.timerText:SetFont(FONT_PATH, 13, "OUTLINE")
-    fb.timerText:SetPoint("CENTER", fb, "CENTER", 0, 0)
+    fb.timerText:SetPoint("CENTER", fb.frameOverlay, "CENTER", 0, 0)
     fb.timerText:SetTextColor(1, 1, 1, 1)
     fb.timerText:Hide()
     fb:Hide()
@@ -1108,7 +1180,6 @@ function P.InitHUD()
     P.OnTheme(function()
         hud.topStripe:SetColorTexture(unpack(C.accent))
         sealBox.topAccent:SetColorTexture(unpack(C.accentDim))
-        fb.border:SetColor(C.accentDim)
         local r, g, b, a = unpack(C.accentDim)
         for _, t in ipairs(ticks) do t:SetColorTexture(r, g, b, a) end
     end)

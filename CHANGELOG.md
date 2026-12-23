@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.50] - 2026-12-22
+
+### Paladin HUD (`0.1.9`)
+- **Talent-Style Seal Bay Frames & Flush Seal of Fury Placeholder:** Updated the Active Seal slot to use Blizzard's beveled square talent frames — displaying the **grey** talent frame around a flush, full-bounds desaturated **Seal of Fury** icon when no Seal is active, and switching to the **gold** talent frame (layered cleanly above the duration swipe) whenever any Paladin Seal is active.
+- **Adjustable Button Padding (`1px` default):** Added a **Button Padding** (`0–10px`, default `1px`) setting in `/phud` Settings (and `/phud padding <0-10>`) controlling the clear gap between the Seal/cooldown buttons and their subframe borders across both Vertical and Horizontal layouts.
+
 ## [2.4.49] - 2026-12-22
 
 ### Greed is Good (`0.1.17`)
