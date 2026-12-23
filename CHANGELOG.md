@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.55] - 2026-12-22
+
+### Paladin HUD (`0.1.11`)
+- **Removed Square Subframe Border Behind Seal Talent Frame:** Removed the rectangular subframe border, top accent hairline, and inner backdrop behind the Seal bay so the beveled octagonal grey/gold talent frame sits cleanly on the HUD hull with zero square corners bleeding out behind its chamfered edges, and tightened the 4 beveled corner caps to match the HUD hull flush inside the icon inset.
+
 ## [2.4.54] - 2026-12-22
 
 ### Greed is Good (`0.1.19`)

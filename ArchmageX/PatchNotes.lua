@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.55",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffRemoved Square Subframe Border Behind Seal Talent Frame:|r Removed the rectangular subframe border, top accent hairline, and inner backdrop behind the Seal bay so the beveled octagonal grey/gold talent frame sits cleanly on the HUD hull with zero square corners bleeding out behind its chamfered edges, and tightened the 4 beveled corner caps to match the HUD hull flush inside the icon inset." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.54",
         date = "2026-12-22",
         sections = {

@@ -15,7 +15,7 @@ local TALENT_GRAY_ATLASES = { "talents-node-square-gray", "talents-node-square-l
 local TALENT_GOLD_ATLASES = { "talents-node-square-yellow", "talents-node-square-gold", "talents-node-square-maxed" }
 local TALENT_FRAME_OUTSET = 3.5
 local SEAL_ICON_INSET = 1.5
-local SEAL_CORNER_CAP = 5.4
+local SEAL_CORNER_CAP = 4.3
 
 local function GetSubPad()
     local pad = P.db and P.Number(P.db.buttonPadding) and P.db.buttonPadding or 1
@@ -326,19 +326,19 @@ local function AddCornerCaps(parent, anchorTo, layer, sublevel)
     local ll = LOWER_LEFT_VERTEX or 2
     local ur = UPPER_RIGHT_VERTEX or 3
     local lr = LOWER_RIGHT_VERTEX or 4
-    local wellColor = { C.well[1], C.well[2], C.well[3], 1.00 }
+    local hullColor = { C.hull[1], C.hull[2], C.hull[3], 1.00 }
     local specs = {
-        { "TOPLEFT",     lr, 0,  SEAL_CORNER_CAP },
-        { "TOPRIGHT",    ll, 0,  SEAL_CORNER_CAP },
-        { "BOTTOMLEFT",  ur, 0, -SEAL_CORNER_CAP },
-        { "BOTTOMRIGHT", ul, 0, -SEAL_CORNER_CAP },
+        { "TOPLEFT",      SEAL_ICON_INSET, -SEAL_ICON_INSET, lr, 0,  SEAL_CORNER_CAP },
+        { "TOPRIGHT",    -SEAL_ICON_INSET, -SEAL_ICON_INSET, ll, 0,  SEAL_CORNER_CAP },
+        { "BOTTOMLEFT",   SEAL_ICON_INSET,  SEAL_ICON_INSET, ur, 0, -SEAL_CORNER_CAP },
+        { "BOTTOMRIGHT", -SEAL_ICON_INSET,  SEAL_ICON_INSET, ul, 0, -SEAL_CORNER_CAP },
     }
     local caps = {}
     for i, s in ipairs(specs) do
-        local cap = Fill(parent, layer or "OVERLAY", wellColor, sublevel or 1)
-        cap:SetPoint(s[1], anchorTo, s[1], 0, 0)
+        local cap = Fill(parent, layer or "OVERLAY", hullColor, sublevel or 1)
+        cap:SetPoint(s[1], anchorTo, s[1], s[2], s[3])
         cap:SetSize(SEAL_CORNER_CAP, SEAL_CORNER_CAP)
-        P.Method(cap, "SetVertexOffset", s[2], s[3], s[4])
+        P.Method(cap, "SetVertexOffset", s[4], s[5], s[6])
         caps[i] = cap
     end
     return caps
@@ -1116,17 +1116,10 @@ function P.InitHUD()
     end
     hud.cornerTicks = ticks
 
-    -- Top Subframe: Active Seal Bay (blank when no seal active).
+    -- Top Subframe: Active Seal Bay (borderless layout container so the beveled talent octagon sits cleanly on the HUD hull).
     local sealBox = CreateFrame("Frame", nil, hud)
     sealBox:SetPoint("TOPLEFT", hud, "TOPLEFT", OUTER_PAD, -OUTER_PAD)
     sealBox:EnableMouse(false)
-    sealBox.bg = Fill(sealBox, "BACKGROUND", C.well, 0)
-    sealBox.bg:SetAllPoints()
-    sealBox.border = Border(sealBox, C.hairline, 1, "BORDER", 0)
-    sealBox.topAccent = Fill(sealBox, "BORDER", C.accentDim, 2)
-    sealBox.topAccent:SetPoint("TOPLEFT", sealBox, "TOPLEFT", 1, -1)
-    sealBox.topAccent:SetPoint("TOPRIGHT", sealBox, "TOPRIGHT", -1, -1)
-    sealBox.topAccent:SetHeight(1)
     hud.sealBox = sealBox
 
     local sealSocket = CreateFrame("Frame", nil, sealBox)
@@ -1205,7 +1198,6 @@ function P.InitHUD()
 
     P.OnTheme(function()
         hud.topStripe:SetColorTexture(unpack(C.accent))
-        sealBox.topAccent:SetColorTexture(unpack(C.accentDim))
         local r, g, b, a = unpack(C.accentDim)
         for _, t in ipairs(ticks) do t:SetColorTexture(r, g, b, a) end
     end)
