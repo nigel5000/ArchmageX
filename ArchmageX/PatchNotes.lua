@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.45",
+        date = "2026-12-22",
+        sections = {
+            {
+                title = "Loremaster (0.1.13) & Gatekeeper (0.1.9)",
+                items = {
+                    { indent = 0, text = "|cffffffffCross-Navigation Header Buttons:|r Added a |cffffffffGatekeeper|r button to the left of |cffffffffRefresh|r in Loremaster's header and a |cffffffffLoremaster|r button to the left of |cffffffffRefresh|r in Gatekeeper's header - clicking either closes the current window and opens the other immediately." },
+                    { indent = 0, text = "|cffffffffAll Level Ranges Toggle (Loremaster):|r Added an |cffffffffAll Level Ranges|r toggle to the left of |cffffffffProfessions|r (default ON). Turning it OFF hides any dungeon whose top level is below your current level (e.g., Alcaz Prison 48-53 stays visible at Lv 53 and hides at Lv 54)." },
+                    { indent = 0, text = "|cffffffffQuest-Difficulty Colored Dungeon Level Ranges (Loremaster):|r Colored each dungeon's Lv min-max tag using classic WoW quest difficulty colors - |cffffffffred|r when at or below minimum level, |cffffffffyellow|r in the ideal range, |cffffffffgreen|r in the upper range, and |cffffffffgrey|r once outleveled above max." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.44",
         date = "2026-12-22",
         sections = {

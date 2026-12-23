@@ -55,6 +55,10 @@ local C = {
     skippedBg    = { 0.048, 0.052, 0.064, 0.90 },
     skippedBorder = { 0.165, 0.180, 0.215, 0.75 },
     red          = { 0.910, 0.231, 0.271, 1.00 },
+    diffRed      = { 1.000, 0.200, 0.200, 1.00 },
+    diffYellow   = { 1.000, 0.820, 0.000, 1.00 },
+    diffGreen    = { 0.250, 0.780, 0.250, 1.00 },
+    diffGrey     = { 0.540, 0.570, 0.620, 1.00 },
     alliance     = { 0.310, 0.620, 1.000, 1.00 },
     horde        = { 0.920, 0.260, 0.260, 1.00 },
 }
@@ -456,6 +460,13 @@ local function DungeonStatusPalette(status)
     return C.accentSoft, C.accentPill, C.accentDim
 end
 
+local function DungeonLevelColor(diff)
+    if diff == "red" then return C.diffRed end
+    if diff == "green" then return C.diffGreen end
+    if diff == "grey" then return C.diffGrey end
+    return C.diffYellow
+end
+
 local function SavePosition(frame)
     if not L.db then return end
     local cx, cy = L.Read(frame.GetCenter, frame)
@@ -774,7 +785,6 @@ local function CreateDungeonCard(parent)
     local function PaintHover()
         card.bg:SetColorTexture(unpack(card.hovered and C.cardHover or C.card))
         chev.border:SetColor(card.hovered and C.accentSoft or C.hairline)
-        card.levelTag:SetTextColor(unpack(C.accentBright))
     end
     head:SetScript("OnEnter", function() card.hovered = true; PaintHover() end)
     head:SetScript("OnLeave", function() card.hovered = false; PaintHover() end)
@@ -908,6 +918,16 @@ local function EnsureWindow()
         L.EvaluateAll(); L.RefreshUI()
     end)
     w.refreshBtn:SetPoint("RIGHT", w.expandBtn, "LEFT", -6, 0)
+    w.gatekeeperBtn = AlloyButton(header, "Gatekeeper", 86, 22, function()
+        w:Hide()
+        local gk = _G.ArchmageX and _G.ArchmageX.Module and _G.ArchmageX.Module("Gatekeeper")
+        if gk and type(gk.ShowWindow) == "function" then
+            gk.ShowWindow()
+        elseif _G.ArchmageX and type(_G.ArchmageX.Open) == "function" then
+            _G.ArchmageX:Open("Gatekeeper", "open")
+        end
+    end)
+    w.gatekeeperBtn:SetPoint("RIGHT", w.refreshBtn, "LEFT", -6, 0)
 
     -- Telemetry + Search + Filter Deck
     local deck = CreateFrame("Frame", nil, w)
@@ -949,6 +969,11 @@ local function EnsureWindow()
         L.SetOption("showProfession", not (L.db and L.db.showProfession))
     end, nil, 9.5)
     w.optBtns.showProfession:SetPoint("RIGHT", w.optBtns.showEpic, "LEFT", -6, 0)
+
+    w.optBtns.allLevelRanges = AlloyButton(deck, "All Level Ranges", 116, 22, function()
+        L.SetOption("allLevelRanges", not (L.db and L.db.allLevelRanges ~= false))
+    end, nil, 9.5)
+    w.optBtns.allLevelRanges:SetPoint("RIGHT", w.optBtns.showProfession, "LEFT", -6, 0)
 
     -- Row 3: Status Filter Pills
     local filterSpecs = {
@@ -1169,6 +1194,7 @@ function L.RefreshUI()
     end
 
     -- Sync toggle pills
+    w.optBtns.allLevelRanges:SetActive(not L.db or L.db.allLevelRanges ~= false)
     w.optBtns.showProfession:SetActive(L.db and L.db.showProfession == true)
     w.optBtns.showEpic:SetActive(L.db and L.db.showEpic == true)
     w.optBtns.showForever:SetActive(L.db and L.db.showForever == true)
@@ -1250,6 +1276,7 @@ function L.RefreshUI()
         card.icon:SetTexture(iconTex or "Interface\\Icons\\INV_Misc_Book_09")
         card.name:SetText(d.name)
         card.levelTag:SetText("Lv " .. (d.levelRange or "?"))
+        card.levelTag:SetTextColor(unpack(DungeonLevelColor(d.levelDifficulty)))
         card.meta:SetText("· " .. (d.entrance or d.zone or ""))
         card.subtitle:SetText(BuildDungeonSubtitle(d))
         card.subtitle:SetTextColor(unpack(d.status == "completed" and C.green or (d.status == "in_progress" and C.amber or C.muted)))

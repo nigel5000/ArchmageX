@@ -624,6 +624,16 @@ local function EnsureWindow()
         G.EvaluateAll(); G.RefreshUI()
     end)
     w.refreshBtn:SetPoint("RIGHT", w.expandBtn, "LEFT", -6, 0)
+    w.loremasterBtn = AlloyButton(header, "Loremaster", 86, 22, function()
+        w:Hide()
+        local lm = _G.ArchmageX and _G.ArchmageX.Module and _G.ArchmageX.Module("Loremaster")
+        if lm and type(lm.ShowWindow) == "function" then
+            lm.ShowWindow()
+        elseif _G.ArchmageX and type(_G.ArchmageX.Open) == "function" then
+            _G.ArchmageX:Open("Loremaster", "open")
+        end
+    end)
+    w.loremasterBtn:SetPoint("RIGHT", w.refreshBtn, "LEFT", -6, 0)
 
     -- Telemetry + Filter deck
     local deck = CreateFrame("Frame", nil, w)

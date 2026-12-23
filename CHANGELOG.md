@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.45] - 2026-12-22
+
+### Loremaster (`0.1.13`) & Gatekeeper (`0.1.9`)
+- **Cross-Navigation Header Buttons:** Added a **Gatekeeper** button to the left of **Refresh** in Loremaster's header and a **Loremaster** button to the left of **Refresh** in Gatekeeper's header — clicking either closes the current window and opens the other immediately.
+- **All Level Ranges Toggle (Loremaster):** Added an **All Level Ranges** toggle to the left of **Professions** (default ON). Turning it OFF hides any dungeon whose top level is below your current level (e.g., Alcaz Prison `48-53` stays visible at Lv 53 and hides at Lv 54).
+- **Quest-Difficulty Colored Dungeon Level Ranges (Loremaster):** Colored each dungeon's `Lv min-max` tag using classic WoW quest difficulty colors — **red** when at or below minimum level, **yellow** in the ideal range, **green** in the upper range, and **grey** once outleveled above max.
+
 ## [2.4.44] - 2026-12-22
 
 ### ArchmageX Suite (All Modules)

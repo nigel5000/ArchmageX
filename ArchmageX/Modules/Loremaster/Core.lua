@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.12"
+L.version = "0.1.13"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -23,7 +23,7 @@ function L.Say(msg)
 end
 
 local FILTERS = { all = true, not_acquired = true, active = true, completed = true }
-local OPTION_KEYS = { showProfession = true, showEpic = true, showForever = true }
+local OPTION_KEYS = { showProfession = true, showEpic = true, showForever = true, allLevelRanges = true }
 
 -- Classic outdoor & capital city uiMapIDs (verified for WoW Forever 1.60.1).
 L.ZONE_MAP_IDS = {
@@ -262,6 +262,7 @@ local function LoadSettings()
     if type(db.showProfession) ~= "boolean" then db.showProfession = false end
     if type(db.showEpic) ~= "boolean" then db.showEpic = false end
     if type(db.showForever) ~= "boolean" then db.showForever = true end
+    if type(db.allLevelRanges) ~= "boolean" then db.allLevelRanges = true end
     if db.foreverDefaultV2 ~= true then
         db.showForever = true
         db.foreverDefaultV2 = true
@@ -520,6 +521,17 @@ local function QuestMatchesStatus(qEv, filter)
     return true
 end
 
+function L.GetDungeonLevelDifficulty(minLevel, maxLevel, playerLevel)
+    if not L.Integer(minLevel, 1) or not L.Integer(maxLevel, 1) or not L.Integer(playerLevel, 1) then
+        return "yellow"
+    end
+    if playerLevel <= minLevel then return "red" end
+    if playerLevel > maxLevel then return "grey" end
+    local mid = math.floor(minLevel + (maxLevel - minLevel) * 0.65 + 0.5)
+    if playerLevel <= mid then return "yellow" end
+    return "green"
+end
+
 function L.EvaluateAll()
     if not L.db then LoadSettings() end
     local faction = PlayerFaction()
@@ -530,6 +542,7 @@ function L.EvaluateAll()
     local showProf = L.db.showProfession == true
     local showEpic = L.db.showEpic == true
     local showForever = L.db.showForever == true
+    local allLevels = (L.db.allLevelRanges ~= false)
     local filter = L.db.filter or "all"
     local needle = (L.db.search or ""):lower():match("^%s*(.-)%s*$") or ""
 
@@ -539,7 +552,8 @@ function L.EvaluateAll()
 
     for _, d in ipairs(L.DUNGEONS or {}) do
         local isForever = d.group == "forever"
-        if (not isForever or showForever) and MatchesFaction(d.faction, faction) then
+        local levelAllowed = allLevels or not L.Integer(d.maxLevel, 1) or d.maxLevel >= level
+        if (not isForever or showForever) and levelAllowed and MatchesFaction(d.faction, faction) then
             local allEligible = {}
             local visibleQuests = {}
             local dDone, dReady, dInProg, dOnQuest, dNotAcq = 0, 0, 0, 0, 0
@@ -696,6 +710,7 @@ function L.EvaluateAll()
                     levelRange = d.levelRange,
                     minLevel = d.minLevel,
                     maxLevel = d.maxLevel,
+                    levelDifficulty = L.GetDungeonLevelDifficulty(d.minLevel, d.maxLevel, level),
                     icon = d.icon,
                     iconItemID = d.iconItemID,
                     wings = d.wings,
@@ -941,6 +956,7 @@ function L.Command(msg)
     elseif cmd == "reset" then
         L.db.x, L.db.y, L.db.filter, L.db.search = 0, 0, "all", ""
         L.db.showProfession, L.db.showEpic, L.db.showForever = false, false, false
+        L.db.allLevelRanges = true
         L.db.prereqToggle = {}
         L.SetAllExpanded(false)
         if L.ResetPosition then L.ResetPosition() end
