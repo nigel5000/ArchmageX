@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.61] - 2026-12-23
+
+### Greed is Good (`0.1.23`)
+- **Moved Popout Zoom Reset Button to Bottom Footer Bar:** Docked the Popout's clickable vertical-zoom reset badge (e.g. `0.4x` / `1.6x`) cleanly inside the bottom footer bar directly to the left of the forecast/window readout (with non-overlapping left-text clamping), keeping the chart canvas 100% unobstructed while zoomed.
+
 ## [2.4.60] - 2026-12-23
 
 ### Greed is Good (`0.1.22`)

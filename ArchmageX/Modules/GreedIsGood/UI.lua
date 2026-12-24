@@ -392,7 +392,21 @@ local function CreatePopout()
     WireDrag(footer)
 
     -- Stretched Chart Viewport between fixed header & fixed footer
-    local chart = G.CreateChart(f, { isPopout = true, zoomKey = "popoutYZoom", markerWidth = 9, scaleWidth = 36, dragFrame = f, onDragStop = SavePopoutPos })
+    local chart = G.CreateChart(f, {
+        isPopout = true,
+        zoomKey = "popoutYZoom",
+        zoomBadgeParent = footer,
+        zoomBadgeAnchor = f.footerRight,
+        onZoomBadgeUpdate = function(shown)
+            f.footerLeft:ClearAllPoints()
+            f.footerLeft:SetPoint("LEFT", footer, "LEFT", 7, 0)
+            f.footerLeft:SetPoint("RIGHT", (shown and f.chart and f.chart.zoomBadge) or f.footerRight, "LEFT", -6, 0)
+        end,
+        markerWidth = 9,
+        scaleWidth = 36,
+        dragFrame = f,
+        onDragStop = SavePopoutPos,
+    })
     chart:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 3, -3)
     chart:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", -3, 3)
     f.chart = chart

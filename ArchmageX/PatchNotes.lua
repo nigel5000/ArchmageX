@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.61",
+        date = "2026-12-23",
+        sections = {
+            {
+                title = "Greed is Good (0.1.23)",
+                items = {
+                    { indent = 0, text = "|cffffffffMoved Popout Zoom Reset Button to Bottom Footer Bar:|r Docked the Popout's clickable vertical-zoom reset badge (e.g. 0.4x / 1.6x) cleanly inside the bottom footer bar directly to the left of the forecast/window readout (with non-overlapping left-text clamping), keeping the chart canvas 100% unobstructed while zoomed." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.60",
         date = "2026-12-23",
         sections = {

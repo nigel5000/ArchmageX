@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.4.60"
+N.version="2.4.61"
 function N.MakeToplevel(frame)
     if not frame then return frame end
     if type(frame.SetToplevel)=="function" then pcall(frame.SetToplevel,frame,true) end

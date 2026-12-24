@@ -515,11 +515,21 @@ function G.CreateChart(parent, opts)
     chart.athTag:Hide()
 
     -- Auto-hiding clickable Y-axis zoom badge (visible only when yZoom ~= 1.0)
-    local zoomBadge = CreateFrame("Button", nil, heroLayer)
-    zoomBadge:SetSize(36, 14)
-    zoomBadge:SetPoint("BOTTOMRIGHT", plot, "BOTTOMRIGHT", -4, (opts.mode == "networth") and 20 or 4)
-    if zoomBadge.SetFrameLevel and heroLayer.GetFrameLevel then
-        zoomBadge:SetFrameLevel((heroLayer:GetFrameLevel() or 1) + 2)
+    local zbParent = opts.zoomBadgeParent or heroLayer
+    local zoomBadge = CreateFrame("Button", nil, zbParent)
+    if opts.zoomBadgeParent then
+        zoomBadge:SetSize(36, 13)
+        if opts.zoomBadgeAnchor then
+            zoomBadge:SetPoint("RIGHT", opts.zoomBadgeAnchor, "LEFT", -6, 0)
+        else
+            zoomBadge:SetPoint("RIGHT", zbParent, "RIGHT", -18, 0)
+        end
+    else
+        zoomBadge:SetSize(36, 14)
+        zoomBadge:SetPoint("BOTTOMRIGHT", plot, "BOTTOMRIGHT", -4, (opts.mode == "networth") and 20 or 4)
+    end
+    if zoomBadge.SetFrameLevel and zbParent.GetFrameLevel then
+        zoomBadge:SetFrameLevel((zbParent:GetFrameLevel() or 1) + 2)
     end
     zoomBadge:EnableMouse(true)
     if zoomBadge.EnableMouseWheel then zoomBadge:EnableMouseWheel(true) end
@@ -916,11 +926,15 @@ function G.CreateChart(parent, opts)
             end
         end
         if self.zoomBadge then
-            if math.abs(yZoom - 1.0) >= 0.01 then
+            local showBadge = math.abs(yZoom - 1.0) >= 0.01
+            if showBadge then
                 self.zoomBadge.text:SetText((yZoom < 0.2) and string.format("%.2fx", yZoom) or string.format("%.1fx", yZoom))
                 self.zoomBadge:Show()
             else
                 self.zoomBadge:Hide()
+            end
+            if self.opts and self.opts.onZoomBadgeUpdate then
+                self.opts.onZoomBadgeUpdate(showBadge)
             end
         end
         local span = math.max(1, maxV - minV)
