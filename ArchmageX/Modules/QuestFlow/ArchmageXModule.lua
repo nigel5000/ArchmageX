@@ -35,6 +35,7 @@ local spec={
         Check("Automatically Accept and Turn In Quests","enabled"),
         Check("Skip Low-Level Quests","skipLowLevel","skiplow"),
         Check("Advance Single-Option Conversations","autoGossip","gossip"),
+        Check("Debug Chat Logging","debug","debug"),
         Number("Interaction Delay","interactionDelay","delay",0,2,"seconds"),
         Note("0 is fastest. Adds a pause before each automatic action. Stalled requests also have bounded, latency-aware recovery; successful replies advance immediately.",64),
         Note("Open the quest giver yourself. With multiple reward choices, choose the item and complete the quest manually. A sole reward is claimed automatically.",64),

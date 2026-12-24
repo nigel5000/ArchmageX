@@ -1,7 +1,8 @@
 local NAME, _AMX = ...; local Q = _AMX and _AMX.Module and _AMX.Module("QuestFlow") or _AMX
-Q.name,Q.version,Q.title=NAME,"0.1.12","InstantQuestFlow"
+Q.name,Q.version,Q.title=NAME,"0.1.13","InstantQuestFlow"
 local frame=CreateFrame("Frame")
 local ready,session,pending=false,nil,nil
+local closing,lastQuestAt=nil,0
 local leftShiftHeld=false
 local StartWatch,StopWatch
 
@@ -21,11 +22,31 @@ function Q.Call(fn,...)
 end
 function Q.True(v) return not Q.Secret(v) and (v==true or v==1) end
 function Q.Say(message) DEFAULT_CHAT_FRAME:AddMessage("|cffc8e6b5"..Q.title..":|r "..message) end
+local function SafeVal(v)
+    if Q.Secret(v) then return "<secret>"
+    elseif v==nil then return "nil"
+    else return tostring(v) end
+end
+local function Debug(message)
+    if ready and Q.db and Q.db.debug then
+        DEFAULT_CHAT_FRAME:AddMessage("|cff88ccff"..Q.title.." [dbg]:|r "..message)
+    end
+end
+local function SyncDebugEvents()
+    local on=ready and Q.db and Q.db.debug
+    for _,ev in ipairs({"UI_ERROR_MESSAGE","CHAT_MSG_SYSTEM"}) do
+        if on then
+            pcall(frame.RegisterEvent,frame,ev)
+        elseif type(frame.UnregisterEvent)=="function" then
+            pcall(frame.UnregisterEvent,frame,ev)
+        end
+    end
+end
 
 local function NPC() local v=Q.Call(UnitGUID,"npc");return Q.Text(v) and v or nil end
 local function QuestID() local v=Q.Call(GetQuestID);return Q.Integer(v,1) and v or nil end
 local function NewSession(npc)
-    pending=nil
+    pending=nil;closing=nil
     if StopWatch then StopWatch() end
     session={npc=npc,attempted={},tries={},accepted={},turnedIn={},titles={},acceptedTitles={},turnedTitles={},rewardTitles={},trivial={}}
     return session
@@ -47,6 +68,9 @@ local function Status(text) Q.status=text end
 local function Now() local at=Q.Call(GetTime);return Q.Number(at) and at or 0 end
 local function Shown(widget)
     return widget and not Q.Secret(widget) and Q.Call(widget.IsShown,widget)==true
+end
+local function HasChoiceHeader()
+    return Shown(QuestInfoRewardsFrame and QuestInfoRewardsFrame.ItemChooseText) or Shown(QuestRewardItemChooseText)
 end
 local function VisiblePage()
     -- Read the native panels instead of assuming an earlier page event still
@@ -87,6 +111,7 @@ local function Attempt(key,fn,...)
     if not ok or not Q.Secret(result) and result==false then
         context.flight=nil;context.manual=true
         if StopWatch then StopWatch() end
+        Debug("ATTEMPT key="..SafeVal(key).." DECLINED result="..SafeVal(result))
         Status("The client declined this action. Use the normal quest buttons.")
         return false
     end
@@ -149,7 +174,10 @@ local function Gossip()
         for _,quest in ipairs(active) do
             if Q.Table(quest) and Q.Integer(quest.questID,1) and Q.True(quest.isComplete) and
                 not session.turnedIn[quest.questID] and
-                Pick("gossip-active:"..quest.questID,gossip.SelectActiveQuest,quest.questID) then return end
+                Pick("gossip-active:"..quest.questID,gossip.SelectActiveQuest,quest.questID) then
+                Debug("STEP gossip -> SelectActiveQuest("..quest.questID..")")
+                return
+            end
         end
     end
     local available=Q.Call(gossip.GetAvailableQuests)
@@ -157,7 +185,10 @@ local function Gossip()
         for _,quest in ipairs(available) do
             if Q.Table(quest) and Q.Integer(quest.questID,1) and not session.accepted[quest.questID] and
                 not session.turnedIn[quest.questID] and not session.tries["reward:"..quest.questID] and MayAccept(quest.questID,quest.isTrivial) and
-                Pick("gossip-available:"..quest.questID,gossip.SelectAvailableQuest,quest.questID) then return end
+                Pick("gossip-available:"..quest.questID,gossip.SelectAvailableQuest,quest.questID) then
+                Debug("STEP gossip -> SelectAvailableQuest("..quest.questID..")")
+                return
+            end
         end
     end
     if Q.db.autoGossip and (not Q.Table(available) or #available==0) and (session.gossipSteps or 0)<16 then
@@ -171,6 +202,7 @@ local function Gossip()
                 local key="gossip-option:"..optID..":"..optName
                 if Pick(key,gossip.SelectOption,optID,optName) then
                     session.gossipSteps=(session.gossipSteps or 0)+1
+                    Debug("STEP gossip -> SelectOption("..optID..") name="..optName)
                     Status("Advancing conversation.")
                     return
                 end
@@ -180,6 +212,7 @@ local function Gossip()
                 local key="gossip-option-idx:"..orderIdx..":"..optName..":"..snippet
                 if Pick(key,gossip.SelectOptionByIndex,orderIdx,optName) then
                     session.gossipSteps=(session.gossipSteps or 0)+1
+                    Debug("STEP gossip -> SelectOptionByIndex("..orderIdx..") name="..optName)
                     Status("Advancing conversation.")
                     return
                 end
@@ -196,7 +229,10 @@ local function Greeting()
         for index=1,active do
             local ok,title,complete=pcall(GetActiveTitle,index)
             if ok and Q.Text(title) and Q.True(complete) and not session.turnedTitles[title] and
-                Pick("greeting-active:"..title,SelectActiveQuest,index,title) then return end
+                Pick("greeting-active:"..title,SelectActiveQuest,index,title) then
+                Debug("STEP greeting -> SelectActiveQuest("..index..") title="..title)
+                return
+            end
         end
     end
     local available=Q.Call(GetNumAvailableQuests)
@@ -205,7 +241,10 @@ local function Greeting()
             local title=Q.Call(GetAvailableTitle,index)
             if Q.Text(title) and not session.acceptedTitles[title] and not session.turnedTitles[title] and
                 not session.rewardTitles[title] and GreetingOfferAllowed(index) and
-                Pick("greeting-available:"..title,SelectAvailableQuest,index,title) then return end
+                Pick("greeting-available:"..title,SelectAvailableQuest,index,title) then
+                Debug("STEP greeting -> SelectAvailableQuest("..index..") title="..title)
+                return
+            end
         end
     end
     Status("Ready for the next quest giver.")
@@ -217,14 +256,20 @@ local function Step()
     if session.flight then return end
     local page=session.page
     local visible,known=VisiblePage()
-    if page~="confirm" and known and visible~=page then return end
+    if page~="confirm" and known and visible~=page then
+        Debug("STEP skip: page="..SafeVal(page).." vis="..SafeVal(visible))
+        return
+    end
     if page=="gossip" then Gossip();return end
     if page=="greeting" then Greeting();return end
     if page=="confirm" then
         local id=session.confirmID
         -- A player can dismiss the shared quest while the override is held.
         if session.checkConfirm and not Q.Call(StaticPopup_FindVisible or StaticPopup_Visible,"QUEST_ACCEPT") then return end
-        if id and MayAccept(id) and Attempt("confirm:"..id,ConfirmAcceptQuest) then Q.Call(StaticPopup_Hide,"QUEST_ACCEPT") end
+        if id and MayAccept(id) and Attempt("confirm:"..id,ConfirmAcceptQuest) then
+            Debug("STEP confirm q="..id.." -> ConfirmAcceptQuest()")
+            Q.Call(StaticPopup_Hide,"QUEST_ACCEPT")
+        end
         return
     end
     if QuestFrame and Q.Call(QuestFrame.IsShown,QuestFrame)~=true then return end
@@ -233,25 +278,52 @@ local function Step()
     if session.turnedIn[id] then return end
     if page=="detail" then
         if session.accepted[id] then return end
-        if not MayAccept(id) then Status("Quest left open for manual acceptance.");return end
+        if not MayAccept(id) then
+            Debug("STEP detail q="..id.." -> WAIT (low-level/unreadable)")
+            Status("Quest left open for manual acceptance.");return
+        end
         local automatic=Q.True(Q.Call(QuestGetAutoAccept))
         local key=(automatic and "ack:" or "accept:")..id
         if session.attempted[key] then return end
+        Debug("STEP detail q="..id.." auto="..tostring(automatic).." -> "..(automatic and "AcknowledgeAutoAcceptQuest()" or "AcceptQuest()"))
         Status("Accepting quest.")
         Attempt(key,automatic and AcknowledgeAutoAcceptQuest or AcceptQuest)
     elseif page=="progress" then
         if session.attempted["complete:"..id] then return end
         if Q.True(Q.Call(IsQuestCompletable)) then
+            Debug("STEP progress q="..id.." completable=true -> CompleteQuest()")
             Status("Opening quest rewards.");Attempt("complete:"..id,CompleteQuest)
-        else Status("This quest is not ready to turn in.") end
+        else
+            Debug("STEP progress q="..id.." -> WAIT (not completable)")
+            Status("This quest is not ready to turn in.")
+        end
     elseif page=="reward" then
         if session.attempted["reward:"..id] then return end
+        if QuestFrameCompleteQuestButton and Q.Call(QuestFrameCompleteQuestButton.IsEnabled,QuestFrameCompleteQuestButton)==false then
+            Debug("STEP reward q="..id.." -> WAIT (CompleteQuestButton disabled)")
+            return
+        end
         local choices=Q.Call(GetNumQuestChoices)
-        if not Q.Integer(choices,0,1000) then Status("Waiting for reward information.");return end
-        if choices>1 then
-            session.choice=id;Status("Choose a reward and complete that quest manually.")
+        if not Q.Integer(choices,0,1000) then
+            Debug("STEP reward q="..id.." -> WAIT (unreadable choices="..SafeVal(choices)..")")
+            Status("Waiting for reward information.");return
+        end
+        local cost=type(GetQuestMoneyToGet)=="function" and Q.Call(GetQuestMoneyToGet) or 0
+        if Q.Number(cost) and cost>0 then
+            session.choice=id;StopWatch()
+            Debug("STEP reward q="..id.." cost="..cost.." -> WAIT (coin turn-in)")
+            Status("Confirm coin turn-in manually.");return
+        end
+        local chooseHdr=HasChoiceHeader()
+        local rewards=Q.Call(GetNumQuestRewards)
+        if choices>1 or chooseHdr then
+            session.choice=id;StopWatch()
+            Debug("STEP reward q="..id.." ch="..choices.." rew="..SafeVal(rewards).." chooseHdr="..tostring(chooseHdr).." -> WAIT (selectable rewards)")
+            Status("Choose a reward and complete that quest manually.")
         else
-            Status("Turning in quest.");Attempt("reward:"..id,GetQuestReward,choices==1 and 1 or 0)
+            local arg=choices==1 and 1 or 0
+            Debug("STEP reward q="..id.." ch="..choices.." rew="..SafeVal(rewards).." cost="..SafeVal(cost).." -> GetQuestReward("..arg..")")
+            Status("Turning in quest.");Attempt("reward:"..id,GetQuestReward,arg)
         end
     end
 end
@@ -272,6 +344,7 @@ StartWatch=function()
         -- Leave a frame transition alone briefly before recovering a missed
         -- event from the actual visible panel.
         if context.page~="confirm" and page and page~=context.page and now-(context.pageAt or 0)>=.15 then
+            Debug("WATCH recovered page="..page.." (was "..SafeVal(context.page)..")")
             context.page=page;context.pageAt=now
             if page=="gossip" or page=="greeting" then context.menu=page end
             context.flight=nil;context.selecting=nil
@@ -293,10 +366,12 @@ StartWatch=function()
             elseif now-action.at>=action.wait then
                 if context.tries[action.key]>=3 then
                     context.manual=true;StopWatch()
+                    Debug("WATCH timeout -> manual key="..SafeVal(action.key))
                     Status("The client did not advance. Use the normal quest buttons or reopen this NPC.");return
                 end
                 -- Retry only the currently visible page for the same NPC.
                 -- The next Step rereads quest lists, IDs and reward choices.
+                Debug("WATCH retry key="..SafeVal(action.key).." try="..SafeVal(context.tries[action.key]))
                 context.attempted[action.key]=nil
                 context.flight=nil;context.selecting=nil
             else return end
@@ -337,6 +412,7 @@ end
 
 function Q.SetEnabled(enabled)
     Q.db.enabled=not not enabled;pending=nil
+    if not Q.db.enabled then closing=nil end
     if Q.db.enabled then StartWatch() else StopWatch() end
     Status(Q.db.enabled and "Ready for the next quest giver." or "Automation is off.")
     if Q.RefreshMinimap then Q.RefreshMinimap() end
@@ -366,19 +442,29 @@ SlashCmdList.QUESTFLOW=function(message)
             if session and session.page=="gossip" then StartWatch();Q.Queue() end
         elseif argument~="" then Q.Say("Use /qf gossip on or /qf gossip off.");return end
         Q.Say("Advance single-option conversations: "..(Q.db.autoGossip and "on." or "off."))
+    elseif command=="debug" then
+        if argument=="" then
+            Q.db.debug=not Q.db.debug
+        elseif argument=="on" or argument=="off" then
+            Q.db.debug=argument=="on"
+        else
+            Q.Say("Use /qf debug on or /qf debug off.");return
+        end
+        SyncDebugEvents()
+        Q.Say("Debug chat logging: "..(Q.db.debug and "on. Talk to a quest giver and share the [dbg] lines if a quest fails." or "off."))
     elseif command=="delay" then
         if argument=="" then Q.Say("Interaction delay = "..Q.db.interactionDelay.." seconds. /qf delay 0 is fastest.")
         else Q.SetInteractionDelay(tonumber(argument)) end
     elseif command=="status" then
         local status=Q.db.enabled and session and session.page and LeftShiftDown() and "Paused while Left Shift is held." or Q.status
-        Q.Say((Q.db.enabled and "ON. " or "OFF. ")..status.." Interaction delay: "..Q.db.interactionDelay.."s.")
+        Q.Say((Q.db.enabled and "ON. " or "OFF. ")..status.." Interaction delay: "..Q.db.interactionDelay.."s. Debug: "..(Q.db.debug and "on." or "off."))
     elseif command=="minimap" then
         if argument=="show" then Q.db.showMinimapButton=true
         elseif argument=="hide" then Q.db.showMinimapButton=false
         elseif argument=="" or argument=="toggle" then Q.db.showMinimapButton=not Q.db.showMinimapButton
         else Q.Say("/qf minimap [show|hide]: show or hide the minimap button.");return end
         if Q.RefreshMinimap then Q.RefreshMinimap() end
-    else Q.Say("/qf [on|off|status] | /qf skiplow [on|off] | /qf gossip [on|off] | /qf delay [0-2 seconds] | /qf minimap [show|hide]. Hold Left Shift to pause. Release to resume.") end
+    else Q.Say("/qf [on|off|status] | /qf skiplow [on|off] | /qf gossip [on|off] | /qf debug [on|off] | /qf delay [0-2 seconds] | /qf minimap [show|hide]. Hold Left Shift to pause. Release to resume.") end
 end
 
 local pages={GOSSIP_SHOW="gossip",QUEST_GREETING="greeting",QUEST_DETAIL="detail",QUEST_PROGRESS="progress",QUEST_COMPLETE="reward"}
@@ -391,6 +477,7 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
             if Q.Secret(Q.db.enabled) or type(Q.db.enabled)~="boolean" then Q.db.enabled=true end
             if Q.Secret(Q.db.skipLowLevel) or type(Q.db.skipLowLevel)~="boolean" then Q.db.skipLowLevel=true end
             if Q.Secret(Q.db.autoGossip) or type(Q.db.autoGossip)~="boolean" then Q.db.autoGossip=false end
+            if Q.Secret(Q.db.debug) or type(Q.db.debug)~="boolean" then Q.db.debug=false end
             if not Q.Number(Q.db.interactionDelay) or Q.db.interactionDelay<0 or Q.db.interactionDelay>2 then Q.db.interactionDelay=0 end
             if Q.Secret(Q.db.showMinimapButton) or type(Q.db.showMinimapButton)~="boolean" then Q.db.showMinimapButton=true end
             if not Q.Number(Q.db.minimapAngle) then Q.db.minimapAngle=220 end
@@ -400,6 +487,7 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
                 "QUEST_DETAIL","QUEST_PROGRESS","QUEST_COMPLETE","QUEST_FINISHED","QUEST_ACCEPT_CONFIRM",
                 "QUEST_ACCEPTED","QUEST_TURNED_IN","QUEST_ITEM_UPDATE","MINIMAP_UPDATE_ZOOM","MODIFIER_STATE_CHANGED"}) do self:RegisterEvent(name) end
             for _,name in ipairs({"GOSSIP_OPTIONS_REFRESHED","QUEST_LOG_UPDATE"}) do pcall(self.RegisterEvent,self,name) end
+            SyncDebugEvents()
         end
         if ready and Q.RefreshMinimap then Q.RefreshMinimap() end
         return
@@ -418,9 +506,32 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
     elseif event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" or event=="MINIMAP_UPDATE_ZOOM" then
         if Q.RefreshMinimap then Q.RefreshMinimap() end
     elseif event=="GOSSIP_CLOSED" then
-        if not Q.True(arg1) then session,pending=nil,nil;StopWatch() end
+        lastQuestAt=Now()
+        if not Q.True(arg1) then
+            local visible=VisiblePage()
+            if visible and visible~="gossip" then
+                Debug("EVT GOSSIP_CLOSED arg1=false vis="..visible.." -> kept session")
+            else
+                local stashed=false
+                if session and session.page=="gossip" then
+                    closing={session=session,at=lastQuestAt,npc=session.npc}
+                    stashed=true
+                end
+                session,pending=nil,nil;StopWatch()
+                Debug("EVT GOSSIP_CLOSED arg1=false vis="..SafeVal(visible).." stashed="..tostring(stashed))
+            end
+        else
+            Debug("EVT GOSSIP_CLOSED arg1=true")
+        end
     elseif pages[event] then
-        local s=Context();local previous=s.page;s.page=pages[event];s.pageAt=Now()
+        lastQuestAt=Now()
+        if not session and closing and event~="GOSSIP_SHOW" and closing.npc and closing.npc==NPC() and (lastQuestAt-closing.at)<=.2 then
+            session=closing.session;closing=nil
+            Debug("Restored session across GOSSIP_CLOSED -> "..event)
+        else
+            closing=nil
+        end
+        local s=Context();local previous=s.page;s.page=pages[event];s.pageAt=lastQuestAt
         if s.flight and (previous~=s.page or IsGossipOptionFlight(s.flight) or s.page~="gossip" and s.page~="greeting" and s.flight.id~=QuestID()) then
             if IsGossipOptionFlight(s.flight) then s.selecting=nil end
             s.flight=nil;pending=nil
@@ -432,15 +543,36 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
             if id and Q.Text(title) then s.titles[id]=title end
         end
         if Q.True(Q.Call(IsRightShiftKeyDown)) then s.manual=true end
+        if Q.db.debug then
+            local vis=VisiblePage()
+            if s.page=="gossip" then
+                local g=C_GossipInfo
+                local act=g and Q.Call(g.GetActiveQuests)
+                local av=g and Q.Call(g.GetAvailableQuests)
+                local op=g and Q.Call(g.GetOptions)
+                Debug("EVT GOSSIP_SHOW vis="..SafeVal(vis).." active="..(Q.Table(act) and #act or 0).." avail="..(Q.Table(av) and #av or 0).." opts="..(Q.Table(op) and #op or 0).." autoGossip="..tostring(Q.db.autoGossip).." manual="..tostring(s.manual==true))
+            elseif s.page=="reward" then
+                local qid=QuestID()
+                Debug("EVT QUEST_COMPLETE vis="..SafeVal(vis).." q="..SafeVal(qid).." ch="..SafeVal(Q.Call(GetNumQuestChoices)).." rew="..SafeVal(Q.Call(GetNumQuestRewards)).." cost="..SafeVal(type(GetQuestMoneyToGet)=="function" and Q.Call(GetQuestMoneyToGet) or 0).." chooseHdr="..tostring(HasChoiceHeader()).." manual="..tostring(s.manual==true))
+            elseif s.page=="progress" then
+                Debug("EVT QUEST_PROGRESS vis="..SafeVal(vis).." q="..SafeVal(QuestID()).." completable="..SafeVal(Q.Call(IsQuestCompletable)).." manual="..tostring(s.manual==true))
+            else
+                Debug("EVT "..event.." page="..s.page.." vis="..SafeVal(vis).." q="..SafeVal(QuestID()).." manual="..tostring(s.manual==true))
+            end
+        end
         if not s.manual then StartWatch();Q.Queue() end
     elseif event=="QUEST_ACCEPT_CONFIRM" then
-        local s=Context();s.page="confirm";s.pageAt=Now();s.flight=nil;s.confirmID=Q.Integer(arg3,1) and arg3 or QuestID()
+        closing=nil;lastQuestAt=Now()
+        local s=Context();s.page="confirm";s.pageAt=lastQuestAt;s.flight=nil;s.confirmID=Q.Integer(arg3,1) and arg3 or QuestID()
         s.checkConfirm=LeftShiftDown()
         if Q.True(Q.Call(IsRightShiftKeyDown)) then s.manual=true end
+        Debug("EVT QUEST_ACCEPT_CONFIRM q="..SafeVal(s.confirmID).." manual="..tostring(s.manual==true))
         if not s.manual then StartWatch();Q.Queue() end
     elseif event=="QUEST_ACCEPTED" or event=="QUEST_TURNED_IN" then
+        lastQuestAt=Now()
         if not session then return end
         local id=event=="QUEST_ACCEPTED" and Q.Integer(arg2,1) and arg2 or arg1
+        Debug("EVT "..event.." q="..SafeVal(id))
         if Q.Integer(id,1) then
             local title=session.titles[id]
             if event=="QUEST_ACCEPTED" then
@@ -456,7 +588,9 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
         session.selecting=nil;session.page=session.menu
         if not session.manual then StartWatch();Q.Queue() end
     elseif event=="QUEST_FINISHED" then
+        lastQuestAt=Now()
         local visible=VisiblePage()
+        Debug("EVT QUEST_FINISHED vis="..SafeVal(visible).." page="..SafeVal(session and session.page))
         if session and (visible=="gossip" or visible=="greeting" or session.page=="gossip" or session.page=="greeting") then
             -- A trailing close for the previous quest must not cancel a newly
             -- opened menu or its queued next selection.
@@ -469,10 +603,30 @@ frame:SetScript("OnEvent",function(self,event,arg1,arg2,arg3)
     elseif (event=="GOSSIP_OPTIONS_REFRESHED" or event=="QUEST_LOG_UPDATE") and session and not session.manual then
         local page=VisiblePage()
         if page=="gossip" or page=="greeting" then
-            if event=="GOSSIP_OPTIONS_REFRESHED" and IsGossipOptionFlight(session.flight) then
-                session.flight=nil;session.selecting=nil;pending=nil
+            lastQuestAt=Now()
+            if event=="GOSSIP_OPTIONS_REFRESHED" then
+                Debug("EVT GOSSIP_OPTIONS_REFRESHED page="..page)
+                if IsGossipOptionFlight(session.flight) then
+                    session.flight=nil;session.selecting=nil;pending=nil
+                end
             end
-            session.page=page;session.menu=page;session.pageAt=Now();StartWatch();Q.Queue()
+            session.page=page;session.menu=page;session.pageAt=lastQuestAt;StartWatch();Q.Queue()
         end
-    elseif event=="QUEST_ITEM_UPDATE" and session and session.page=="reward" and not session.manual then Q.Queue() end
+    elseif event=="QUEST_ITEM_UPDATE" and session and session.page=="reward" and not session.manual then
+        lastQuestAt=Now()
+        Debug("EVT QUEST_ITEM_UPDATE q="..SafeVal(QuestID()).." ch="..SafeVal(Q.Call(GetNumQuestChoices)).." rew="..SafeVal(Q.Call(GetNumQuestRewards)).." chooseHdr="..tostring(HasChoiceHeader()))
+        Q.Queue()
+    elseif event=="UI_ERROR_MESSAGE" then
+        if Q.db.debug and (Now()-lastQuestAt)<=4 then
+            Debug("UI_ERROR code="..SafeVal(arg1).." msg="..SafeVal(arg2).." page="..SafeVal(session and session.page).." vis="..SafeVal(VisiblePage()).." q="..SafeVal(QuestID()))
+        end
+    elseif event=="CHAT_MSG_SYSTEM" then
+        if Q.db.debug and (Now()-lastQuestAt)<=4 and Q.Text(arg1) then
+            local low=arg1:lower()
+            if low:find("fail",1,true) or low:find("reward",1,true) or low:find("choose",1,true) or
+                low:find("inventory",1,true) or low:find("quest",1,true) or low:find("completed",1,true) or low:find("accepted",1,true) then
+                Debug("SYS: "..arg1)
+            end
+        end
+    end
 end)

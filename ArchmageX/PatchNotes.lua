@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.63",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "InstantQuestFlow (0.1.13)",
+                items = {
+                    { indent = 0, text = "|cffffffffReward-Page Safety Hardening:|r Added extra guards before completing a reward page: immediately stops the retry watch when multiple reward choices are present, holds the window manual whenever Blizzard's \"Choose one of these rewards\" header (QuestInfoRewardsFrame.ItemChooseText / QuestRewardItemChooseText) is visible, leaves coin-cost turn-ins (GetQuestMoneyToGet() > 0) manual so Blizzard's confirmation popup works normally, and waits if QuestFrameCompleteQuestButton is disabled." },
+                    { indent = 0, text = "|cffffffffWoW Forever GOSSIP_CLOSED Session Preservation:|r Preserves the active conversation session (including Right Shift manual overrides, trivial-quest flags, and repeatable turn-in guards) across WoW Forever 1.60.1's double GOSSIP_CLOSED(false) -> Quest transitions instead of wiping state mid-interaction." },
+                    { indent = 0, text = "|cffffffffOpt-In Debug Chat Logging (/qf debug):|r Added a |cffffffffDebug Chat Logging|r toggle in InstantQuestFlow settings and /qf debug [on|off] (default off) that logs live quest/gossip events, reward choice counts, step decisions, and quest-window UI_ERROR_MESSAGE / system failure messages to chat with zero overhead when off." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.62",
         date = "2026-12-24",
         sections = {
