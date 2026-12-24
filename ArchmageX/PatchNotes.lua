@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.2",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "InstantQuestFlow (0.1.14)",
+                items = {
+                    { indent = 0, text = "|cffffffffDedicated Flight Deck Debug Log Window (Zero Chat Spam):|r Moved debug logging out of chat into its own Error-Collector-style |cffffffffInstantQuestFlow Debug|r window (QuestFlowDebugWindow) with a scrollable, copyable log buffer (400-entry ring buffer), |cffffffffLogging: On/Off|r toggle, |cffffffffClear Log|r, |cffffffffRefresh|r, and |cffffffffSelect Text|r (Ctrl+C) controls. Open anytime via /qf debug or the |cffffffffOpen Debug Log|r button in InstantQuestFlow settings; use /qf debug on|off|clear from chat." },
+                },
+            },
+            {
+                title = "Greed is Good (0.1.25)",
+                items = {
+                    { indent = 0, text = "|cffffffffConfigurable Cycle Timeframes:|r Added a |cffffffffCycle Timeframes|r pill row (1m, 5m, 15m, 30m, 1h) in |cffffffffSettings -> Session & Colors|r so you can disable any timescales you never want to cycle through (for example, turning off 1h skips it cleanly when clicking the Popout timeframe button). At least one timescale is always kept enabled, and disabling the currently active timescale automatically switches to the next enabled interval." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.1",
         date = "2026-12-24",
         sections = {

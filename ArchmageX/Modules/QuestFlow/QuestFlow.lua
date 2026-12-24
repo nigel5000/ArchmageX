@@ -1,5 +1,5 @@
 local NAME, _AMX = ...; local Q = _AMX and _AMX.Module and _AMX.Module("QuestFlow") or _AMX
-Q.name,Q.version,Q.title=NAME,"0.1.13","InstantQuestFlow"
+Q.name,Q.version,Q.title=NAME,"0.1.14","InstantQuestFlow"
 local frame=CreateFrame("Frame")
 local ready,session,pending=false,nil,nil
 local closing,lastQuestAt=nil,0
@@ -27,9 +27,18 @@ local function SafeVal(v)
     elseif v==nil then return "nil"
     else return tostring(v) end
 end
+local MAX_DEBUG_ENTRIES=400
+local debugLog,debugEvicted={},0
 local function Debug(message)
     if ready and Q.db and Q.db.debug then
-        DEFAULT_CHAT_FRAME:AddMessage("|cff88ccff"..Q.title.." [dbg]:|r "..message)
+        local ts=type(time)=="function" and Q.Call(time) or 0
+        local clock=type(date)=="function" and Q.Call(date,"%H:%M:%S") or "00:00:00"
+        debugLog[#debugLog+1]={ts=Q.Number(ts) and ts or 0,clock=Q.Text(clock) and clock or "00:00:00",text=tostring(message or "")}
+        if #debugLog>MAX_DEBUG_ENTRIES then
+            table.remove(debugLog,1)
+            debugEvicted=debugEvicted+1
+        end
+        if type(Q.RefreshDebugWindow)=="function" then pcall(Q.RefreshDebugWindow,true) end
     end
 end
 local function SyncDebugEvents()
@@ -41,6 +50,45 @@ local function SyncDebugEvents()
             pcall(frame.UnregisterEvent,frame,ev)
         end
     end
+end
+function Q.GetDebugLog() return debugLog,debugEvicted end
+function Q.ClearDebugLog()
+    debugLog,debugEvicted={},0
+    if type(Q.RefreshDebugWindow)=="function" then pcall(Q.RefreshDebugWindow,false) end
+end
+function Q.SetDebugEnabled(enabled)
+    if not ready or not Q.db then return end
+    Q.db.debug=enabled==true
+    SyncDebugEvents()
+    if type(Q.RefreshDebugWindow)=="function" then pcall(Q.RefreshDebugWindow,false) end
+end
+function Q.BuildDebugReport()
+    local buildStr="Unknown"
+    if type(GetBuildInfo)=="function" then
+        local ok,v,b,_,iface=pcall(GetBuildInfo)
+        if ok and Q.Text(v) then
+            buildStr=v..(Q.Text(b) and (" ("..b..")") or "")..(Q.Number(iface) and (" ["..iface.."]") or "")
+        end
+    end
+    local gen=type(date)=="function" and Q.Call(date,"!%Y-%m-%d %H:%M:%S UTC") or "Unknown"
+    local lines={
+        "ArchmageX InstantQuestFlow "..Q.version,
+        "Generated "..(Q.Text(gen) and gen or "Unknown"),
+        "Client "..buildStr.." | ArchmageX "..(ArchmageX and ArchmageX.version or "not loaded"),
+        "Debug capture "..(Q.db and Q.db.debug and "on" or "off").." | Automation "..(Q.db and Q.db.enabled and "on" or "off")
+            .." | AutoGossip "..(Q.db and Q.db.autoGossip and "on" or "off")
+            .." | Delay "..tostring(Q.db and Q.db.interactionDelay or 0).."s",
+        ("%d entries retained | %d older entries evicted"):format(#debugLog,debugEvicted),
+        "",
+    }
+    if #debugLog==0 then
+        lines[#lines+1]="No debug entries captured yet. Enable Logging below (or /qf debug on), interact with a quest giver, then click Refresh."
+    else
+        for _,entry in ipairs(debugLog) do
+            lines[#lines+1]=("[%s] %s"):format(entry.clock or "00:00:00",entry.text or "")
+        end
+    end
+    return table.concat(lines,"\n"),#debugLog
 end
 
 local function NPC() local v=Q.Call(UnitGUID,"npc");return Q.Text(v) and v or nil end
@@ -443,15 +491,22 @@ SlashCmdList.QUESTFLOW=function(message)
         elseif argument~="" then Q.Say("Use /qf gossip on or /qf gossip off.");return end
         Q.Say("Advance single-option conversations: "..(Q.db.autoGossip and "on." or "off."))
     elseif command=="debug" then
-        if argument=="" then
-            Q.db.debug=not Q.db.debug
+        if argument=="" or argument=="open" or argument=="show" or argument=="window" then
+            if type(Q.OpenDebugWindow)=="function" then
+                Q.OpenDebugWindow()
+            else
+                Q.Say("Debug logging: "..(Q.db.debug and "on." or "off.").." Use /qf debug on, /qf debug off, or /qf debug clear.")
+            end
+            return
         elseif argument=="on" or argument=="off" then
-            Q.db.debug=argument=="on"
+            Q.SetDebugEnabled(argument=="on")
+            Q.Say("Debug logging: "..(Q.db.debug and "on. Use /qf debug to open the Debug Log window." or "off."))
+        elseif argument=="clear" then
+            Q.ClearDebugLog()
+            Q.Say("Debug log cleared.")
         else
-            Q.Say("Use /qf debug on or /qf debug off.");return
+            Q.Say("Use /qf debug [on|off|clear] (or /qf debug to open the Debug Log window).");return
         end
-        SyncDebugEvents()
-        Q.Say("Debug chat logging: "..(Q.db.debug and "on. Talk to a quest giver and share the [dbg] lines if a quest fails." or "off."))
     elseif command=="delay" then
         if argument=="" then Q.Say("Interaction delay = "..Q.db.interactionDelay.." seconds. /qf delay 0 is fastest.")
         else Q.SetInteractionDelay(tonumber(argument)) end
@@ -464,7 +519,7 @@ SlashCmdList.QUESTFLOW=function(message)
         elseif argument=="" or argument=="toggle" then Q.db.showMinimapButton=not Q.db.showMinimapButton
         else Q.Say("/qf minimap [show|hide]: show or hide the minimap button.");return end
         if Q.RefreshMinimap then Q.RefreshMinimap() end
-    else Q.Say("/qf [on|off|status] | /qf skiplow [on|off] | /qf gossip [on|off] | /qf debug [on|off] | /qf delay [0-2 seconds] | /qf minimap [show|hide]. Hold Left Shift to pause. Release to resume.") end
+    else Q.Say("/qf [on|off|status] | /qf skiplow [on|off] | /qf gossip [on|off] | /qf debug [on|off|clear] | /qf delay [0-2 seconds] | /qf minimap [show|hide]. Hold Left Shift to pause. Release to resume.") end
 end
 
 local pages={GOSSIP_SHOW="gossip",QUEST_GREETING="greeting",QUEST_DETAIL="detail",QUEST_PROGRESS="progress",QUEST_COMPLETE="reward"}

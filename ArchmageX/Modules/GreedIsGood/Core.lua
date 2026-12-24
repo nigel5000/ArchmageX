@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.24"
+G.version = "0.1.25"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -365,6 +365,24 @@ local function EnsureDB()
     if db.chartMode ~= "line" and db.chartMode ~= "candles" then db.chartMode = "candles" end
     if db.metric ~= "gph" and db.metric ~= "net" then db.metric = "gph" end
     if not G.TIMEFRAME_LABELS[db.timeframe] then db.timeframe = 300 end
+    if type(db.enabledTimeframes) ~= "table" then db.enabledTimeframes = {} end
+    local enabledTFCount = 0
+    for _, tf in ipairs(G.TIMEFRAMES) do
+        if db.enabledTimeframes[tf] == nil then
+            db.enabledTimeframes[tf] = true
+        else
+            db.enabledTimeframes[tf] = (db.enabledTimeframes[tf] == true)
+        end
+        if db.enabledTimeframes[tf] then enabledTFCount = enabledTFCount + 1 end
+    end
+    if enabledTFCount == 0 then
+        for _, tf in ipairs(G.TIMEFRAMES) do db.enabledTimeframes[tf] = true end
+    end
+    if not db.enabledTimeframes[db.timeframe] then
+        for _, tf in ipairs(G.TIMEFRAMES) do
+            if db.enabledTimeframes[tf] then db.timeframe = tf; break end
+        end
+    end
     if db.valuationMode ~= "combined" and db.valuationMode ~= "liquid" then db.valuationMode = "combined" end
     if not G.NW_RANGE_SET[db.nwRange] then db.nwRange = "all" end
     if db.nwChartMode ~= "line" and db.nwChartMode ~= "candles" then db.nwChartMode = "candles" end
@@ -2280,18 +2298,73 @@ function G.SetOption(key, value)
     if G.RefreshAll then G.RefreshAll() end
 end
 
+function G.IsTimeframeEnabled(tf)
+    if not G.TIMEFRAME_LABELS[tf] then return false end
+    local db = G.db or EnsureDB()
+    local map = db.enabledTimeframes
+    if type(map) ~= "table" then return true end
+    return map[tf] ~= false
+end
+
+function G.GetEnabledTimeframes()
+    local list = {}
+    for _, tf in ipairs(G.TIMEFRAMES) do
+        if G.IsTimeframeEnabled(tf) then list[#list + 1] = tf end
+    end
+    if #list == 0 then list[1] = 300 end
+    return list
+end
+
+function G.SetTimeframeEnabled(tf, enabled)
+    if not G.TIMEFRAME_LABELS[tf] then return false end
+    local db = G.db or EnsureDB()
+    if type(db.enabledTimeframes) ~= "table" then
+        db.enabledTimeframes = {}
+        for _, t in ipairs(G.TIMEFRAMES) do db.enabledTimeframes[t] = true end
+    end
+    local want = (enabled == true)
+    if not want and db.enabledTimeframes[tf] ~= false then
+        local count = 0
+        for _, t in ipairs(G.TIMEFRAMES) do
+            if db.enabledTimeframes[t] ~= false then count = count + 1 end
+        end
+        if count <= 1 then return false end
+    end
+    db.enabledTimeframes[tf] = want
+    if not want and db.timeframe == tf then
+        local curIdx = 0
+        for i, t in ipairs(G.TIMEFRAMES) do
+            if t == tf then curIdx = i; break end
+        end
+        for step = 1, #G.TIMEFRAMES do
+            local cand = G.TIMEFRAMES[((curIdx + step - 1) % #G.TIMEFRAMES) + 1]
+            if db.enabledTimeframes[cand] ~= false then
+                db.timeframe = cand
+                break
+            end
+        end
+    end
+    if G.RefreshAll then G.RefreshAll() end
+    return true
+end
+
 function G.CycleTimeframe()
     local db = G.db or EnsureDB()
     local cur = db.timeframe or 300
+    local curIdx = 0
     for i, tf in ipairs(G.TIMEFRAMES) do
-        if tf == cur then
-            local nextTF = G.TIMEFRAMES[(i % #G.TIMEFRAMES) + 1]
-            G.SetOption("timeframe", nextTF)
-            return nextTF
+        if tf == cur then curIdx = i; break end
+    end
+    for step = 1, #G.TIMEFRAMES do
+        local cand = G.TIMEFRAMES[((curIdx + step - 1) % #G.TIMEFRAMES) + 1]
+        if G.IsTimeframeEnabled(cand) then
+            G.SetOption("timeframe", cand)
+            return cand
         end
     end
-    G.SetOption("timeframe", 300)
-    return 300
+    local fallback = G.GetEnabledTimeframes()[1] or 300
+    G.SetOption("timeframe", fallback)
+    return fallback
 end
 
 function G.UpdateAFKState()

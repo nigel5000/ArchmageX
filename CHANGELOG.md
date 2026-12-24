@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.2] - 2026-12-24
+
+### InstantQuestFlow (`0.1.14`)
+- **Dedicated Flight Deck Debug Log Window (Zero Chat Spam):** Moved debug logging out of chat into its own Error-Collector-style **InstantQuestFlow Debug** window (`QuestFlowDebugWindow`) with a scrollable, copyable log buffer (400-entry ring buffer), **Logging: On/Off** toggle, **Clear Log**, **Refresh**, and **Select Text** (`Ctrl+C`) controls. Open anytime via `/qf debug` or the **Open Debug Log** button in InstantQuestFlow settings; use `/qf debug on|off|clear` from chat.
+
+### Greed is Good (`0.1.25`)
+- **Configurable Cycle Timeframes:** Added a **Cycle Timeframes** pill row (`1m`, `5m`, `15m`, `30m`, `1h`) in **Settings → Session & Colors** so you can disable any timescales you never want to cycle through (for example, turning off `1h` skips it cleanly when clicking the Popout timeframe button). At least one timescale is always kept enabled, and disabling the currently active timescale automatically switches to the next enabled interval.
+
 ## [2.5.1] - 2026-12-24
 
 ### ArchmageX Suite Icons (`2.5.1`)

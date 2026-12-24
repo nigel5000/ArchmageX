@@ -122,7 +122,8 @@ local function MicroBtn(parent, label, w, h, onClick, tipTitle, tipDesc)
         if tipTitle and GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(tipTitle, 1, 1, 1)
-            if tipDesc then GameTooltip:AddLine(tipDesc, 0.72, 0.76, 0.82, true) end
+            local desc = type(tipDesc) == "function" and tipDesc() or tipDesc
+            if desc then GameTooltip:AddLine(desc, 0.72, 0.76, 0.82, true) end
             GameTooltip:Show()
         end
     end)
@@ -341,7 +342,13 @@ local function CreatePopout()
     f.fullBtn = MicroBtn(header, "+", 16, 16, function() if G.OpenFull then G.OpenFull("session") end end, "Full Ledger & Loot Items", "Open full 16:9 chart, looted items (Sell/Keep) & session history.")
     f.fullBtn:SetPoint("RIGHT", f.nwBtn, "LEFT", -3, 0)
 
-    f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Candle Interval", "1m / 5m / 15m / 30m / 1h per candlestick. GPH & +1h forecast stay identical across timeframes.")
+    f.tfBtn = MicroBtn(header, "5m", 24, 16, function() G.CycleTimeframe() end, "Candle Interval", function()
+        local parts = {}
+        for _, tf in ipairs(G.GetEnabledTimeframes()) do
+            parts[#parts + 1] = G.TIMEFRAME_LABELS[tf] or tostring(tf)
+        end
+        return "Cycling: " .. table.concat(parts, " / ") .. " (configure in Settings). GPH & +1h forecast stay identical across timeframes."
+    end)
     f.tfBtn:SetPoint("RIGHT", f.fullBtn, "LEFT", -3, 0)
 
     f.modeBtn = MicroBtn(header, db.chartMode == "candles" and "C" or "L", 18, 16, function()
@@ -736,6 +743,45 @@ function G.OpenSettings(initialTab)
     AddL(ToggleRow(sessionPane, "Fancy Candles", yL,
         function() return G.db.fancyCandles ~= false end,
         function(v) G.SetOption("fancyCandles", v) end, LEFT_X, COL_W))
+    local tfRow = CreateFrame("Frame", nil, sessionPane)
+    tfRow:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", LEFT_X, yL)
+    tfRow:SetSize(COL_W, 22)
+    local tfLbl = Font(tfRow, 9.5, C.text, "LEFT")
+    tfLbl:SetPoint("LEFT", tfRow, "LEFT", 0, 0)
+    tfLbl:SetText("Cycle Timeframes")
+    f.timeframeRow = tfRow
+    f.timeframeBtns = {}
+    local tfList = G.TIMEFRAMES or { 60, 300, 900, 1800, 3600 }
+    local pillW, pillGap = 34, 3
+    for idx = #tfList, 1, -1 do
+        local tf = tfList[idx]
+        local lbl = (G.TIMEFRAME_LABELS and G.TIMEFRAME_LABELS[tf]) or tostring(tf)
+        local btn = MicroBtn(tfRow, lbl, pillW, 16, function()
+            G.SetTimeframeEnabled(tf, not G.IsTimeframeEnabled(tf))
+        end, "Cycle Timeframe: " .. lbl, function()
+            local enabled = G.IsTimeframeEnabled(tf)
+            local list = G.GetEnabledTimeframes()
+            if enabled and #list <= 1 then
+                return "Last active timeframe — at least 1 timescale must remain enabled."
+            end
+            return enabled and ("Click to skip " .. lbl .. " when cycling timeframes.")
+                or ("Click to include " .. lbl .. " when cycling timeframes.")
+        end)
+        local offsetFromRight = (#tfList - idx) * (pillW + pillGap)
+        btn:SetPoint("RIGHT", tfRow, "RIGHT", -offsetFromRight, 0)
+        f.timeframeBtns[tf] = btn
+    end
+    tfRow.Sync = function()
+        for _, tf in ipairs(tfList) do
+            local btn = f.timeframeBtns[tf]
+            if btn then
+                local on = G.IsTimeframeEnabled(tf)
+                btn:SetActive(on)
+                if btn.SetAlpha then btn:SetAlpha(on and 1.0 or 0.55) end
+            end
+        end
+    end
+    AddL(tfRow)
     AddL(ToggleRow(sessionPane, "Hero Shows GPH (OFF = Cumulative Net)", yL,
         function() return G.db.metric == "gph" end,
         function(v) G.SetOption("metric", v and "gph" or "net") end, LEFT_X, COL_W))
