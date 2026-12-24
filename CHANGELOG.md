@@ -2,6 +2,18 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.0] - 2026-12-24
+
+### ArchmageX Suite Icons (`2.5.0`)
+- **Complete Semantic Icon Redesign (All 31 Modules):** Redesigned all 31 bundled module icons with rich, natural semantic colors tailored to each module's purpose (keeping the signature main **ArchmageX** emblem unchanged), unified inside a single clean beveled gunmetal-steel outer frame with strict inside-border containment for crisp legibility at `38×38` Hub scale.
+
+### ArchmageX Hub (`2.5.0`)
+- **10% Larger Default Hub (`1168×657`) & Dual-Mode Corner Resizing:** Increased the default `16:9` Hub window by 10% and added a bottom-right corner resize grip matching Greed is Good's scaling behavior — **Drag** for uniform `16:9` resizing in `5%` ticks (`70%–200%`) or **Shift + Drag** for independent non-uniform Width and Height stretching at crisp native `1.0` scale. The Core bay, category rail, and footer stay cleanly anchored while the optional module deck dynamically reflows across `1–4` columns with a live `%` readout badge. Custom Hub dimensions persist across reloads, sync via Settings Sync, and reset via `/amx resetsize` or `/amx position`.
+
+### Combo Point Plates (`0.2.0`)
+- **Renamed from Rogue Plate Points & Full Feral Druid Support:** Renamed **Rogue Plate Points** to **Combo Point Plates** with full **Feral Druid** support while preserving `RoguePlatePointsDB` losslessly so all existing Rogue settings (shape, color, sizing, offsets, Energy Bar, and Settings Sync profiles) carry over automatically and work immediately on Druids.
+- **Cat Form Auto-Gating & Druid Finisher Thresholds:** Automatically shows combo points and the optional Energy Bar when shifted into **Cat Form** and hides them in Caster, Bear, or Travel forms (while `/cpp test` previews even out of Cat Form). Added **Ferocious Bite** (direct hit) and **Rip** (full bleed) finisher thresholds with Classic/Forever spellbook rank lookup and independent per-class 2-finisher caps, plus the new `/cpp` slash command (`/rpp` remains a working alias).
+
 ## [2.4.64] - 2026-12-24
 
 ### ArchmageX Hub (`2.4.64`)

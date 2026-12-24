@@ -1,5 +1,5 @@
--- Rogue Plate Points 0.1.13, intended for WoW: Forever beta 1.60.1.
--- Standalone Lua. No libraries, secure-frame edits, or combat-log parsing.
+-- Combo Point Plates 0.2.0 (formerly Rogue Plate Points), intended for WoW: Forever beta 1.60.1.
+-- Supports Rogues and Feral Druids (Cat Form). Standalone Lua. No libraries, secure-frame edits, or combat-log parsing.
 local ADDON_NAME, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("RoguePlatePoints") or _AMX
 local POINTS = 5
 local ENERGY = Enum and Enum.PowerType and Enum.PowerType.Energy or 3
@@ -9,7 +9,9 @@ local BLIZZARD_SPARK_TEX = "Interface\\CastingBar\\UI-CastingBar-Spark"
 local defaults = {
     enabled = true, size = 16, gap = 4, x = 0, y = 24,
     shape = "circle", color = "red", border = 2, background = "gray",
-    eviscerate = false, rupture = false, betweeneyes = false, amounts = true, lineborder = 1,
+    eviscerate = false, rupture = false, betweeneyes = false,
+    ferociousbite = false, rip = false,
+    amounts = true, lineborder = 1,
     waitingcolor = "FFFFFF", readycolor = "FFD044",
     estimate = "midpoint",
     energy = false, energyshape = "rounded", energycolor = "yellow",
@@ -47,13 +49,15 @@ local limits = {
 local db
 local ready = false
 local isRogue = false
+local isDruid = false
+local isEligible = false
 local preview = false
 local activeRow
 local rows = {}
 local platesByUnit = {}
 
 local function Say(message)
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffc43dRogue Plate Points:|r " .. message)
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffc43dCombo Point Plates:|r " .. message)
 end
 
 local function Public(value) return not (issecretvalue and issecretvalue(value)) end
@@ -568,12 +572,35 @@ end
 -- The client computes the damage rows for the learned rank and current stats.
 -- Keep these descriptions outside the health and combo-point update paths.
 local finishers = {
-    {key="eviscerate", ranks={31016,11300,11299,8624,8623,6762,6761,6760,2098}},
-    {key="rupture", ranks={11275,11274,11273,8640,8639,1943}},
-    {key="betweeneyes", ranks={400009,400033}},
+    { key = "eviscerate",    class = "ROGUE", name = "Eviscerate",       ranks = { 31016, 11300, 11299, 8624, 8623, 6762, 6761, 6760, 2098 } },
+    { key = "rupture",       class = "ROGUE", name = "Rupture",          ranks = { 11275, 11274, 11273, 8640, 8639, 1943 } },
+    { key = "betweeneyes",   class = "ROGUE", name = "Between the Eyes", ranks = { 400009, 400033 } },
+    { key = "ferociousbite", class = "DRUID", name = "Ferocious Bite",   ranks = { 31018, 22829, 22828, 22827, 22568 } },
+    { key = "rip",           class = "DRUID", name = "Rip",              ranks = { 9896, 9894, 9752, 9493, 9492, 1079 } },
 }
+local function FinisherGroup(key)
+    if key == "ferociousbite" or key == "rip" then return "DRUID" end
+    return "ROGUE"
+end
+local function FinisherGroupCount(group)
+    local count = 0
+    for _, spell in ipairs(finishers) do
+        if spell.class == group and db and db[spell.key] then
+            count = count + 1
+        end
+    end
+    return count
+end
+local function FinisherActive(spell)
+    if not db or not db[spell.key] then return false end
+    return (isRogue and spell.class == "ROGUE") or (isDruid and spell.class == "DRUID")
+end
 local function SelectionCount()
-    return (db.eviscerate and 1 or 0) + (db.rupture and 1 or 0) + (db.betweeneyes and 1 or 0)
+    local count = 0
+    for _, spell in ipairs(finishers) do
+        if FinisherActive(spell) then count = count + 1 end
+    end
+    return count
 end
 local pendingSpells = {}
 local overlay
@@ -600,29 +627,44 @@ local function ParseDamage(text)
     if values[1] and values[2] and values[3] and values[4] and values[5] then return values end
 end
 
+local function DamageRowsByID(id)
+    local values = ParseDamage(Read(C_Spell and C_Spell.GetSpellDescription, id))
+    if values then return values end
+    local info = Read(C_TooltipInfo and C_TooltipInfo.GetSpellByID, id)
+    if info and Public(info.lines) and type(info.lines) == "table" then
+        local lines = {}
+        for _, line in ipairs(info.lines) do
+            if Public(line) and Public(line.leftText) and type(line.leftText) == "string" then
+                lines[#lines+1] = line.leftText
+            end
+        end
+        values = ParseDamage(table.concat(lines, "\n"))
+        if values then return values end
+    end
+    if pendingSpells[id] == nil and C_Spell and C_Spell.RequestLoadSpellData then
+        pendingSpells[id] = true
+        C_Spell.RequestLoadSpellData(id)
+    end
+end
+
 local function DamageRows(spell)
     local known = C_SpellBook and C_SpellBook.IsSpellKnown
     local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
     for _, id in ipairs(spell.ranks) do
         if Read(known, id, bank) or Read(IsPlayerSpell, id) or Read(IsSpellKnown, id) then
-            local values = ParseDamage(Read(C_Spell and C_Spell.GetSpellDescription, id))
-            if values then return values end
-            local info = Read(C_TooltipInfo and C_TooltipInfo.GetSpellByID, id)
-            if info and Public(info.lines) and type(info.lines) == "table" then
-                local lines = {}
-                for _, line in ipairs(info.lines) do
-                    if Public(line) and Public(line.leftText) and type(line.leftText) == "string" then
-                        lines[#lines+1] = line.leftText
-                    end
-                end
-                values = ParseDamage(table.concat(lines, "\n"))
-                if values then return values end
-            end
-            if pendingSpells[id] == nil and C_Spell and C_Spell.RequestLoadSpellData then
-                pendingSpells[id] = true
-                C_Spell.RequestLoadSpellData(id)
-            end
-            return
+            return DamageRowsByID(id)
+        end
+    end
+    -- Spellbook name fallback for custom WoW Forever ranks.
+    if spell.name then
+        local info = Read(C_Spell and C_Spell.GetSpellInfo, spell.name)
+        local fallbackID = (type(info) == "table" and Public(info.spellID) and type(info.spellID) == "number") and info.spellID or nil
+        if not fallbackID and type(GetSpellInfo) == "function" then
+            local ok, _, _, _, _, _, _, sid = pcall(GetSpellInfo, spell.name)
+            if ok and Public(sid) and type(sid) == "number" then fallbackID = sid end
+        end
+        if fallbackID and (Read(known, fallbackID, bank) or Read(IsPlayerSpell, fallbackID) or Read(IsSpellKnown, fallbackID)) then
+            return DamageRowsByID(fallbackID)
         end
     end
 end
@@ -748,7 +790,7 @@ end
 local function OnOverlayResized(self)
     if not activeRow or self:GetParent() ~= activeRow then return end
     for _, spell in ipairs(finishers) do
-        if db[spell.key] and spell.markers then
+        if FinisherActive(spell) and spell.markers then
             for _, marker in pairs(spell.markers) do
                 if marker.amount and marker.scale:IsShown() then
                     StyleMarker(marker, marker.amount, marker.lane)
@@ -785,15 +827,16 @@ local function UpdateFinishers(points)
     end
     local laneIndex = 0
     for _, spell in ipairs(finishers) do
-        if db[spell.key] then laneIndex = laneIndex + 1 end
-        if db[spell.key] and not spell.checked then
+        local active = FinisherActive(spell)
+        if active then laneIndex = laneIndex + 1 end
+        if active and not spell.checked then
             spell.values, spell.checked = DamageRows(spell), true
         end
         local lane = selected == 2 and (laneIndex == 1 and "first" or "second") or "full"
         spell.markers = spell.markers or {}
         for index = 1, POINTS do
             local marker = spell.markers[index]
-            if db[spell.key] and spell.values and (not Public(points) or points == index) then
+            if active and spell.values and (not Public(points) or points == index) then
                 if not marker then marker = NewMarker(overlay); spell.markers[index] = marker end
                 PaintMarker(marker,index,spell.values[index][db.estimate],lane,hp,cap,points)
             elseif marker then marker.scale:Hide() end
@@ -890,11 +933,20 @@ local function HideActive()
     end
 end
 
+local function IsCatForm()
+    if not isDruid then return false end
+    if type(UnitPowerType) == "function" then
+        local powerType = Read(UnitPowerType, "player")
+        if powerType ~= nil then return powerType == ENERGY end
+    end
+    return false
+end
+
 Refresh = function()
     if not ready then
         return
     end
-    if not isRogue or not db.enabled or not Read(UnitCanAttack, "player", "target") then
+    if not isEligible or not db.enabled or (isDruid and not preview and not IsCatForm()) or not Read(UnitCanAttack, "player", "target") then
         HideActive()
         return
     end
@@ -929,8 +981,9 @@ local function Debug()
     local plater = Accessible(plate) and plate.unitFrame or nil
     local onScreen = Accessible(plater) and Public(plater.PlaterOnScreen) and plater.PlaterOnScreen or nil
     local hbShown = Accessible(plater) and Accessible(plater.healthBar) and Read(plater.healthBar.IsShown, plater.healthBar) or nil
-    Say("v0.1.14; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
-    Say("Rogue=" .. tostring(isRogue) .. "; enabled=" .. tostring(db.enabled) ..
+    Say("v0.2.0; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("Rogue=" .. tostring(isRogue) .. "; Druid=" .. tostring(isDruid) .. "; catForm=" .. tostring(IsCatForm()) ..
+        "; enabled=" .. tostring(db.enabled) ..
         "; enemy nameplates=" .. tostring(Read(C_CVar and C_CVar.GetCVar, "nameplateShowEnemies")) ..
         "; target plate=" .. tostring(plate ~= nil) .. "; Plater=" .. tostring(Plater ~= nil) .. ".")
     Say("activeRow=" .. tostring(activeRow ~= nil) ..
@@ -954,21 +1007,22 @@ local function Debug()
 end
 
 local function Help()
-    Say("/rpp estimate [midpoint|maximum|minimum] (currently " .. db.estimate .. ")")
-    Say("/rpp finishers | eviscerate, rupture, betweeneyes or amounts on/off | lineborder 0-8 | waitingcolor RRGGBB | readycolor RRGGBB")
-    Say("/rpp energybar | energy [on|off] | energyshape [rounded|square] | energycolor [yellow|red|gunmetal]")
-    Say("/rpp energytexture [on|off] | energyglow [on|off]")
-    Say("/rpp energymatchwidth [on|off] | energywidth 20-400 | energyheight 2-30 | energygap 0-60 | energyy -150..300")
-    Say("/rpp shape [circle|square] | /rpp color [red|gold]")
-    Say("/rpp border 2 (0-8 UI units) | /rpp background [gray|tinted]")
-    Say("/rpp size 20 | /rpp gap 4 | /rpp x 0 | /rpp y 24")
-    Say("/rpp on | off | test | reset | debug")
+    Say("/cpp (or /rpp) estimate [midpoint|maximum|minimum] (currently " .. db.estimate .. ")")
+    Say("/cpp finishers | eviscerate, rupture, betweeneyes, ferociousbite, rip or amounts on/off | lineborder 0-8 | waitingcolor RRGGBB | readycolor RRGGBB")
+    Say("/cpp energybar | energy [on|off] | energyshape [rounded|square] | energycolor [yellow|red|gunmetal]")
+    Say("/cpp energytexture [on|off] | energyglow [on|off]")
+    Say("/cpp energymatchwidth [on|off] | energywidth 20-400 | energyheight 2-30 | energygap 0-60 | energyy -150..300")
+    Say("/cpp shape [circle|square] | /cpp color [red|gold]")
+    Say("/cpp border 2 (0-8 UI units) | /cpp background [gray|tinted]")
+    Say("/cpp size 20 | /cpp gap 4 | /cpp x 0 | /cpp y 24")
+    Say("/cpp on | off | test | reset | debug")
     Say("Shape = " .. db.shape .. "; color = " .. db.color .. "; border = " .. db.border ..
         "; background = " .. db.background .. ". shape, color, background, energyshape and energycolor toggle when used alone.")
     Say("Higher y moves the pips up. test toggles five fake points (and 75% energy when enabled) on an enemy nameplate.")
 end
 
-SLASH_ROGUEPLATEPOINTS1 = "/rpp"
+SLASH_ROGUEPLATEPOINTS1 = "/cpp"
+SLASH_ROGUEPLATEPOINTS2 = "/rpp"
 SlashCmdList.ROGUEPLATEPOINTS = function(message)
     if not ready then
         Say("Required APIs are unavailable on this client. This version targets Forever beta 1.60.1.")
@@ -996,9 +1050,9 @@ SlashCmdList.ROGUEPLATEPOINTS = function(message)
         end
         Refresh()
         Say(command .. " = " .. (db[command] and "on" or "off") .. ".")
-    elseif command == "eviscerate" or command == "rupture" or command == "betweeneyes" or command == "amounts" then
+    elseif command == "eviscerate" or command == "rupture" or command == "betweeneyes" or command == "ferociousbite" or command == "rip" or command == "amounts" then
         if argument ~= "on" and argument ~= "off" then Help(); return end
-        if command ~= "amounts" and argument == "on" and not db[command] and SelectionCount() >= 2 then
+        if command ~= "amounts" and argument == "on" and not db[command] and FinisherGroupCount(FinisherGroup(command)) >= 2 then
             Say("Two finishers are selected. Clear one before adding another.")
             return
         end
@@ -1029,7 +1083,7 @@ SlashCmdList.ROGUEPLATEPOINTS = function(message)
             choice = options[index % #options + 1]
         end
         if not ChoiceIndex(options, choice) then
-            Say("Use /rpp " .. command .. " [" .. table.concat(options, "|") .. "].")
+            Say("Use /cpp " .. command .. " [" .. table.concat(options, "|") .. "].")
             return
         end
         db[command] = choice
@@ -1046,7 +1100,7 @@ SlashCmdList.ROGUEPLATEPOINTS = function(message)
     elseif command == "test" then
         preview = not preview
         Refresh()
-        Say(preview and "Preview ON: five fake points (and 75% energy when enabled). Target an enemy with a visible nameplate. Use /rpp test again to return to live values." or "Preview OFF: live values.")
+        Say(preview and "Preview ON: five fake points (and 75% energy when enabled). Target an enemy with a visible nameplate. Use /cpp test again to return to live values." or "Preview OFF: live values.")
     elseif command == "reset" then
         for key, value in pairs(defaults) do
             db[key] = value
@@ -1075,18 +1129,21 @@ events:SetScript("OnEvent", function(self, event, unit, detail)
         LoadSettings()
         local _, class = UnitClass("player")
         isRogue = class == "ROGUE"
+        isDruid = class == "DRUID"
+        isEligible = isRogue or isDruid
         ready = type(GetComboPoints) == "function" and C_NamePlate ~= nil and
             type(C_NamePlate.GetNamePlateForUnit) == "function"
         if not ready then
             Say("Required APIs are unavailable. This version targets Forever beta 1.60.1.")
             return
         end
-        if isRogue then
+        if isEligible then
             self:RegisterEvent("PLAYER_ENTERING_WORLD")
             self:RegisterEvent("PLAYER_TARGET_CHANGED")
             self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
             self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
             self:RegisterEvent("PLAYER_REGEN_ENABLED")
+            pcall(self.RegisterEvent, self, "UPDATE_SHAPESHIFT_FORM")
             self:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
             self:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
             self:RegisterUnitEvent("UNIT_MAXPOWER", "player")
@@ -1105,8 +1162,14 @@ events:SetScript("OnEvent", function(self, event, unit, detail)
         if not Public(detail) or detail == nil or detail == "ENERGY" then
             UpdateEnergy()
         end
-    elseif event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
+    elseif event == "UNIT_MAXPOWER" then
         UpdateEnergy()
+    elseif event == "UNIT_DISPLAYPOWER" then
+        if isDruid then
+            Refresh()
+        else
+            UpdateEnergy()
+        end
     elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         if activeRow and SelectionCount() > 0 then
             UpdateFinishers(preview and POINTS or GetComboPoints("player","target"))

@@ -32,7 +32,7 @@ local function PickColor(key)
     end
     local picker, original = ColorPickerFrame, Read(key)
     if not picker or not picker.SetupColorPickerAndShow then
-        DEFAULT_CHAT_FRAME:AddMessage("Rogue Plate Points: use /rpp "..key.." RRGGBB to set this color.")
+        DEFAULT_CHAT_FRAME:AddMessage("Combo Point Plates: use /cpp "..key.." RRGGBB to set this color.")
         return
     end
     local function ApplyColor()
@@ -44,25 +44,45 @@ local function PickColor(key)
         hasOpacity=false,swatchFunc=ApplyColor,cancelFunc=function() Command(key.." "..original) end})
 end
 local ICON="Interface\\AddOns\\ArchmageX\\Modules\\RoguePlatePoints\\Icon"
-local finisherOptions={
-    id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.1.14",icon=ICON,
-    description="Mark estimated damage on your target's health bar. Select up to two finishers. Clear all selections to switch the markers off.",
-    options={
-        Check("Eviscerate  ·  direct hit","eviscerate","eviscerate"),
-        Check("Rupture  ·  full bleed","rupture","rupture"),
-        Check("Between the Eyes  ·  ranged hit","betweeneyes","betweeneyes"),
-        Note("Read selected spells in list order, top to bottom on horizontal bars and left to right on vertical bars. The ready color means remaining health is within the estimate. Armor, absorbs and missed bleed ticks can change the outcome.",64),
-        Choice("Damage estimate","estimate",nil,{{"midpoint","Midpoint"},{"maximum","Maximum"},{"minimum","Minimum"}}),
-        Check("Show estimated damage numbers","amounts","amounts"),
-        Number("Marker outline thickness","lineborder",nil,0,8,"UI units"),
-        {kind="action",label="Not ready color",run=function() PickColor("waitingcolor") end},
-        {kind="action",label="Ready to execute color",run=function() PickColor("readycolor") end},
-        {kind="action",label="Back to Rogue Plate Points",run=function() ArchmageX:Open("RoguePlatePoints","settings") end},
-    },
-}
-function M.OpenFinishers() ArchmageX:ShowModuleOptions(finisherOptions) end
+local function BuildFinisherOptions()
+    local class
+    if type(UnitClass) == "function" then
+        local ok, _, token = pcall(UnitClass, "player")
+        if ok and not (issecretvalue and issecretvalue(token)) and type(token) == "string" then
+            class = token
+        end
+    end
+    local opts = {}
+    if class == "DRUID" then
+        opts[#opts+1] = Check("Ferocious Bite  ·  direct hit","ferociousbite","ferociousbite")
+        opts[#opts+1] = Check("Rip  ·  full bleed","rip","rip")
+    elseif class == "ROGUE" then
+        opts[#opts+1] = Check("Eviscerate  ·  direct hit","eviscerate","eviscerate")
+        opts[#opts+1] = Check("Rupture  ·  full bleed","rupture","rupture")
+        opts[#opts+1] = Check("Between the Eyes  ·  ranged hit","betweeneyes","betweeneyes")
+    else
+        opts[#opts+1] = Check("Eviscerate (Rogue)  ·  direct hit","eviscerate","eviscerate")
+        opts[#opts+1] = Check("Rupture (Rogue)  ·  full bleed","rupture","rupture")
+        opts[#opts+1] = Check("Between the Eyes (Rogue)  ·  ranged hit","betweeneyes","betweeneyes")
+        opts[#opts+1] = Check("Ferocious Bite (Druid)  ·  direct hit","ferociousbite","ferociousbite")
+        opts[#opts+1] = Check("Rip (Druid)  ·  full bleed","rip","rip")
+    end
+    opts[#opts+1] = Note("Read selected spells in list order, top to bottom on horizontal bars and left to right on vertical bars. The ready color means remaining health is within the estimate. Armor, absorbs and missed bleed ticks can change the outcome.",64)
+    opts[#opts+1] = Choice("Damage estimate","estimate",nil,{{"midpoint","Midpoint"},{"maximum","Maximum"},{"minimum","Minimum"}})
+    opts[#opts+1] = Check("Show estimated damage numbers","amounts","amounts")
+    opts[#opts+1] = Number("Marker outline thickness","lineborder",nil,0,8,"UI units")
+    opts[#opts+1] = {kind="action",label="Not ready color",run=function() PickColor("waitingcolor") end}
+    opts[#opts+1] = {kind="action",label="Ready to execute color",run=function() PickColor("readycolor") end}
+    opts[#opts+1] = {kind="action",label="Back to Combo Point Plates",run=function() ArchmageX:Open("RoguePlatePoints","settings") end}
+    return {
+        id="RoguePlatePoints.Finishers",title="Finisher Thresholds",version="0.2.0",icon=ICON,
+        description="Mark estimated damage on your target's health bar. Select up to two finishers for your class. Clear all selections to switch the markers off.",
+        options=opts,
+    }
+end
+function M.OpenFinishers() ArchmageX:ShowModuleOptions(BuildFinisherOptions()) end
 local energyOptions={
-    id="RoguePlatePoints.EnergyBar",title="Energy Bar",version="0.1.14",icon=ICON,
+    id="RoguePlatePoints.EnergyBar",title="Energy Bar",version="0.2.0",icon=ICON,
     description="Optional energy bar beneath your combo points. Enabling it offsets the combo points upward.",
     options={
         Check("Enable Energy Bar","energy","energy"),
@@ -76,14 +96,14 @@ local energyOptions={
         Number("Gap to Combo Points","energygap",nil,0,60,"UI units"),
         Number("Vertical Position / Offset","energyy",nil,-150,300,"UI units"),
         Action("Toggle Preview","test"),
-        {kind="action",label="Back to Rogue Plate Points",run=function() ArchmageX:Open("RoguePlatePoints","settings") end},
+        {kind="action",label="Back to Combo Point Plates",run=function() ArchmageX:Open("RoguePlatePoints","settings") end},
         Note("Match Combo Points Width justifies the bar's ends with the outermost combo points; turn it off to use Manual Bar Width. Vertical Position / Offset moves the energy bar up or down and pushes the combo points along with it while obeying Gap to Combo Points. Border Thickness and Inactive Fill are shared with Combo Points.",56),
     },
 }
 function M.OpenEnergyBar() ArchmageX:ShowModuleOptions(energyOptions) end
 local spec={
-    title="Rogue Plate Points",version="0.1.14",alias="rpp",icon=ICON,
-    description="Combo points above your target's nameplate. Appearance changes apply immediately.",
+    title="Combo Point Plates",version="0.2.0",alias="cpp",aliases={"cpp","rpp"},icon=ICON,
+    description="Combo points, optional energy bar, and finisher thresholds above your target's nameplate for Rogues and Feral Druids. Appearance changes apply immediately.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={
         Check("Enable Combo Points","enabled"),

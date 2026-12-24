@@ -252,9 +252,30 @@ end
 ApplyPalette(DEFAULT_THEME)
 N.activeTheme = DEFAULT_THEME
 
--- True 16:9 widescreen cockpit proportions (1056 / 594 = 1.7778).
-local PREF_W, PREF_H = 1056, 594
+-- True 16:9 widescreen cockpit proportions (1168 / 657 = 1.7778, +10% default).
+local PREF_W, PREF_H = 1168, 657
+N.HUB_BASE_W, N.HUB_BASE_H = PREF_W, PREF_H
 local PAD_X = 14
+
+local function SnapPct(v, step, lo, hi)
+    step = step or 5
+    lo = lo or 70
+    hi = hi or 200
+    if not N.Number(v) then return 100 end
+    local snapped = math.floor(v / step + 0.5) * step
+    if snapped < lo then return lo end
+    if snapped > hi then return hi end
+    return snapped
+end
+
+local function CursorUI()
+    if type(GetCursorPosition) ~= "function" then return nil, nil end
+    local ok, x, y = pcall(GetCursorPosition)
+    if not ok or not N.Number(x) or not N.Number(y) then return nil, nil end
+    local scale = N.Read(UIParent.GetEffectiveScale, UIParent)
+    if not N.Number(scale) or scale <= 0 then scale = 1 end
+    return x / scale, y / scale
+end
 
 local function Snap(tex)
     if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(true) end
@@ -697,6 +718,7 @@ local function Panel(name, title, width, height, headerHeight, footerHeight)
             local parentOK, cx, cy = pcall(UIParent.GetCenter, UIParent)
             if ok and parentOK and N.Number(x) and N.Number(y) and N.Number(cx) and N.Number(cy) then
                 N.db.x, N.db.y = x - cx, y - cy
+                N.db.hubPos = nil
             end
         end
     end)
@@ -1010,7 +1032,7 @@ local function CreateLauncher()
     expLabel:SetText("Show Experimental Modules")
 
     local help = Badge(frame.footer, "accentBright", "well", "hairline", 9.5, 8, 19)
-    help:SetPoint("RIGHT", frame.footer, "RIGHT", -14, 0)
+    help:SetPoint("RIGHT", frame.footer, "RIGHT", -24, 0)
     help:SetLabel("/amx")
     frame.helpBadge = help
 
@@ -1019,11 +1041,140 @@ local function CreateLauncher()
     specBadge:Hide()
     frame.specBadge = specBadge
 
-    frame:SetScript("OnShow", function()
-        local w, h = ViewportSize(PREF_W, PREF_H, 480, 340)
-        if w ~= N.Read(frame.GetWidth, frame) or h ~= N.Read(frame.GetHeight, frame) then
-            frame:SetSize(w, h)
+    -- Greed-is-Good-style dual-mode bottom-right resize grip (uniform 16:9 & Shift+Drag stretch).
+    local grip = CreateFrame("Frame", nil, frame.footer)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", frame.footer, "BOTTOMRIGHT", -2, 2)
+    if grip.SetFrameLevel and frame.footer.GetFrameLevel then
+        grip:SetFrameLevel((N.Read(frame.footer.GetFrameLevel, frame.footer) or 1) + 10)
+    end
+    grip:EnableMouse(true)
+    grip:RegisterForDrag("LeftButton")
+    local gripBars = {}
+    for i = 1, 3 do
+        local bar = Fill(grip, "OVERLAY", C.muted, 3)
+        bar:SetSize(i * 3, 1)
+        bar:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -2, 2 + (3 - i) * 3)
+        gripBars[i] = bar
+    end
+    local function PaintGrip()
+        local col = grip.hovered and C.accentBright or C.muted
+        for i = 1, 3 do gripBars[i]:SetColorTexture(unpack(col)) end
+    end
+    OnTheme(PaintGrip)
+
+    local resizeBadge = CreateFrame("Frame", nil, frame)
+    resizeBadge:SetSize(164, 20)
+    resizeBadge:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    if resizeBadge.SetFrameLevel and frame.GetFrameLevel then
+        resizeBadge:SetFrameLevel((N.Read(frame.GetFrameLevel, frame) or 1) + 14)
+    end
+    resizeBadge.bg = Fill(resizeBadge, "BACKGROUND", { 0.04, 0.05, 0.07, 0.94 })
+    resizeBadge.bg:SetAllPoints()
+    resizeBadge.border = Border(resizeBadge, C.accent, 1, "BORDER", 0)
+    resizeBadge.text = Font(resizeBadge, 9.5, C.text, "CENTER")
+    resizeBadge.text:SetAllPoints()
+    resizeBadge:Hide()
+    OnTheme(function() resizeBadge.border:SetColor(C.accent) end)
+    frame.resizeBadge = resizeBadge
+
+    function N:ApplyHubGeometry()
+        local f = self.window
+        if not f or not self.db then return end
+        local wPct = SnapPct(self.db.hubWidthPct or 100, 5, 70, 200)
+        local hPct = SnapPct(self.db.hubHeightPct or 100, 5, 70, 200)
+        self.db.hubWidthPct, self.db.hubHeightPct = wPct, hPct
+        local rawW = math.floor(PREF_W * (wPct / 100) + 0.5)
+        local rawH = math.floor(PREF_H * (hPct / 100) + 0.5)
+        local w, h = ViewportSize(rawW, rawH, 560, 380)
+        f:SetSize(w, h)
+        local pos = self.db.hubPos
+        if type(pos) == "table" and N.Number(pos.x) and N.Number(pos.y) then
+            f:ClearAllPoints()
+            f:SetPoint(pos.point or "TOPLEFT", UIParent, pos.relativePoint or "TOPLEFT", pos.x, pos.y)
+        else
+            f:ClearAllPoints()
+            f:SetPoint("CENTER", UIParent, "CENTER", self.db.x or 0, self.db.y or 0)
         end
+        if f:IsShown() then self:RefreshList() end
+    end
+
+    local function UpdateResize()
+        local drag = frame._resize
+        if not drag or not N.db then return end
+        local cx, cy = CursorUI()
+        if not cx then return end
+        local newW, newH, labelText
+        if drag.mode == "stretch" then
+            local dx = cx - drag.cx
+            local dy = drag.cy - cy
+            newW = SnapPct(((drag.w + dx) / PREF_W) * 100, 5, 70, 200)
+            newH = SnapPct(((drag.h + dy) / PREF_H) * 100, 5, 70, 200)
+            labelText = string.format("%d%% x %d%%  [5%%]", newW, newH)
+        else
+            local w, h = drag.w, drag.h
+            local change = ((cx - drag.cx) * w + (drag.cy - cy) * h) / (w * w + h * h)
+            if drag.wPct == drag.hPct then
+                local p = SnapPct(drag.wPct * (1 + change), 5, 70, 200)
+                newW, newH = p, p
+                labelText = string.format("%d%%  [16:9 | 5%%]", p)
+            else
+                newW = SnapPct(drag.wPct * (1 + change), 5, 70, 200)
+                newH = SnapPct(drag.hPct * (1 + change), 5, 70, 200)
+                labelText = string.format("%d%% x %d%%  [Uniform]", newW, newH)
+            end
+        end
+        if newW ~= N.db.hubWidthPct or newH ~= N.db.hubHeightPct then
+            N.db.hubWidthPct = newW
+            N.db.hubHeightPct = newH
+            N.db.hubPos = drag.pos
+            N:ApplyHubGeometry()
+        end
+        resizeBadge.text:SetText(labelText)
+        resizeBadge:Show()
+    end
+
+    grip:SetScript("OnEnter", function(self)
+        self.hovered = true
+        PaintGrip()
+        Tooltip(self, "Resize Hub", "Drag: Uniform 16:9 resize (5% ticks)\nShift + Drag: Non-uniform Width & Height (5% ticks)\nUse /amx resetsize to restore default.")
+    end)
+    grip:SetScript("OnLeave", function(self)
+        self.hovered = false
+        PaintGrip()
+        HideTooltip(self)
+    end)
+    grip:SetScript("OnDragStart", function()
+        local cx, cy = CursorUI()
+        local left = N.Read(frame.GetLeft, frame)
+        local top = N.Read(frame.GetTop, frame)
+        local rootH = N.Read(UIParent.GetHeight, UIParent) or 1080
+        local rootL = N.Read(UIParent.GetLeft, UIParent) or 0
+        local rootT = N.Read(UIParent.GetTop, UIParent) or rootH
+        if not cx or not N.Number(left) or not N.Number(top) then return end
+        local shiftHeld = N.Read(IsShiftKeyDown) == true
+        frame._resize = {
+            mode = shiftHeld and "stretch" or "uniform",
+            cx = cx, cy = cy,
+            w = N.Read(frame.GetWidth, frame) or PREF_W,
+            h = N.Read(frame.GetHeight, frame) or PREF_H,
+            wPct = N.db and N.db.hubWidthPct or 100,
+            hPct = N.db and N.db.hubHeightPct or 100,
+            pos = { point = "TOPLEFT", relativePoint = "TOPLEFT", x = left - rootL, y = top - rootT },
+        }
+        grip:SetScript("OnUpdate", UpdateResize)
+    end)
+    grip:SetScript("OnDragStop", function()
+        UpdateResize()
+        frame._resize = nil
+        grip:SetScript("OnUpdate", nil)
+        resizeBadge:Hide()
+    end)
+    frame.resizeGrip = grip
+    frame.UpdateResize = UpdateResize
+
+    frame:SetScript("OnShow", function()
+        N:ApplyHubGeometry()
         N:RefreshTheme()
         N:RefreshList()
     end)
@@ -1452,7 +1603,7 @@ function N:RefreshList()
     local rightLeft = PAD_X + sidebarW + splitGap
     local rightPaneW = math.max(200, contentW - sidebarW - splitGap)
     local rightContentW = math.max(192, rightPaneW - scrollPadRight)
-    local rightCols = rightContentW >= 720 and 3 or (rightContentW >= 430 and 2 or 1)
+    local rightCols = rightContentW >= 1120 and 4 or (rightContentW >= 720 and 3 or (rightContentW >= 430 and 2 or 1))
 
     frame.sidebarW = sidebarW
     frame.bayCols, frame.gridCols = rightCols, rightCols

@@ -2,6 +2,31 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.0",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "ArchmageX Suite Icons (2.5.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffComplete Semantic Icon Redesign (All 31 Modules):|r Redesigned all 31 bundled module icons with rich, natural semantic colors tailored to each module's purpose (keeping the signature main |cffffffffArchmageX|r emblem unchanged), unified inside a single clean beveled gunmetal-steel outer frame with strict inside-border containment for crisp legibility at 38x38 Hub scale." },
+                },
+            },
+            {
+                title = "ArchmageX Hub (2.5.0)",
+                items = {
+                    { indent = 0, text = "|cffffffff10% Larger Default Hub (1168x657) & Dual-Mode Corner Resizing:|r Increased the default 16:9 Hub window by 10% and added a bottom-right corner resize grip matching Greed is Good's scaling behavior - |cffffffffDrag|r for uniform 16:9 resizing in 5% ticks (70%-200%) or |cffffffffShift + Drag|r for independent non-uniform Width and Height stretching at crisp native 1.0 scale. The Core bay, category rail, and footer stay cleanly anchored while the optional module deck dynamically reflows across 1-4 columns with a live % readout badge. Custom Hub dimensions persist across reloads, sync via Settings Sync, and reset via /amx resetsize or /amx position." },
+                },
+            },
+            {
+                title = "Combo Point Plates (0.2.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffRenamed from Rogue Plate Points & Full Feral Druid Support:|r Renamed |cffffffffRogue Plate Points|r to |cffffffffCombo Point Plates|r with full |cffffffffFeral Druid|r support while preserving RoguePlatePointsDB losslessly so all existing Rogue settings (shape, color, sizing, offsets, Energy Bar, and Settings Sync profiles) carry over automatically and work immediately on Druids." },
+                    { indent = 0, text = "|cffffffffCat Form Auto-Gating & Druid Finisher Thresholds:|r Automatically shows combo points and the optional Energy Bar when shifted into |cffffffffCat Form|r and hides them in Caster, Bear, or Travel forms (while /cpp test previews even out of Cat Form). Added |cffffffffFerocious Bite|r (direct hit) and |cffffffffRip|r (full bleed) finisher thresholds with Classic/Forever spellbook rank lookup and independent per-class 2-finisher caps, plus the new /cpp slash command (/rpp remains a working alias)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.64",
         date = "2026-12-24",
         sections = {

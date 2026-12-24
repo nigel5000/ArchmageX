@@ -4,7 +4,7 @@ local Suite={};S.Suite=Suite
 -- inventory, statistics, recording switches, drafts/builds and migration state on their owner.
 local schema={
     {"AngryMobs","shown locked minRows maxRows rowHeight rangeSeconds scale autoCombat growUp x y barChanges changeHold progressiveChunks chunkMultiplier healPreview shields"},
-    {"ArchmageX","showMinimapButton minimapAngle specTheme x y"},
+    {"ArchmageX","showMinimapButton minimapAngle specTheme x y hubWidthPct hubHeightPct"},
     {"BagAutoSort","enabled"},
     {"BagUpgradeHighlight","enabled red gold style colorAny colorAll"},
     {"DoubleTargetFrame",[[enabled locked topCenter hideOriginal width scale barHeight opacity auraSize power targettarget cast swing buffs debuffs playerBuffs playerDebuffs auraRows barChanges changeHold progressiveChunks chunkMultiplier healPreview costPreview shields regenText point relativePoint x y]]},

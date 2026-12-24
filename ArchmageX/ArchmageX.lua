@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.4.64"
+N.version="2.5.0"
 function N.MakeToplevel(frame)
     if not frame then return frame end
     if type(frame.SetToplevel)=="function" then pcall(frame.SetToplevel,frame,true) end
@@ -180,18 +180,35 @@ function N:Command(message)
         elseif arg=="hide" or arg=="off" then self:SetMinimapVisible(false)
         elseif arg=="" or arg=="toggle" then self:SetMinimapVisible(not self.db.showMinimapButton)
         else self.Say("/amx minimap [show|hide]") end
+    elseif cmd=="resetsize" then
+        self.db.hubWidthPct,self.db.hubHeightPct,self.db.hubPos=100,100,nil
+        if self.ApplyHubGeometry then self:ApplyHubGeometry() end
+        if self.RefreshList then self:RefreshList() end
+        self.Say("Hub size reset to 100% (16:9).")
     elseif cmd=="position" then
         self.db.x,self.db.y,self.db.minimapAngle=0,0,220
-        if self.window then self.window:ClearAllPoints();self.window:SetPoint("CENTER",UIParent,"CENTER",0,0) end
+        self.db.hubWidthPct,self.db.hubHeightPct,self.db.hubPos=100,100,nil
+        if self.ApplyHubGeometry then
+            self:ApplyHubGeometry()
+        elseif self.window then
+            self.window:ClearAllPoints();self.window:SetPoint("CENTER",UIParent,"CENTER",0,0)
+        end
         self:RefreshMinimap()
-        self.Say("Hub and minimap-button positions reset.")
+        self.Say("Hub size, position, and minimap-button position reset.")
     elseif cmd=="list" then
         for _,id in ipairs(self.ordered) do local m=self.modules[id];self.Say(m.title.." "..(m.version or "").." ("..id..")") end
     else
         for _,id in ipairs(self.ordered) do
-            if id:lower()==cmd or (self.modules[id].alias or ""):lower()==cmd then self:Open(id,arg=="open" and "open" or "settings");return end
+            local m=self.modules[id]
+            local match=(id:lower()==cmd) or ((m.alias or ""):lower()==cmd)
+            if not match and type(m.aliases)=="table" then
+                for _,al in ipairs(m.aliases) do
+                    if type(al)=="string" and al:lower()==cmd then match=true;break end
+                end
+            end
+            if match then self:Open(id,arg=="open" and "open" or "settings");return end
         end
-        self.Say("/amx: open hub. /amx notes | /amx minimap [show|hide] | /amx position | /amx list")
+        self.Say("/amx: open hub. /amx notes | /amx minimap [show|hide] | /amx position | /amx resetsize | /amx list")
     end
 end
 SLASH_ARCHMAGEX1="/amx"
@@ -216,6 +233,13 @@ events:SetScript("OnEvent",function(_,event,name)
         if not N.Number(N.db.minimapAngle) then N.db.minimapAngle=220 end
         N.db.minimapAngle=N.db.minimapAngle%360
         for _,key in ipairs({"x","y"}) do if not N.Number(N.db[key]) then N.db[key]=0 end end
+        for _,key in ipairs({"hubWidthPct","hubHeightPct"}) do
+            local v=N.db[key]
+            if not N.Number(v) then N.db[key]=100 else N.db[key]=math.max(70,math.min(200,math.floor(v/5+0.5)*5)) end
+        end
+        if N.db.hubPos~=nil and (not N.Public(N.db.hubPos) or type(N.db.hubPos)~="table" or not N.Number(N.db.hubPos.x) or not N.Number(N.db.hubPos.y)) then
+            N.db.hubPos=nil
+        end
     end
     if not N.db then return end
     N:RefreshMinimap()
