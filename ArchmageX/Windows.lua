@@ -481,6 +481,30 @@ local function IconButton(parent, kind, size, callback, style, tipTitle, tipBody
         Piece(4,  1, -1.5,  2.5, true)
         Piece(6,  1, -0.5, -0.5, false)
         Piece(5,  1, -1,   -3.5, false)
+    elseif kind == "errors" then
+        -- Procedural warning octagon with exclamation mark (tailored for 24x24).
+        Piece(7, 1,  0,  6, false)
+        Piece(7, 1,  0, -6, false)
+        Piece(1, 7, -6,  0, false)
+        Piece(1, 7,  6,  0, false)
+        Piece(1, 1, -4,  5, false); Piece(1, 1, -5,  4, false)
+        Piece(1, 1,  4,  5, false); Piece(1, 1,  5,  4, false)
+        Piece(1, 1, -4, -5, false); Piece(1, 1, -5, -4, false)
+        Piece(1, 1,  4, -5, false); Piece(1, 1,  5, -4, false)
+        Piece(2, 5,  0,  1.5, true)
+        Piece(2, 2,  0, -3.5, true)
+    elseif kind == "sync" then
+        -- Procedural opposing sync arrows (tailored for 24x24).
+        Piece(9, 1, -0.5,  3, false)
+        Piece(1, 3, -5,    2, false)
+        Piece(1, 1,  5,    3, true)
+        Piece(1, 1,  4,    4, true); Piece(1, 1,  4,  2, true)
+        Piece(1, 1,  3,    5, true); Piece(1, 1,  3,  1, true)
+        Piece(9, 1,  0.5, -3, false)
+        Piece(1, 3,  5,   -2, false)
+        Piece(1, 1, -5,   -3, true)
+        Piece(1, 1, -4,   -2, true); Piece(1, 1, -4, -4, true)
+        Piece(1, 1, -3,   -1, true); Piece(1, 1, -3, -5, true)
     else
         -- Compact pop-out / launch window glyph tailored for 14x14.
         Piece(1, 6, -3, -0.5, false)
@@ -505,7 +529,7 @@ local function IconButton(parent, kind, size, callback, style, tipTitle, tipBody
         button.border:SetColor(hovered and hovBd or restBd)
         local pCol = hovered and C.text or (style == "primary" and C.glyphOpen or C.glyph)
         local aCol
-        if kind == "notes" then
+        if kind == "notes" or kind == "errors" or kind == "sync" then
             aCol = hovered and C.accentBright or C.accent
         elseif kind == "settings" then
             aCol = hovered and C.accentBright or C.text
@@ -846,11 +870,30 @@ local function CreateLauncher()
         return "View ArchmageX release notes from v2.0.0 to v" .. N.version .. " (" .. count .. " releases)."
     end)
     frame.patchNotesButton:SetPoint("RIGHT", frame.countBadge, "LEFT", -8, 0)
+
+    frame.settingsSyncButton = IconButton(frame.header, "sync", 24, function()
+        N:Open("SettingsSync", "settings")
+    end, nil, "Settings Sync", function()
+        local m = N.modules.SettingsSync
+        return (m and m.version and ("v" .. m.version .. " · ") or "") .. "Save one character's setup and sync preferences, game settings, or keybindings to your alts."
+    end)
+    frame.settingsSyncButton:SetPoint("RIGHT", frame.patchNotesButton, "LEFT", -6, 0)
+
+    frame.errorCollectorButton = IconButton(frame.header, "errors", 24, function()
+        N:Open("ErrorCollector", "open")
+    end, nil, "Error Collector", function()
+        local m = N.modules.ErrorCollector
+        return (m and m.version and ("v" .. m.version .. " · ") or "") .. "Open captured Lua errors, blocked actions, and copyable diagnostic reports."
+    end)
+    frame.errorCollectorButton:SetPoint("RIGHT", frame.settingsSyncButton, "LEFT", -6, 0)
+
     local dragLevel = N.Read(frame.drag.GetFrameLevel, frame.drag) or 1
     if frame.patchNotesButton.SetFrameLevel then frame.patchNotesButton:SetFrameLevel(dragLevel + 3) end
+    if frame.settingsSyncButton.SetFrameLevel then frame.settingsSyncButton:SetFrameLevel(dragLevel + 3) end
+    if frame.errorCollectorButton.SetFrameLevel then frame.errorCollectorButton:SetFrameLevel(dragLevel + 3) end
     frame.drag:ClearAllPoints()
     frame.drag:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 0, 0)
-    frame.drag:SetPoint("BOTTOMRIGHT", frame.patchNotesButton, "BOTTOMLEFT", -8, 0)
+    frame.drag:SetPoint("BOTTOMRIGHT", frame.errorCollectorButton, "BOTTOMLEFT", -8, 0)
 
     frame.subtitle = Font(frame.header, 9.5, C.muted)
     frame.subtitle:SetPoint("TOPLEFT", frame.header, "TOPLEFT", 68, -36)
@@ -1244,9 +1287,11 @@ function N:RefreshList()
     for _, id in ipairs(self.ordered) do
         local m = self.modules[id]
         if m and (showExp or m.core == true or m.experimental ~= true) then
-            local cat = (m.category and buckets[m.category]) and m.category or "tools"
-            buckets[cat][#buckets[cat] + 1] = id
             visibleCount = visibleCount + 1
+            if m.header ~= true then
+                local cat = (m.category and buckets[m.category]) and m.category or "tools"
+                buckets[cat][#buckets[cat] + 1] = id
+            end
         end
     end
 
@@ -1270,8 +1315,10 @@ function N:RefreshList()
     if contentW < 540 then
         coreCols = 1
     elseif contentW < 920 then
-        coreCols = 3
-    elseif coreCount <= 5 then
+        coreCols = math.max(1, math.min(coreCount, 2))
+    elseif coreCount <= 4 then
+        coreCols = math.max(1, coreCount)
+    elseif coreCount == 5 then
         coreCols = 5
     elseif coreCount == 6 then
         coreCols = 3

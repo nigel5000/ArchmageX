@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.4.63"
+N.version="2.4.64"
 function N.MakeToplevel(frame)
     if not frame then return frame end
     if type(frame.SetToplevel)=="function" then pcall(frame.SetToplevel,frame,true) end
@@ -42,13 +42,15 @@ N.CORE_MODULES={
     PersonalCombatStats=true,
     SettingsSync=true,
 }
+N.HEADER_MODULES={
+    ErrorCollector=true,
+    SettingsSync=true,
+}
 N.CORE_ORDER={
-    Loremaster=1,
+    Gatekeeper=1,
     LevelTracker=2,
-    ErrorCollector=3,
-    Gatekeeper=4,
-    PersonalCombatStats=5,
-    SettingsSync=6,
+    Loremaster=3,
+    PersonalCombatStats=4,
 }
 N.EXPERIMENTAL_MODULES={
     BagUpgradeHighlight=true,
@@ -122,6 +124,7 @@ function N:Register(id,spec)
     if not self.modules[id] then self.ordered[#self.ordered+1]=id end
     spec.id=id
     spec.core=(spec.core==true) or (self.CORE_MODULES[id]==true)
+    spec.header=(spec.header==true) or (self.HEADER_MODULES[id]==true)
     spec.experimental=(spec.experimental==true) or (self.EXPERIMENTAL_MODULES[id]==true)
     spec.category=spec.core and "core" or ((type(spec.category)=="string" and self.CATEGORY_META[spec.category] and spec.category) or self.DEFAULT_CATEGORIES[id] or "tools")
     self.modules[id]=spec

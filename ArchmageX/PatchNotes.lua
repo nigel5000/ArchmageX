@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.64",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "ArchmageX Hub (2.4.64)",
+                items = {
+                    { indent = 0, text = "|cffffffffError Collector & Settings Sync Header Utility Buttons:|r Moved |cffffffffError Collector|r and |cffffffffSettings Sync|r out of the pinned Core card bay into two matching 24x24 square procedural icon buttons directly to the left of the |cffffffffPatch Notes|r button in the top-right header (with live Spec Theme accents, hover tooltips, and one-click access while preserving /amx errors, /amx sync, and total module counts)." },
+                    { indent = 0, text = "|cffffffffSingle-Row 4-Card Alphabetical Core Bay:|r Restored the pinned |cffffffffCore|r bay to a single horizontal row of 4 cards sorted alphabetically left-to-right (|cffffffffGatekeeper|r, |cffffffffLevel Tracker|r, |cffffffffLoremaster|r, |cffffffffPersonal Stats|r), freeing extra vertical space for the category rail and optional module deck below." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.63",
         date = "2026-12-24",
         sections = {

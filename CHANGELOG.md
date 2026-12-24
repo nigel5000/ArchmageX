@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.64] - 2026-12-24
+
+### ArchmageX Hub (`2.4.64`)
+- **Error Collector & Settings Sync Header Utility Buttons:** Moved **Error Collector** and **Settings Sync** out of the pinned Core card bay into two matching `24×24` square procedural icon buttons directly to the left of the **Patch Notes** button in the top-right header (with live Spec Theme accents, hover tooltips, and one-click access while preserving `/amx errors`, `/amx sync`, and total module counts).
+- **Single-Row 4-Card Alphabetical Core Bay:** Restored the pinned **Core** bay to a single horizontal row of 4 cards sorted alphabetically left-to-right (**Gatekeeper**, **Level Tracker**, **Loremaster**, **Personal Stats**), freeing extra vertical space for the category rail and optional module deck below.
+
 ## [2.4.63] - 2026-12-24
 
 ### InstantQuestFlow (`0.1.13`)
