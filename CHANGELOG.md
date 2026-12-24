@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.62] - 2026-12-24
+
+### Greed is Good (`0.1.24`)
+- **Full Ledger Graph-Growing Dual-Mode Resize (Uniform 16:9 & Shift+Drag Stretch):** Added a bottom-right corner resize grip to the **Full Ledger** main window (both **Session** and **Net Worth** tabs) that resizes in crisp `5%` ticks (`70%–200%`) at native `1.0` UI scale — **Drag** normally for uniform aspect-locked `16:9` growth or **Shift + Drag** for independent non-uniform Width & Height stretching. Instead of scaling up fonts and chrome, the top header, Net Worth toolbar, and bottom telemetry/history cards stay fixed crisp height while the **Session** and **Net Worth** graphs grow smoothly to fill the extra space and bottom cards & 3×2 KPI tiles reflow cleanly across the new width. Custom size and window position persist automatically and reset via **Settings → Reset Size** or `/gig resetsize`.
+
 ## [2.4.61] - 2026-12-23
 
 ### Greed is Good (`0.1.23`)

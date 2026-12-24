@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.62",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "Greed is Good (0.1.24)",
+                items = {
+                    { indent = 0, text = "|cffffffffFull Ledger Graph-Growing Dual-Mode Resize (Uniform 16:9 & Shift+Drag Stretch):|r Added a bottom-right corner resize grip to the |cffffffffFull Ledger|r main window (both |cffffffffSession|r and |cffffffffNet Worth|r tabs) that resizes in crisp 5% ticks (70%-200%) at native 1.0 UI scale - |cffffffffDrag|r normally for uniform aspect-locked 16:9 growth or |cffffffffShift + Drag|r for independent non-uniform Width & Height stretching. Instead of scaling up fonts and chrome, the top header, Net Worth toolbar, and bottom telemetry/history cards stay fixed crisp height while the |cffffffffSession|r and |cffffffffNet Worth|r graphs grow smoothly to fill the extra space and bottom cards & 3x2 KPI tiles reflow cleanly across the new width. Custom size and window position persist automatically and reset via |cffffffffSettings -> Reset Size|r or /gig resetsize." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.61",
         date = "2026-12-23",
         sections = {

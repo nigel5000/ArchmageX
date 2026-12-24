@@ -1039,19 +1039,197 @@ function G.OpenSettings(initialTab)
     return f
 end
 
+local function PositionFull(frame)
+    local db = G.db or G.EnsureDB()
+    frame:ClearAllPoints()
+    local pos = db.fullPos
+    if G.Table(pos) and G.Text(pos.point) and G.Number(pos.x) and G.Number(pos.y) then
+        frame:SetPoint(pos.point, UIParent, pos.relativePoint or pos.point, pos.x, pos.y)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+end
+
+local function SaveFullPos(frame)
+    local point, rel, relPoint, x, y = frame:GetPoint(1)
+    if (rel == UIParent or rel == nil) and G.Text(point) and G.Number(x) and G.Number(y) then
+        G.db.fullPos = { point = point, relativePoint = relPoint or point, x = x, y = y }
+    end
+end
+
+function G.ApplyFullGeometry()
+    local frame = G.fullWin
+    if not frame then return end
+    local db = G.db or G.EnsureDB()
+    local wPct = G.Snap(db.fullWidthPct or 100, 5, 70, 200)
+    local hPct = G.Snap(db.fullHeightPct or 100, 5, 70, 200)
+    local w = math.floor(G.FULL_BASE_W * wPct / 100 + 0.5)
+    local h = math.floor(G.FULL_BASE_H * hPct / 100 + 0.5)
+    frame:SetSize(w, h)
+    frame:SetScale(1.0)
+    PositionFull(frame)
+
+    local innerW = math.max(300, w - 28)
+    local leftW = math.floor((innerW - 12) * 0.5957 + 0.5)
+    local rightW = math.max(120, innerW - 12 - leftW)
+    local sessChartH = math.max(110, h - 230)
+    local nwChartH = math.max(100, h - 258)
+
+    if frame.chart then frame.chart:SetSize(innerW, sessChartH) end
+    if frame.nwChart then frame.nwChart:SetSize(innerW, nwChartH) end
+    if frame.leftBox then frame.leftBox:SetSize(leftW, 166) end
+    if frame.rightBox then frame.rightBox:SetSize(rightW, 166) end
+    if frame.nwLeft then frame.nwLeft:SetSize(leftW, 168) end
+    if frame.nwRight then frame.nwRight:SetSize(rightW, 168) end
+
+    if frame.nwTiles and frame.nwTileOrder and frame.nwOverviewPane then
+        local paneW = math.max(240, leftW - 16)
+        local tileW = math.max(74, math.floor((paneW - 16) / 3))
+        local tileH = 58
+        for idx, td in ipairs(frame.nwTileOrder) do
+            local tile = frame.nwTiles[td.key]
+            if tile then
+                local col = (idx - 1) % 3
+                local row = math.floor((idx - 1) / 3)
+                tile:ClearAllPoints()
+                tile:SetSize(tileW, tileH)
+                tile:SetPoint("TOPLEFT", frame.nwOverviewPane, "TOPLEFT", col * (tileW + 8), -row * (tileH + 8))
+                if tile.val then tile.val:SetWidth(math.max(40, tileW - 16)) end
+                if tile.sub then tile.sub:SetWidth(math.max(40, tileW - 16)) end
+            end
+        end
+    end
+
+    if frame.mainTab == "networth" and frame.nwChart then
+        frame.nwChart:Refresh()
+    elseif frame.chart then
+        frame.chart:Refresh()
+    end
+end
+
+-- Dual-mode corner resize grip for Full Ledger main window (ALWAYS crisp 1.0 scale — grows the graph):
+--   Drag WITHOUT Shift -> Uniform aspect-locked resize in 5% ticks (16:9)
+--   Drag WITH Shift    -> Non-uniform Width% & Height% stretch in 5% ticks
+local function AttachFullResizeGrip(frame)
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+    if grip.SetFrameLevel and frame.GetFrameLevel then
+        grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 12)
+    end
+    for i = 1, 3 do
+        local d = Fill(grip, "OVERLAY", C.muted, 3)
+        d:SetSize(i * 3, 1)
+        d:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -2, 2 + (3 - i) * 3)
+    end
+
+    local badge = CreateFrame("Frame", nil, frame)
+    badge:SetSize(152, 18)
+    badge:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    if badge.SetFrameLevel and frame.GetFrameLevel then
+        badge:SetFrameLevel((frame:GetFrameLevel() or 1) + 14)
+    end
+    badge.bg = Fill(badge, "BACKGROUND", { 0.04, 0.05, 0.07, 0.94 })
+    badge.bg:SetAllPoints()
+    badge.border = Border(badge, C.accent)
+    badge.text = Font(badge, 9.5, C.text, "CENTER")
+    badge.text:SetAllPoints()
+    badge:Hide()
+    frame.resizeBadge = badge
+
+    local function UpdateResize()
+        local drag = frame._resize
+        if not drag then return end
+        local cx, cy = CursorUI()
+        if not cx then return end
+        local db = G.db or G.EnsureDB()
+        local newW, newH, label
+        if drag.mode == "stretch" then
+            local dx = cx - drag.cx
+            local dy = drag.cy - cy
+            newW = G.Snap(((drag.w + dx) / G.FULL_BASE_W) * 100, 5, 70, 200)
+            newH = G.Snap(((drag.h + dy) / G.FULL_BASE_H) * 100, 5, 70, 200)
+            label = string.format("%d%% x %d%%  [5%%]", newW, newH)
+        else
+            local w, h = drag.w, drag.h
+            local change = ((cx - drag.cx) * w + (drag.cy - cy) * h) / (w * w + h * h)
+            if drag.wPct == drag.hPct then
+                local p = G.Snap(drag.wPct * (1 + change), 5, 70, 200)
+                newW, newH = p, p
+                label = string.format("%d%%  [16:9 | 5%%]", p)
+            else
+                newW = G.Snap(drag.wPct * (1 + change), 5, 70, 200)
+                newH = G.Snap(drag.hPct * (1 + change), 5, 70, 200)
+                label = string.format("%d%% x %d%%  [Uniform]", newW, newH)
+            end
+        end
+        if newW ~= db.fullWidthPct or newH ~= db.fullHeightPct then
+            db.fullWidthPct = newW
+            db.fullHeightPct = newH
+            db.fullPos = drag.pos
+            G.ApplyFullGeometry()
+        end
+        badge.text:SetText(label)
+        badge:Show()
+    end
+
+    grip:RegisterForDrag("LeftButton")
+    grip:SetScript("OnEnter", function(self)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Resize Window (Grows Graph)", 1, 1, 1)
+            GameTooltip:AddLine("Drag: Uniform 16:9 resize (5% ticks)", 0.78, 0.82, 0.88)
+            GameTooltip:AddLine("Shift + Drag: Non-uniform Width & Height (5% ticks)", 0.78, 0.82, 0.88)
+            GameTooltip:Show()
+        end
+    end)
+    grip:SetScript("OnLeave", function(self)
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    grip:SetScript("OnDragStart", function()
+        local cx, cy = CursorUI()
+        local left, top = G.Read(frame.GetLeft, frame), G.Read(frame.GetTop, frame)
+        local rootH = G.Read(UIParent.GetHeight, UIParent) or 1080
+        local rootL = G.Read(UIParent.GetLeft, UIParent) or 0
+        local rootT = G.Read(UIParent.GetTop, UIParent) or rootH
+        if not cx or not G.Number(left) or not G.Number(top) then return end
+        local db = G.db or G.EnsureDB()
+        local shiftHeld = G.Read(IsShiftKeyDown) == true
+        frame._resize = {
+            mode = shiftHeld and "stretch" or "uniform",
+            cx = cx, cy = cy,
+            w = G.Read(frame.GetWidth, frame) or G.FULL_BASE_W,
+            h = G.Read(frame.GetHeight, frame) or G.FULL_BASE_H,
+            wPct = db.fullWidthPct or 100,
+            hPct = db.fullHeightPct or 100,
+            pos = { point = "TOPLEFT", relativePoint = "TOPLEFT", x = left - rootL, y = top - rootT },
+        }
+        grip:SetScript("OnUpdate", UpdateResize)
+    end)
+    grip:SetScript("OnDragStop", function()
+        UpdateResize()
+        frame._resize = nil
+        grip:SetScript("OnUpdate", nil)
+        badge:Hide()
+    end)
+    frame.resizeGrip = grip
+    frame.UpdateResize = UpdateResize
+end
+
 -- Full 16:9 Ledger, Loot Items & Permanent Net Worth Window
 function G.OpenFull(initialTab)
     if G.fullWin then
         if initialTab and G.fullWin.SetMainTab then
             G.fullWin.SetMainTab(initialTab)
         end
+        G.ApplyFullGeometry()
         G.fullWin:Show()
         if G.RefreshAll then G.RefreshAll() end
         return G.fullWin
     end
     local f = CreateFrame("Frame", "GreedIsGoodFull", UIParent)
     G.fullWin = f
-    f:SetSize(960, 540)
+    f:SetSize(G.FULL_BASE_W, G.FULL_BASE_H)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("HIGH")
     if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(f) elseif f.SetToplevel then f:SetToplevel(true) end
@@ -1065,7 +1243,10 @@ function G.OpenFull(initialTab)
     end)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SaveFullPos(self)
+    end)
     if type(UISpecialFrames) == "table" then
         UISpecialFrames[#UISpecialFrames + 1] = "GreedIsGoodFull"
     end
@@ -1121,13 +1302,13 @@ function G.OpenFull(initialTab)
     f.chart = chart
 
     local leftBox = CreateFrame("Frame", nil, sessionPane)
-    leftBox:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -10)
     leftBox:SetPoint("BOTTOMLEFT", sessionPane, "BOTTOMLEFT", 14, 14)
-    leftBox:SetWidth(548)
+    leftBox:SetSize(548, 166)
     leftBox:EnableMouse(true)
     if leftBox.EnableMouseWheel then leftBox:EnableMouseWheel(true) end
     leftBox.bg = Fill(leftBox, "BACKGROUND", C.card); leftBox.bg:SetAllPoints()
     leftBox.border = Border(leftBox, C.hairline)
+    f.leftBox = leftBox
 
     local lt = Font(leftBox, 9.5, C.muted, "LEFT")
     lt:SetPoint("TOPLEFT", leftBox, "TOPLEFT", 10, -7)
@@ -1187,10 +1368,6 @@ function G.OpenFull(initialTab)
         row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
         if row.icon.SetTexCoord then row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 
-        row.nameText = Font(row, 9, C.text, "LEFT")
-        row.nameText:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-        row.nameText:SetWidth(256)
-
         row.toggleBtn = MicroBtn(row, "SELL", 46, 16, function()
             if row._itemID then G.ToggleItemDisposition(row._itemID) end
         end, "Sell / Keep", "SELL counts this item toward GPH & net gold. Click to switch to KEEP (ignored from gold).")
@@ -1198,7 +1375,11 @@ function G.OpenFull(initialTab)
 
         row.valText = Font(row, 8.5, C.muted, "RIGHT")
         row.valText:SetPoint("RIGHT", row.toggleBtn, "LEFT", -8, 0)
-        row.valText:SetWidth(174)
+        row.valText:SetWidth(140)
+
+        row.nameText = Font(row, 9, C.text, "LEFT")
+        row.nameText:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+        row.nameText:SetPoint("RIGHT", row.valText, "LEFT", -8, 0)
 
         row:SetScript("OnEnter", function(self)
             self.hov:Show()
@@ -1225,11 +1406,11 @@ function G.OpenFull(initialTab)
     end)
 
     local rightBox = CreateFrame("Frame", nil, sessionPane)
-    rightBox:SetPoint("TOPRIGHT", chart, "BOTTOMRIGHT", 0, -10)
     rightBox:SetPoint("BOTTOMRIGHT", sessionPane, "BOTTOMRIGHT", -14, 14)
-    rightBox:SetWidth(372)
+    rightBox:SetSize(372, 166)
     rightBox.bg = Fill(rightBox, "BACKGROUND", C.card); rightBox.bg:SetAllPoints()
     rightBox.border = Border(rightBox, C.hairline)
+    f.rightBox = rightBox
     local rt = Font(rightBox, 9.5, C.muted, "LEFT")
     rt:SetPoint("TOPLEFT", rightBox, "TOPLEFT", 10, -8)
     rt:SetText("RECENT SESSIONS")
@@ -1237,7 +1418,7 @@ function G.OpenFull(initialTab)
     for i = 1, 7 do
         local row = Font(rightBox, 9, C.text, "LEFT")
         row:SetPoint("TOPLEFT", rightBox, "TOPLEFT", 10, -26 - (i - 1) * 19)
-        row:SetWidth(352)
+        row:SetPoint("TOPRIGHT", rightBox, "TOPRIGHT", -10, -26 - (i - 1) * 19)
         f.histLines[i] = row
     end
 
@@ -1312,13 +1493,13 @@ function G.OpenFull(initialTab)
 
     -- Bottom Left: Wealth Telemetry (Overview 6 KPI Tiles / By Level scrollable breakdown)
     local nwLeft = CreateFrame("Frame", nil, nwPane)
-    nwLeft:SetPoint("TOPLEFT", nwChart, "BOTTOMLEFT", 0, -10)
     nwLeft:SetPoint("BOTTOMLEFT", nwPane, "BOTTOMLEFT", 14, 14)
-    nwLeft:SetWidth(548)
+    nwLeft:SetSize(548, 168)
     nwLeft:EnableMouse(true)
     if nwLeft.EnableMouseWheel then nwLeft:EnableMouseWheel(true) end
     nwLeft.bg = Fill(nwLeft, "BACKGROUND", C.card); nwLeft.bg:SetAllPoints()
     nwLeft.border = Border(nwLeft, C.hairline)
+    f.nwLeft = nwLeft
 
     local nwLt = Font(nwLeft, 9.5, C.muted, "LEFT")
     nwLt:SetPoint("TOPLEFT", nwLeft, "TOPLEFT", 10, -7)
@@ -1359,6 +1540,7 @@ function G.OpenFull(initialTab)
         { key = "flow",     label = "LIFETIME FLOW" },
     }
     f.nwTiles = {}
+    f.nwTileOrder = tileDefs
     local tileW, tileH = 172, 58
     for idx, td in ipairs(tileDefs) do
         local col = (idx - 1) % 3
@@ -1398,13 +1580,14 @@ function G.OpenFull(initialTab)
         row.bg:SetAllPoints()
         row.bg:Hide()
         row.lvlTxt = Font(row, 9, C.accentBright, "LEFT")
-        row.lvlTxt:SetPoint("LEFT", row, "LEFT", 6, 0); row.lvlTxt:SetWidth(46)
-        row.spanTxt = Font(row, 8.5, C.text, "LEFT")
-        row.spanTxt:SetPoint("LEFT", row.lvlTxt, "RIGHT", 6, 0); row.spanTxt:SetWidth(190)
-        row.deltaTxt = Font(row, 8.5, C.live, "RIGHT")
-        row.deltaTxt:SetPoint("RIGHT", row, "RIGHT", -124, 0); row.deltaTxt:SetWidth(110)
+        row.lvlTxt:SetPoint("LEFT", row, "LEFT", 6, 0); row.lvlTxt:SetWidth(44)
         row.peakTxt = Font(row, 8.5, C.muted, "RIGHT")
-        row.peakTxt:SetPoint("RIGHT", row, "RIGHT", -8, 0); row.peakTxt:SetWidth(108)
+        row.peakTxt:SetPoint("RIGHT", row, "RIGHT", -8, 0); row.peakTxt:SetWidth(96)
+        row.deltaTxt = Font(row, 8.5, C.live, "RIGHT")
+        row.deltaTxt:SetPoint("RIGHT", row.peakTxt, "LEFT", -6, 0); row.deltaTxt:SetWidth(96)
+        row.spanTxt = Font(row, 8.5, C.text, "LEFT")
+        row.spanTxt:SetPoint("LEFT", row.lvlTxt, "RIGHT", 6, 0)
+        row.spanTxt:SetPoint("RIGHT", row.deltaTxt, "LEFT", -6, 0)
         row:SetScript("OnEnter", function(self) self.bg:Show() end)
         row:SetScript("OnLeave", function(self)
             if self._level ~= G.nwSelectedLevel then self.bg:Hide() end
@@ -1435,13 +1618,13 @@ function G.OpenFull(initialTab)
 
     -- Bottom Right: Swings & Milestones Feed (7 scrollable rows)
     local nwRight = CreateFrame("Frame", nil, nwPane)
-    nwRight:SetPoint("TOPRIGHT", nwChart, "BOTTOMRIGHT", 0, -10)
     nwRight:SetPoint("BOTTOMRIGHT", nwPane, "BOTTOMRIGHT", -14, 14)
-    nwRight:SetWidth(372)
+    nwRight:SetSize(372, 168)
     nwRight:EnableMouse(true)
     if nwRight.EnableMouseWheel then nwRight:EnableMouseWheel(true) end
     nwRight.bg = Fill(nwRight, "BACKGROUND", C.card); nwRight.bg:SetAllPoints()
     nwRight.border = Border(nwRight, C.hairline)
+    f.nwRight = nwRight
 
     local nwRt = Font(nwRight, 9.5, C.muted, "LEFT")
     nwRt:SetPoint("TOPLEFT", nwRight, "TOPLEFT", 10, -8)
@@ -1453,7 +1636,7 @@ function G.OpenFull(initialTab)
     for i = 1, VISIBLE_MILE_ROWS do
         local row = Font(nwRight, 8.8, C.text, "LEFT")
         row:SetPoint("TOPLEFT", nwRight, "TOPLEFT", 10, -26 - (i - 1) * 19)
-        row:SetWidth(352)
+        row:SetPoint("TOPRIGHT", nwRight, "TOPRIGHT", -10, -26 - (i - 1) * 19)
         f.nwMileLines[i] = row
     end
 
@@ -1703,6 +1886,8 @@ function G.OpenFull(initialTab)
         end
     end
 
+    AttachFullResizeGrip(f)
+    G.ApplyFullGeometry()
     f.SetMainTab(initialTab or "session")
     return f
 end

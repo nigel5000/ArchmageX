@@ -1,9 +1,11 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.23"
+G.version = "0.1.24"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
+G.FULL_BASE_W = 960
+G.FULL_BASE_H = 540
 G.TIMEFRAMES = { 60, 300, 900, 1800, 3600 }
 G.TIMEFRAME_LABELS = { [60] = "1m", [300] = "5m", [900] = "15m", [1800] = "30m", [3600] = "1h" }
 G.NW_RANGES = {
@@ -159,6 +161,8 @@ local DEFAULTS = {
     locked = false,
     pos = nil,
     fullPos = nil,
+    fullWidthPct = 100,
+    fullHeightPct = 100,
 
     heroFontSize = 32,
     heroPadX = 10,
@@ -351,6 +355,8 @@ local function EnsureDB()
     db.popoutScale = G.Snap(db.popoutScale, 0.05, 0.50, 2.50)
     db.popoutWidthPct = G.Snap(db.popoutWidthPct, 5, 60, 300)
     db.popoutHeightPct = G.Snap(db.popoutHeightPct, 5, 60, 300)
+    db.fullWidthPct = G.Snap(db.fullWidthPct, 5, 70, 200)
+    db.fullHeightPct = G.Snap(db.fullHeightPct, 5, 70, 200)
     db.heroFontSize = G.Snap(db.heroFontSize, 1, 16, 64)
     db.heroPadX = G.Snap(db.heroPadX, 1, 0, 60)
     db.heroPadY = G.Snap(db.heroPadY, 1, 0, 60)
@@ -2233,6 +2239,8 @@ function G.SetOption(key, value)
         value = G.Snap(value, 0.05, 0.50, 2.50)
     elseif key == "popoutWidthPct" or key == "popoutHeightPct" then
         value = G.Snap(value, 5, 60, 300)
+    elseif key == "fullWidthPct" or key == "fullHeightPct" then
+        value = G.Snap(value, 5, 70, 200)
     elseif key == "heroFontSize" then
         value = G.Snap(value, 1, 16, 64)
     elseif key == "heroPadX" or key == "heroPadY" then
@@ -2268,6 +2276,7 @@ function G.SetOption(key, value)
         end
     end
     if G.ApplyPopoutGeometry then G.ApplyPopoutGeometry() end
+    if G.ApplyFullGeometry then G.ApplyFullGeometry() end
     if G.RefreshAll then G.RefreshAll() end
 end
 
@@ -2358,9 +2367,13 @@ function G.Command(msg)
         G.db.popoutScale = 1.0
         G.db.popoutWidthPct = 100
         G.db.popoutHeightPct = 100
+        G.db.fullPos = nil
+        G.db.fullWidthPct = 100
+        G.db.fullHeightPct = 100
         if G.ApplyPopoutGeometry then G.ApplyPopoutGeometry() end
+        if G.ApplyFullGeometry then G.ApplyFullGeometry() end
         if G.RefreshAll then G.RefreshAll() end
-        G.Say("Popout size and position reset to 16:9 default (320x180).")
+        G.Say("Popout (320x180) and Full Ledger (960x540) sizes and positions reset to 16:9 defaults.")
     else
         G.SetOption("popoutOpen", not G.db.popoutOpen)
     end
