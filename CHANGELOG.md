@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.1] - 2026-12-24
+
+### ArchmageX Suite Icons (`2.5.1`)
+- **Refined Gatekeeper, Level Tracker, and Macro Icon Search Icons:** Updated three module icons inside the unified `PowerCastCount` beveled frame for cleaner `38×38` Hub readability — **Gatekeeper** (stout, chunky gilded ruby-crest master key), **Level Tracker** (cobalt ocean map, gold/silver compass with crimson North pointer, and glowing Journey View world-green `#57E891` aerospace swoosh & star), and **Macro Icon Search** (clean horizontal Warcraft action-bar strip with a bold golden magnifying glass enlarging the crossed-swords macro icon).
+
 ## [2.5.0] - 2026-12-24
 
 ### ArchmageX Suite Icons (`2.5.0`)

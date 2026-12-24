@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.1",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "ArchmageX Suite Icons (2.5.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffRefined Gatekeeper, Level Tracker, and Macro Icon Search Icons:|r Updated three module icons inside the unified PowerCastCount beveled frame for cleaner 38x38 Hub readability - |cffffffffGatekeeper|r (stout, chunky gilded ruby-crest master key), |cffffffffLevel Tracker|r (cobalt ocean map, gold/silver compass with crimson North pointer, and glowing Journey View world-green #57E891 aerospace swoosh & star), and |cffffffffMacro Icon Search|r (clean horizontal Warcraft action-bar strip with a bold golden magnifying glass enlarging the crossed-swords macro icon)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.0",
         date = "2026-12-24",
         sections = {
