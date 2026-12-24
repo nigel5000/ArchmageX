@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.21"
+G.version = "0.1.22"
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -178,6 +178,7 @@ local DEFAULTS = {
     forecastOverflow = true,
     centerNetValue = true,
     markerStyle = "arrow",
+    matchCandleColor = true,
     popoutYZoom = 1.0,
     fullYZoom = 1.0,
     nwYZoom = 1.0,

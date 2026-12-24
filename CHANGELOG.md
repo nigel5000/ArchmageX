@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.4.60] - 2026-12-23
+
+### Greed is Good (`0.1.22`)
+- **Match Current Candle Color (Default ON):** Added a **Match Current Candle Color** toggle under **Settings → Chart Colors** (enabled by default). In Candlestick Mode across the Popout, Full Ledger Session, and Net Worth charts, the live Now-line dot, horizontal guide line, and right-axis chevron/block now automatically match the active candle's color (**Gain**, **Loss**, or **Flat/Doji** — including any custom candle colors you set). Turning it OFF (or switching to Line Mode) colors them by overall session/period net (`+` / `-`) instead.
+
 ## [2.4.59] - 2026-12-23
 
 ### Paladin HUD (`0.1.13`)

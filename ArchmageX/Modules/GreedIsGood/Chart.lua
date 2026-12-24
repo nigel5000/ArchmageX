@@ -1586,8 +1586,22 @@ function G.CreateChart(parent, opts)
 
         local mStyle = (db.markerStyle == "block") and "block" or "arrow"
         if liveInView then
-            local liveIsNeg = isNetWorth and ((nw and nw.periodDelta or 0) < -0.5) or ((fc and fc.net or 0) < -0.5)
-            local liveC = liveIsNeg and C.liveNeg or C.livePos
+            local liveC
+            if (not isLineMode) and db.matchCandleColor ~= false and visCount > 0 then
+                local lastC = rollingPopout and visSlots[visCount].candle or candles[startIdx + visCount - 1]
+                local cOpen = lastC and lastC.o or 0
+                local cClose = lastC and lastC.c or 0
+                if cClose > cOpen then
+                    liveC = C.bull
+                elseif cClose < cOpen then
+                    liveC = C.bear
+                else
+                    liveC = C.doji
+                end
+            else
+                local liveIsNeg = isNetWorth and ((nw and nw.periodDelta or 0) < -0.5) or ((fc and fc.net or 0) < -0.5)
+                liveC = liveIsNeg and C.liveNeg or C.livePos
+            end
             local guideX = isLineMode and lastX or lastRightX
             self.liveGuide:SetColorTexture(liveC[1], liveC[2], liveC[3], 0.48)
             Rect(self.liveGuide, plot, guideX, ly, math.max(1, pw - guideX), 1)

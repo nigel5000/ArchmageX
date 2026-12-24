@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.4.60",
+        date = "2026-12-23",
+        sections = {
+            {
+                title = "Greed is Good (0.1.22)",
+                items = {
+                    { indent = 0, text = "|cffffffffMatch Current Candle Color (Default ON):|r Added a |cffffffffMatch Current Candle Color|r toggle under |cffffffffSettings -> Chart Colors|r (enabled by default). In Candlestick Mode across the Popout, Full Ledger Session, and Net Worth charts, the live Now-line dot, horizontal guide line, and right-axis chevron/block now automatically match the active candle's color (|cffffffffGain|r, |cffffffffLoss|r, or |cffffffffFlat/Doji|r - including any custom candle colors you set). Turning it OFF (or switching to Line Mode) colors them by overall session/period net (+ / -) instead." },
+                },
+            },
+        },
+    },
+    {
         version = "2.4.59",
         date = "2026-12-23",
         sections = {

@@ -856,6 +856,13 @@ function G.OpenSettings(initialTab)
     resetColorsBtn:SetPoint("TOPRIGHT", sessionPane, "TOPLEFT", RIGHT_X + COL_W, colorSecY + 2)
     f.resetColorsBtn = resetColorsBtn
 
+    f.matchCandleColorRow = ToggleRow(sessionPane, "Match Current Candle Color", yR,
+        function() return G.db.matchCandleColor ~= false end,
+        function(v) G.SetOption("matchCandleColor", v) end, RIGHT_X, COL_W,
+        "Match Current Candle Color",
+        "In Candlestick Mode, colors the live dot, horizontal guide line, and right-axis arrow/block to match the active candle (Gain, Loss, or Flat). Turn OFF to color by overall session net (+/-) instead.")
+    AddR(f.matchCandleColorRow)
+
     f.colorRows = {}
     for _, opt in ipairs(G.COLOR_OPTIONS or {}) do
         local crow = ColorRow(sessionPane, opt.label, yR, opt.key, RIGHT_X, COL_W)
