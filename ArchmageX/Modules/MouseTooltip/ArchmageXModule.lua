@@ -31,12 +31,17 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Mouse Tooltip",version="0.2.13",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
+    title="Mouse Tooltip",version="0.2.14",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
     description="Cursor tooltips, optional scale or max-width scaling, a shared fixed location for combat and hover leave, and adjustable dismissal timing.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={
-        {kind="check",label="Enable Mouse Tooltip",fullWidth=true,get=function() return Read("enabled") end,
+        {kind="check",label="Enable Mouse Tooltip",get=function() return Read("enabled") end,
             set=function(v) Command(v and "on" or "off") end},
+        {kind="check",label="Use Default Tooltip Location",get=function() return Read("defaultLocation") end,
+            set=function(v)
+                if M and M.SetDefaultLocation then M.SetDefaultLocation(v,true)
+                else Command("defaultlocation "..(v and "on" or "off")) end
+            end},
         {kind="check",label="Override Tooltip Scale",get=function() return Read("scaleOverride") end,
             set=function(v)
                 if M and M.SetScaleOverride then M.SetScaleOverride(v,true)

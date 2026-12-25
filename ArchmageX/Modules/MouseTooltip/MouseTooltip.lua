@@ -1,13 +1,13 @@
--- Mouse Tooltip 0.2.13, intended for WoW: Forever 1.60.1.
+-- Mouse Tooltip 0.2.14, intended for WoW: Forever 1.60.1.
 -- Positions and optionally scales or dismisses GameTooltip; owner/content stay native.
 local ADDON_NAME, _AMX = ...
 local M = _AMX and _AMX.Module and _AMX.Module("MouseTooltip") or (_AMX or {})
-M.version = "0.2.13"
+M.version = "0.2.14"
 local SCALE_STEP = 2.5
 local MAX_WIDTH_STEP = 10
 local MIN_AUTO_SCALE = 0.35
 local defaults = {
-    enabled = true, x = 16, y = -16, edge = "slide", margin = 8,
+    enabled = true, defaultLocation = false, x = 16, y = -16, edge = "slide", margin = 8,
     instant = false, timing = true, detach = 0.10, linger = 0.25, fade = 0.20,
     combat = true, combatx = -20, combaty = 100, park = true,
     scaleOverride = false, scale = 100,
@@ -428,7 +428,7 @@ end
 local function DetachPending()
     if not detachUntil then return false end
     local now = type(GetTime) == "function" and GetTime() or nil
-    if not db.park or (InCombatLockdown and InCombatLockdown()) then
+    if not db.park or db.defaultLocation or (InCombatLockdown and InCombatLockdown()) then
         -- Combat entry and park-off skip the remaining delay. Once detached,
         -- leaving combat or enabling park cannot reattach the old tooltip.
         if dismiss and Number(now) then dismiss.start = math.min(now, detachUntil) end
@@ -454,7 +454,7 @@ local function RequestDismissal()
         HideNow()
         return true
     end
-    if firstLeave and db.park and db.detach > 0 and
+    if firstLeave and not db.defaultLocation and db.park and db.detach > 0 and
         not (InCombatLockdown and InCombatLockdown()) and type(GetTime) == "function" then
         local now = GetTime()
         if Number(now) then detachStart, detachUntil = now, now + db.detach end
@@ -705,6 +705,14 @@ Position = function()
         return
     end
     ApplyScale()
+    if db.defaultLocation then
+        needsAnchor = false
+        fallbackMode = nil
+        attachedAnchor = nil
+        lastLeft, lastTop = nil, nil
+        status = "default tooltip location"
+        return
+    end
     local visible = tooltip:IsVisible()
     if Secret(visible) or not visible then
         status = "hidden"
@@ -931,8 +939,9 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.13; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
-    Say("enabled=" .. tostring(db.enabled) .. "; x=" .. db.x .. "; y=" .. db.y ..
+    Say("v0.2.14; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("enabled=" .. tostring(db.enabled) .. "; default location=" .. tostring(db.defaultLocation) ..
+        "; x=" .. db.x .. "; y=" .. db.y ..
         "; edge=" .. db.edge .. "; margin=" .. db.margin .. "; status=" .. status .. ".")
     Say("scale override=" .. tostring(db.scaleOverride) .. "; scale=" .. FormatScale(db.scale) ..
         "; max width override=" .. tostring(db.maxWidthOverride) .. "; maxwidth=" .. FormatWidth(db.maxWidth) ..
@@ -945,6 +954,30 @@ local function Debug()
         "; detach delay=" .. db.detach .. "s; linger=" .. db.linger .. "s; fade=" .. db.fade .. "s; fade hook=" .. tostring(fadeHooked) ..
         "; dismissal=" .. (detachUntil and "detach delay" or dismiss and "custom" or leaveRequested and "native fade" or "idle") .. ".")
     Say(lastBlocked and ("Last blocked UI action this session: " .. lastBlocked) or "No blocked UI action captured this session.")
+end
+
+function M.SetDefaultLocation(enabled, silent)
+    if not initialized then return false end
+    db.defaultLocation = enabled == true
+    if db.defaultLocation then
+        detachStart, detachUntil = nil, nil
+        attachedAnchor, fallbackMode, lastLeft, lastTop = nil, nil, nil, nil
+        if CanEdit() then
+            local vis = tooltip:IsVisible()
+            if not Secret(vis) and vis then
+                HideNow()
+            end
+        end
+        status = "default tooltip location"
+    else
+        Invalidate()
+        Position()
+    end
+    if not silent then
+        Say("Use default tooltip location = " ..
+            (db.defaultLocation and "on (cursor follow and fixed location disabled)" or "off") .. ".")
+    end
+    return true
 end
 
 function M.SetScaleOverride(enabled, silent)
@@ -1077,6 +1110,18 @@ SlashCmdList.MOUSETOOLTIP = function(message)
             return
         end
         M.SetMaxWidthOverride(enabled, false)
+    elseif command == "defaultlocation" or command == "defaultloc" or command == "nomouse" then
+        local mode = argument:lower()
+        local enabled
+        if mode == "" or mode == "toggle" then
+            enabled = not db.defaultLocation
+        elseif mode == "on" or mode == "off" then
+            enabled = mode == "on"
+        else
+            Say("Use /mtt defaultlocation on, /mtt defaultlocation off, or /mtt defaultlocation to toggle.")
+            return
+        end
+        M.SetDefaultLocation(enabled, false)
     elseif limits[command] then
         local label = command == "combatx" and "fixedx" or command == "combaty" and "fixedy" or
             command == "detach" and "Detach Delay" or command
@@ -1161,11 +1206,11 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         ApplyScale()
         ApplyDismissSettings()
         Invalidate()
-        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; scale override off (100%); max width off (280px); park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
+        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; default location off; scale override off (100%); max width off (280px); park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
     elseif command == "debug" then
         Debug()
     else
-        Say("/mtt x 16 | /mtt y -16 | /mtt edge [slide|flip] | /mtt margin 8")
+        Say("/mtt x 16 | /mtt y -16 | /mtt edge [slide|flip] | /mtt margin 8 | /mtt defaultlocation [on|off]")
         Say("/mtt scaleoverride [on|off] | /mtt scale 100 (50-200%, 2.5% ticks)")
         Say("/mtt maxwidthoverride [on|off] | /mtt maxwidth 280 (160-600px, 10px ticks; either-or with scaleoverride)")
         Say("/mtt combat [on|off] | /mtt park [on|off] | /mtt fixedx -20 | /mtt fixedy 100")
@@ -1176,7 +1221,8 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         Say("Fixed X/Y offset the tooltip's bottom-right corner from the screen's bottom-right: negative X moves left; positive Y moves up. combatx/combaty remain aliases.")
         Say("Slide keeps the tooltip inside the screen. Flip tries the opposite side when needed, then returns when the preferred side fits.")
         Say("Outside combat, hover leave waits for Detach Delay before parking; linger/fade follow. Re-hover cancels the delay. Combat skips it. Instant takes priority; park off skips it.")
-        Say("enabled=" .. tostring(db.enabled) .. "; x=" .. db.x .. "; y=" .. db.y ..
+        Say("enabled=" .. tostring(db.enabled) .. "; default location=" .. tostring(db.defaultLocation) ..
+            "; x=" .. db.x .. "; y=" .. db.y ..
             "; edge=" .. db.edge .. "; margin=" .. db.margin ..
             "; scale override=" .. tostring(db.scaleOverride) .. " (" .. FormatScale(db.scale) ..
             "); max width=" .. tostring(db.maxWidthOverride) .. " (" .. FormatWidth(db.maxWidth) .. ").")

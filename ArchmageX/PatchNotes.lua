@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.5",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "Mouse Tooltip (0.2.14)",
+                items = {
+                    { indent = 0, text = "|cffffffffUse Default Tooltip Location:|r Added a |cffffffffUse Default Tooltip Location|r toggle (default off, also via /mtt defaultlocation [on|off]) next to |cffffffffEnable Mouse Tooltip|r that disables both cursor-following and the custom fixed combat/hover-leave location override - keeping Blizzard's native tooltip placement intact while still letting you use |cffffffffOverride Tooltip Scale|r, |cffffffffLimit Max Tooltip Width|r, custom linger/fade timing, and map auto-hide." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.21)",
+                items = {
+                    { indent = 0, text = "Added Mouse Tooltip's defaultLocation preference to synced suite profiles." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.4",
         date = "2026-12-24",
         sections = {

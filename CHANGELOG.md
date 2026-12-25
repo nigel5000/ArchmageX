@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.5] - 2026-12-24
+
+### Mouse Tooltip (`0.2.14`)
+- **Use Default Tooltip Location:** Added a **Use Default Tooltip Location** toggle (default off, also via `/mtt defaultlocation [on|off]`) next to **Enable Mouse Tooltip** that disables both cursor-following and the custom fixed combat/hover-leave location override — keeping Blizzard's native tooltip placement intact while still letting you use **Override Tooltip Scale**, **Limit Max Tooltip Width**, custom linger/fade timing, and map auto-hide.
+
+### Settings Sync (`0.1.21`)
+- Added Mouse Tooltip's `defaultLocation` preference to synced suite profiles.
+
 ## [2.5.4] - 2026-12-24
 
 ### Mouse Tooltip (`0.2.13`)
