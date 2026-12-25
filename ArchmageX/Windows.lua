@@ -268,6 +268,22 @@ local function SnapPct(v, step, lo, hi)
     return snapped
 end
 
+local function SnapStep(value, step, low, high)
+    if not N.Number(value) then return low end
+    step = (N.Number(step) and step > 0) and step or 1
+    local steps = math.floor((value - low) / step + 0.5)
+    local snapped = low + steps * step
+    snapped = math.floor(snapped * 10000 + 0.5) / 10000
+    if snapped < low then snapped = low elseif snapped > high then snapped = high end
+    return snapped
+end
+
+local function FormatStepValue(value, unit)
+    if not N.Number(value) then return "" end
+    local text = string.format("%.2f", value):gsub("0+$", ""):gsub("%.$", "")
+    return text .. (unit or "")
+end
+
 local function CursorUI()
     if type(GetCursorPosition) ~= "function" then return nil, nil end
     local ok, x, y = pcall(GetCursorPosition)
@@ -1755,6 +1771,16 @@ local function UpdateControl(control)
     elseif spec.kind == "number" then
         local value = N.Read(spec.get)
         control.widget:SetText(N.Number(value) and tostring(value) or "")
+    elseif spec.kind == "slider" then
+        local step = (N.Number(spec.step) and spec.step > 0) and spec.step or 1
+        local val = SnapStep(N.Read(spec.get) or spec.default or spec.min, step, spec.min, spec.max)
+        local active = (type(spec.isActive) ~= "function") or (N.Read(spec.isActive) == true)
+        control.syncing = true
+        control.lastValue, control.lastActive = val, active
+        control.widget:SetValue(val)
+        control.valueText:SetText(FormatStepValue(val, spec.unit or ""))
+        if control.PaintSlider then control.PaintSlider(val, active) end
+        control.syncing = false
     elseif spec.kind == "choice" then
         local value = N.Read(spec.get)
         local label, activeIndex = "Choose", 0
@@ -1784,6 +1810,7 @@ end
 local function ControlHeight(spec, width, cols)
     if spec.kind == "check" then return math.max(spec.height or 0, 38)
     elseif spec.kind == "number" then return math.max(spec.height or 0, 44)
+    elseif spec.kind == "slider" then return math.max(spec.height or 0, 44)
     elseif spec.kind == "choice" then return math.max(spec.height or 0, 40)
     elseif spec.kind == "action" then return math.max(spec.height or 0, 34)
     else
@@ -1895,6 +1922,137 @@ local function CreateControl(frame, spec, x, y, width, height)
         box:SetPoint("RIGHT", setBtn, "LEFT", -6, 0)
         control.setButton = setBtn
 
+    elseif spec.kind == "slider" then
+        row.bg = Fill(row, "BACKGROUND", C.card)
+        row.bg:SetAllPoints()
+        row.border = Border(row, C.hairline, 1, "BORDER", 0)
+        row:EnableMouse(true)
+        row:SetScript("OnEnter", function() row.bg:SetColorTexture(unpack(C.cardHover)); row.border:SetColor(C.borderHover) end)
+        row:SetScript("OnLeave", function() row.bg:SetColorTexture(unpack(C.card)); row.border:SetColor(C.hairline) end)
+
+        local step = (N.Number(spec.step) and spec.step > 0) and spec.step or 1
+        local unit = spec.unit or ""
+        local trackW = math.max(80, math.min(126, math.floor(w * 0.23)))
+
+        local valueBox = CreateFrame("Frame", nil, row)
+        valueBox:SetSize(54, 22)
+        valueBox:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+        valueBox.bg = Fill(valueBox, "BACKGROUND", C.well)
+        valueBox.bg:SetAllPoints()
+        valueBox.border = Border(valueBox, C.border, 1, "BORDER", 0)
+        local valueText = Font(valueBox, 10, C.text, "CENTER")
+        valueText:SetAllPoints()
+        valueText:SetWordWrap(false)
+        control.valueBox = valueBox
+        control.valueText = valueText
+
+        local function StepBy(delta)
+            local cur = SnapStep(N.Read(spec.get) or spec.default or spec.min, step, spec.min, spec.max)
+            local nextVal = SnapStep(cur + delta, step, spec.min, spec.max)
+            if nextVal ~= cur then Apply(control, nextVal) end
+        end
+
+        local plusBtn = Button(row, "+", 22, 22, function() StepBy(step) end, nil, 11)
+        plusBtn:SetPoint("RIGHT", valueBox, "LEFT", -6, 0)
+        control.plusButton = plusBtn
+
+        local slider = CreateFrame("Slider", nil, row)
+        slider:SetSize(trackW, 18)
+        slider:SetPoint("RIGHT", plusBtn, "LEFT", -5, 0)
+        slider:SetOrientation("HORIZONTAL")
+        slider:SetMinMaxValues(spec.min, spec.max)
+        slider:SetValueStep(step)
+        if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+        slider:EnableMouse(true)
+        control.widget = slider
+        control.trackWidth = trackW
+
+        local track = CreateFrame("Frame", nil, slider)
+        track:SetHeight(6)
+        track:SetPoint("LEFT", slider, "LEFT", 0, 0)
+        track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+        track.bg = Fill(track, "BACKGROUND", C.well)
+        track.bg:SetAllPoints()
+        track.border = Border(track, C.border, 1, "BORDER", 0)
+
+        local trackFill = Fill(track, "ARTWORK", C.accent)
+        trackFill:SetPoint("TOPLEFT", track, "TOPLEFT", 1, -1)
+        trackFill:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT", 1, 1)
+        trackFill:SetWidth(1)
+        control.trackFill = trackFill
+
+        if N.Number(spec.default) and spec.default > spec.min and spec.default < spec.max then
+            local defX = math.floor((spec.default - spec.min) / (spec.max - spec.min) * trackW)
+            local defTick = Fill(slider, "BORDER", C.border)
+            defTick:SetSize(1, 10)
+            defTick:SetPoint("LEFT", slider, "LEFT", defX, 0)
+            control.defaultTick = defTick
+        end
+
+        local thumb = Fill(slider, "OVERLAY", C.thumbOn)
+        thumb:SetSize(8, 14)
+        slider:SetThumbTexture(thumb)
+        control.thumb = thumb
+
+        local minusBtn = Button(row, "-", 22, 22, function() StepBy(-step) end, nil, 11)
+        minusBtn:SetPoint("RIGHT", slider, "LEFT", -5, 0)
+        control.minusButton = minusBtn
+
+        local labelW = math.max(120, w - (54 + 6 + 22 + 5 + trackW + 5 + 22 + 26))
+        local label = Font(row, 10.5, C.text)
+        label:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -7)
+        label:SetSize(labelW, 15)
+        label:SetWordWrap(false)
+        label:SetText(spec.label)
+        control.label = label
+
+        local hint = Font(row, 9, C.dim)
+        hint:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -24)
+        hint:SetSize(labelW, 13)
+        hint:SetWordWrap(false)
+        control.hint = hint
+
+        local function PaintSlider(val, active)
+            local ratio = (spec.max > spec.min) and math.max(0, math.min(1, (val - spec.min) / (spec.max - spec.min))) or 0
+            local fillW = math.floor((trackW - 2) * ratio)
+            if fillW > 0 then
+                trackFill:SetWidth(fillW)
+                trackFill:Show()
+            else
+                trackFill:Hide()
+            end
+            trackFill:SetColorTexture(unpack(active and C.accent or C.off))
+            thumb:SetColorTexture(unpack(slider.hovered and C.accentBright or (active and C.thumbOn or C.thumbOff)))
+            local vc = active and C.text or C.muted
+            valueText:SetTextColor(vc[1], vc[2], vc[3])
+            if active then
+                hint:SetText(FormatStepValue(spec.min, unit) .. " to " .. FormatStepValue(spec.max, unit) .. " · " .. FormatStepValue(step, unit) .. " ticks")
+            else
+                hint:SetText("Override off · " .. FormatStepValue(step, unit) .. " ticks")
+            end
+        end
+        control.PaintSlider = PaintSlider
+
+        slider:SetScript("OnEnter", function(self)
+            self.hovered = true
+            if control.lastValue ~= nil then PaintSlider(control.lastValue, control.lastActive ~= false) end
+        end)
+        slider:SetScript("OnLeave", function(self)
+            self.hovered = false
+            if control.lastValue ~= nil then PaintSlider(control.lastValue, control.lastActive ~= false) end
+        end)
+        slider:SetScript("OnValueChanged", function(_, rawVal, userInput)
+            if control.syncing or userInput == false or not N.Number(rawVal) then return end
+            local snapped = SnapStep(rawVal, step, spec.min, spec.max)
+            if snapped ~= control.lastValue then
+                control.lastValue = snapped
+                Apply(control, snapped)
+            end
+        end)
+        OnTheme(function()
+            if control.lastValue ~= nil then PaintSlider(control.lastValue, control.lastActive ~= false) end
+        end)
+
     elseif spec.kind == "choice" then
         row.bg = Fill(row, "BACKGROUND", C.card)
         row.bg:SetAllPoints()
@@ -1983,8 +2141,9 @@ local function BuildOptionsLayout(frame, module, contentW, cols)
 
     while i <= #options do
         local spec = options[i]
-        local isNote = spec.kind ~= "check" and spec.kind ~= "number" and spec.kind ~= "choice" and spec.kind ~= "action"
-        if cols == 1 or isNote then
+        local isNote = spec.kind ~= "check" and spec.kind ~= "number" and spec.kind ~= "slider" and spec.kind ~= "choice" and spec.kind ~= "action"
+        local isFull = isNote or spec.fullWidth == true
+        if cols == 1 or isFull then
             local h = ControlHeight(spec, contentW, cols)
             controls[#controls + 1] = CreateControl(frame, spec, 0, y, contentW, h)
             y = y - (h + gapY)
@@ -1992,8 +2151,9 @@ local function BuildOptionsLayout(frame, module, contentW, cols)
         else
             local nextSpec = options[i + 1]
             local nextIsNote = nextSpec and nextSpec.kind ~= "check" and nextSpec.kind ~= "number"
-                and nextSpec.kind ~= "choice" and nextSpec.kind ~= "action"
-            if nextSpec and not nextIsNote then
+                and nextSpec.kind ~= "slider" and nextSpec.kind ~= "choice" and nextSpec.kind ~= "action"
+            local nextIsFull = nextSpec and (nextIsNote or nextSpec.fullWidth == true)
+            if nextSpec and not nextIsFull then
                 local h = math.max(ControlHeight(spec, colW, cols), ControlHeight(nextSpec, colW, cols))
                 controls[#controls + 1] = CreateControl(frame, spec, 0, y, colW, h)
                 controls[#controls + 1] = CreateControl(frame, nextSpec, colW + gapX, y, colW, h)

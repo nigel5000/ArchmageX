@@ -18,6 +18,10 @@ local function Number(label,key,command,low,high,unit)
     return {kind="number",label=label,min=low,max=high,unit=unit,get=function() return Read(key) end,
         set=function(value) Command((command or key).." "..value) end}
 end
+local function Slider(label,key,low,high,step,defaultVal,unit,isActive,setter)
+    return {kind="slider",label=label,min=low,max=high,step=step,default=defaultVal,unit=unit,isActive=isActive,
+        get=function() return Read(key) end,set=setter}
+end
 local function Choice(label,key,command,choices)
     return {kind="choice",label=label,choices=choices,get=function() return Read(key) end,
         set=function(value) Command((command or key).." "..value) end}
@@ -27,15 +31,28 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Mouse Tooltip",version="0.2.11",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
-    description="Cursor tooltips, a shared fixed location for combat and hover leave, and adjustable dismissal timing.",
+    title="Mouse Tooltip",version="0.2.12",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
+    description="Cursor tooltips, optional tooltip scale override, a shared fixed location for combat and hover leave, and adjustable dismissal timing.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={
-        Check("Enable Mouse Tooltip","enabled"),Check("Use Fixed Location in Combat","combat","combat"),
-        Check("Move to Fixed Location on Hover Leave","park","park"),
+        {kind="check",label="Enable Mouse Tooltip",fullWidth=true,get=function() return Read("enabled") end,
+            set=function(v) Command(v and "on" or "off") end},
+        {kind="check",label="Override Tooltip Scale",get=function() return Read("scaleOverride") end,
+            set=function(v)
+                if M and M.SetScaleOverride then M.SetScaleOverride(v,true)
+                else Command("scaleoverride "..(v and "on" or "off")) end
+            end},
+        Slider("Tooltip Scale","scale",50,200,2.5,100,"%",
+            function() return Read("scaleOverride")==true end,
+            function(v)
+                if M and M.SetScale then M.SetScale(v,true)
+                else Command("scale "..v) end
+            end),
         Number("Cursor X Offset","x",nil,-300,300,"UI units"),Number("Cursor Y Offset","y",nil,-300,300,"UI units"),
         Choice("Screen Edge Behavior","edge",nil,{{"slide","Slide Within Screen"},{"flip","Flip Around Cursor"}}),
         Number("Screen Edge Margin","margin",nil,0,64,"UI units"),
+        Check("Use Fixed Location in Combat","combat","combat"),
+        Check("Move to Fixed Location on Hover Leave","park","park"),
         Number("Fixed X Offset","combatx","fixedx",-10000,10000,"UI units"),
         Number("Fixed Y Offset","combaty","fixedy",-10000,10000,"UI units"),
         Note("Fixed offsets use the screen's bottom-right corner. Negative X moves left; positive Y moves up. Combat and hover leave share this position."),

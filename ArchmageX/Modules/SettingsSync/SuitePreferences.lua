@@ -12,7 +12,7 @@ local schema={
     {"LevelUpScreenshot","delay"},
     {"MacroIconSearch","enabled"},
     {"MaxRankBars","enabled autoPlace castCheck"},
-    {"MouseTooltip","enabled x y edge margin instant timing detach linger fade combat combatx combaty park"},
+    {"MouseTooltip","enabled x y edge margin instant timing detach linger fade combat combatx combaty park scaleOverride scale"},
     {"OwnedItems","enabled showMinimapButton minimapAngle browser.x browser.y browser.characterSort browser.filters"},
     {"PaladinHUD","enabled locked autoHideOOC showOnlyWhenActive horizontalMode alwaysShowSpells readyGlow startAtBottom stackOutward maxSlots scale fadeIn fadeOut point relativePoint x y"},
     {"PersonalCombatStats",[[visible locked scrollingMode feedStandardOrder feedConsolidate feedAlwaysConsolidate feedMergeWindow showSchoolLabels showDesyncColor autoResetOnDesync expandedTimeToLevel expandedDistance distanceDecimals tracking24Hour showMinimapButton minimapAngle distanceUnits alpha scale width liveMaxHeight point relativePoint x y rows feedHidden order categoryOrder expandedGold majorCooldownSpells]]},

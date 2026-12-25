@@ -1,15 +1,20 @@
--- Mouse Tooltip 0.2.7, intended for WoW: Forever 1.60.1.
--- Positions and optionally dismisses GameTooltip; owner/content stay native.
-local ADDON_NAME = ...
+-- Mouse Tooltip 0.2.12, intended for WoW: Forever 1.60.1.
+-- Positions and optionally scales or dismisses GameTooltip; owner/content stay native.
+local ADDON_NAME, _AMX = ...
+local M = _AMX and _AMX.Module and _AMX.Module("MouseTooltip") or (_AMX or {})
+M.version = "0.2.12"
+local SCALE_STEP = 2.5
 local defaults = {
     enabled = true, x = 16, y = -16, edge = "slide", margin = 8,
     instant = false, timing = true, detach = 0.10, linger = 0.25, fade = 0.20,
     combat = true, combatx = -20, combaty = 100, park = true,
+    scaleOverride = false, scale = 100,
 }
 local limits = {
     x = { -300, 300 }, y = { -300, 300 }, margin = { 0, 64 },
     detach = { 0, 10 }, linger = { 0, 10 }, fade = { 0, 10 },
     combatx = { -10000, 10000 }, combaty = { -10000, 10000 },
+    scale = { 50, 200 },
 }
 local db, tooltip, anchor, combatAnchor
 local initialized, ready, moving, defaultHooked = false, false, false, false
@@ -17,6 +22,7 @@ local needsAnchor, fallbackMode = true, nil
 local lastLeft, lastTop
 local lastCombatX, lastCombatY, attachedAnchor
 local combatCoordsDirty = true
+local savedNativeScales, appliedScales, scaleDirty = {}, {}, false
 local status = "waiting"
 local Position, Invalidate
 local fadeHooked, leaveRequested, managingDismiss = false, false, false
@@ -45,6 +51,21 @@ local function Say(message)
     DEFAULT_CHAT_FRAME:AddMessage("|cff80d5ffMouse Tooltip:|r " .. message)
 end
 
+local function SnapScale(value)
+    local lo, hi = limits.scale[1], limits.scale[2]
+    if not Number(value) then return defaults.scale end
+    local steps = math.floor((value - lo) / SCALE_STEP + 0.5)
+    local snapped = lo + steps * SCALE_STEP
+    snapped = math.floor(snapped * 10000 + 0.5) / 10000
+    if snapped < lo then snapped = lo elseif snapped > hi then snapped = hi end
+    return snapped
+end
+
+local function FormatScale(value)
+    if not Number(value) then return "100%" end
+    return string.format("%.2f", value):gsub("0+$", ""):gsub("%.$", "") .. "%"
+end
+
 local function LoadSettings()
     if type(MouseTooltipDB) ~= "table" then
         MouseTooltipDB = {}
@@ -69,6 +90,7 @@ local function LoadSettings()
     if db.edge ~= "slide" and db.edge ~= "flip" then
         db.edge = defaults.edge
     end
+    db.scale = SnapScale(db.scale)
 end
 
 local function CanEditFrame(frame)
@@ -149,6 +171,67 @@ local function ApplyCombatCoordinates()
         return true
     end
     return false
+end
+
+local function ApplyFrameScale(frame, active, targetScale)
+    if not frame or Secret(frame) or not CanEditFrame(frame) or
+        type(frame.GetScale) ~= "function" or type(frame.SetScale) ~= "function" then
+        return false, false
+    end
+    local cur = frame:GetScale()
+    if not Number(cur) or cur <= 0 then
+        return false, false
+    end
+    if active then
+        if savedNativeScales[frame] == nil then
+            savedNativeScales[frame] = cur
+        end
+        appliedScales[frame] = true
+        if math.abs(cur - targetScale) > 0.0001 then
+            frame:SetScale(targetScale)
+            return true, true
+        end
+        return true, false
+    else
+        if appliedScales[frame] then
+            local restore = savedNativeScales[frame]
+            if not Number(restore) or restore <= 0 then restore = 1 end
+            local changed = false
+            if math.abs(cur - restore) > 0.0001 then
+                frame:SetScale(restore)
+                changed = true
+            end
+            appliedScales[frame] = nil
+            savedNativeScales[frame] = nil
+            return true, changed
+        end
+        return true, false
+    end
+end
+
+local function ApplyScale()
+    if not ready or not tooltip then
+        return false
+    end
+    local active = db.enabled == true and db.scaleOverride == true
+    local target = SnapScale(db.scale) / 100
+    local allOK, tipChanged = true, false
+    local tipOK, changed = ApplyFrameScale(tooltip, active, target)
+    if not tipOK then allOK = false end
+    if changed then tipChanged = true end
+    for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+        local sub = _G[name]
+        if sub and not Secret(sub) then
+            local ok = ApplyFrameScale(sub, active, target)
+            if not ok then allOK = false end
+        end
+    end
+    if tipChanged then
+        lastLeft, lastTop = nil, nil
+        needsAnchor = true
+    end
+    scaleDirty = not allOK
+    return allOK
 end
 
 local function RestoreAlpha()
@@ -556,6 +639,7 @@ Position = function()
         status = "restricted tooltip"
         return
     end
+    ApplyScale()
     local visible = tooltip:IsVisible()
     if Secret(visible) or not visible then
         status = "hidden"
@@ -681,6 +765,7 @@ local function TryHook()
     combatAnchor:EnableMouse(false)
     ApplyCombatCoordinates()
     ready = true
+    ApplyScale()
     if type(tooltip.GetOwner) == "function" then
         local ok, owner = pcall(tooltip.GetOwner, tooltip)
         if ok and not Secret(owner) then hoverOwner = owner end
@@ -778,9 +863,11 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.11; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.12; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("enabled=" .. tostring(db.enabled) .. "; x=" .. db.x .. "; y=" .. db.y ..
         "; edge=" .. db.edge .. "; margin=" .. db.margin .. "; status=" .. status .. ".")
+    Say("scale override=" .. tostring(db.scaleOverride) .. "; scale=" .. FormatScale(db.scale) ..
+        "; applied=" .. tostring(appliedScales[tooltip] == true) .. "; pending=" .. tostring(scaleDirty) .. ".")
     Say("fixed in combat=" .. tostring(db.combat) .. "; park on leave=" .. tostring(db.park) .. "; fixedx=" .. db.combatx ..
         "; fixedy=" .. db.combaty .. "; anchor=screen BOTTOMRIGHT.")
     Say("Applied fixed anchor: x=" .. tostring(lastCombatX) .. "; y=" .. tostring(lastCombatY) ..
@@ -789,6 +876,49 @@ local function Debug()
         "; detach delay=" .. db.detach .. "s; linger=" .. db.linger .. "s; fade=" .. db.fade .. "s; fade hook=" .. tostring(fadeHooked) ..
         "; dismissal=" .. (detachUntil and "detach delay" or dismiss and "custom" or leaveRequested and "native fade" or "idle") .. ".")
     Say(lastBlocked and ("Last blocked UI action this session: " .. lastBlocked) or "No blocked UI action captured this session.")
+end
+
+function M.SetScaleOverride(enabled, silent)
+    if not initialized then return false end
+    db.scaleOverride = enabled == true
+    local ok = ApplyScale()
+    Invalidate()
+    Position()
+    if not silent then
+        Say("Tooltip scale override = " .. (db.scaleOverride and "on" or "off") ..
+            " (scale=" .. FormatScale(db.scale) .. ").")
+        if not ok and ready then
+            Say("Scale override saved; the tooltip is currently restricted and will update when unlocked.")
+        end
+    end
+    return true
+end
+
+function M.SetScale(value, silent)
+    if not initialized then return false end
+    if type(value) == "string" then
+        value = tonumber((value:gsub("%%$", "")))
+    end
+    local range = limits.scale
+    if not Number(value) or value < range[1] or value > range[2] then
+        if not silent then
+            Say("scale must be a number from " .. range[1] .. " to " .. range[2] .. " (in 2.5% ticks).")
+        end
+        return false
+    end
+    local snapped = SnapScale(value)
+    db.scale = snapped
+    local ok = ApplyScale()
+    Invalidate()
+    Position()
+    if not silent then
+        Say("Tooltip scale = " .. FormatScale(snapped) ..
+            " (override " .. (db.scaleOverride and "on" or "off") .. ").")
+        if not ok and ready and db.scaleOverride then
+            Say("Scale saved; the tooltip is currently restricted and will update when unlocked.")
+        end
+    end
+    return true
 end
 
 SLASH_MOUSETOOLTIP1 = "/mtt"
@@ -801,7 +931,21 @@ SlashCmdList.MOUSETOOLTIP = function(message)
     if command == "fixedx" then command = "combatx" end
     if command == "fixedy" then command = "combaty" end
     if command == "tearaway" or command == "detachdelay" then command = "detach" end
-    if limits[command] then
+    if command == "scale" then
+        M.SetScale(argument, false)
+    elseif command == "scaleoverride" or command == "usescale" or command == "override" then
+        local mode = argument:lower()
+        local enabled
+        if mode == "" or mode == "toggle" then
+            enabled = not db.scaleOverride
+        elseif mode == "on" or mode == "off" then
+            enabled = mode == "on"
+        else
+            Say("Use /mtt scaleoverride on, /mtt scaleoverride off, or /mtt scaleoverride to toggle.")
+            return
+        end
+        M.SetScaleOverride(enabled, false)
+    elseif limits[command] then
         local label = command == "combatx" and "fixedx" or command == "combaty" and "fixedy" or
             command == "detach" and "Detach Delay" or command
         local value = tonumber(argument)
@@ -868,6 +1012,7 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         if not db.enabled then
             CancelDismiss()
         end
+        ApplyScale()
         -- Dismiss a moved tooltip when turning off. The next native hover
         -- sets its normal owner/anchor instead of keeping our last position.
         if not db.enabled and CanEdit() then
@@ -881,13 +1026,15 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         end
         combatCoordsDirty = true
         ApplyCombatCoordinates()
+        ApplyScale()
         ApplyDismissSettings()
         Invalidate()
-        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
+        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; scale override off (100%); park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
     elseif command == "debug" then
         Debug()
     else
         Say("/mtt x 16 | /mtt y -16 | /mtt edge [slide|flip] | /mtt margin 8")
+        Say("/mtt scaleoverride [on|off] | /mtt scale 100 (50-200%, 2.5% ticks)")
         Say("/mtt combat [on|off] | /mtt park [on|off] | /mtt fixedx -20 | /mtt fixedy 100")
         Say("/mtt instant [on|off] | /mtt timing [on|off] | /mtt linger 0.25 | /mtt fade 0.20")
         Say("/mtt detach 0.10: Detach Delay, 0-10 seconds. 0 moves immediately. tearaway/detachdelay are aliases.")
@@ -897,7 +1044,8 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         Say("Slide keeps the tooltip inside the screen. Flip tries the opposite side when needed, then returns when the preferred side fits.")
         Say("Outside combat, hover leave waits for Detach Delay before parking; linger/fade follow. Re-hover cancels the delay. Combat skips it. Instant takes priority; park off skips it.")
         Say("enabled=" .. tostring(db.enabled) .. "; x=" .. db.x .. "; y=" .. db.y ..
-            "; edge=" .. db.edge .. "; margin=" .. db.margin .. ".")
+            "; edge=" .. db.edge .. "; margin=" .. db.margin ..
+            "; scale override=" .. tostring(db.scaleOverride) .. " (" .. FormatScale(db.scale) .. ").")
         Say("fixed in combat=" .. tostring(db.combat) .. "; park on leave=" .. tostring(db.park) .. "; fixedx=" .. db.combatx ..
             "; fixedy=" .. db.combaty .. ". Outside combat, an active hover and pending detach follow the cursor; a detached tooltip stays fixed.")
         Say("instant=" .. tostring(db.instant) .. "; timing=" .. tostring(db.timing) ..
@@ -935,6 +1083,9 @@ events:SetScript("OnEvent", function(self, event, name, action)
             CheckWorldHover()
             Position()
         elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+            if event == "PLAYER_REGEN_ENABLED" and scaleDirty then
+                ApplyScale()
+            end
             Position()
         end
     end

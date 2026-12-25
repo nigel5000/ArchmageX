@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.3] - 2026-12-24
+
+### Mouse Tooltip (`0.2.12`)
+- **Tooltip Scale Override (`2.5%` Ticks):** Added an optional **Override Tooltip Scale** toggle (default off) and a **Tooltip Scale** slider/stepper (`50%` to `200%` in exact `2.5%` ticks, default `100%`) in Mouse Tooltip settings and via `/mtt scaleoverride [on|off]` and `/mtt scale <50-200>`. Scales `GameTooltip` and comparison tooltips (`ShoppingTooltip1`/`2`) while keeping screen-edge clamping and fixed combat positioning accurate, defers protected combat edits cleanly, and restores your original native tooltip scale whenever the override or Mouse Tooltip is turned off.
+
+### Settings Sync (`0.1.19`)
+- Added Mouse Tooltip's `scaleOverride` and `scale` preferences to synced suite profiles.
+
 ## [2.5.2] - 2026-12-24
 
 ### InstantQuestFlow (`0.1.14`)

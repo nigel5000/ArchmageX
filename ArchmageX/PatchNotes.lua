@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.3",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "Mouse Tooltip (0.2.12)",
+                items = {
+                    { indent = 0, text = "|cffffffffTooltip Scale Override (2.5% Ticks):|r Added an optional |cffffffffOverride Tooltip Scale|r toggle (default off) and a |cffffffffTooltip Scale|r slider/stepper (50% to 200% in exact 2.5% ticks, default 100%) in Mouse Tooltip settings and via /mtt scaleoverride [on|off] and /mtt scale <50-200>. Scales GameTooltip and comparison tooltips (ShoppingTooltip1/2) while keeping screen-edge clamping and fixed combat positioning accurate, defers protected combat edits cleanly, and restores your original native tooltip scale whenever the override or Mouse Tooltip is turned off." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.19)",
+                items = {
+                    { indent = 0, text = "Added Mouse Tooltip's scaleOverride and scale preferences to synced suite profiles." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.2",
         date = "2026-12-24",
         sections = {
