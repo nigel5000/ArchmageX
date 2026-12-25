@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.4",
+        date = "2026-12-24",
+        sections = {
+            {
+                title = "Mouse Tooltip (0.2.13)",
+                items = {
+                    { indent = 0, text = "|cffffffffLimit Max Tooltip Width (Mutually Exclusive with Fixed Scale Override):|r Added a |cffffffffLimit Max Tooltip Width|r toggle (default off) and |cffffffffMax Tooltip Width|r slider/stepper (160px to 600px in 10px ticks, default 280px matching a standard hover) in Mouse Tooltip settings and via /mtt maxwidthoverride [on|off] and /mtt maxwidth <160-600>. Strictly either-or with |cffffffffOverride Tooltip Scale|r (enabling one automatically disables the other). Dynamically scales oversized GameTooltip and comparison tooltips (ShoppingTooltip1/2) behind the scenes so they stay at your configured width cap, while keeping smaller hovers at crisp native scale and restoring native scale cleanly on hide or disable." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.20)",
+                items = {
+                    { indent = 0, text = "Added Mouse Tooltip's maxWidthOverride and maxWidth preferences to synced suite profiles." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.3",
         date = "2026-12-24",
         sections = {

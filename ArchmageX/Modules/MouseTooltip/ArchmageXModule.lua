@@ -31,8 +31,8 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Mouse Tooltip",version="0.2.12",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
-    description="Cursor tooltips, optional tooltip scale override, a shared fixed location for combat and hover leave, and adjustable dismissal timing.",
+    title="Mouse Tooltip",version="0.2.13",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
+    description="Cursor tooltips, optional scale or max-width scaling, a shared fixed location for combat and hover leave, and adjustable dismissal timing.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={
         {kind="check",label="Enable Mouse Tooltip",fullWidth=true,get=function() return Read("enabled") end,
@@ -47,6 +47,17 @@ local spec={
             function(v)
                 if M and M.SetScale then M.SetScale(v,true)
                 else Command("scale "..v) end
+            end),
+        {kind="check",label="Limit Max Tooltip Width",get=function() return Read("maxWidthOverride") end,
+            set=function(v)
+                if M and M.SetMaxWidthOverride then M.SetMaxWidthOverride(v,true)
+                else Command("maxwidthoverride "..(v and "on" or "off")) end
+            end},
+        Slider("Max Tooltip Width","maxWidth",160,600,10,280,"px",
+            function() return Read("maxWidthOverride")==true end,
+            function(v)
+                if M and M.SetMaxWidth then M.SetMaxWidth(v,true)
+                else Command("maxwidth "..v) end
             end),
         Number("Cursor X Offset","x",nil,-300,300,"UI units"),Number("Cursor Y Offset","y",nil,-300,300,"UI units"),
         Choice("Screen Edge Behavior","edge",nil,{{"slide","Slide Within Screen"},{"flip","Flip Around Cursor"}}),

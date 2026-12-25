@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.4] - 2026-12-24
+
+### Mouse Tooltip (`0.2.13`)
+- **Limit Max Tooltip Width (Mutually Exclusive with Fixed Scale Override):** Added a **Limit Max Tooltip Width** toggle (default off) and **Max Tooltip Width** slider/stepper (`160px` to `600px` in `10px` ticks, default `280px` matching a standard hover) in Mouse Tooltip settings and via `/mtt maxwidthoverride [on|off]` and `/mtt maxwidth <160-600>`. Strictly either-or with **Override Tooltip Scale** (enabling one automatically disables the other). Dynamically scales oversized `GameTooltip` and comparison tooltips (`ShoppingTooltip1`/`2`) behind the scenes so they stay at your configured width cap, while keeping smaller hovers at crisp native scale and restoring native scale cleanly on hide or disable.
+
+### Settings Sync (`0.1.20`)
+- Added Mouse Tooltip's `maxWidthOverride` and `maxWidth` preferences to synced suite profiles.
+
 ## [2.5.3] - 2026-12-24
 
 ### Mouse Tooltip (`0.2.12`)

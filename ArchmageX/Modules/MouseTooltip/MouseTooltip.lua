@@ -1,20 +1,23 @@
--- Mouse Tooltip 0.2.12, intended for WoW: Forever 1.60.1.
+-- Mouse Tooltip 0.2.13, intended for WoW: Forever 1.60.1.
 -- Positions and optionally scales or dismisses GameTooltip; owner/content stay native.
 local ADDON_NAME, _AMX = ...
 local M = _AMX and _AMX.Module and _AMX.Module("MouseTooltip") or (_AMX or {})
-M.version = "0.2.12"
+M.version = "0.2.13"
 local SCALE_STEP = 2.5
+local MAX_WIDTH_STEP = 10
+local MIN_AUTO_SCALE = 0.35
 local defaults = {
     enabled = true, x = 16, y = -16, edge = "slide", margin = 8,
     instant = false, timing = true, detach = 0.10, linger = 0.25, fade = 0.20,
     combat = true, combatx = -20, combaty = 100, park = true,
     scaleOverride = false, scale = 100,
+    maxWidthOverride = false, maxWidth = 280,
 }
 local limits = {
     x = { -300, 300 }, y = { -300, 300 }, margin = { 0, 64 },
     detach = { 0, 10 }, linger = { 0, 10 }, fade = { 0, 10 },
     combatx = { -10000, 10000 }, combaty = { -10000, 10000 },
-    scale = { 50, 200 },
+    scale = { 50, 200 }, maxWidth = { 160, 600 },
 }
 local db, tooltip, anchor, combatAnchor
 local initialized, ready, moving, defaultHooked = false, false, false, false
@@ -66,6 +69,19 @@ local function FormatScale(value)
     return string.format("%.2f", value):gsub("0+$", ""):gsub("%.$", "") .. "%"
 end
 
+local function SnapMaxWidth(value)
+    local lo, hi = limits.maxWidth[1], limits.maxWidth[2]
+    if not Number(value) then return defaults.maxWidth end
+    local steps = math.floor((value - lo) / MAX_WIDTH_STEP + 0.5)
+    local snapped = lo + steps * MAX_WIDTH_STEP
+    if snapped < lo then snapped = lo elseif snapped > hi then snapped = hi end
+    return snapped
+end
+
+local function FormatWidth(value)
+    return tostring(math.floor(SnapMaxWidth(value) + 0.5)) .. "px"
+end
+
 local function LoadSettings()
     if type(MouseTooltipDB) ~= "table" then
         MouseTooltipDB = {}
@@ -91,6 +107,10 @@ local function LoadSettings()
         db.edge = defaults.edge
     end
     db.scale = SnapScale(db.scale)
+    db.maxWidth = SnapMaxWidth(db.maxWidth)
+    if db.scaleOverride and db.maxWidthOverride then
+        db.maxWidthOverride = false
+    end
 end
 
 local function CanEditFrame(frame)
@@ -173,7 +193,28 @@ local function ApplyCombatCoordinates()
     return false
 end
 
-local function ApplyFrameScale(frame, active, targetScale)
+local function FrameTargetScaleMaxWidth(frame, nativeScale, maxWidth)
+    local vis = type(frame.IsVisible) == "function" and frame:IsVisible() or false
+    if Secret(vis) or not vis then
+        return nativeScale
+    end
+    local rawW = type(frame.GetWidth) == "function" and frame:GetWidth() or nil
+    local rootScale = UIParent and type(UIParent.GetEffectiveScale) == "function" and UIParent:GetEffectiveScale() or nil
+    local parent = type(frame.GetParent) == "function" and frame:GetParent() or nil
+    local parentScale = (parent and not Secret(parent) and type(parent.GetEffectiveScale) == "function" and parent:GetEffectiveScale()) or rootScale
+    if not Number(rawW) or rawW <= 0 or not Number(rootScale) or rootScale <= 0 or not Number(parentScale) or parentScale <= 0 then
+        return nil
+    end
+    local ratio = parentScale / rootScale
+    local nativeVisualW = rawW * nativeScale * ratio
+    if nativeVisualW > maxWidth then
+        local computed = maxWidth / (rawW * ratio)
+        return math.max(MIN_AUTO_SCALE, math.min(nativeScale, computed))
+    end
+    return nativeScale
+end
+
+local function ApplyFrameScale(frame, mode, fixedTarget, maxWidth, forceRestoreHidden)
     if not frame or Secret(frame) or not CanEditFrame(frame) or
         type(frame.GetScale) ~= "function" or type(frame.SetScale) ~= "function" then
         return false, false
@@ -182,13 +223,29 @@ local function ApplyFrameScale(frame, active, targetScale)
     if not Number(cur) or cur <= 0 then
         return false, false
     end
-    if active then
+    if mode == "scale" then
         if savedNativeScales[frame] == nil then
             savedNativeScales[frame] = cur
         end
         appliedScales[frame] = true
-        if math.abs(cur - targetScale) > 0.0001 then
-            frame:SetScale(targetScale)
+        if math.abs(cur - fixedTarget) > 0.0001 then
+            frame:SetScale(fixedTarget)
+            return true, true
+        end
+        return true, false
+    elseif mode == "maxwidth" then
+        if savedNativeScales[frame] == nil then
+            savedNativeScales[frame] = cur
+        end
+        local nativeScale = savedNativeScales[frame]
+        if not Number(nativeScale) or nativeScale <= 0 then nativeScale = 1 end
+        local target = forceRestoreHidden and nativeScale or FrameTargetScaleMaxWidth(frame, nativeScale, maxWidth)
+        if target == nil then
+            return true, false
+        end
+        appliedScales[frame] = true
+        if math.abs(cur - target) > 0.0001 then
+            frame:SetScale(target)
             return true, true
         end
         return true, false
@@ -209,20 +266,28 @@ local function ApplyFrameScale(frame, active, targetScale)
     end
 end
 
-local function ApplyScale()
+local function ApplyScale(forceRestoreHidden)
     if not ready or not tooltip then
         return false
     end
-    local active = db.enabled == true and db.scaleOverride == true
-    local target = SnapScale(db.scale) / 100
+    local mode = "none"
+    if db.enabled == true then
+        if db.scaleOverride == true then
+            mode = "scale"
+        elseif db.maxWidthOverride == true then
+            mode = "maxwidth"
+        end
+    end
+    local fixedTarget = SnapScale(db.scale) / 100
+    local maxW = SnapMaxWidth(db.maxWidth)
     local allOK, tipChanged = true, false
-    local tipOK, changed = ApplyFrameScale(tooltip, active, target)
+    local tipOK, changed = ApplyFrameScale(tooltip, mode, fixedTarget, maxW, forceRestoreHidden)
     if not tipOK then allOK = false end
     if changed then tipChanged = true end
     for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
         local sub = _G[name]
         if sub and not Secret(sub) then
-            local ok = ApplyFrameScale(sub, active, target)
+            local ok = ApplyFrameScale(sub, mode, fixedTarget, maxW, forceRestoreHidden)
             if not ok then allOK = false end
         end
     end
@@ -846,6 +911,9 @@ local function TryHook()
         end
     end)
     tooltip:HookScript("OnHide", function()
+        if not nativeOwner and db.enabled and db.maxWidthOverride and not db.scaleOverride then
+            ApplyScale(true)
+        end
         if worldUnit and leaveRequested then worldUnitEnded = true end
         worldUnit = false
         CancelDismiss()
@@ -863,10 +931,11 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.12; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.13; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("enabled=" .. tostring(db.enabled) .. "; x=" .. db.x .. "; y=" .. db.y ..
         "; edge=" .. db.edge .. "; margin=" .. db.margin .. "; status=" .. status .. ".")
     Say("scale override=" .. tostring(db.scaleOverride) .. "; scale=" .. FormatScale(db.scale) ..
+        "; max width override=" .. tostring(db.maxWidthOverride) .. "; maxwidth=" .. FormatWidth(db.maxWidth) ..
         "; applied=" .. tostring(appliedScales[tooltip] == true) .. "; pending=" .. tostring(scaleDirty) .. ".")
     Say("fixed in combat=" .. tostring(db.combat) .. "; park on leave=" .. tostring(db.park) .. "; fixedx=" .. db.combatx ..
         "; fixedy=" .. db.combaty .. "; anchor=screen BOTTOMRIGHT.")
@@ -881,6 +950,9 @@ end
 function M.SetScaleOverride(enabled, silent)
     if not initialized then return false end
     db.scaleOverride = enabled == true
+    if db.scaleOverride then
+        db.maxWidthOverride = false
+    end
     local ok = ApplyScale()
     Invalidate()
     Position()
@@ -921,6 +993,52 @@ function M.SetScale(value, silent)
     return true
 end
 
+function M.SetMaxWidthOverride(enabled, silent)
+    if not initialized then return false end
+    db.maxWidthOverride = enabled == true
+    if db.maxWidthOverride then
+        db.scaleOverride = false
+    end
+    local ok = ApplyScale()
+    Invalidate()
+    Position()
+    if not silent then
+        Say("Max tooltip width override = " .. (db.maxWidthOverride and "on" or "off") ..
+            " (maxwidth=" .. FormatWidth(db.maxWidth) .. ").")
+        if not ok and ready then
+            Say("Max width override saved; the tooltip is currently restricted and will update when unlocked.")
+        end
+    end
+    return true
+end
+
+function M.SetMaxWidth(value, silent)
+    if not initialized then return false end
+    if type(value) == "string" then
+        value = tonumber((value:gsub("[pP][xX]$", "")))
+    end
+    local range = limits.maxWidth
+    if not Number(value) or value < range[1] or value > range[2] then
+        if not silent then
+            Say("maxwidth must be a number from " .. range[1] .. " to " .. range[2] .. " (in 10px ticks).")
+        end
+        return false
+    end
+    local snapped = SnapMaxWidth(value)
+    db.maxWidth = snapped
+    local ok = ApplyScale()
+    Invalidate()
+    Position()
+    if not silent then
+        Say("Max tooltip width = " .. FormatWidth(snapped) ..
+            " (override " .. (db.maxWidthOverride and "on" or "off") .. ").")
+        if not ok and ready and db.maxWidthOverride then
+            Say("Max width saved; the tooltip is currently restricted and will update when unlocked.")
+        end
+    end
+    return true
+end
+
 SLASH_MOUSETOOLTIP1 = "/mtt"
 SlashCmdList.MOUSETOOLTIP = function(message)
     if not initialized then
@@ -945,6 +1063,20 @@ SlashCmdList.MOUSETOOLTIP = function(message)
             return
         end
         M.SetScaleOverride(enabled, false)
+    elseif command == "maxwidth" then
+        M.SetMaxWidth(argument, false)
+    elseif command == "maxwidthoverride" or command == "fitwidth" or command == "usemaxwidth" then
+        local mode = argument:lower()
+        local enabled
+        if mode == "" or mode == "toggle" then
+            enabled = not db.maxWidthOverride
+        elseif mode == "on" or mode == "off" then
+            enabled = mode == "on"
+        else
+            Say("Use /mtt maxwidthoverride on, /mtt maxwidthoverride off, or /mtt maxwidthoverride to toggle.")
+            return
+        end
+        M.SetMaxWidthOverride(enabled, false)
     elseif limits[command] then
         local label = command == "combatx" and "fixedx" or command == "combaty" and "fixedy" or
             command == "detach" and "Detach Delay" or command
@@ -1029,12 +1161,13 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         ApplyScale()
         ApplyDismissSettings()
         Invalidate()
-        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; scale override off (100%); park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
+        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; scale override off (100%); max width off (280px); park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
     elseif command == "debug" then
         Debug()
     else
         Say("/mtt x 16 | /mtt y -16 | /mtt edge [slide|flip] | /mtt margin 8")
         Say("/mtt scaleoverride [on|off] | /mtt scale 100 (50-200%, 2.5% ticks)")
+        Say("/mtt maxwidthoverride [on|off] | /mtt maxwidth 280 (160-600px, 10px ticks; either-or with scaleoverride)")
         Say("/mtt combat [on|off] | /mtt park [on|off] | /mtt fixedx -20 | /mtt fixedy 100")
         Say("/mtt instant [on|off] | /mtt timing [on|off] | /mtt linger 0.25 | /mtt fade 0.20")
         Say("/mtt detach 0.10: Detach Delay, 0-10 seconds. 0 moves immediately. tearaway/detachdelay are aliases.")
@@ -1045,7 +1178,8 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         Say("Outside combat, hover leave waits for Detach Delay before parking; linger/fade follow. Re-hover cancels the delay. Combat skips it. Instant takes priority; park off skips it.")
         Say("enabled=" .. tostring(db.enabled) .. "; x=" .. db.x .. "; y=" .. db.y ..
             "; edge=" .. db.edge .. "; margin=" .. db.margin ..
-            "; scale override=" .. tostring(db.scaleOverride) .. " (" .. FormatScale(db.scale) .. ").")
+            "; scale override=" .. tostring(db.scaleOverride) .. " (" .. FormatScale(db.scale) ..
+            "); max width=" .. tostring(db.maxWidthOverride) .. " (" .. FormatWidth(db.maxWidth) .. ").")
         Say("fixed in combat=" .. tostring(db.combat) .. "; park on leave=" .. tostring(db.park) .. "; fixedx=" .. db.combatx ..
             "; fixedy=" .. db.combaty .. ". Outside combat, an active hover and pending detach follow the cursor; a detached tooltip stays fixed.")
         Say("instant=" .. tostring(db.instant) .. "; timing=" .. tostring(db.timing) ..

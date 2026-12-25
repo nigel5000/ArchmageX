@@ -1809,8 +1809,8 @@ end
 
 local function ControlHeight(spec, width, cols)
     if spec.kind == "check" then return math.max(spec.height or 0, 38)
-    elseif spec.kind == "number" then return math.max(spec.height or 0, 44)
-    elseif spec.kind == "slider" then return math.max(spec.height or 0, 44)
+    elseif spec.kind == "number" then return math.max(spec.height or 0, 42)
+    elseif spec.kind == "slider" then return math.max(spec.height or 0, 42)
     elseif spec.kind == "choice" then return math.max(spec.height or 0, 40)
     elseif spec.kind == "action" then return math.max(spec.height or 0, 34)
     else
@@ -1870,14 +1870,14 @@ local function CreateControl(frame, spec, x, y, width, height)
 
         local labelW = math.max(140, w - 190)
         local label = Font(row, 10.5, C.text)
-        label:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -7)
+        label:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -6)
         label:SetSize(labelW, 15)
         label:SetWordWrap(false)
         label:SetText(spec.label)
         control.label = label
 
         local hint = Font(row, 9, C.dim)
-        hint:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -24)
+        hint:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -22)
         hint:SetSize(labelW, 13)
         hint:SetWordWrap(false)
         hint:SetText(spec.min .. " to " .. spec.max .. (spec.unit and " " .. spec.unit or ""))
@@ -2000,14 +2000,14 @@ local function CreateControl(frame, spec, x, y, width, height)
 
         local labelW = math.max(120, w - (54 + 6 + 22 + 5 + trackW + 5 + 22 + 26))
         local label = Font(row, 10.5, C.text)
-        label:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -7)
+        label:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -6)
         label:SetSize(labelW, 15)
         label:SetWordWrap(false)
         label:SetText(spec.label)
         control.label = label
 
         local hint = Font(row, 9, C.dim)
-        hint:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -24)
+        hint:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -22)
         hint:SetSize(labelW, 13)
         hint:SetWordWrap(false)
         control.hint = hint
