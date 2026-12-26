@@ -32,6 +32,16 @@ T.JUMP_SOUNDS = {
     },
 }
 
+T.MOUNTED_JUMP_SOUNDS = {
+    {
+        id = "coming_soon",
+        label = "Coming Soon!",
+        selfFile = nil,
+        spatialPrefix = nil,
+        placeholder = true,
+    },
+}
+
 T.AUDIO_CHANNELS = {
     { id = "SFX",    label = "SFX" },
     { id = "Master", label = "Master" },
@@ -45,6 +55,27 @@ function T.GetSoundById(id)
         end
     end
     return T.JUMP_SOUNDS[1]
+end
+
+function T.GetMountedSoundById(id)
+    if type(id) == "string" then
+        for _, s in ipairs(T.MOUNTED_JUMP_SOUNDS) do
+            if s.id == id then return s end
+        end
+    end
+    return T.MOUNTED_JUMP_SOUNDS[1]
+end
+
+function T.FindExactSoundById(id)
+    if type(id) == "string" then
+        for _, s in ipairs(T.JUMP_SOUNDS) do
+            if s.id == id then return s end
+        end
+        for _, s in ipairs(T.MOUNTED_JUMP_SOUNDS) do
+            if s.id == id then return s end
+        end
+    end
+    return nil
 end
 
 function T.GetToyById(id)

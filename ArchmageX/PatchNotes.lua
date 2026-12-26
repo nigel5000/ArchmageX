@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.3",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Toybox (0.1.3)",
+                items = {
+                    { indent = 0, text = "|cffffffffSeparate Mounted Jump Sound Setting (Default OFF, \"Coming Soon!\"):|r Added an independent |cffffffffMounted Jump Sound|r card in |cffffffffToybox -> Nostalgic Jumps|r with its own ON/OFF toggle (default |cffffffffOFF|r, /tb mounted [on|off]) and dropdown currently populated with |cffffffff\"Coming Soon!\"|r (silent placeholder that plays and broadcasts no audio). Jumping while mounted is now cleanly separated from on-foot jumps via IsMounted()." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.2",
         date = "2026-12-26",
         sections = {

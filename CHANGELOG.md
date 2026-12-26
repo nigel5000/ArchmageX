@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.3] - 2026-12-26
+
+### Toybox (`0.1.3`)
+- **Separate Mounted Jump Sound Setting (Default OFF, "Coming Soon!"):** Added an independent **Mounted Jump Sound** card in **Toybox → Nostalgic Jumps** with its own ON/OFF toggle (default **OFF**, `/tb mounted [on|off]`) and dropdown currently populated with **"Coming Soon!"** (silent placeholder that plays and broadcasts no audio). Jumping while mounted is now cleanly separated from on-foot jumps via `IsMounted()`.
+
 ## [2.6.2] - 2026-12-26
 
 ### Toybox (`0.1.2`)

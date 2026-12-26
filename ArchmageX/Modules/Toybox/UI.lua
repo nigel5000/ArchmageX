@@ -180,7 +180,7 @@ local function AlloyButton(parent, labelText, width, height, click, style, fontS
     text:SetPoint("LEFT", 6, 0); text:SetPoint("RIGHT", -6, 0)
     text:SetText(labelText or "")
     btn.bg, btn.border, btn.text = bg, border, text
-    local hovered, active = false, false
+    local hovered, active, dimmed = false, false, false
     local function Paint()
         local accentMode = isAccent or active
         if accentMode then
@@ -192,10 +192,12 @@ local function AlloyButton(parent, labelText, width, height, click, style, fontS
             border:SetColor(hovered and C.accentSoft or C.border)
             text:SetTextColor(unpack(C.text))
         end
+        if btn.SetAlpha then btn:SetAlpha(dimmed and 0.45 or 1.0) end
     end
     function btn:SetText(value) text:SetText(value) end
     function btn:SetActive(flag) active = flag == true; Paint() end
     function btn:IsActive() return active end
+    function btn:SetDimmed(flag) dimmed = flag == true; Paint() end
     btn:SetScript("OnEnter", function() hovered = true; Paint() end)
     btn:SetScript("OnLeave", function() hovered = false; Paint() end)
     btn:SetScript("OnMouseDown", function() bg:SetColorTexture(unpack((isAccent or active) and C.accentBtnDn or C.btnDown)) end)
@@ -313,19 +315,20 @@ local function EnsureSoundMenu()
     return m
 end
 
-local function ToggleSoundMenu(anchorBtn)
+local function ToggleSoundMenu(anchorBtn, sounds, getCurrentId, onSelect)
     local m = EnsureSoundMenu()
-    if m:IsShown() then
+    if m:IsShown() and m.ownerBtn == anchorBtn then
         m:Hide()
         return
     end
-    local sounds = T.JUMP_SOUNDS or {}
-    local curId = (T.GetSelectedSound() and T.GetSelectedSound().id) or ""
+    sounds = sounds or T.JUMP_SOUNDS or {}
+    local curId = (type(getCurrentId) == "function" and getCurrentId()) or ""
     local itemH = 26
     local pad = 4
     local w = max(220, T.Read(anchorBtn.GetWidth, anchorBtn) or 260)
     local h = pad * 2 + max(1, #sounds) * itemH
 
+    m.ownerBtn = anchorBtn
     m:SetSize(w, h)
     m:ClearAllPoints()
     m:SetPoint("TOPLEFT", anchorBtn, "BOTTOMLEFT", 0, -3)
@@ -349,18 +352,18 @@ local function ToggleSoundMenu(anchorBtn)
         item:SetPoint("TOPLEFT", m, "TOPLEFT", pad, -(pad + (i - 1) * itemH))
         item:SetSize(w - pad * 2, itemH - 2)
         item.label:SetText(s.label)
-        item.label:SetTextColor(unpack(selected and C.accentBright or C.text))
+        item.label:SetTextColor(unpack(s.placeholder and C.muted or (selected and C.accentBright or C.text)))
         item.bg:SetColorTexture(unpack(selected and C.accentPill or C.card))
         item.stripe:SetShown(selected)
         item:SetScript("OnEnter", function(self)
             self.bg:SetColorTexture(unpack(C.cardHover))
         end)
         item:SetScript("OnLeave", function(self)
-            local sel = T.GetSelectedSound() and T.GetSelectedSound().id == self.soundId
+            local sel = (type(getCurrentId) == "function" and getCurrentId()) == self.soundId
             self.bg:SetColorTexture(unpack(sel and C.accentPill or C.card))
         end)
         item:SetScript("OnClick", function(self)
-            T.SetJumpSound(self.soundId)
+            if type(onSelect) == "function" then onSelect(self.soundId) end
             m:Hide()
         end)
         item:Show()
@@ -425,7 +428,7 @@ local function EnsureWindow()
     local w = CreateFrame("Frame", "ToyboxWindow", UIParent)
     T.window = w
     w:Hide()
-    w:SetSize(760, 440)
+    w:SetSize(760, 524)
     w:SetFrameStrata("MEDIUM")
     if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(w) elseif w.SetToplevel then w:SetToplevel(true) end
     w:SetClampedToScreen(true)
@@ -547,7 +550,7 @@ local function EnsureWindow()
     local sLabel = Font(soundCard, 11, C.text, "LEFT")
     sLabel:SetPoint("TOPLEFT", 14, -11); sLabel:SetText("Jump Sound")
     local sHint = Font(soundCard, 9, C.dim, "RIGHT")
-    sHint:SetPoint("TOPRIGHT", -14, -13); sHint:SetText("More sounds coming soon")
+    sHint:SetPoint("TOPRIGHT", -14, -13); sHint:SetText("On-foot jump audio")
 
     local dd = CreateFrame("Button", nil, soundCard)
     dd:SetPoint("BOTTOMLEFT", 14, 12); dd:SetPoint("BOTTOMRIGHT", -92, 12); dd:SetHeight(26)
@@ -560,7 +563,13 @@ local function EnsureWindow()
     dd.arrow:SetPoint("RIGHT", -8, 0); dd.arrow:SetText("v")
     dd:SetScript("OnEnter", function() dd.border:SetColor(C.accentSoft) end)
     dd:SetScript("OnLeave", function() dd.border:SetColor(C.border) end)
-    dd:SetScript("OnClick", function(self) ToggleSoundMenu(self) end)
+    dd:SetScript("OnClick", function(self)
+        ToggleSoundMenu(self, T.JUMP_SOUNDS, function()
+            return T.GetSelectedSound() and T.GetSelectedSound().id
+        end, function(id)
+            T.SetJumpSound(id)
+        end)
+    end)
     w.soundDropdown = dd
 
     w.previewBtn = AlloyButton(soundCard, "Test", 68, 26, function()
@@ -568,10 +577,55 @@ local function EnsureWindow()
     end, "accent", 10.5)
     w.previewBtn:SetPoint("BOTTOMRIGHT", -14, 12)
 
-    -- Card 2: Play Other Players' Jumps (Mutual Opt-In Subsetting)
+    -- Card 2: Mounted Jump Sound (Independent Toggle + Dropdown)
+    local mountedCard = CreateFrame("Frame", nil, detail)
+    mountedCard:SetPoint("TOPLEFT", soundCard, "BOTTOMLEFT", 0, -10)
+    mountedCard:SetPoint("TOPRIGHT", soundCard, "BOTTOMRIGHT", 0, -10)
+    mountedCard:SetHeight(78)
+    mountedCard.bg = Fill(mountedCard, "BACKGROUND", C.card); mountedCard.bg:SetAllPoints()
+    mountedCard.border = Border(mountedCard, C.hairline, 1, "BORDER", 0)
+    w.mountedCard = mountedCard
+
+    w.mountedTitle = Font(mountedCard, 11, C.text, "LEFT")
+    w.mountedTitle:SetPoint("TOPLEFT", 14, -11)
+    w.mountedTitle:SetText("Mounted Jump Sound")
+
+    w.mountedToggle = ToggleSwitch(mountedCard, function(val) T.SetMountedJumpsEnabled(val) end)
+    w.mountedToggle:SetPoint("TOPRIGHT", -14, -10)
+
+    w.mountedStatus = Font(mountedCard, 9, C.dim, "RIGHT")
+    w.mountedStatus:SetPoint("RIGHT", w.mountedToggle, "LEFT", -8, 0)
+    w.mountedStatus:SetText("OFF")
+
+    local mdd = CreateFrame("Button", nil, mountedCard)
+    mdd:SetPoint("BOTTOMLEFT", 14, 12); mdd:SetPoint("BOTTOMRIGHT", -92, 12); mdd:SetHeight(26)
+    mdd:EnableMouse(true)
+    mdd.bg = Fill(mdd, "BACKGROUND", C.chrome); mdd.bg:SetAllPoints()
+    mdd.border = Border(mdd, C.border, 1, "BORDER", 0)
+    mdd.text = Font(mdd, 10.5, C.muted, "LEFT")
+    mdd.text:SetPoint("LEFT", 10, 0); mdd.text:SetPoint("RIGHT", -24, 0)
+    mdd.arrow = Font(mdd, 10, C.muted, "CENTER")
+    mdd.arrow:SetPoint("RIGHT", -8, 0); mdd.arrow:SetText("v")
+    mdd:SetScript("OnEnter", function() mdd.border:SetColor(C.accentSoft) end)
+    mdd:SetScript("OnLeave", function() mdd.border:SetColor(C.border) end)
+    mdd:SetScript("OnClick", function(self)
+        ToggleSoundMenu(self, T.MOUNTED_JUMP_SOUNDS, function()
+            return T.GetSelectedMountedSound() and T.GetSelectedMountedSound().id
+        end, function(id)
+            T.SetMountedJumpSound(id)
+        end)
+    end)
+    w.mountedDropdown = mdd
+
+    w.mountedPreviewBtn = AlloyButton(mountedCard, "Test", 68, 26, function()
+        T.PreviewMountedJumpSound()
+    end, "accent", 10.5)
+    w.mountedPreviewBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+
+    -- Card 3: Play Other Players' Jumps (Mutual Opt-In Subsetting)
     local otherCard = CreateFrame("Frame", nil, detail)
-    otherCard:SetPoint("TOPLEFT", soundCard, "BOTTOMLEFT", 0, -10)
-    otherCard:SetPoint("TOPRIGHT", soundCard, "BOTTOMRIGHT", 0, -10)
+    otherCard:SetPoint("TOPLEFT", mountedCard, "BOTTOMLEFT", 0, -10)
+    otherCard:SetPoint("TOPRIGHT", mountedCard, "BOTTOMRIGHT", 0, -10)
     otherCard:SetHeight(92)
     otherCard.bg = Fill(otherCard, "BACKGROUND", C.card); otherCard.bg:SetAllPoints()
     otherCard.border = Border(otherCard, C.hairline, 1, "BORDER", 0)
@@ -644,8 +698,10 @@ function T.RefreshUI()
     local w = T.window
     if not w or not w:IsShown() then return end
     local jumpsOn = T.db and T.db.jumps and T.db.jumps.enabled == true
+    local mountedOn = T.db and T.db.jumps and T.db.jumps.mountedEnabled == true
     local otherOn = T.db and T.db.jumps and T.db.jumps.otherPlayers == true
     local active = T.IsJumpsActive()
+    local mountedActive = T.IsMountedJumpsActive()
     local otherActive = T.IsOtherJumpsActive()
     local selToy = (T.db and T.db.selectedToy) or "nostalgic_jumps"
 
@@ -665,6 +721,28 @@ function T.RefreshUI()
 
     local s = T.GetSelectedSound()
     w.soundDropdown.text:SetText(s and s.label or "None")
+
+    w.mountedToggle:SetChecked(mountedOn)
+    w.mountedToggle:SetDimmed(not jumpsOn)
+    w.mountedCard.bg:SetColorTexture(unpack((jumpsOn and mountedOn) and C.card or C.cardDim))
+    w.mountedTitle:SetTextColor(unpack(jumpsOn and C.text or C.muted))
+    if mountedActive then
+        w.mountedStatus:SetText("ENABLED")
+        w.mountedStatus:SetTextColor(unpack(C.green))
+    elseif mountedOn and not jumpsOn then
+        w.mountedStatus:SetText("PAUSED")
+        w.mountedStatus:SetTextColor(unpack(C.amber))
+    else
+        w.mountedStatus:SetText("OFF")
+        w.mountedStatus:SetTextColor(unpack(C.dim))
+    end
+    local ms = T.GetSelectedMountedSound()
+    w.mountedDropdown.text:SetText(ms and ms.label or "Coming Soon!")
+    w.mountedDropdown.text:SetTextColor(unpack((ms and not ms.placeholder and jumpsOn and mountedOn) and C.text or C.muted))
+    if w.mountedDropdown.SetAlpha then
+        w.mountedDropdown:SetAlpha((jumpsOn and mountedOn) and 1.0 or 0.65)
+    end
+    w.mountedPreviewBtn:SetDimmed((not ms) or ms.placeholder == true or not ms.selfFile)
 
     w.otherToggle:SetChecked(otherOn)
     w.otherToggle:SetDimmed(not jumpsOn)

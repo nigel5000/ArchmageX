@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.2"
+T.version = "0.1.3"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -42,6 +42,16 @@ local function LoadSettings()
         j.sound = (T.JUMP_SOUNDS and T.JUMP_SOUNDS[1] and T.JUMP_SOUNDS[1].id) or "nostalgic_jump_1"
     end
     if type(j.otherPlayers) ~= "boolean" then j.otherPlayers = false end
+    if type(j.mountedEnabled) ~= "boolean" then j.mountedEnabled = false end
+    local validMounted = false
+    if T.Text(j.mountedSound) then
+        for _, s in ipairs(T.MOUNTED_JUMP_SOUNDS or {}) do
+            if s.id == j.mountedSound then validMounted = true; break end
+        end
+    end
+    if not validMounted then
+        j.mountedSound = (T.MOUNTED_JUMP_SOUNDS and T.MOUNTED_JUMP_SOUNDS[1] and T.MOUNTED_JUMP_SOUNDS[1].id) or "coming_soon"
+    end
     if not T.Text(j.channel) or not VALID_CHANNELS[j.channel] then j.channel = "SFX" end
     T.db = db
     return db
@@ -93,6 +103,37 @@ function T.SetJumpSound(soundId)
         T.db.jumps.sound = s.id
         if T.RefreshUI then T.RefreshUI() end
     end
+end
+
+function T.IsMountedJumpsActive()
+    if not T.db then LoadSettings() end
+    return T.db.enabled ~= false and T.db.jumps.enabled == true and T.db.jumps.mountedEnabled == true
+end
+
+function T.SetMountedJumpsEnabled(flag)
+    if not T.db then LoadSettings() end
+    T.db.jumps.mountedEnabled = flag == true
+    if T.RefreshUI then T.RefreshUI() end
+end
+
+function T.GetSelectedMountedSound()
+    if not T.db then LoadSettings() end
+    return T.GetMountedSoundById(T.db.jumps.mountedSound)
+end
+
+function T.SetMountedJumpSound(soundId)
+    if not T.db then LoadSettings() end
+    local s = T.GetMountedSoundById(soundId)
+    if s then
+        T.db.jumps.mountedSound = s.id
+        if T.RefreshUI then T.RefreshUI() end
+    end
+end
+
+function T.PreviewMountedJumpSound()
+    local s = T.GetSelectedMountedSound()
+    if not s or s.placeholder or not s.selfFile then return false end
+    return T.PlayFile(s.selfFile)
 end
 
 function T.GetAudioChannel()
@@ -168,10 +209,10 @@ local function SendAddonMsg(payload, channel)
     return true
 end
 
-function T.BroadcastJump()
+function T.BroadcastJump(sound)
     if not T.IsOtherJumpsActive() then return false end
-    local s = T.GetSelectedSound()
-    if not s then return false end
+    local s = sound or T.GetSelectedSound()
+    if not s or s.placeholder or not s.spatialPrefix then return false end
     local now = Now()
     local payload = "J1:" .. s.id
 
@@ -307,8 +348,8 @@ function T.HandleAddonMessage(prefix, message, channel, sender)
     local variant = T.ComputeSpatialVariant(unit, channel)
     if not variant then return false end
 
-    local sound = T.GetSoundById(soundId)
-    if not sound or not sound.spatialPrefix then return false end
+    local sound = (T.FindExactSoundById and T.FindExactSoundById(soundId)) or T.GetSoundById(soundId)
+    if not sound or sound.placeholder or not sound.spatialPrefix then return false end
 
     senderCooldowns[sKey] = now
     lastGlobalAllyAt = now
@@ -355,15 +396,25 @@ local function CanJumpPlayNow()
     return true
 end
 
+local function IsPlayerMounted()
+    return type(IsMounted) == "function" and T.Read(IsMounted) == true
+end
+
 function T.TriggerSelfJump(alreadyFalling)
     if not CanJumpPlayNow() then return false end
-    local s = T.GetSelectedSound()
-    if not s or not s.selfFile then return false end
+    local s
+    if IsPlayerMounted() then
+        if not T.IsMountedJumpsActive() then return false end
+        s = T.GetSelectedMountedSound()
+    else
+        s = T.GetSelectedSound()
+    end
+    if not s or s.placeholder or not s.selfFile then return false end
     lastJumpAt = Now()
     StartLandWatch(alreadyFalling == true)
     local played = T.PlayFile(s.selfFile)
     if T.IsOtherJumpsActive() then
-        T.BroadcastJump()
+        T.BroadcastJump(s)
     end
     return played
 end
@@ -414,6 +465,11 @@ function T.Command(msg)
         elseif arg == "off" then T.SetOtherPlayersJumps(false)
         else T.SetOtherPlayersJumps(not T.db.jumps.otherPlayers) end
         T.Say("Other Players' Jumps " .. (T.db.jumps.otherPlayers and "enabled." or "disabled."))
+    elseif cmd == "mounted" then
+        if arg == "on" then T.SetMountedJumpsEnabled(true)
+        elseif arg == "off" then T.SetMountedJumpsEnabled(false)
+        else T.SetMountedJumpsEnabled(not T.db.jumps.mountedEnabled) end
+        T.Say("Mounted Jump Sound " .. (T.db.jumps.mountedEnabled and "enabled." or "disabled."))
     elseif cmd == "preview" or cmd == "test" then
         T.PreviewJumpSound()
     elseif cmd == "reset" then
@@ -422,10 +478,13 @@ function T.Command(msg)
         T.Say("Window position reset.")
     elseif cmd == "status" then
         local s = T.GetSelectedSound()
-        T.Say(string.format("Toybox %s - Nostalgic Jumps: %s - Sound: %s - Other Players: %s - Channel: %s",
+        local ms = T.GetSelectedMountedSound()
+        T.Say(string.format("Toybox %s - Nostalgic Jumps: %s - Sound: %s - Mounted: %s (%s) - Other Players: %s - Channel: %s",
             T.IsEnabled() and "ON" or "OFF",
             T.db.jumps.enabled and "ON" or "OFF",
             s and s.label or "None",
+            T.db.jumps.mountedEnabled and "ON" or "OFF",
+            ms and ms.label or "Coming Soon!",
             T.db.jumps.otherPlayers and "ON" or "OFF",
             T.GetAudioChannel()))
     else
