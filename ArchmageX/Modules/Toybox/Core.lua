@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.3"
+T.version = "0.1.4"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -52,6 +52,7 @@ local function LoadSettings()
     if not validMounted then
         j.mountedSound = (T.MOUNTED_JUMP_SOUNDS and T.MOUNTED_JUMP_SOUNDS[1] and T.MOUNTED_JUMP_SOUNDS[1].id) or "coming_soon"
     end
+    if type(j.pitchVariance) ~= "boolean" then j.pitchVariance = true end
     if not T.Text(j.channel) or not VALID_CHANNELS[j.channel] then j.channel = "SFX" end
     T.db = db
     return db
@@ -130,10 +131,41 @@ function T.SetMountedJumpSound(soundId)
     end
 end
 
+function T.IsPitchVarianceEnabled()
+    if not T.db then LoadSettings() end
+    return T.db.jumps.pitchVariance ~= false
+end
+
+function T.SetPitchVariance(flag)
+    if not T.db then LoadSettings() end
+    T.db.jumps.pitchVariance = flag == true
+end
+
+local lastPitchIdx = {}
+
+local function PickPitchSuffix(scope, sound)
+    if not T.IsPitchVarianceEnabled() then return "" end
+    if not sound or not sound.hasPitchVariants then return "" end
+    local list = T.PITCH_SUFFIXES
+    if type(list) ~= "table" or #list == 0 then return "" end
+    if #list == 1 then return list[1] end
+    local prev = lastPitchIdx[scope]
+    local idx
+    if prev and prev >= 1 and prev <= #list then
+        local r = math.random(1, #list - 1)
+        idx = (r >= prev) and (r + 1) or r
+    else
+        idx = math.random(1, #list)
+    end
+    lastPitchIdx[scope] = idx
+    return list[idx] or ""
+end
+
 function T.PreviewMountedJumpSound()
     local s = T.GetSelectedMountedSound()
     if not s or s.placeholder or not s.selfFile then return false end
-    return T.PlayFile(s.selfFile)
+    local suffix = PickPitchSuffix("mounted", s)
+    return T.PlayFile(T.ResolveSoundPath(s, "self", suffix))
 end
 
 function T.GetAudioChannel()
@@ -168,7 +200,8 @@ end
 function T.PreviewJumpSound()
     local s = T.GetSelectedSound()
     if not s or not s.selfFile then return false end
-    return T.PlayFile(s.selfFile)
+    local suffix = PickPitchSuffix("self", s)
+    return T.PlayFile(T.ResolveSoundPath(s, "self", suffix))
 end
 
 -- Addon communication state
@@ -353,7 +386,8 @@ function T.HandleAddonMessage(prefix, message, channel, sender)
 
     senderCooldowns[sKey] = now
     lastGlobalAllyAt = now
-    return T.PlayFile(sound.spatialPrefix .. variant .. ".ogg")
+    local suffix = PickPitchSuffix("ally:" .. sKey, sound)
+    return T.PlayFile(T.ResolveSoundPath(sound, variant, suffix))
 end
 
 -- Self Jump Detection (zero-taint hooksecurefunc + 0ms frame-0 playback + zero idle CPU when grounded)
@@ -402,8 +436,9 @@ end
 
 function T.TriggerSelfJump(alreadyFalling)
     if not CanJumpPlayNow() then return false end
+    local mounted = IsPlayerMounted()
     local s
-    if IsPlayerMounted() then
+    if mounted then
         if not T.IsMountedJumpsActive() then return false end
         s = T.GetSelectedMountedSound()
     else
@@ -412,7 +447,8 @@ function T.TriggerSelfJump(alreadyFalling)
     if not s or s.placeholder or not s.selfFile then return false end
     lastJumpAt = Now()
     StartLandWatch(alreadyFalling == true)
-    local played = T.PlayFile(s.selfFile)
+    local suffix = PickPitchSuffix(mounted and "mounted" or "self", s)
+    local played = T.PlayFile(T.ResolveSoundPath(s, "self", suffix))
     if T.IsOtherJumpsActive() then
         T.BroadcastJump(s)
     end
@@ -436,6 +472,7 @@ function T.ResetJumpRuntimeState()
     sayAllowed = true
     lastGlobalAllyAt = -10
     for k in pairs(senderCooldowns) do senderCooldowns[k] = nil end
+    for k in pairs(lastPitchIdx) do lastPitchIdx[k] = nil end
 end
 
 local jumpHooked = false
@@ -470,6 +507,11 @@ function T.Command(msg)
         elseif arg == "off" then T.SetMountedJumpsEnabled(false)
         else T.SetMountedJumpsEnabled(not T.db.jumps.mountedEnabled) end
         T.Say("Mounted Jump Sound " .. (T.db.jumps.mountedEnabled and "enabled." or "disabled."))
+    elseif cmd == "pitch" then
+        if arg == "on" then T.SetPitchVariance(true)
+        elseif arg == "off" then T.SetPitchVariance(false)
+        else T.SetPitchVariance(not T.IsPitchVarianceEnabled()) end
+        T.Say("Pitch Variance " .. (T.IsPitchVarianceEnabled() and "enabled (5-step +/-2%)." or "disabled."))
     elseif cmd == "preview" or cmd == "test" then
         T.PreviewJumpSound()
     elseif cmd == "reset" then
@@ -479,12 +521,13 @@ function T.Command(msg)
     elseif cmd == "status" then
         local s = T.GetSelectedSound()
         local ms = T.GetSelectedMountedSound()
-        T.Say(string.format("Toybox %s - Nostalgic Jumps: %s - Sound: %s - Mounted: %s (%s) - Other Players: %s - Channel: %s",
+        T.Say(string.format("Toybox %s - Nostalgic Jumps: %s - Sound: %s - Mounted: %s (%s) - Pitch: %s - Other Players: %s - Channel: %s",
             T.IsEnabled() and "ON" or "OFF",
             T.db.jumps.enabled and "ON" or "OFF",
             s and s.label or "None",
             T.db.jumps.mountedEnabled and "ON" or "OFF",
             ms and ms.label or "Coming Soon!",
+            T.IsPitchVarianceEnabled() and "ON" or "OFF",
             T.db.jumps.otherPlayers and "ON" or "OFF",
             T.GetAudioChannel()))
     else

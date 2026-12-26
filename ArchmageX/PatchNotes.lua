@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.4",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Toybox (0.1.4)",
+                items = {
+                    { indent = 0, text = "|cffffffff5-Step Pitch Variance (±2%, Self + Ally, Default ON):|r Added UE5-style subtle pitch modulation (-2%, -1%, 0%, +1%, +2%) across self jumps and all 15 spatialized ally slots for every Nostalgic Jump 1 volume bank (100%, 75%, 50%), driven by no-immediate-repeat RNG so consecutive hops never sound identical. Enabled by default with a console-only toggle (/tb pitch [on|off], no extra UI clutter)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.3",
         date = "2026-12-26",
         sections = {

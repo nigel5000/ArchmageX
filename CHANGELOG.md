@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.4] - 2026-12-26
+
+### Toybox (`0.1.4`)
+- **5-Step Pitch Variance (`±2%`, Self + Ally, Default ON):** Added UE5-style subtle pitch modulation (`-2%`, `-1%`, `0%`, `+1%`, `+2%`) across self jumps and all 15 spatialized ally slots for every Nostalgic Jump 1 volume bank (`100%`, `75%`, `50%`), driven by no-immediate-repeat RNG so consecutive hops never sound identical. Enabled by default with a console-only toggle (`/tb pitch [on|off]`, no extra UI clutter).
+
 ## [2.6.3] - 2026-12-26
 
 ### Toybox (`0.1.3`)
