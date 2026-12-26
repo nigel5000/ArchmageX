@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.13"
+R.version = "0.1.14"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -80,6 +80,9 @@ local DEFAULTS = {
     autopassJunk = false,
     autopassFood = false,
     autopassWater = false,
+    autopassLockboxes = false,
+    autopassWrits = false,
+    autopassCrates = false,
     autopassLowLevel = false,
     autopassLevelGap = 12,
     -- AutoGreed rules (ALL default OFF; overrides Autopass on conflict)
@@ -93,6 +96,9 @@ local DEFAULTS = {
     autogreedJunk = false,
     autogreedFood = false,
     autogreedWater = false,
+    autogreedLockboxes = false,
+    autogreedWrits = false,
+    autogreedCrates = false,
     autogreedLowLevel = false,
     autogreedLevelGap = 12,
 }
@@ -955,13 +961,15 @@ local AUTOPASS_BOOL_KEYS = {
     "autopassPoor", "autopassCommon", "autopassUncommon",
     "autopassRare", "autopassEpic", "autopassLegendary",
     "autopassCrafting", "autopassJunk", "autopassFood",
-    "autopassWater", "autopassLowLevel",
+    "autopassWater", "autopassLockboxes", "autopassWrits",
+    "autopassCrates", "autopassLowLevel",
 }
 local AUTOGREED_BOOL_KEYS = {
     "autogreedPoor", "autogreedCommon", "autogreedUncommon",
     "autogreedRare", "autogreedEpic", "autogreedLegendary",
     "autogreedCrafting", "autogreedJunk", "autogreedFood",
-    "autogreedWater", "autogreedLowLevel",
+    "autogreedWater", "autogreedLockboxes", "autogreedWrits",
+    "autogreedCrates", "autogreedLowLevel",
 }
 local RARITY_RULE = {
     [0] = { key = "autopassPoor", label = "Poor" },
@@ -989,6 +997,9 @@ local RULE_MODE_CFG = {
         craftingKey = "autopassCrafting",
         foodKey = "autopassFood",
         waterKey = "autopassWater",
+        lockboxesKey = "autopassLockboxes",
+        writsKey = "autopassWrits",
+        cratesKey = "autopassCrates",
         armorField = "autopassArmorMatrixByChar",
         weaponField = "autopassWeaponMatrixByChar",
         recipeField = "autopassRecipeMatrixByChar",
@@ -1002,6 +1013,9 @@ local RULE_MODE_CFG = {
         craftingKey = "autogreedCrafting",
         foodKey = "autogreedFood",
         waterKey = "autogreedWater",
+        lockboxesKey = "autogreedLockboxes",
+        writsKey = "autogreedWrits",
+        cratesKey = "autogreedCrates",
         armorField = "autogreedArmorMatrixByChar",
         weaponField = "autogreedWeaponMatrixByChar",
         recipeField = "autogreedRecipeMatrixByChar",
@@ -1066,6 +1080,43 @@ end
 
 function R.ResetAutogreedRules()
     ResetRules("autogreed")
+end
+
+local LOCKBOX_ITEM_IDS = {
+    [4632] = true, [4633] = true, [4634] = true, [4636] = true, [4637] = true, [4638] = true,
+    [5758] = true, [5759] = true, [5760] = true,
+    [6354] = true, [6355] = true, [13875] = true, [13918] = true,
+    [16882] = true, [16883] = true, [16884] = true, [16885] = true,
+}
+local WRIT_ITEM_IDS = {
+    [262888] = true, [262889] = true, [262890] = true,
+}
+local CRATE_ITEM_IDS = {
+    [248702] = true, [248703] = true, [248704] = true, [248705] = true,
+    [248706] = true, [248707] = true, [248708] = true, [248709] = true,
+    [248710] = true, [248711] = true, [248712] = true, [248713] = true,
+}
+local WRIT_TIER_WORDS = {
+    "craftsman", "apprentice", "journeyman", "expert", "artisan", "master", "crafting",
+}
+
+local function InspectTooltipLockbox(entry)
+    if not Table(C_TooltipInfo) then return false end
+    local tip = nil
+    if not entry.isTest and Number(entry.rollID) and type(C_TooltipInfo.GetLootRollItem) == "function" then
+        tip = Read(C_TooltipInfo.GetLootRollItem, entry.rollID)
+    end
+    if not Table(tip) and Text(entry.link) and type(C_TooltipInfo.GetHyperlink) == "function" then
+        tip = Read(C_TooltipInfo.GetHyperlink, entry.link)
+    end
+    if not Table(tip) or not Table(tip.lines) then return false end
+    for _, line in ipairs(tip.lines) do
+        local txt = Table(line) and Text(line.leftText) and line.leftText:lower():gsub("^%s+", ""):gsub("%s+$", "") or nil
+        if txt and (txt == "locked" or txt:find("requires lockpicking", 1, true)) then
+            return true
+        end
+    end
+    return false
 end
 
 local function InspectTooltipFoodWater(entry)
@@ -1168,6 +1219,51 @@ function R.GetItemTypeTag(entry)
     return tag
 end
 
+function R.ClassifySpecialCategory(entry, classID, subClassID, equipLoc, nameLower)
+    if not entry then return nil end
+    if classID == nil and subClassID == nil and equipLoc == nil then
+        local _, _, _, _, eLoc, cID, scID = InspectItemMeta(entry)
+        classID, subClassID, equipLoc = cID, scID, eLoc
+    end
+    if not Text(nameLower) then
+        nameLower = Text(entry.name) and entry.name:lower() or ""
+    end
+    -- Never classify equippable gear (Armor/Weapon) or Crafting Recipes as Lockboxes/Writs/Crates
+    if classID == 2 or classID == 4 or classID == 9 then return nil end
+    if Text(equipLoc) and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" then
+        return nil
+    end
+
+    local id = Number(entry.itemID) and entry.itemID or ExtractItemID(entry.link)
+    if (id and LOCKBOX_ITEM_IDS[id])
+        or nameLower:find("lockbox", 1, true)
+        or nameLower:find("junkbox", 1, true)
+        or nameLower:find("locked chest", 1, true)
+        or nameLower:find("strongbox", 1, true)
+        or InspectTooltipLockbox(entry) then
+        return "lockbox"
+    end
+    if (id and WRIT_ITEM_IDS[id])
+        or nameLower:find("craftsman's writ", 1, true)
+        or nameLower:find("craftsmans writ", 1, true) then
+        return "writ"
+    end
+    if nameLower:find("writ", 1, true) then
+        if nameLower:find("sealed", 1, true) then return "writ" end
+        for _, w in ipairs(WRIT_TIER_WORDS) do
+            if nameLower:find(w, 1, true) then return "writ" end
+        end
+    end
+    if (id and CRATE_ITEM_IDS[id])
+        or nameLower:find("waylaid crate", 1, true)
+        or nameLower:find("waylaid supplies", 1, true)
+        or nameLower:find("crafting crate", 1, true)
+        or nameLower:find("supply crate", 1, true) then
+        return "crate"
+    end
+    return nil
+end
+
 local function EvaluateAutoRule(entry, mode)
     if not entry or not R.db then return nil end
     local db = R.db
@@ -1214,13 +1310,23 @@ local function EvaluateAutoRule(entry, mode)
         end
     end
 
-    -- 3. Category rules: Junk, Crafting, Food, Water
-    if db[cfg.junkKey] then
+    -- 3. Category rules: Lockboxes, Craftsman's Writs, Crafting Crates, Junk, Crafting, Food, Water
+    local specialCat = R.ClassifySpecialCategory(entry, classID, subClassID, equipLoc, nameLower)
+    if db[cfg.lockboxesKey] and specialCat == "lockbox" then
+        return "Lockboxes"
+    end
+    if db[cfg.writsKey] and specialCat == "writ" then
+        return "Craftsman's Writs"
+    end
+    if db[cfg.cratesKey] and specialCat == "crate" then
+        return "Crafting Crates"
+    end
+    if db[cfg.junkKey] and not specialCat then
         if entry.quality == 0 or (classID == 15 and subClassID == 0) or subLower == "junk" then
             return "Junk"
         end
     end
-    if db[cfg.craftingKey] then
+    if db[cfg.craftingKey] and not specialCat then
         if classID == 7 or classID == 9 or classID == 5 or (classID == 15 and subClassID == 1)
             or typeLower == "trade goods" or typeLower == "tradeskill"
             or typeLower == "recipe" or typeLower == "reagent" then

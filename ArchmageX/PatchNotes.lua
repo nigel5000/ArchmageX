@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.7",
+        date = "2026-12-25",
+        sections = {
+            {
+                title = "Roll Manager (0.1.14)",
+                items = {
+                    { indent = 0, text = "|cffffffffLockboxes, Craftsman's Writs & Crafting Crates Categories (All Default OFF):|r Added three separate |cffffffffAutopass|r and |cffffffffAutoGreed|r category toggles - |cffffffffLockboxes|r (Iron/Steel/Mithril/Thorium/Eternium Lockboxes, Locked Chests, Junkboxes, Strongboxes, and tooltip-locked boxes), |cffffffffCraftsman's Writs|r (WoW Forever Sealed Apprentice's/Journeyman's/Expert's/Artisan's/Master's Writs and Classic Craftsman's Writs), and |cffffffffCrafting Crates|r (WoW Forever Waylaid Crates, Waylaid Supplies, and crafting supply crates). Each category is excluded from generic |cffffffffJunk|r and |cffffffffCrafting Items|r rules so they never interfere with one another, and AutoGreed continues to override Autopass on conflicts." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.6",
         date = "2026-12-25",
         sections = {

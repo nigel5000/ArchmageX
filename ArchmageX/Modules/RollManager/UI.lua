@@ -2741,7 +2741,7 @@ local function CreateRecipeMatrixRow(parent, f, cfg, spec, xOffset, yOffset)
 end
 
 local function BuildAutoRuleWindow(cfg)
-    local f = CreateShellWindow(cfg.globalName, 980, 696, cfg.windowTitle, "0 active")
+    local f = CreateShellWindow(cfg.globalName, 980, 746, cfg.windowTitle, "0 active")
     f._cfg = cfg
     f.sectionCards = {}
     f.leftCards = {}
@@ -2763,7 +2763,7 @@ local function BuildAutoRuleWindow(cfg)
     note:SetPoint("TOPRIGHT", -16, -52)
     note:SetText(cfg.topNote)
 
-    -- Left Column (x = 14, width = 450): Rarity (122) + 10 + Armor BoP/BoE (278) + 10 + Category & Level (152) = 572 (bottom 644)
+    -- Left Column (x = 14, width = 450): Rarity (122) + 10 + Armor BoP/BoE (278) + 10 + Category & Level (202) = 622 (bottom 694)
     local c1 = CreateSectionCard(f, cfg.headingPrefix .. " BY ITEM RARITY", 122)
     c1:SetWidth(450)
     c1:SetPoint("TOPLEFT", 14, -72)
@@ -2799,46 +2799,49 @@ local function BuildAutoRuleWindow(cfg)
     f.sectionCards[#f.sectionCards + 1] = cArmor
     f.leftCards[#f.leftCards + 1] = cArmor
 
-    -- Card 3: Category & Level (Crafting, Junk, Food, Water + Low Level with Gap)
-    local c2 = CreateSectionCard(f, cfg.headingPrefix .. " BY CATEGORY & LEVEL", 152)
+    -- Card 3: Category & Level (Crafting, Junk, Food, Water, Lockboxes, Craftsman's Writs, Crafting Crates + Low Level with Gap)
+    local c2 = CreateSectionCard(f, cfg.headingPrefix .. " BY CATEGORY & LEVEL", 202)
     c2:SetWidth(450)
     c2:SetPoint("TOPLEFT", cArmor, "BOTTOMLEFT", 0, -10)
     local cats = {
-        { label = "Crafting Items", key = cfg.prefix .. "Crafting" },
-        { label = "Junk", key = cfg.prefix .. "Junk" },
-        { label = "Food", key = cfg.prefix .. "Food" },
-        { label = "Water", key = cfg.prefix .. "Water" },
+        { label = "Crafting Items",    key = cfg.prefix .. "Crafting" },
+        { label = "Junk",              key = cfg.prefix .. "Junk" },
+        { label = "Food",              key = cfg.prefix .. "Food" },
+        { label = "Water",             key = cfg.prefix .. "Water" },
+        { label = "Lockboxes",         key = cfg.prefix .. "Lockboxes", tip = "Locked lockboxes, junkboxes, and locked chests (e.g. Iron, Steel, Thorium Lockbox)." },
+        { label = "Craftsman's Writs", key = cfg.prefix .. "Writs",     tip = "Sealed Apprentice/Journeyman/Expert/Artisan Writs and Craftsman's Writs." },
+        { label = "Crafting Crates",   key = cfg.prefix .. "Crates",    tip = "Waylaid Crates, Waylaid Supplies, and crafting supply crates." },
     }
     for idx, spec in ipairs(cats) do
         local col = (idx - 1) % 2
         local r = floor((idx - 1) / 2)
-        local sw = CreateTeslaSwitch(c2, spec.label, spec.key, nil, 198)
-        sw:SetPoint("TOPLEFT", 14 + col * 212, -(28 + r * 27))
+        local sw = CreateTeslaSwitch(c2, spec.label, spec.key, nil, 198, spec.tip)
+        sw:SetPoint("TOPLEFT", 14 + col * 212, -(28 + r * 26))
         f.toggles[spec.key] = sw
     end
 
     local div = Solid(c2, C.border[1], C.border[2], C.border[3], 0.70, "BORDER", 1)
-    div:SetPoint("TOPLEFT", 14, -83)
-    div:SetPoint("TOPRIGHT", -14, -83)
+    div:SetPoint("TOPLEFT", 14, -134)
+    div:SetPoint("TOPRIGHT", -14, -134)
     div:SetHeight(1)
 
     local lowKey = cfg.prefix .. "LowLevel"
     local lowSw = CreateTeslaSwitch(c2, "Low Level Items", lowKey, nil, 196)
-    lowSw:SetPoint("TOPLEFT", 14, -91)
+    lowSw:SetPoint("TOPLEFT", 14, -142)
     f.toggles[lowKey] = lowSw
 
     local gapStep = CreateAlloyStepper(c2, "Level Gap", cfg.levelGapKey, 1, function(v) return tostring(v or 12) .. " lvls" end, 68)
-    gapStep:SetPoint("TOPLEFT", 226, -90)
+    gapStep:SetPoint("TOPLEFT", 226, -141)
 
     local lowNote = Label(c2, 10, C.muted[1], C.muted[2], C.muted[3], "LEFT")
-    lowNote:SetPoint("TOPLEFT", 14, -122)
-    lowNote:SetPoint("TOPRIGHT", -14, -122)
+    lowNote:SetPoint("TOPLEFT", 14, -172)
+    lowNote:SetPoint("TOPRIGHT", -14, -172)
     f.lowNote = lowNote
     f.sectionCards[#f.sectionCards + 1] = c2
     f.leftCards[#f.leftCards + 1] = c2
 
-    -- Right Column (x = 476, width = 490): Weapon BoP/BoE (376) + 10 + Crafting Recipes BoP/BoE (186) = 572 (flush bottom 644)
-    local cWeapon = CreateSectionCard(f, cfg.headingPrefix .. " BY WEAPON TYPE — BoP & BoE", 376)
+    -- Right Column (x = 476, width = 490): Weapon BoP/BoE (426) + 10 + Crafting Recipes BoP/BoE (186) = 622 (flush bottom 694)
+    local cWeapon = CreateSectionCard(f, cfg.headingPrefix .. " BY WEAPON TYPE — BoP & BoE", 426)
     cWeapon:SetWidth(490)
     cWeapon:SetPoint("TOPLEFT", 476, -72)
     local weaponWell = CreateScrollWell(cWeapon)

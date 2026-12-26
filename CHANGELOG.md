@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.7] - 2026-12-25
+
+### Roll Manager (`0.1.14`)
+- **Lockboxes, Craftsman's Writs & Crafting Crates Categories (All Default OFF):** Added three separate **Autopass** and **AutoGreed** category toggles — **Lockboxes** (Iron/Steel/Mithril/Thorium/Eternium Lockboxes, Locked Chests, Junkboxes, Strongboxes, and tooltip-locked boxes), **Craftsman's Writs** (WoW Forever Sealed Apprentice's/Journeyman's/Expert's/Artisan's/Master's Writs and Classic Craftsman's Writs), and **Crafting Crates** (WoW Forever Waylaid Crates, Waylaid Supplies, and crafting supply crates). Each category is excluded from generic **Junk** and **Crafting Items** rules so they never interfere with one another, and AutoGreed continues to override Autopass on conflicts.
+
 ## [2.5.6] - 2026-12-25
 
 ### Greed is Good (`0.1.26`)
