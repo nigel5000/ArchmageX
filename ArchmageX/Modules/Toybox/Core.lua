@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.0"
+T.version = "0.1.1"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -315,27 +315,30 @@ function T.HandleAddonMessage(prefix, message, channel, sender)
     return T.PlayFile(sound.spatialPrefix .. variant .. ".ogg")
 end
 
--- Self Jump Detection (zero-taint hooksecurefunc + zero idle CPU when grounded)
+-- Self Jump Detection (zero-taint hooksecurefunc + 0ms frame-0 playback + zero idle CPU when grounded)
 local airborne = false
+local seenAir = false
+local watchElapsed = 0
 local lastJumpAt = -10
 local landWatcher = CreateFrame("Frame")
-local landElapsed = 0
 
 local function StopLandWatch()
     airborne = false
-    landElapsed = 0
+    seenAir = false
+    watchElapsed = 0
     landWatcher:SetScript("OnUpdate", nil)
 end
 
-local function StartLandWatch()
+local function StartLandWatch(alreadyFalling)
     airborne = true
-    landElapsed = 0
+    seenAir = alreadyFalling == true
+    watchElapsed = 0
     landWatcher:SetScript("OnUpdate", function(_, dt)
-        landElapsed = landElapsed + (dt or 0)
-        if landElapsed < 0.08 then return end
-        landElapsed = 0
+        watchElapsed = watchElapsed + (dt or 0)
         local falling = type(IsFalling) == "function" and T.Read(IsFalling) == true
-        if not falling then
+        if falling then
+            seenAir = true
+        elseif seenAir or watchElapsed >= 0.15 then
             StopLandWatch()
         end
     end)
@@ -343,6 +346,7 @@ end
 
 local function CanJumpPlayNow()
     if not T.IsJumpsActive() then return false end
+    if type(HasFullControl) == "function" and T.Read(HasFullControl) == false then return false end
     if type(IsSwimming) == "function" and T.Read(IsSwimming) == true then return false end
     if type(IsFlying) == "function" and T.Read(IsFlying) == true then return false end
     if type(UnitOnTaxi) == "function" and T.Read(UnitOnTaxi, "player") == true then return false end
@@ -351,12 +355,12 @@ local function CanJumpPlayNow()
     return true
 end
 
-function T.TriggerSelfJump()
+function T.TriggerSelfJump(alreadyFalling)
     if not CanJumpPlayNow() then return false end
     local s = T.GetSelectedSound()
     if not s or not s.selfFile then return false end
     lastJumpAt = Now()
-    StartLandWatch()
+    StartLandWatch(alreadyFalling == true)
     local played = T.PlayFile(s.selfFile)
     if T.IsOtherJumpsActive() then
         T.BroadcastJump()
@@ -369,22 +373,8 @@ local function OnJumpHook()
     local now = Now()
     local fallingNow = type(IsFalling) == "function" and T.Read(IsFalling) == true
     if airborne and fallingNow then return end
-    if (now - lastJumpAt) < 0.25 then return end
-
-    if fallingNow then
-        -- Client flipped IsFalling() synchronously inside JumpOrAscendStart -> instant 0ms playback!
-        T.TriggerSelfJump()
-    elseif C_Timer and type(C_Timer.After) == "function" then
-        -- Client may flip IsFalling() on the next physics tick -> verify before playing
-        C_Timer.After(0.05, function()
-            if airborne then return end
-            if not CanJumpPlayNow() then return end
-            if (Now() - lastJumpAt) < 0.25 then return end
-            if type(IsFalling) == "function" and T.Read(IsFalling) == true then
-                T.TriggerSelfJump()
-            end
-        end)
-    end
+    if (now - lastJumpAt) < 0.05 then return end
+    T.TriggerSelfJump(fallingNow)
 end
 
 function T.ResetJumpRuntimeState()

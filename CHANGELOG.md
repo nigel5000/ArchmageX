@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.1] - 2026-12-26
+
+### Toybox (`0.1.1`)
+- **Instant Jump Audio (`0 ms` Trigger) & Rapid Overlapping Hops:** Removed the `0.05s` deferred verification timer so **Nostalgic Jumps** fires synchronously on frame 0 when you press Spacebar, switched the airborne landing watcher to exact-frame landing detection (still `0%` CPU while grounded), shrunk the same-frame debounce from `0.25s` to `0.05s` so rapid uphill hops and bunny-hops trigger and overlap cleanly, and added a `HasFullControl()` guard to ignore stunned/feared Spacebar presses.
+
 ## [2.6.0] - 2026-12-26
 
 ### New Module: Toybox (`0.1.0`)

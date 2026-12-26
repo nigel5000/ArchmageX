@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.1",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Toybox (0.1.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffInstant Jump Audio (0 ms Trigger) & Rapid Overlapping Hops:|r Removed the 0.05s deferred verification timer so |cffffffffNostalgic Jumps|r fires synchronously on frame 0 when you press Spacebar, switched the airborne landing watcher to exact-frame landing detection (still 0% CPU while grounded), shrunk the same-frame debounce from 0.25s to 0.05s so rapid uphill hops and bunny-hops trigger and overlap cleanly, and added a HasFullControl() guard to ignore stunned/feared Spacebar presses." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.0",
         date = "2026-12-26",
         sections = {
