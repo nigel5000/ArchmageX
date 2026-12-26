@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.5] - 2026-12-26
+
+### Toybox (`0.1.5`)
+- **Fixed Occasional Silent Jumps (Landing-Frame Bunny-Hop Race & Fallback):** Fixed a same-frame landing + jump race where touching down and pressing Spacebar on the exact same frame before `OnUpdate` cleared `airborne` could drop ~1 in 10–15 consecutive jumps (`seenAir` guard + `0.72s` landing-frame recovery), verified `PlaySoundFile`'s `willPlay` return with automatic `0%` center-file fallback if a pitch variant ever fails to play, and added `/tb debug [on|off]` jump telemetry.
+
 ## [2.6.4] - 2026-12-26
 
 ### Toybox (`0.1.4`)

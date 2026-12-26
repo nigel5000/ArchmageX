@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.4"
+T.version = "0.1.5"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -165,7 +165,8 @@ function T.PreviewMountedJumpSound()
     local s = T.GetSelectedMountedSound()
     if not s or s.placeholder or not s.selfFile then return false end
     local suffix = PickPitchSuffix("mounted", s)
-    return T.PlayFile(T.ResolveSoundPath(s, "self", suffix))
+    local played = PlayWithFallback(s, "self", suffix)
+    return played
 end
 
 function T.GetAudioChannel()
@@ -190,18 +191,59 @@ function T.SelectToy(toyId)
     end
 end
 
+local debugLive = false
+local debugLog = {}
+
+local function RecordDebug(tag, detail)
+    local entry = { t = Now(), tag = tostring(tag or ""), detail = tostring(detail or "") }
+    debugLog[#debugLog + 1] = entry
+    if #debugLog > 30 then
+        table.remove(debugLog, 1)
+    end
+    if debugLive then
+        T.Say("[debug] " .. entry.tag .. " " .. entry.detail)
+    end
+end
+
+function T.GetJumpDebugLog()
+    return debugLog
+end
+
+function T.SetJumpDebugLive(flag)
+    debugLive = flag == true
+end
+
 function T.PlayFile(path)
-    if not T.Text(path) or path == "" then return false end
-    if type(PlaySoundFile) ~= "function" then return false end
-    local ok = pcall(PlaySoundFile, path, T.GetAudioChannel())
-    return ok == true
+    if not T.Text(path) or path == "" then return false, nil end
+    if type(PlaySoundFile) ~= "function" then return false, nil end
+    local ok, willPlay, handle = pcall(PlaySoundFile, path, T.GetAudioChannel())
+    if not ok or not willPlay then return false, nil end
+    return true, handle
+end
+
+local function PlayWithFallback(sound, variant, suffix)
+    local path = T.ResolveSoundPath(sound, variant, suffix)
+    local played, handle = T.PlayFile(path)
+    local fellBack = false
+    if not played and suffix ~= "" and sound and sound.hasPitchVariants then
+        local basePath = T.ResolveSoundPath(sound, variant, "")
+        local okBase, baseHandle = T.PlayFile(basePath)
+        if okBase then
+            played, handle, path, fellBack = true, baseHandle, basePath, true
+        end
+    end
+    return played, handle, path, fellBack
 end
 
 function T.PreviewJumpSound()
     local s = T.GetSelectedSound()
     if not s or not s.selfFile then return false end
     local suffix = PickPitchSuffix("self", s)
-    return T.PlayFile(T.ResolveSoundPath(s, "self", suffix))
+    local played, handle, path, fb = PlayWithFallback(s, "self", suffix)
+    local base = (type(path) == "string" and path:match("([^\\]+)$")) or tostring(path)
+    RecordDebug(played and "TEST" or "TEST_FAIL", string.format("%s ch=%s fb=%d h=%s",
+        base, T.GetAudioChannel(), fb and 1 or 0, tostring(handle)))
+    return played
 end
 
 -- Addon communication state
@@ -387,7 +429,8 @@ function T.HandleAddonMessage(prefix, message, channel, sender)
     senderCooldowns[sKey] = now
     lastGlobalAllyAt = now
     local suffix = PickPitchSuffix("ally:" .. sKey, sound)
-    return T.PlayFile(T.ResolveSoundPath(sound, variant, suffix))
+    local played = PlayWithFallback(sound, variant, suffix)
+    return played
 end
 
 -- Self Jump Detection (zero-taint hooksecurefunc + 0ms frame-0 playback + zero idle CPU when grounded)
@@ -434,21 +477,32 @@ local function IsPlayerMounted()
     return type(IsMounted) == "function" and T.Read(IsMounted) == true
 end
 
-function T.TriggerSelfJump(alreadyFalling)
+function T.TriggerSelfJump(alreadyFalling, raceRecover, prevDt)
     if not CanJumpPlayNow() then return false end
     local mounted = IsPlayerMounted()
     local s
     if mounted then
-        if not T.IsMountedJumpsActive() then return false end
+        if not T.IsMountedJumpsActive() then
+            RecordDebug("SKIP", "mounted_off")
+            return false
+        end
         s = T.GetSelectedMountedSound()
     else
         s = T.GetSelectedSound()
     end
-    if not s or s.placeholder or not s.selfFile then return false end
-    lastJumpAt = Now()
+    if not s or s.placeholder or not s.selfFile then
+        if mounted then RecordDebug("SKIP", "mounted_placeholder") end
+        return false
+    end
+    local now = Now()
+    local dt = prevDt or (now - lastJumpAt)
+    lastJumpAt = now
     StartLandWatch(alreadyFalling == true)
     local suffix = PickPitchSuffix(mounted and "mounted" or "self", s)
-    local played = T.PlayFile(T.ResolveSoundPath(s, "self", suffix))
+    local played, handle, usedPath, fb = PlayWithFallback(s, "self", suffix)
+    local base = (type(usedPath) == "string" and usedPath:match("([^\\]+)$")) or tostring(usedPath)
+    RecordDebug(played and "PLAY" or "FAIL", string.format("%s dt=%.3f f=%d race=%d fb=%d ch=%s h=%s",
+        base, dt, alreadyFalling and 1 or 0, raceRecover and 1 or 0, fb and 1 or 0, T.GetAudioChannel(), tostring(handle)))
     if T.IsOtherJumpsActive() then
         T.BroadcastJump(s)
     end
@@ -456,12 +510,25 @@ function T.TriggerSelfJump(alreadyFalling)
 end
 
 local function OnJumpHook()
-    if not CanJumpPlayNow() then return end
+    if not CanJumpPlayNow() then
+        if T.IsJumpsActive() then
+            RecordDebug("SKIP", "state")
+        end
+        return
+    end
     local now = Now()
+    local dt = now - lastJumpAt
     local fallingNow = type(IsFalling) == "function" and T.Read(IsFalling) == true
-    if airborne and fallingNow then return end
-    if (now - lastJumpAt) < 0.05 then return end
-    T.TriggerSelfJump(fallingNow)
+    if airborne and seenAir and fallingNow and dt < 0.72 then
+        RecordDebug("SKIP", string.format("midair dt=%.3f", dt))
+        return
+    end
+    if dt < 0.05 then
+        RecordDebug("SKIP", string.format("debounce dt=%.3f", dt))
+        return
+    end
+    local raceRecover = (airborne and seenAir and fallingNow and dt >= 0.72)
+    T.TriggerSelfJump(fallingNow, raceRecover, dt)
 end
 
 function T.ResetJumpRuntimeState()
@@ -473,6 +540,7 @@ function T.ResetJumpRuntimeState()
     lastGlobalAllyAt = -10
     for k in pairs(senderCooldowns) do senderCooldowns[k] = nil end
     for k in pairs(lastPitchIdx) do lastPitchIdx[k] = nil end
+    for i = #debugLog, 1, -1 do debugLog[i] = nil end
 end
 
 local jumpHooked = false
@@ -512,6 +580,25 @@ function T.Command(msg)
         elseif arg == "off" then T.SetPitchVariance(false)
         else T.SetPitchVariance(not T.IsPitchVarianceEnabled()) end
         T.Say("Pitch Variance " .. (T.IsPitchVarianceEnabled() and "enabled (5-step +/-2%)." or "disabled."))
+    elseif cmd == "debug" then
+        if arg == "on" then
+            T.SetJumpDebugLive(true)
+            T.Say("Jump debug live logging ON.")
+        elseif arg == "off" then
+            T.SetJumpDebugLive(false)
+            T.Say("Jump debug live logging OFF.")
+        else
+            if #debugLog == 0 then
+                T.Say("No jump events recorded yet.")
+            else
+                local startIdx = math.max(1, #debugLog - 11)
+                T.Say(string.format("Last %d jump events (live=%s):", #debugLog - startIdx + 1, debugLive and "ON" or "OFF"))
+                for i = startIdx, #debugLog do
+                    local e = debugLog[i]
+                    T.Say(string.format("  [%.2f] %s %s", e.t, e.tag, e.detail))
+                end
+            end
+        end
     elseif cmd == "preview" or cmd == "test" then
         T.PreviewJumpSound()
     elseif cmd == "reset" then

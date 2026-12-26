@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.5",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Toybox (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Occasional Silent Jumps (Landing-Frame Bunny-Hop Race & Fallback):|r Fixed a same-frame landing + jump race where touching down and pressing Spacebar on the exact same frame before OnUpdate cleared airborne could drop ~1 in 10-15 consecutive jumps (seenAir guard + 0.72s landing-frame recovery), verified PlaySoundFile's willPlay return with automatic 0% center-file fallback if a pitch variant ever fails to play, and added /tb debug [on|off] jump telemetry." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.4",
         date = "2026-12-26",
         sections = {
