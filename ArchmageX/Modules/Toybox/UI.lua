@@ -428,7 +428,7 @@ local function EnsureWindow()
     local w = CreateFrame("Frame", "ToyboxWindow", UIParent)
     T.window = w
     w:Hide()
-    w:SetSize(760, 524)
+    w:SetSize(760, 574)
     w:SetFrameStrata("MEDIUM")
     if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(w) elseif w.SetToplevel then w:SetToplevel(true) end
     w:SetClampedToScreen(true)
@@ -622,30 +622,55 @@ local function EnsureWindow()
     end, "accent", 10.5)
     w.mountedPreviewBtn:SetPoint("BOTTOMRIGHT", -14, 12)
 
-    -- Card 3: Play Other Players' Jumps (Mutual Opt-In Subsetting)
+    -- Card 3: Broadcast My Jumps (Default ON)
+    local broadcastCard = CreateFrame("Frame", nil, detail)
+    broadcastCard:SetPoint("TOPLEFT", mountedCard, "BOTTOMLEFT", 0, -10)
+    broadcastCard:SetPoint("TOPRIGHT", mountedCard, "BOTTOMRIGHT", 0, -10)
+    broadcastCard:SetHeight(66)
+    broadcastCard.bg = Fill(broadcastCard, "BACKGROUND", C.card); broadcastCard.bg:SetAllPoints()
+    broadcastCard.border = Border(broadcastCard, C.hairline, 1, "BORDER", 0)
+    w.broadcastCard = broadcastCard
+
+    w.broadcastTitle = Font(broadcastCard, 11, C.text, "LEFT")
+    w.broadcastTitle:SetPoint("TOPLEFT", 14, -11)
+    w.broadcastTitle:SetText("Broadcast My Jumps")
+
+    w.broadcastToggle = ToggleSwitch(broadcastCard, function(val) T.SetBroadcastJumps(val) end)
+    w.broadcastToggle:SetPoint("TOPRIGHT", -14, -10)
+
+    w.broadcastStatus = Font(broadcastCard, 9, C.dim, "RIGHT")
+    w.broadcastStatus:SetPoint("RIGHT", w.broadcastToggle, "LEFT", -8, 0)
+    w.broadcastStatus:SetText("OFF")
+
+    w.broadcastDesc = Font(broadcastCard, 9, C.muted, "LEFT", true)
+    w.broadcastDesc:SetPoint("TOPLEFT", w.broadcastTitle, "BOTTOMLEFT", 0, -6)
+    w.broadcastDesc:SetPoint("RIGHT", -14, 0)
+    w.broadcastDesc:SetText("Share your jumps with nearby ArchmageX players who have Play Others' Jumps enabled.")
+
+    -- Card 4: Play Others' Jumps (Default OFF)
     local otherCard = CreateFrame("Frame", nil, detail)
-    otherCard:SetPoint("TOPLEFT", mountedCard, "BOTTOMLEFT", 0, -10)
-    otherCard:SetPoint("TOPRIGHT", mountedCard, "BOTTOMRIGHT", 0, -10)
-    otherCard:SetHeight(92)
+    otherCard:SetPoint("TOPLEFT", broadcastCard, "BOTTOMLEFT", 0, -10)
+    otherCard:SetPoint("TOPRIGHT", broadcastCard, "BOTTOMRIGHT", 0, -10)
+    otherCard:SetHeight(66)
     otherCard.bg = Fill(otherCard, "BACKGROUND", C.card); otherCard.bg:SetAllPoints()
     otherCard.border = Border(otherCard, C.hairline, 1, "BORDER", 0)
     w.otherCard = otherCard
 
     w.otherTitle = Font(otherCard, 11, C.text, "LEFT")
-    w.otherTitle:SetPoint("TOPLEFT", 14, -12)
-    w.otherTitle:SetText("Play Other Players' Jumps")
+    w.otherTitle:SetPoint("TOPLEFT", 14, -11)
+    w.otherTitle:SetText("Play Others' Jumps")
 
     w.otherToggle = ToggleSwitch(otherCard, function(val) T.SetOtherPlayersJumps(val) end)
-    w.otherToggle:SetPoint("TOPRIGHT", -14, -12)
+    w.otherToggle:SetPoint("TOPRIGHT", -14, -10)
 
-    w.otherDesc = Font(otherCard, 9.5, C.muted, "LEFT", true)
-    w.otherDesc:SetPoint("TOPLEFT", w.otherTitle, "BOTTOMLEFT", 0, -5)
-    w.otherDesc:SetPoint("RIGHT", -72, 0)
-    w.otherDesc:SetText("Hear spatialized jumps from nearby ArchmageX players who also have this enabled.")
+    w.otherStatus = Font(otherCard, 9, C.dim, "RIGHT")
+    w.otherStatus:SetPoint("RIGHT", w.otherToggle, "LEFT", -8, 0)
+    w.otherStatus:SetText("OFF")
 
-    w.otherStatus = Font(otherCard, 9, C.dim, "LEFT")
-    w.otherStatus:SetPoint("BOTTOMLEFT", 14, 10)
-    w.otherStatus:SetPoint("RIGHT", -14, 0)
+    w.otherDesc = Font(otherCard, 9, C.muted, "LEFT", true)
+    w.otherDesc:SetPoint("TOPLEFT", w.otherTitle, "BOTTOMLEFT", 0, -6)
+    w.otherDesc:SetPoint("RIGHT", -14, 0)
+    w.otherDesc:SetText("Hear spatialized jumps from nearby ArchmageX players who are broadcasting.")
 
     -- Card 3: Audio Channel Selector
     local chCard = CreateFrame("Frame", nil, detail)
@@ -699,9 +724,11 @@ function T.RefreshUI()
     if not w or not w:IsShown() then return end
     local jumpsOn = T.db and T.db.jumps and T.db.jumps.enabled == true
     local mountedOn = T.db and T.db.jumps and T.db.jumps.mountedEnabled == true
+    local broadcastOn = T.db and T.db.jumps and T.db.jumps.broadcast ~= false
     local otherOn = T.db and T.db.jumps and T.db.jumps.otherPlayers == true
     local active = T.IsJumpsActive()
     local mountedActive = T.IsMountedJumpsActive()
+    local broadcastActive = T.IsBroadcastJumpsActive()
     local otherActive = T.IsOtherJumpsActive()
     local selToy = (T.db and T.db.selectedToy) or "nostalgic_jumps"
 
@@ -744,18 +771,33 @@ function T.RefreshUI()
     end
     w.mountedPreviewBtn:SetDimmed((not ms) or ms.placeholder == true or not ms.selfFile)
 
+    w.broadcastToggle:SetChecked(broadcastOn)
+    w.broadcastToggle:SetDimmed(not jumpsOn)
+    w.broadcastCard.bg:SetColorTexture(unpack((jumpsOn and broadcastOn) and C.card or C.cardDim))
+    w.broadcastTitle:SetTextColor(unpack(jumpsOn and C.text or C.muted))
+    if broadcastActive then
+        w.broadcastStatus:SetText("ACTIVE")
+        w.broadcastStatus:SetTextColor(unpack(C.green))
+    elseif broadcastOn and not jumpsOn then
+        w.broadcastStatus:SetText("PAUSED")
+        w.broadcastStatus:SetTextColor(unpack(C.amber))
+    else
+        w.broadcastStatus:SetText("OFF")
+        w.broadcastStatus:SetTextColor(unpack(C.dim))
+    end
+
     w.otherToggle:SetChecked(otherOn)
     w.otherToggle:SetDimmed(not jumpsOn)
-    w.otherCard.bg:SetColorTexture(unpack(jumpsOn and C.card or C.cardDim))
+    w.otherCard.bg:SetColorTexture(unpack((jumpsOn and otherOn) and C.card or C.cardDim))
     w.otherTitle:SetTextColor(unpack(jumpsOn and C.text or C.muted))
     if otherActive then
-        w.otherStatus:SetText("Broadcast & Receive: Active (Spatialized in Party / Raid / Nearby)")
+        w.otherStatus:SetText("ACTIVE")
         w.otherStatus:SetTextColor(unpack(C.green))
     elseif otherOn and not jumpsOn then
-        w.otherStatus:SetText("Paused - enable Nostalgic Jumps above to activate")
+        w.otherStatus:SetText("PAUSED")
         w.otherStatus:SetTextColor(unpack(C.amber))
     else
-        w.otherStatus:SetText("Muted - enable Nostalgic Jumps & this option to share jumps")
+        w.otherStatus:SetText("OFF")
         w.otherStatus:SetTextColor(unpack(C.dim))
     end
 

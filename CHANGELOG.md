@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.7] - 2026-12-26
+
+### Toybox (`0.1.7`)
+- **Separate "Broadcast My Jumps" & "Play Others' Jumps" Controls:** Split multiplayer jump audio into two independent toggles in **Toybox → Nostalgic Jumps** — **Broadcast My Jumps** (default **ON**, `/tb broadcast [on|off]`) shares your jumps whenever Nostalgic Jumps is active, while **Play Others' Jumps** (default **OFF**, `/tb others [on|off]`) independently controls hearing spatialized jump audio from nearby broadcasting ArchmageX players.
+
 ## [2.6.6] - 2026-12-26
 
 ### Toybox (`0.1.6`)

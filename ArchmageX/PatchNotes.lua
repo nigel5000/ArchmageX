@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.7",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Toybox (0.1.7)",
+                items = {
+                    { indent = 0, text = "|cffffffffSeparate \"Broadcast My Jumps\" & \"Play Others' Jumps\" Controls:|r Split multiplayer jump audio into two independent toggles in |cffffffffToybox -> Nostalgic Jumps|r - |cffffffffBroadcast My Jumps|r (default |cffffffffON|r, /tb broadcast [on|off]) shares your jumps whenever Nostalgic Jumps is active, while |cffffffffPlay Others' Jumps|r (default |cffffffffOFF|r, /tb others [on|off]) independently controls hearing spatialized jump audio from nearby broadcasting ArchmageX players." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.6",
         date = "2026-12-26",
         sections = {

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.6"
+T.version = "0.1.7"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -41,6 +41,7 @@ local function LoadSettings()
     if not T.Text(j.sound) or not T.GetSoundById(j.sound) then
         j.sound = (T.JUMP_SOUNDS and T.JUMP_SOUNDS[1] and T.JUMP_SOUNDS[1].id) or "nostalgic_jump_1"
     end
+    if type(j.broadcast) ~= "boolean" then j.broadcast = true end
     if type(j.otherPlayers) ~= "boolean" then j.otherPlayers = false end
     if type(j.mountedEnabled) ~= "boolean" then j.mountedEnabled = false end
     local validMounted = false
@@ -78,6 +79,17 @@ end
 function T.SetJumpsEnabled(flag)
     if not T.db then LoadSettings() end
     T.db.jumps.enabled = flag == true
+    if T.RefreshUI then T.RefreshUI() end
+end
+
+function T.IsBroadcastJumpsActive()
+    if not T.db then LoadSettings() end
+    return T.db.enabled ~= false and T.db.jumps.enabled == true and T.db.jumps.broadcast ~= false
+end
+
+function T.SetBroadcastJumps(flag)
+    if not T.db then LoadSettings() end
+    T.db.jumps.broadcast = flag == true
     if T.RefreshUI then T.RefreshUI() end
 end
 
@@ -285,7 +297,7 @@ local function SendAddonMsg(payload, channel)
 end
 
 function T.BroadcastJump(sound)
-    if not T.IsOtherJumpsActive() then return false end
+    if not T.IsBroadcastJumpsActive() then return false end
     local s = sound or T.GetSelectedSound()
     if not s or s.placeholder or not s.spatialPrefix then return false end
     local now = Now()
@@ -476,7 +488,7 @@ function T.TriggerSelfJump(prevDt)
     local base = (type(usedPath) == "string" and usedPath:match("([^\\]+)$")) or tostring(usedPath)
     RecordDebug(played and "PLAY" or "FAIL", string.format("%s dt=%.3f fb=%d ch=%s h=%s",
         base, dt, fb and 1 or 0, T.GetAudioChannel(), tostring(handle)))
-    if T.IsOtherJumpsActive() then
+    if T.IsBroadcastJumpsActive() then
         T.BroadcastJump(s)
     end
     return played
@@ -536,11 +548,16 @@ function T.Command(msg)
         elseif arg == "off" then T.SetJumpsEnabled(false)
         else T.SetJumpsEnabled(not T.db.jumps.enabled) end
         T.Say("Nostalgic Jumps " .. (T.db.jumps.enabled and "enabled." or "disabled."))
+    elseif cmd == "broadcast" then
+        if arg == "on" then T.SetBroadcastJumps(true)
+        elseif arg == "off" then T.SetBroadcastJumps(false)
+        else T.SetBroadcastJumps(not (T.db.jumps.broadcast ~= false)) end
+        T.Say("Broadcast My Jumps " .. (T.db.jumps.broadcast ~= false and "enabled." or "disabled."))
     elseif cmd == "others" then
         if arg == "on" then T.SetOtherPlayersJumps(true)
         elseif arg == "off" then T.SetOtherPlayersJumps(false)
         else T.SetOtherPlayersJumps(not T.db.jumps.otherPlayers) end
-        T.Say("Other Players' Jumps " .. (T.db.jumps.otherPlayers and "enabled." or "disabled."))
+        T.Say("Play Others' Jumps " .. (T.db.jumps.otherPlayers and "enabled." or "disabled."))
     elseif cmd == "mounted" then
         if arg == "on" then T.SetMountedJumpsEnabled(true)
         elseif arg == "off" then T.SetMountedJumpsEnabled(false)
@@ -579,13 +596,14 @@ function T.Command(msg)
     elseif cmd == "status" then
         local s = T.GetSelectedSound()
         local ms = T.GetSelectedMountedSound()
-        T.Say(string.format("Toybox %s - Nostalgic Jumps: %s - Sound: %s - Mounted: %s (%s) - Pitch: %s - Other Players: %s - Channel: %s",
+        T.Say(string.format("Toybox %s - Nostalgic Jumps: %s - Sound: %s - Mounted: %s (%s) - Pitch: %s - Broadcast: %s - Play Others: %s - Channel: %s",
             T.IsEnabled() and "ON" or "OFF",
             T.db.jumps.enabled and "ON" or "OFF",
             s and s.label or "None",
             T.db.jumps.mountedEnabled and "ON" or "OFF",
             ms and ms.label or "Coming Soon!",
             T.IsPitchVarianceEnabled() and "ON" or "OFF",
+            T.db.jumps.broadcast ~= false and "ON" or "OFF",
             T.db.jumps.otherPlayers and "ON" or "OFF",
             T.GetAudioChannel()))
     else
