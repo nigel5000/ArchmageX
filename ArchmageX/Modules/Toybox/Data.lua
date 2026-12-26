@@ -14,9 +14,21 @@ T.TOYS = {
 T.JUMP_SOUNDS = {
     {
         id = "nostalgic_jump_1",
-        label = "Nostalgic Jump 1",
+        label = "Nostalgic Jump 1 - 100% Volume",
         selfFile = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1\\self.ogg",
         spatialPrefix = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1\\",
+    },
+    {
+        id = "nostalgic_jump_1_75",
+        label = "Nostalgic Jump 1 - 75% Volume",
+        selfFile = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1_75\\self.ogg",
+        spatialPrefix = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1_75\\",
+    },
+    {
+        id = "nostalgic_jump_1_50",
+        label = "Nostalgic Jump 1 - 50% Volume",
+        selfFile = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1_50\\self.ogg",
+        spatialPrefix = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1_50\\",
     },
 }
 

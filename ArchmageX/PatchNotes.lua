@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.2",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Toybox (0.1.2)",
+                items = {
+                    { indent = 0, text = "|cffffffffNostalgic Jump 1 Volume Variants (100% / 75% / 50%):|r Renamed |cffffffffNostalgic Jump 1|r to |cffffffffNostalgic Jump 1 - 100% Volume|r and added pre-baked |cffffffffNostalgic Jump 1 - 75% Volume|r (-3.5 dB) and |cffffffffNostalgic Jump 1 - 50% Volume|r (-7.5 dB) entries to the |cffffffffJump Sound|r dropdown (each with its own full mono + 15-variant spatialized stereo ally sound bank)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.1",
         date = "2026-12-26",
         sections = {
