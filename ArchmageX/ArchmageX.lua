@@ -6,7 +6,7 @@ function N.Module(id)
     if not ns then ns={};N._modules[id]=ns end
     return ns
 end
-N.version="2.5.8"
+N.version="2.6.0"
 function N.MakeToplevel(frame)
     if not frame then return frame end
     if type(frame.SetToplevel)=="function" then pcall(frame.SetToplevel,frame,true) end
@@ -97,6 +97,7 @@ N.DEFAULT_CATEGORIES={
     MacroIconSearch="tools",
     MouseTooltip="tools",
     ProfessionTooltipInfo="tools",
+    Toybox="tools",
 }
 
 function N.Public(value) return not (issecretvalue and issecretvalue(value)) end

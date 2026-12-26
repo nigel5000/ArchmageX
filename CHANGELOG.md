@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.0] - 2026-12-26
+
+### New Module: Toybox (`0.1.0`)
+- **Tesla-Inspired Novelty Deck (`/toybox`, `/tb`):** Added **Toybox** as a default module in **Tools & UI** (`32` total modules) with a custom unified-frame icon. Clicking **Toybox** in `/amx` opens its dedicated SpaceX / Roadster Toybox window ready to house playful sub-modules.
+- **Nostalgic Jumps (Sub-Module, Default OFF):** Plays a crisp retro jump sound effect (`Nostalgic Jump 1`, encoded as 44.1 kHz Ogg Vorbis) whenever your character leaps, using a zero-taint `JumpOrAscendStart` post-hook with smart filtering that ignores mid-air Spacebar mashing, swimming, flying, taxis, standing up from sitting, and walking off ledges. Includes a **Jump Sound** dropdown with a live **Test** button and **SFX / Master / Dialog** channel selection.
+- **Play Other Players' Jumps (Default OFF, Mutual Opt-In):** Optional sub-setting that plays pre-baked spatialized stereo jump variants (left/right stereo panning + distance attenuation outdoors, range-tiered soft audio indoors) from nearby ArchmageX players who also have **Nostalgic Jumps** and **Play Other Players' Jumps** enabled.
+
 ## [2.5.8] - 2026-12-25
 
 ### Gatekeeper (`0.1.10`)

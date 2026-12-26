@@ -1,0 +1,492 @@
+local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
+T.title = "Toybox"
+T.version = "0.1.0"
+T.ADDON_PREFIX = "AMXTOY"
+
+local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
+
+function T.Public(v) return not (issecretvalue and issecretvalue(v)) end
+function T.Table(v) return T.Public(v) and type(v) == "table" end
+function T.Text(v) return T.Public(v) and type(v) == "string" end
+function T.Number(v) return T.Public(v) and type(v) == "number" and v == v and v > -math.huge and v < math.huge end
+
+function T.Read(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c, d = pcall(fn, ...)
+    if ok and T.Public(a) then return a, b, c, d end
+end
+
+function T.Say(msg)
+    if DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffe82127Toybox:|r " .. tostring(msg or ""))
+    end
+end
+
+local function Now()
+    return (type(GetTime) == "function" and T.Read(GetTime)) or 0
+end
+
+local function LoadSettings()
+    if not T.Table(ToyboxDB) then ToyboxDB = {} end
+    local db = ToyboxDB
+    if type(db.enabled) ~= "boolean" then db.enabled = true end
+    if not T.Number(db.x) then db.x = 0 end
+    if not T.Number(db.y) then db.y = 0 end
+    if not T.Text(db.selectedToy) or not T.GetToyById(db.selectedToy) then
+        db.selectedToy = "nostalgic_jumps"
+    end
+    if not T.Table(db.jumps) then db.jumps = {} end
+    local j = db.jumps
+    if type(j.enabled) ~= "boolean" then j.enabled = false end
+    if not T.Text(j.sound) or not T.GetSoundById(j.sound) then
+        j.sound = (T.JUMP_SOUNDS and T.JUMP_SOUNDS[1] and T.JUMP_SOUNDS[1].id) or "nostalgic_jump_1"
+    end
+    if type(j.otherPlayers) ~= "boolean" then j.otherPlayers = false end
+    if not T.Text(j.channel) or not VALID_CHANNELS[j.channel] then j.channel = "SFX" end
+    T.db = db
+    return db
+end
+
+function T.IsEnabled()
+    if not T.db then LoadSettings() end
+    return T.db.enabled ~= false
+end
+
+function T.SetEnabled(flag)
+    if not T.db then LoadSettings() end
+    T.db.enabled = flag == true
+    if T.RefreshUI then T.RefreshUI() end
+    if ArchmageX and ArchmageX.RefreshList then ArchmageX:RefreshList() end
+end
+
+function T.IsJumpsActive()
+    if not T.db then LoadSettings() end
+    return T.db.enabled ~= false and T.db.jumps.enabled == true
+end
+
+function T.SetJumpsEnabled(flag)
+    if not T.db then LoadSettings() end
+    T.db.jumps.enabled = flag == true
+    if T.RefreshUI then T.RefreshUI() end
+end
+
+function T.IsOtherJumpsActive()
+    if not T.db then LoadSettings() end
+    return T.db.enabled ~= false and T.db.jumps.enabled == true and T.db.jumps.otherPlayers == true
+end
+
+function T.SetOtherPlayersJumps(flag)
+    if not T.db then LoadSettings() end
+    T.db.jumps.otherPlayers = flag == true
+    if T.RefreshUI then T.RefreshUI() end
+end
+
+function T.GetSelectedSound()
+    if not T.db then LoadSettings() end
+    return T.GetSoundById(T.db.jumps.sound)
+end
+
+function T.SetJumpSound(soundId)
+    if not T.db then LoadSettings() end
+    local s = T.GetSoundById(soundId)
+    if s then
+        T.db.jumps.sound = s.id
+        if T.RefreshUI then T.RefreshUI() end
+    end
+end
+
+function T.GetAudioChannel()
+    if not T.db then LoadSettings() end
+    return VALID_CHANNELS[T.db.jumps.channel] and T.db.jumps.channel or "SFX"
+end
+
+function T.SetAudioChannel(ch)
+    if not T.db then LoadSettings() end
+    if VALID_CHANNELS[ch] then
+        T.db.jumps.channel = ch
+        if T.RefreshUI then T.RefreshUI() end
+    end
+end
+
+function T.SelectToy(toyId)
+    if not T.db then LoadSettings() end
+    local toy = T.GetToyById(toyId)
+    if toy then
+        T.db.selectedToy = toy.id
+        if T.RefreshUI then T.RefreshUI() end
+    end
+end
+
+function T.PlayFile(path)
+    if not T.Text(path) or path == "" then return false end
+    if type(PlaySoundFile) ~= "function" then return false end
+    local ok = pcall(PlaySoundFile, path, T.GetAudioChannel())
+    return ok == true
+end
+
+function T.PreviewJumpSound()
+    local s = T.GetSelectedSound()
+    if not s or not s.selfFile then return false end
+    return T.PlayFile(s.selfFile)
+end
+
+-- Addon communication state
+local prefixRegistered = false
+local lastGroupBroadcast = -10
+local lastSayBroadcast = -10
+local sayAllowed = true
+local senderCooldowns = {}
+local lastGlobalAllyAt = -10
+
+local function RegisterPrefix()
+    if prefixRegistered then return end
+    if C_ChatInfo and type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
+        local ok = pcall(C_ChatInfo.RegisterAddonMessagePrefix, T.ADDON_PREFIX)
+        if ok then prefixRegistered = true end
+    end
+end
+
+local function NormalizeShortName(name)
+    if not T.Text(name) or name == "" then return "" end
+    return (name:match("^([^%-]+)") or name):lower()
+end
+
+local function IsSelfSender(sender)
+    if not T.Text(sender) or sender == "" then return false end
+    local pName = type(UnitName) == "function" and T.Read(UnitName, "player") or nil
+    if not T.Text(pName) or pName == "" then return false end
+    return NormalizeShortName(sender) == NormalizeShortName(pName)
+end
+
+local function SendAddonMsg(payload, channel)
+    if not (C_ChatInfo and type(C_ChatInfo.SendAddonMessage) == "function") then return false end
+    RegisterPrefix()
+    local ok, res = pcall(C_ChatInfo.SendAddonMessage, T.ADDON_PREFIX, payload, channel)
+    if not ok then return false end
+    if res == false then return false end
+    if type(res) == "number" and res ~= 0 then return false end
+    return true
+end
+
+function T.BroadcastJump()
+    if not T.IsOtherJumpsActive() then return false end
+    local s = T.GetSelectedSound()
+    if not s then return false end
+    local now = Now()
+    local payload = "J1:" .. s.id
+
+    local instCat = _G.LE_PARTY_CATEGORY_INSTANCE
+    local inInstGroup = instCat and type(IsInGroup) == "function" and T.Read(IsInGroup, instCat) == true
+    local inRaid = type(IsInRaid) == "function" and T.Read(IsInRaid) == true
+    local inParty = type(IsInGroup) == "function" and T.Read(IsInGroup) == true
+
+    local channel
+    if inInstGroup then channel = "INSTANCE_CHAT"
+    elseif inRaid then channel = "RAID"
+    elseif inParty then channel = "PARTY" end
+
+    if channel then
+        if (now - lastGroupBroadcast) < 0.65 then return false end
+        lastGroupBroadcast = now
+        return SendAddonMsg(payload, channel)
+    end
+
+    -- Ungrouped nearby players: attempt SAY only out of combat, disabling cleanly if restricted
+    if sayAllowed then
+        local inCombat = type(InCombatLockdown) == "function" and T.Read(InCombatLockdown) == true
+        if not inCombat and (now - lastSayBroadcast) >= 1.2 then
+            lastSayBroadcast = now
+            local sent = SendAddonMsg(payload, "SAY")
+            if not sent then
+                sayAllowed = false
+                return false
+            end
+            return true
+        end
+    end
+    return false
+end
+
+local function ResolveSenderUnit(sender)
+    local targetShort = NormalizeShortName(sender)
+    if targetShort == "" then return nil end
+
+    local function matches(unit)
+        if type(UnitExists) == "function" and T.Read(UnitExists, unit) ~= true then return false end
+        if type(UnitIsUnit) == "function" and T.Read(UnitIsUnit, unit, "player") == true then return false end
+        local uname = type(UnitName) == "function" and T.Read(UnitName, unit) or nil
+        return T.Text(uname) and NormalizeShortName(uname) == targetShort
+    end
+
+    if type(IsInRaid) == "function" and T.Read(IsInRaid) == true then
+        local n = (type(GetNumGroupMembers) == "function" and T.Read(GetNumGroupMembers)) or 40
+        if not T.Number(n) or n < 1 then n = 40 end
+        for i = 1, math.min(40, math.floor(n)) do
+            local u = "raid" .. i
+            if matches(u) then return u end
+        end
+    elseif type(IsInGroup) == "function" and T.Read(IsInGroup) == true then
+        for i = 1, 4 do
+            local u = "party" .. i
+            if matches(u) then return u end
+        end
+    end
+
+    for _, u in ipairs({ "target", "mouseover", "focus" }) do
+        if matches(u) then return u end
+    end
+    return nil
+end
+
+function T.ComputeSpatialVariant(senderUnit, channel)
+    -- 1. Outdoors with valid UnitPosition on both player and ally (same instance)
+    if senderUnit and type(UnitPosition) == "function" then
+        local okP, py, px, _, pInst = pcall(UnitPosition, "player")
+        local okU, uy, ux, _, uInst = pcall(UnitPosition, senderUnit)
+        if okP and okU
+            and T.Number(py) and T.Number(px) and T.Number(pInst)
+            and T.Number(uy) and T.Number(ux) and T.Number(uInst)
+            and pInst == uInst then
+            local dy = uy - py
+            local dx = ux - px
+            local dist = math.sqrt(dx * dx + dy * dy)
+            if dist > 40 then return nil end
+            local tier = dist <= 12 and "close" or (dist <= 25 and "mid" or "far")
+            local facing = (type(GetPlayerFacing) == "function" and T.Read(GetPlayerFacing)) or 0
+            if not T.Number(facing) then facing = 0 end
+            -- WoW UnitPosition: +Y is North, +X is West; facing=0 is North, pi/2 is West.
+            -- Right unit vector = (sin(f), -cos(f)) in (Y, X).
+            local rightY = math.sin(facing)
+            local rightX = -math.cos(facing)
+            local pan = dist > 0.01 and ((dy * rightY + dx * rightX) / dist) or 0
+            local panKey
+            if pan < -0.65 then panKey = "l2"
+            elseif pan < -0.22 then panKey = "l1"
+            elseif pan <= 0.22 then panKey = "c"
+            elseif pan <= 0.65 then panKey = "r1"
+            else panKey = "r2" end
+            return tier .. "_" .. panKey
+        end
+    end
+
+    -- 2. Indoors / instances fallback using native WoW range checks
+    if senderUnit then
+        if type(CheckInteractDistance) == "function" then
+            if T.Read(CheckInteractDistance, senderUnit, 3) == true then return "close_c" end
+            if T.Read(CheckInteractDistance, senderUnit, 4) == true then return "mid_c" end
+        end
+        if type(UnitInRange) == "function" then
+            local inRange = T.Read(UnitInRange, senderUnit)
+            if inRange == true then return "far_c" end
+        end
+        return nil
+    end
+
+    -- 3. SAY messages are already server-scoped to ~25yd proximity
+    if channel == "SAY" then
+        return "mid_c"
+    end
+    return nil
+end
+
+function T.HandleAddonMessage(prefix, message, channel, sender)
+    if prefix ~= T.ADDON_PREFIX then return false end
+    if not T.IsOtherJumpsActive() then return false end
+    if not T.Text(message) or not T.Text(sender) then return false end
+    if IsSelfSender(sender) then return false end
+
+    local soundId = message:match("^J1:([%w_%-]+)$")
+    if not soundId then return false end
+
+    local now = Now()
+    if (now - lastGlobalAllyAt) < 0.12 then return false end
+    local sKey = NormalizeShortName(sender)
+    if senderCooldowns[sKey] and (now - senderCooldowns[sKey]) < 0.40 then return false end
+
+    local unit = ResolveSenderUnit(sender)
+    local variant = T.ComputeSpatialVariant(unit, channel)
+    if not variant then return false end
+
+    local sound = T.GetSoundById(soundId)
+    if not sound or not sound.spatialPrefix then return false end
+
+    senderCooldowns[sKey] = now
+    lastGlobalAllyAt = now
+    return T.PlayFile(sound.spatialPrefix .. variant .. ".ogg")
+end
+
+-- Self Jump Detection (zero-taint hooksecurefunc + zero idle CPU when grounded)
+local airborne = false
+local lastJumpAt = -10
+local landWatcher = CreateFrame("Frame")
+local landElapsed = 0
+
+local function StopLandWatch()
+    airborne = false
+    landElapsed = 0
+    landWatcher:SetScript("OnUpdate", nil)
+end
+
+local function StartLandWatch()
+    airborne = true
+    landElapsed = 0
+    landWatcher:SetScript("OnUpdate", function(_, dt)
+        landElapsed = landElapsed + (dt or 0)
+        if landElapsed < 0.08 then return end
+        landElapsed = 0
+        local falling = type(IsFalling) == "function" and T.Read(IsFalling) == true
+        if not falling then
+            StopLandWatch()
+        end
+    end)
+end
+
+local function CanJumpPlayNow()
+    if not T.IsJumpsActive() then return false end
+    if type(IsSwimming) == "function" and T.Read(IsSwimming) == true then return false end
+    if type(IsFlying) == "function" and T.Read(IsFlying) == true then return false end
+    if type(UnitOnTaxi) == "function" and T.Read(UnitOnTaxi, "player") == true then return false end
+    if type(UnitIsDeadOrGhost) == "function" and T.Read(UnitIsDeadOrGhost, "player") == true then return false end
+    if type(UnitInVehicle) == "function" and T.Read(UnitInVehicle, "player") == true then return false end
+    return true
+end
+
+function T.TriggerSelfJump()
+    if not CanJumpPlayNow() then return false end
+    local s = T.GetSelectedSound()
+    if not s or not s.selfFile then return false end
+    lastJumpAt = Now()
+    StartLandWatch()
+    local played = T.PlayFile(s.selfFile)
+    if T.IsOtherJumpsActive() then
+        T.BroadcastJump()
+    end
+    return played
+end
+
+local function OnJumpHook()
+    if not CanJumpPlayNow() then return end
+    local now = Now()
+    local fallingNow = type(IsFalling) == "function" and T.Read(IsFalling) == true
+    if airborne and fallingNow then return end
+    if (now - lastJumpAt) < 0.25 then return end
+
+    if fallingNow then
+        -- Client flipped IsFalling() synchronously inside JumpOrAscendStart -> instant 0ms playback!
+        T.TriggerSelfJump()
+    elseif C_Timer and type(C_Timer.After) == "function" then
+        -- Client may flip IsFalling() on the next physics tick -> verify before playing
+        C_Timer.After(0.05, function()
+            if airborne then return end
+            if not CanJumpPlayNow() then return end
+            if (Now() - lastJumpAt) < 0.25 then return end
+            if type(IsFalling) == "function" and T.Read(IsFalling) == true then
+                T.TriggerSelfJump()
+            end
+        end)
+    end
+end
+
+function T.ResetJumpRuntimeState()
+    StopLandWatch()
+    lastJumpAt = -10
+    lastGroupBroadcast = -10
+    lastSayBroadcast = -10
+    sayAllowed = true
+    lastGlobalAllyAt = -10
+    for k in pairs(senderCooldowns) do senderCooldowns[k] = nil end
+end
+
+local jumpHooked = false
+local function EnsureJumpHook()
+    if jumpHooked then return end
+    if type(hooksecurefunc) == "function" and type(_G.JumpOrAscendStart) == "function" then
+        hooksecurefunc("JumpOrAscendStart", OnJumpHook)
+        jumpHooked = true
+    end
+end
+
+-- Slash commands
+function T.Command(msg)
+    if not T.db then LoadSettings() end
+    local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+    if cmd == "show" then
+        if T.ShowWindow then T.ShowWindow() end
+    elseif cmd == "hide" then
+        if T.window then T.window:Hide() end
+    elseif cmd == "jumps" then
+        if arg == "on" then T.SetJumpsEnabled(true)
+        elseif arg == "off" then T.SetJumpsEnabled(false)
+        else T.SetJumpsEnabled(not T.db.jumps.enabled) end
+        T.Say("Nostalgic Jumps " .. (T.db.jumps.enabled and "enabled." or "disabled."))
+    elseif cmd == "others" then
+        if arg == "on" then T.SetOtherPlayersJumps(true)
+        elseif arg == "off" then T.SetOtherPlayersJumps(false)
+        else T.SetOtherPlayersJumps(not T.db.jumps.otherPlayers) end
+        T.Say("Other Players' Jumps " .. (T.db.jumps.otherPlayers and "enabled." or "disabled."))
+    elseif cmd == "preview" or cmd == "test" then
+        T.PreviewJumpSound()
+    elseif cmd == "reset" then
+        T.db.x, T.db.y = 0, 0
+        if T.ResetPosition then T.ResetPosition() end
+        T.Say("Window position reset.")
+    elseif cmd == "status" then
+        local s = T.GetSelectedSound()
+        T.Say(string.format("Toybox %s - Nostalgic Jumps: %s - Sound: %s - Other Players: %s - Channel: %s",
+            T.IsEnabled() and "ON" or "OFF",
+            T.db.jumps.enabled and "ON" or "OFF",
+            s and s.label or "None",
+            T.db.jumps.otherPlayers and "ON" or "OFF",
+            T.GetAudioChannel()))
+    else
+        if T.ToggleWindow then T.ToggleWindow() end
+    end
+end
+
+SLASH_TOYBOX1 = "/toybox"
+SLASH_TOYBOX2 = "/tb"
+SlashCmdList.TOYBOX = function(msg) T.Command(msg) end
+
+local function RegisterHub()
+    if not ArchmageX or type(ArchmageX.Register) ~= "function" then return end
+    ArchmageX:Register("Toybox", {
+        title = T.title,
+        version = T.version,
+        alias = "tb",
+        category = "tools",
+        cardAction = "open",
+        icon = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Icon",
+        description = "Tesla-inspired novelty deck of playful audio and visual toys, starting with Nostalgic Jumps.",
+        open = function() if T.ShowWindow then T.ShowWindow() end end,
+        settings = function() if T.ShowWindow then T.ShowWindow() end end,
+        isEnabled = function() return T.IsEnabled() end,
+        setEnabled = function(v) T.SetEnabled(v) end,
+    })
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
+for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "CHAT_MSG_ADDON" }) do
+    pcall(events.RegisterEvent, events, ev)
+end
+events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
+    if event == "ADDON_LOADED" then
+        if arg1 == ADDON or arg1 == "ArchmageX" then
+            LoadSettings()
+            EnsureJumpHook()
+            RegisterPrefix()
+            RegisterHub()
+            if T.SyncTheme then T.SyncTheme() end
+        end
+        return
+    end
+    if not T.db then LoadSettings() end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        EnsureJumpHook()
+        RegisterPrefix()
+        RegisterHub()
+        if T.SyncTheme then T.SyncTheme() end
+    elseif event == "CHAT_MSG_ADDON" then
+        T.HandleAddonMessage(arg1, arg2, arg3, arg4)
+    end
+end)

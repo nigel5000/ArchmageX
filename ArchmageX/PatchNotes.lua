@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.0",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "New Module: Toybox (0.1.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffTesla-Inspired Novelty Deck (/toybox, /tb):|r Added |cffffffffToybox|r as a default module in |cffffffffTools & UI|r (32 total modules) with a custom unified-frame icon. Clicking |cffffffffToybox|r in /amx opens its dedicated SpaceX / Roadster Toybox window ready to house playful sub-modules." },
+                    { indent = 0, text = "|cffffffffNostalgic Jumps (Sub-Module, Default OFF):|r Plays a crisp retro jump sound effect (Nostalgic Jump 1, encoded as 44.1 kHz Ogg Vorbis) whenever your character leaps, using a zero-taint JumpOrAscendStart post-hook with smart filtering that ignores mid-air Spacebar mashing, swimming, flying, taxis, standing up from sitting, and walking off ledges. Includes a |cffffffffJump Sound|r dropdown with a live |cffffffffTest|r button and |cffffffffSFX / Master / Dialog|r channel selection." },
+                    { indent = 0, text = "|cffffffffPlay Other Players' Jumps (Default OFF, Mutual Opt-In):|r Optional sub-setting that plays pre-baked spatialized stereo jump variants (left/right stereo panning + distance attenuation outdoors, range-tiered soft audio indoors) from nearby ArchmageX players who also have |cffffffffNostalgic Jumps|r and |cffffffffPlay Other Players' Jumps|r enabled." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.8",
         date = "2026-12-25",
         sections = {
