@@ -2,6 +2,29 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.8",
+        date = "2026-12-25",
+        sections = {
+            {
+                title = "Gatekeeper (0.1.10)",
+                items = {
+                    { indent = 0, text = "|cffffffffFull Loremaster QoL Parity:|r Brought every recent Loremaster quality-of-life upgrade to Gatekeeper:" },
+                    { indent = 1, text = "|cffffffffClickable [Map] Waypoints & Layering:|r Left-click any step giver line to open the World Map cleanly on top of Gatekeeper (MEDIUM strata) and set a TomTom waypoint + native map pin (inside-dungeon steps fall back to their entrance); Right-click or Shift-click to open the copyable /way Waypoint Popup on top (DIALOG strata)." },
+                    { indent = 1, text = "|cffffffffHover-Only Dark-Yellow SHARE Button:|r Hovering over any acquired attunement quest step reveals a dark-yellow SHARE button below the status pill to share with your party via native WoW Quest Share (hidden when unhovered or on unacquired/completed/item steps; greyed out with tooltip reason when solo, non-shareable, or in combat)." },
+                    { indent = 1, text = "|cffffffff5-State Step Progress, SKIPPED Breadcrumbs & Green Done Indicators:|r Differentiates ON QUEST (0 progress), IN PROGRESS (partial objectives), emerald-green DONE (Ready to Turn In), COMPLETED, and muted SKIPPED (for bypassed optional breadcrumbs), with live objective lines, cozy >= 56px step rows, live NEEDED/ATTUNED filter counts, and consistent dash (-) separators across all cards, telemetry bars, and /gk status." },
+                    { indent = 0, text = "|cffffffffConditional Minimum Pickup Level:|r Displays a red [Req Lv X] badge and - Req Lv X hint on attunement steps and card subtitles whenever your character is below the required level to pick up that step, and hides it completely once you reach or exceed that level." },
+                },
+            },
+            {
+                title = "Loremaster (0.1.14)",
+                items = {
+                    { indent = 0, text = "|cffffffffConditional Minimum Pickup Level:|r Updated quest rows and prerequisite rows to show red [Req Lv X] / - Req Lv X (including alongside - Needs prerequisite:) only when your character is below the minimum pickup level, and hide level-requirement tags completely once you are at or above that level." },
+                    { indent = 0, text = "|cffffffffConsistent Dash (-) Separators:|r Normalized remaining middot (·) separators across header tags, dungeon metadata, giver status hints, active objective lines, footer text, and waypoint popups to dashes (-)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.7",
         date = "2026-12-25",
         sections = {

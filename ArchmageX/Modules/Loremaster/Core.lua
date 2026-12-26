@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.13"
+L.version = "0.1.14"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -94,8 +94,11 @@ end
 
 local function ExtractZoneCoords(text)
     if type(text) ~= "string" or text == "" then return nil end
-    -- Try "NPC · Zone (xx.x, yy.y)" first
+    -- Try "NPC · Zone (xx.x, yy.y)" or "NPC - Zone (xx.x, yy.y)" first
     local left, right = text:match("^(.-)\194\183(.+)$")
+    if not left or not right then
+        left, right = text:match("^(.-)%s+%-%s+(.+)$")
+    end
     local npc, tail
     if left and right then
         npc = Trim(left)
@@ -576,6 +579,7 @@ function L.EvaluateAll()
                                 index = #prereqsEv + 1,
                                 name = pr.name,
                                 minLevel = pr.minLevel,
+                                levelReady = level >= (pr.minLevel or 0),
                                 giver = pr.giver,
                                 note = pr.note,
                                 optional = pr.optional == true,

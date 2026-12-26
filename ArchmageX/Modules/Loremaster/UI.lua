@@ -67,6 +67,10 @@ local UI = { C = C }
 L.UI = UI
 local themeHooks = {}
 
+local function Dash(s)
+    return type(s) == "string" and (s:gsub(" \194\183 ", " - ")) or ""
+end
+
 local function Clamp01(v) return max(0, min(1, v or 0)) end
 local function SetRGBA(dst, r, g, b, a)
     dst[1], dst[2], dst[3], dst[4] = Clamp01(r), Clamp01(g), Clamp01(b), a or 1
@@ -1037,10 +1041,10 @@ local function EnsureWindow()
     footer:SetPoint("BOTTOMLEFT", 14, 8); footer:SetPoint("BOTTOMRIGHT", -14, 8); footer:SetHeight(18)
     local leftFoot = Font(footer, 9.5, C.dim, "LEFT")
     leftFoot:SetPoint("LEFT", 0, 0)
-    leftFoot:SetText("Status: Not Acquired · On Quest (0 progress) · In Progress (>0) · Done (Turn-in) · Completed")
+    leftFoot:SetText("Status: Not Acquired - On Quest (0 progress) - In Progress (>0) - Done (Turn-in) - Completed")
     local rightFoot = Font(footer, 9.5, C.muted, "RIGHT")
     rightFoot:SetPoint("RIGHT", 0, 0)
-    rightFoot:SetText("/loremaster · /lm")
+    rightFoot:SetText("/loremaster - /lm")
 
     -- Widget pools
     w.headers = { CreateSectionHeader(content), CreateSectionHeader(content) }
@@ -1105,10 +1109,8 @@ end
 local function FormatQuestTitle(qEv)
     local parts = { qEv.name or "Unknown Quest" }
     if qEv.wing then parts[#parts + 1] = "[" .. qEv.wing .. "]" end
-    if qEv.minLevel and qEv.minLevel > 0 then
-        local lvTag = "[Lv " .. qEv.minLevel .. "+]"
-        if not qEv.levelReady then lvTag = "|cfff5b82e" .. lvTag .. "|r" end
-        parts[#parts + 1] = lvTag
+    if qEv.minLevel and qEv.minLevel > 0 and not qEv.levelReady and qEv.status ~= "completed" then
+        parts[#parts + 1] = "|cffff5252[Req Lv " .. qEv.minLevel .. "]|r"
     end
     if qEv.halfInside then parts[#parts + 1] = "[In/Out]" end
     if qEv.itemDrop then parts[#parts + 1] = "[Drop]" end
@@ -1132,7 +1134,7 @@ end
 
 local function BuildDungeonSubtitle(d)
     if d.pendingData then
-        return "WoW Forever custom dungeon · Verified quest IDs coming soon"
+        return "WoW Forever custom dungeon - Verified quest IDs coming soon"
     end
     if d.done == d.total then
         return string.format("All %d Dungeon Quests Completed", d.total)
@@ -1167,7 +1169,7 @@ function L.RefreshUI()
 
     local pName = (type(UnitName) == "function" and L.Read(UnitName, "player")) or "Hero"
     local cls = report.classToken ~= "" and (" " .. report.classToken:sub(1, 1) .. report.classToken:sub(2):lower()) or ""
-    w.charTag:SetText(tostring(pName) .. " · " .. report.faction .. cls .. " Lv" .. tostring(report.level))
+    w.charTag:SetText(tostring(pName) .. " - " .. report.faction .. cls .. " Lv" .. tostring(report.level))
     w.charTag:SetTextColor(unpack(report.faction == "Horde" and C.horde or C.alliance))
 
     local sumRem = max(0, sum.totalQuests - sum.totalDone)
@@ -1277,7 +1279,7 @@ function L.RefreshUI()
         card.name:SetText(d.name)
         card.levelTag:SetText("Lv " .. (d.levelRange or "?"))
         card.levelTag:SetTextColor(unpack(DungeonLevelColor(d.levelDifficulty)))
-        card.meta:SetText("· " .. (d.entrance or d.zone or ""))
+        card.meta:SetText("- " .. Dash(d.entrance or d.zone or ""))
         card.subtitle:SetText(BuildDungeonSubtitle(d))
         card.subtitle:SetTextColor(unpack(d.status == "completed" and C.green or (d.status == "in_progress" and C.amber or C.muted)))
         card.pill.bg:SetColorTexture(unpack(sBg))
@@ -1359,21 +1361,25 @@ function L.RefreshUI()
                     local qLoc = L.ParseLocation(qEv.giver, d, qEv.name)
                     qr.giverBtn.loc = qLoc
                     local mapPrefix = qLoc and "|cff4ca8ff[Map]|r " or ""
-                    local giverLine = mapPrefix .. "Giver: " .. (qEv.giver or "Unknown")
+                    local giverLine = mapPrefix .. "Giver: " .. Dash(qEv.giver or "Unknown")
                     if qEv.status == "not_acquired" then
-                        if not qEv.prereqsMet and qEv.nextPrereq then
-                            giverLine = giverLine .. "  |cfff5b82e· Needs prerequisite: " .. qEv.nextPrereq.name .. "|r"
-                        elseif not qEv.levelReady and qEv.minLevel then
-                            giverLine = giverLine .. "  |cfff5b82e· Req Lv " .. qEv.minLevel .. "|r"
-                        else
-                            giverLine = giverLine .. "  |cff2cd878· Available|r"
+                        local needsPrereq = (not qEv.prereqsMet and qEv.nextPrereq ~= nil)
+                        local needsLevel = (not qEv.levelReady and qEv.minLevel and qEv.minLevel > 0)
+                        if needsPrereq then
+                            giverLine = giverLine .. "  |cfff5b82e- Needs prerequisite: " .. qEv.nextPrereq.name .. "|r"
+                        end
+                        if needsLevel then
+                            giverLine = giverLine .. "  |cffff5252- Req Lv " .. qEv.minLevel .. "|r"
+                        end
+                        if not needsPrereq and not needsLevel then
+                            giverLine = giverLine .. "  |cff2cd878- Available|r"
                         end
                     end
                     qr.giver:SetText(giverLine)
 
-                    local noteLine = qEv.note or ""
+                    local noteLine = Dash(qEv.note or "")
                     if (qEv.status == "on_quest" or qEv.status == "in_progress" or qEv.status == "done") and qEv.progress and #qEv.progress.lines > 0 then
-                        noteLine = table.concat(qEv.progress.lines, " · ")
+                        noteLine = table.concat(qEv.progress.lines, " - ")
                     end
                     qr.note:SetText(noteLine)
 
@@ -1409,7 +1415,9 @@ function L.RefreshUI()
                             prow.pillText:SetText(pTxt)
 
                             local pTitle = pr.index .. ". " .. (pr.name or "Prerequisite")
-                            if pr.minLevel and pr.minLevel > 0 then pTitle = pTitle .. " [Lv " .. pr.minLevel .. "+]" end
+                            if pr.minLevel and pr.minLevel > 0 and not pr.levelReady and pr.status ~= "completed" and pr.status ~= "skipped" then
+                                pTitle = pTitle .. " |cffff5252[Req Lv " .. pr.minLevel .. "]|r"
+                            end
                             if pr.optional then pTitle = pTitle .. " [Optional]" end
                             if pr.progress and pr.progress.summaryText then
                                 pTitle = pTitle .. " (" .. pr.progress.summaryText .. ")"
@@ -1420,7 +1428,7 @@ function L.RefreshUI()
                             local pLoc = L.ParseLocation(pr.giver, d, pr.name)
                             prow.giverBtn.loc = pLoc
                             local pPrefix = pLoc and "|cff4ca8ff[Map]|r " or ""
-                            local pGiver = (pr.giver and pr.giver ~= "") and (pPrefix .. pr.giver) or ""
+                            local pGiver = (pr.giver and pr.giver ~= "") and (pPrefix .. Dash(pr.giver)) or ""
                             prow.giver:SetText(pGiver)
                             prow.giverBtn:SetHeight(pGiver ~= "" and 12 or 1)
                             local pNote = pr.note or ""
@@ -1544,7 +1552,7 @@ function L.ShowWaypointPopup(loc)
     p.loc = loc
     p.locLabel:SetText(loc.title or loc.zone or "Waypoint")
     local detail = string.format("%s (%.1f, %.1f)", loc.zone or "?", loc.x or 0, loc.y or 0)
-    if loc.isEntrance then detail = detail .. " · Dungeon Entrance" end
+    if loc.isEntrance then detail = detail .. " - Dungeon Entrance" end
     p.subLabel:SetText(detail)
     p.editBox:SetText(loc.wayCommand or "")
     p:Show()

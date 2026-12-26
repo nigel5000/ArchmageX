@@ -6,51 +6,68 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
-    black        = { 0.000, 0.000, 0.000, 1.00 },
-    hull         = { 0.028, 0.032, 0.041, 1.00 },
-    chrome       = { 0.048, 0.054, 0.068, 1.00 },
-    well         = { 0.018, 0.021, 0.028, 0.98 },
-    card         = { 0.046, 0.052, 0.064, 0.98 },
-    cardHover    = { 0.088, 0.082, 0.100, 0.99 },
-    drawer       = { 0.026, 0.030, 0.038, 0.98 },
-    border       = { 0.188, 0.206, 0.244, 0.96 },
-    hairline     = { 0.118, 0.130, 0.158, 0.90 },
-    stepRule     = { 0.086, 0.096, 0.118, 0.65 },
-    accent       = { 0.910, 0.129, 0.153, 1.00 },
-    accentBright = { 1.000, 0.294, 0.318, 1.00 },
-    accentSoft   = { 0.786, 0.146, 0.165, 0.92 },
-    accentDim    = { 0.546, 0.095, 0.115, 0.82 },
-    accentPill   = { 0.165, 0.051, 0.063, 1.00 },
-    accentBtn    = { 0.235, 0.063, 0.078, 1.00 },
-    accentBtnHov = { 0.365, 0.090, 0.110, 1.00 },
-    accentBtnDn  = { 0.157, 0.043, 0.055, 1.00 },
-    btn          = { 0.098, 0.106, 0.128, 1.00 },
-    btnHover     = { 0.160, 0.142, 0.162, 1.00 },
-    btnDown      = { 0.064, 0.069, 0.084, 1.00 },
-    closeHover   = { 0.720, 0.110, 0.140, 1.00 },
-    closeBorder  = { 1.000, 0.320, 0.350, 1.00 },
-    text         = { 0.945, 0.957, 0.973, 1.00 },
-    muted        = { 0.600, 0.635, 0.695, 1.00 },
-    dim          = { 0.420, 0.452, 0.512, 1.00 },
-    sheen        = { 1.000, 1.000, 1.000, 0.05 },
-    thumbScroll  = { 0.820, 0.165, 0.192, 0.70 },
-    thumbScrollH = { 1.000, 0.294, 0.318, 0.95 },
-    green        = { 0.173, 0.847, 0.471, 1.00 },
-    greenBg      = { 0.048, 0.148, 0.092, 0.96 },
-    greenBorder  = { 0.173, 0.690, 0.388, 0.85 },
-    amber        = { 0.961, 0.722, 0.180, 1.00 },
-    amberBg      = { 0.165, 0.122, 0.036, 0.96 },
-    amberBorder  = { 0.780, 0.560, 0.140, 0.85 },
-    red          = { 0.910, 0.231, 0.271, 1.00 },
-    redBg        = { 0.168, 0.048, 0.058, 0.96 },
-    redBorder    = { 0.720, 0.180, 0.210, 0.85 },
-    alliance     = { 0.310, 0.620, 1.000, 1.00 },
-    horde        = { 0.920, 0.260, 0.260, 1.00 },
+    black         = { 0.000, 0.000, 0.000, 1.00 },
+    hull          = { 0.028, 0.032, 0.041, 1.00 },
+    chrome        = { 0.048, 0.054, 0.068, 1.00 },
+    well          = { 0.018, 0.021, 0.028, 0.98 },
+    card          = { 0.046, 0.052, 0.064, 0.98 },
+    cardHover     = { 0.088, 0.082, 0.100, 0.99 },
+    drawer        = { 0.026, 0.030, 0.038, 0.98 },
+    border        = { 0.188, 0.206, 0.244, 0.96 },
+    hairline      = { 0.118, 0.130, 0.158, 0.90 },
+    stepRule      = { 0.086, 0.096, 0.118, 0.65 },
+    accent        = { 0.910, 0.129, 0.153, 1.00 },
+    accentBright  = { 1.000, 0.294, 0.318, 1.00 },
+    accentSoft    = { 0.786, 0.146, 0.165, 0.92 },
+    accentDim     = { 0.546, 0.095, 0.115, 0.82 },
+    accentPill    = { 0.165, 0.051, 0.063, 1.00 },
+    accentBtn     = { 0.235, 0.063, 0.078, 1.00 },
+    accentBtnHov  = { 0.365, 0.090, 0.110, 1.00 },
+    accentBtnDn   = { 0.157, 0.043, 0.055, 1.00 },
+    btn           = { 0.098, 0.106, 0.128, 1.00 },
+    btnHover      = { 0.160, 0.142, 0.162, 1.00 },
+    btnDown       = { 0.064, 0.069, 0.084, 1.00 },
+    closeHover    = { 0.720, 0.110, 0.140, 1.00 },
+    closeBorder   = { 1.000, 0.320, 0.350, 1.00 },
+    text          = { 0.945, 0.957, 0.973, 1.00 },
+    muted         = { 0.600, 0.635, 0.695, 1.00 },
+    dim           = { 0.420, 0.452, 0.512, 1.00 },
+    sheen         = { 1.000, 1.000, 1.000, 0.05 },
+    thumbScroll   = { 0.820, 0.165, 0.192, 0.70 },
+    thumbScrollH  = { 1.000, 0.294, 0.318, 0.95 },
+    green         = { 0.173, 0.847, 0.471, 1.00 },
+    greenBg       = { 0.048, 0.148, 0.092, 0.96 },
+    greenBorder   = { 0.173, 0.690, 0.388, 0.85 },
+    amber         = { 0.961, 0.722, 0.180, 1.00 },
+    amberBg       = { 0.165, 0.122, 0.036, 0.96 },
+    amberBorder   = { 0.780, 0.560, 0.140, 0.85 },
+    amberBtnHov   = { 0.255, 0.188, 0.055, 0.98 },
+    amberBtnDn    = { 0.115, 0.084, 0.025, 0.98 },
+    amberBright   = { 1.000, 0.840, 0.360, 1.00 },
+    blue          = { 0.298, 0.659, 1.000, 1.00 },
+    blueBg        = { 0.048, 0.112, 0.195, 0.96 },
+    blueBorder    = { 0.235, 0.520, 0.820, 0.85 },
+    slate         = { 0.630, 0.670, 0.735, 1.00 },
+    slateBg       = { 0.082, 0.090, 0.110, 0.96 },
+    slateBorder   = { 0.240, 0.265, 0.315, 0.85 },
+    skipped       = { 0.500, 0.530, 0.590, 1.00 },
+    skippedBg     = { 0.048, 0.052, 0.064, 0.90 },
+    skippedBorder = { 0.165, 0.180, 0.215, 0.75 },
+    red           = { 0.910, 0.231, 0.271, 1.00 },
+    redBg         = { 0.168, 0.048, 0.058, 0.96 },
+    redBorder     = { 0.720, 0.180, 0.210, 0.85 },
+    reqRed        = { 1.000, 0.322, 0.322, 1.00 },
+    alliance      = { 0.310, 0.620, 1.000, 1.00 },
+    horde         = { 0.920, 0.260, 0.260, 1.00 },
 }
 
 local UI = { C = C }
 G.UI = UI
 local themeHooks = {}
+
+local function Dash(s)
+    return type(s) == "string" and (s:gsub(" \194\183 ", " - ")) or ""
+end
 
 local function Clamp01(v) return max(0, min(1, v or 0)) end
 local function SetRGBA(dst, r, g, b, a)
@@ -121,7 +138,7 @@ local function Border(target, color, thickness, layer, inset, sublevel)
     local top = Fill(target, layer or "BORDER", color, sublevel); top:SetPoint("TOPLEFT", i, -i); top:SetPoint("TOPRIGHT", -i, -i); top:SetHeight(t)
     local bottom = Fill(target, layer or "BORDER", color, sublevel); bottom:SetPoint("BOTTOMLEFT", i, i); bottom:SetPoint("BOTTOMRIGHT", -i, i); bottom:SetHeight(t)
     local left = Fill(target, layer or "BORDER", color, sublevel); left:SetPoint("TOPLEFT", i, -i - t); left:SetPoint("BOTTOMLEFT", i, i + t); left:SetWidth(t)
-    local right = Fill(target, layer or "BORDER", color, sublevel); right:SetPoint("TOPRIGHT", -i, -i - t); right:SetPoint("BOTTOMRIGHT", -i, i + t); right:SetWidth(t)
+    local right = Fill(target, layer or "BORDER", color, sublevel); right:SetPoint("TOPRIGHT", i, -i - t); right:SetPoint("BOTTOMRIGHT", -i, i + t); right:SetWidth(t)
     local edges = { top = top, bottom = bottom, left = left, right = right }
     function edges:SetColor(c)
         local r, g, b, a = unpack(c)
@@ -434,15 +451,20 @@ local function StatusPalette(status, warning)
         return C.green, C.greenBg, C.greenBorder, "ATTUNED"
     elseif status == "progress" then
         return C.amber, C.amberBg, C.amberBorder
+    elseif status == "on_quest" then
+        return C.blue, C.blueBg, C.blueBorder
     end
     return C.red, C.redBg, C.redBorder, "NOT ATTUNED"
 end
 
 local function StepPalette(state)
+    if state == "completed" then return C.green, C.greenBg, C.greenBorder, "COMPLETED" end
     if state == "done" then return C.green, C.greenBg, C.greenBorder, "DONE" end
-    if state == "active" then return C.amber, C.amberBg, C.amberBorder, "ACTIVE" end
+    if state == "in_progress" then return C.amber, C.amberBg, C.amberBorder, "IN PROGRESS" end
+    if state == "on_quest" then return C.blue, C.blueBg, C.blueBorder, "ON QUEST" end
+    if state == "skipped" then return C.skipped, C.skippedBg, C.skippedBorder, "SKIPPED" end
     if state == "next" then return C.accentBright, C.accentPill, C.accentDim, "NEXT" end
-    return C.dim, C.drawer, C.hairline, "STEP"
+    return C.slate, C.slateBg, C.slateBorder, "NOT ACQUIRED"
 end
 
 local function SavePosition(frame)
@@ -476,25 +498,188 @@ local function CreateSectionHeader(parent)
     return row
 end
 
+local function ShowLocationTooltip(owner, loc)
+    if not loc or not GameTooltip then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(loc.npc or loc.zone, 1, 1, 1)
+    local sub = string.format("%s (%.1f, %.1f)", loc.zone, loc.x, loc.y)
+    if loc.isEntrance then sub = sub .. " (Dungeon Entrance)" end
+    GameTooltip:AddLine(sub, 0.72, 0.78, 0.88, true)
+    GameTooltip:AddLine("Left-Click: Open World Map & set TomTom waypoint", 0.173, 0.847, 0.471, true)
+    GameTooltip:AddLine("Right-Click / Shift-Click: Copy /way command", 0.961, 0.722, 0.180, true)
+    GameTooltip:Show()
+end
+
+local function HideLocationTooltip()
+    if GameTooltip then GameTooltip:Hide() end
+end
+
+local function BindLocationClick(btn, textFS, onEnterCb, onLeaveCb)
+    btn:EnableMouse(true)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:SetScript("OnEnter", function(self)
+        if onEnterCb then onEnterCb(self) end
+        if not self.loc then return end
+        textFS:SetTextColor(unpack(C.accentBright))
+        ShowLocationTooltip(self, self.loc)
+    end)
+    btn:SetScript("OnLeave", function(self)
+        textFS:SetTextColor(unpack(C.muted))
+        HideLocationTooltip()
+        if onLeaveCb then onLeaveCb(self) end
+    end)
+    btn:SetScript("OnClick", function(self, button)
+        if not self.loc then return end
+        local forcePopup = (button == "RightButton") or (type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true)
+        G.NavigateLocation(self.loc, forcePopup)
+    end)
+end
+
 local function CreateStepRow(parent)
     local row = CreateFrame("Frame", nil, parent)
+    row:EnableMouse(true)
     row.bg = Fill(row, "BACKGROUND", C.drawer); row.bg:SetAllPoints()
     row.rule = Fill(row, "BORDER", C.stepRule)
-    row.rule:SetPoint("TOPLEFT", 10, 0); row.rule:SetPoint("TOPRIGHT", -10, 0); row.rule:SetHeight(1)
+    row.rule:SetPoint("TOPLEFT", 8, 0); row.rule:SetPoint("TOPRIGHT", -8, 0); row.rule:SetHeight(1)
+    row.stripe = Fill(row, "ARTWORK", C.slate)
+    row.stripe:SetPoint("TOPLEFT", 4, -4); row.stripe:SetPoint("BOTTOMLEFT", 4, 4); row.stripe:SetWidth(2)
+
     row.pill = CreateFrame("Frame", nil, row)
-    row.pill:SetPoint("TOPLEFT", 14, -7); row.pill:SetSize(56, 16)
-    row.pillBg = Fill(row.pill, "BACKGROUND", C.drawer); row.pillBg:SetAllPoints()
-    row.pillBorder = Border(row.pill, C.hairline, 1, "BORDER", 0)
-    row.pillText = Font(row.pill, 8.5, C.text, "CENTER"); row.pillText:SetAllPoints()
+    row.pill:SetPoint("TOPLEFT", 12, -9); row.pill:SetSize(92, 16)
+    row.pillBg = Fill(row.pill, "BACKGROUND", C.slateBg); row.pillBg:SetAllPoints()
+    row.pillBorder = Border(row.pill, C.slateBorder, 1, "BORDER", 0)
+    row.pillText = Font(row.pill, 8.5, C.slate, "CENTER"); row.pillText:SetAllPoints()
+
+    -- Hover-only dark-yellow Share button directly below the status pill (acquired quest steps only)
+    local shareBtn = CreateFrame("Button", nil, row)
+    shareBtn:SetPoint("TOPLEFT", row.pill, "BOTTOMLEFT", 0, -5)
+    shareBtn:SetSize(92, 16)
+    shareBtn:EnableMouse(true)
+    shareBtn.bg = Fill(shareBtn, "BACKGROUND", C.amberBg); shareBtn.bg:SetAllPoints()
+    shareBtn.border = Border(shareBtn, C.amberBorder, 1, "BORDER", 0)
+    shareBtn.text = Font(shareBtn, 8.5, C.amber, "CENTER"); shareBtn.text:SetAllPoints()
+    shareBtn.text:SetText("SHARE")
+    shareBtn:Hide()
+    row.shareBtn = shareBtn
+
+    row._hoverSelf = false
+    row._hoverShare = false
+    row._hoverGiver = false
+    row.canShowShare = false
+    row.shareEnabled = false
+    row.shareReason = nil
+
+    function row.PaintShareBtn(pressed)
+        if row.shareEnabled then
+            if pressed then
+                shareBtn.bg:SetColorTexture(unpack(C.amberBtnDn))
+            else
+                shareBtn.bg:SetColorTexture(unpack(row._hoverShare and C.amberBtnHov or C.amberBg))
+            end
+            shareBtn.border:SetColor(row._hoverShare and C.amber or C.amberBorder)
+            shareBtn.text:SetTextColor(unpack(row._hoverShare and C.amberBright or C.amber))
+        else
+            shareBtn.bg:SetColorTexture(unpack(C.skippedBg))
+            shareBtn.border:SetColor(C.skippedBorder)
+            shareBtn.text:SetTextColor(unpack(C.dim))
+        end
+    end
+
+    function row.SyncShareState()
+        if row.canShowShare and row.shareQuestId and type(G.GetQuestShareState) == "function" then
+            local canShare, reason = G.GetQuestShareState(row.shareQuestId, row.shareLogIndex)
+            row.shareEnabled = canShare == true
+            row.shareReason = reason
+        else
+            row.shareEnabled = false
+            row.shareReason = nil
+        end
+        row.PaintShareBtn(false)
+    end
+
+    function row.UpdateHover()
+        local hovered = row._hoverSelf or row._hoverShare or row._hoverGiver
+            or (type(row.IsMouseOver) == "function" and G.Read(row.IsMouseOver, row) == true)
+        if hovered and row.canShowShare then
+            row.SyncShareState()
+            shareBtn:Show()
+        else
+            shareBtn:Hide()
+        end
+    end
+
+    row:SetScript("OnEnter", function()
+        row._hoverSelf = true
+        row.UpdateHover()
+    end)
+    row:SetScript("OnLeave", function()
+        row._hoverSelf = false
+        row.UpdateHover()
+    end)
+    row:SetScript("OnHide", function()
+        row._hoverSelf = false
+        row._hoverShare = false
+        row._hoverGiver = false
+        shareBtn:Hide()
+    end)
+
+    shareBtn:SetScript("OnEnter", function(self)
+        row._hoverShare = true
+        row.UpdateHover()
+        row.PaintShareBtn(false)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("Share Quest", 1, 1, 1)
+            if row.shareEnabled then
+                local qName = row.shareQuestName or "this quest"
+                GameTooltip:AddLine("Click to share " .. qName .. " with your party.", C.amber[1], C.amber[2], C.amber[3], true)
+            else
+                GameTooltip:AddLine(row.shareReason or "This quest cannot be shared.", C.muted[1], C.muted[2], C.muted[3], true)
+            end
+            GameTooltip:Show()
+        end
+    end)
+    shareBtn:SetScript("OnLeave", function()
+        row._hoverShare = false
+        row.PaintShareBtn(false)
+        row.UpdateHover()
+        HideLocationTooltip()
+    end)
+    shareBtn:SetScript("OnMouseDown", function()
+        if row.shareEnabled then row.PaintShareBtn(true) end
+    end)
+    shareBtn:SetScript("OnMouseUp", function()
+        row.PaintShareBtn(false)
+    end)
+    shareBtn:SetScript("OnClick", function()
+        row.SyncShareState()
+        if row.shareEnabled and row.shareQuestId and type(G.ShareQuest) == "function" then
+            G.ShareQuest(row.shareQuestId, row.shareQuestName, row.shareLogIndex)
+        end
+    end)
+
+    row.progText = Font(row, 9, C.amber, "RIGHT")
+    row.progText:SetPoint("TOPRIGHT", row, "TOPRIGHT", -12, -10)
+
     row.title = Font(row, 11, C.text, "LEFT")
     row.title:SetPoint("TOPLEFT", row.pill, "TOPRIGHT", 8, -1)
-    row.title:SetPoint("RIGHT", -16, 0)
-    row.giver = Font(row, 9.5, C.muted, "LEFT", true)
-    row.giver:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -2)
-    row.giver:SetPoint("RIGHT", -16, 0)
+    row.title:SetPoint("RIGHT", -112, 0)
+
+    row.giverBtn = CreateFrame("Button", nil, row)
+    row.giverBtn:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -4)
+    row.giverBtn:SetPoint("RIGHT", -14, 0)
+    row.giverBtn:SetHeight(14)
+
+    row.giver = Font(row.giverBtn, 9.5, C.muted, "LEFT", true)
+    row.giver:SetPoint("TOPLEFT", 0, 0)
+    row.giver:SetPoint("RIGHT", 0, 0)
+    BindLocationClick(row.giverBtn, row.giver,
+        function() row._hoverGiver = true; row.UpdateHover() end,
+        function() row._hoverGiver = false; row.UpdateHover() end)
+
     row.note = Font(row, 9.5, C.dim, "LEFT", true)
-    row.note:SetPoint("TOPLEFT", row.giver, "BOTTOMLEFT", 0, -2)
-    row.note:SetPoint("RIGHT", -16, 0)
+    row.note:SetPoint("TOPLEFT", row.giverBtn, "BOTTOMLEFT", 0, -3)
+    row.note:SetPoint("RIGHT", -14, 0)
     return row
 end
 
@@ -527,11 +712,11 @@ local function CreateCard(parent)
 
     card.meta = Font(head, 9.5, C.dim, "LEFT", false)
     card.meta:SetPoint("LEFT", card.unlock, "RIGHT", 8, 0)
-    card.meta:SetPoint("RIGHT", head, "RIGHT", -154, 0)
+    card.meta:SetPoint("RIGHT", head, "RIGHT", -166, 0)
 
     card.subtitle = Font(head, 10, C.muted, "LEFT", false)
     card.subtitle:SetPoint("TOPLEFT", card.place, "BOTTOMLEFT", 0, -4)
-    card.subtitle:SetPoint("RIGHT", head, "RIGHT", -154, 0)
+    card.subtitle:SetPoint("RIGHT", head, "RIGHT", -166, 0)
 
     local chev = CreateFrame("Frame", nil, head)
     chev:SetPoint("RIGHT", -10, 0); chev:SetSize(22, 22)
@@ -541,7 +726,7 @@ local function CreateCard(parent)
     card.chev = chev
 
     local pill = CreateFrame("Frame", nil, head)
-    pill:SetPoint("RIGHT", chev, "LEFT", -8, 0); pill:SetSize(102, 22)
+    pill:SetPoint("RIGHT", chev, "LEFT", -8, 0); pill:SetSize(112, 22)
     pill.bg = Fill(pill, "BACKGROUND", C.redBg); pill.bg:SetAllPoints()
     pill.border = Border(pill, C.redBorder, 1, "BORDER", 0)
     pill.text = Font(pill, 9.5, C.red, "CENTER"); pill.text:SetAllPoints()
@@ -568,7 +753,7 @@ local function EnsureWindow()
     G.window = w
     w:Hide()
     w:SetSize(1200, 675)
-    w:SetFrameStrata("DIALOG")
+    w:SetFrameStrata("MEDIUM")
     if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(w) elseif w.SetToplevel then w:SetToplevel(true) end
     w:SetClampedToScreen(true)
     w:SetMovable(true)
@@ -660,8 +845,8 @@ local function EnsureWindow()
         { key = "all",      label = "ALL (8)",       width = 72 },
         { key = "core",     label = "CORE (6)",      width = 80 },
         { key = "upcoming", label = "UPCOMING (2)",  width = 104 },
-        { key = "needed",   label = "NEEDED",        width = 76 },
-        { key = "attuned",  label = "ATTUNED",       width = 80 },
+        { key = "needed",   label = "NEEDED (8)",    width = 90 },
+        { key = "attuned",  label = "ATTUNED (0)",   width = 94 },
     }
     w.filterBtns = {}
     local prevBtn
@@ -718,10 +903,10 @@ local function EnsureWindow()
     footer:SetPoint("BOTTOMLEFT", 14, 8); footer:SetPoint("BOTTOMRIGHT", -14, 8); footer:SetHeight(18)
     local leftFoot = Font(footer, 9.5, C.dim, "LEFT")
     leftFoot:SetPoint("LEFT", 0, 0)
-    leftFoot:SetText("Barrow Deeps & Hyjal Summit (Dec 9) require no attunement · Guide: wow4ever.quest")
+    leftFoot:SetText("Barrow Deeps & Hyjal Summit require no attunement - Guide: wow4ever.quest")
     local rightFoot = Font(footer, 9.5, C.muted, "RIGHT")
     rightFoot:SetPoint("RIGHT", 0, 0)
-    rightFoot:SetText("/gatekeeper · /gk · /attune")
+    rightFoot:SetText("/gatekeeper - /gk - /attune")
 
     w.headers = { CreateSectionHeader(content), CreateSectionHeader(content) }
     w.cards = {}
@@ -747,18 +932,35 @@ function G.RefreshUI()
     if not w or not w:IsShown() then return end
     local report = G.EvaluateAll()
     local sum = report.summary
+    local fc = report.filterCounts
     local pName = (type(UnitName) == "function" and G.Read(UnitName, "player")) or "Hero"
-    local pLvl = (type(UnitLevel) == "function" and G.Read(UnitLevel, "player")) or ""
-    w.charTag:SetText(tostring(pName) .. " · " .. report.faction .. (G.Number(pLvl) and (" Lv" .. pLvl) or ""))
+    local cls = (report.classToken and report.classToken ~= "")
+        and (" " .. report.classToken:sub(1, 1) .. report.classToken:sub(2):lower()) or ""
+    w.charTag:SetText(tostring(pName) .. " - " .. report.faction .. cls .. " Lv" .. tostring(report.level))
     w.charTag:SetTextColor(unpack(report.faction == "Horde" and C.horde or C.alliance))
 
-    w.summaryText:SetText(string.format("%d / %d CORE UNLOCKS · %d / %d UPCOMING RAIDS",
-        sum.coreDone, sum.coreTotal, sum.upDone, sum.upTotal))
+    local sumText = string.format("%d / %d CORE UNLOCKS - %d / %d UPCOMING RAIDS",
+        sum.coreDone, sum.coreTotal, sum.upDone, sum.upTotal)
+    if sum.totalAcquired > 0 then
+        sumText = sumText .. string.format(" - %d ACQUIRED", sum.totalAcquired)
+        if sum.totalInProgress > 0 then
+            sumText = sumText .. string.format(" - %d/%d IN PROGRESS", sum.totalInProgress, sum.totalAcquired)
+        end
+        if sum.totalReady > 0 then
+            sumText = sumText .. string.format(" - |cff2cd878%d/%d DONE|r", sum.totalReady, sum.totalAcquired)
+        end
+    end
+    w.summaryText:SetText(sumText)
     local pct = sum.coreTotal > 0 and floor(sum.coreDone * 100 / sum.coreTotal + 0.5) or 0
     w.summaryPct:SetText(pct .. "% CORE")
     local trackW = max(10, (G.Read(w.progressTrack.GetWidth, w.progressTrack) or 1148) - 2)
     w.progressFill:SetWidth(max(1, floor(trackW * sum.coreDone / max(1, sum.coreTotal))))
 
+    w.filterBtns.all:SetText("ALL (" .. fc.all .. ")")
+    w.filterBtns.core:SetText("CORE (" .. fc.core .. ")")
+    w.filterBtns.upcoming:SetText("UPCOMING (" .. fc.upcoming .. ")")
+    w.filterBtns.needed:SetText("NEEDED (" .. fc.needed .. ")")
+    w.filterBtns.attuned:SetText("ATTUNED (" .. fc.attuned .. ")")
     local filter = (G.db and G.db.filter) or "all"
     for key, btn in pairs(w.filterBtns) do
         btn:SetActive(key == filter)
@@ -781,7 +983,15 @@ function G.RefreshUI()
     w.expandBtn:SetText(anyCollapsed and "Expand All" or "Collapse All")
 
     for _, hdr in ipairs(w.headers) do hdr:Hide() end
-    for _, card in ipairs(w.cards) do card:Hide() end
+    for _, card in ipairs(w.cards) do
+        for _, r in ipairs(card.stepRows) do
+            r.canShowShare = false
+            r._hoverSelf, r._hoverShare, r._hoverGiver = false, false, false
+            if r.shareBtn then r.shareBtn:Hide() end
+            r:Hide()
+        end
+        card:Hide()
+    end
 
     local y = 0
     local hdrIdx, lastGroup = 0, nil
@@ -820,9 +1030,9 @@ function G.RefreshUI()
         card.icon:SetTexture(ev.icon or "Interface\\Icons\\INV_Misc_Key_14")
         card.place:SetText(ev.place)
         card.unlock:SetText(ev.title)
-        card.meta:SetText("· " .. ev.meta)
+        card.meta:SetText("- " .. Dash(ev.meta))
         card.subtitle:SetText(ev.subtitle)
-        card.subtitle:SetTextColor(unpack(ev.warning and C.amber or (ev.attuned and C.green or C.muted)))
+        card.subtitle:SetTextColor(unpack(ev.warning and C.amber or (ev.attuned and C.green or (ev.status == "progress" and C.amber or C.muted))))
         card.pillBg = card.pill.bg
         card.pill.bg:SetColorTexture(unpack(sBg))
         card.pill.border:SetColor(sBorder)
@@ -833,7 +1043,6 @@ function G.RefreshUI()
         card.chev.text:SetText(expanded and "-" or "+")
 
         local h = 58
-        for _, r in ipairs(card.stepRows) do r:Hide() end
         if expanded then
             for sIdx, step in ipairs(ev.steps) do
                 local row = card.stepRows[sIdx]
@@ -841,24 +1050,71 @@ function G.RefreshUI()
                     row = CreateStepRow(card)
                     card.stepRows[sIdx] = row
                 end
+                local isAcquired = (step.state == "on_quest" or step.state == "in_progress" or step.state == "done")
+                    and step.activeQuestId ~= nil
+                row.canShowShare = isAcquired
+                row.shareQuestId = isAcquired and step.activeQuestId or nil
+                row.shareLogIndex = isAcquired and step.logIndex or nil
+                row.shareQuestName = step.name
+
                 local pCol, pBg, pBdr, pTxt = StepPalette(step.state)
+                row.stripe:SetColorTexture(unpack(pCol))
                 row.pillBg:SetColorTexture(unpack(pBg))
                 row.pillBorder:SetColor(pBdr)
                 row.pillText:SetTextColor(unpack(pCol))
                 row.pillText:SetText(pTxt)
+
+                local progStr = (step.progress and step.progress.summaryText) or ""
+                row.progText:SetText(progStr)
+                row.progText:SetTextColor(unpack(step.state == "done" and C.green or (step.state == "in_progress" and C.amber or C.blue)))
+
+                local rightPad = progStr ~= "" and 112 or 14
+                row.title:ClearAllPoints()
+                row.title:SetPoint("TOPLEFT", row.pill, "TOPRIGHT", 8, -1)
+                row.title:SetPoint("RIGHT", -rightPad, 0)
+
                 local sub = (step.requireAll and step.subTotal > 1) and (" (" .. step.subDone .. "/" .. step.subTotal .. ")") or ""
                 local opt = step.optional and " [Optional]" or ""
-                row.title:SetText(sIdx .. ". " .. step.name .. sub .. opt)
-                row.title:SetTextColor(unpack(step.state == "done" and C.muted or C.text))
-                row.giver:SetText(step.giver or "")
-                row.note:SetText(step.note or "")
-                local noteLines = max(1, ceil(#(step.note or "") / 140))
-                local rowH = 38 + noteLines * 12
+                local reqTag = ""
+                if step.minLevel and step.minLevel > 0 and not step.levelReady
+                    and step.state ~= "completed" and step.state ~= "skipped" and not isAcquired then
+                    reqTag = " |cffff5252[Req Lv " .. step.minLevel .. "]|r"
+                end
+                row.title:SetText(sIdx .. ". " .. step.name .. sub .. opt .. reqTag)
+                row.title:SetTextColor(unpack((step.state == "completed" or step.state == "skipped") and C.muted or C.text))
+
+                local sLoc = G.ParseLocation(step.location or step.giver, ev, step.name)
+                row.giverBtn.loc = sLoc
+                local mapPrefix = sLoc and "|cff4ca8ff[Map]|r " or ""
+                local giverLine = mapPrefix .. "Giver: " .. Dash(step.giver or "Unknown")
+                if step.state == "next" or step.state == "pending" then
+                    if step.minLevel and step.minLevel > 0 and not step.levelReady then
+                        giverLine = giverLine .. "  |cffff5252- Req Lv " .. step.minLevel .. "|r"
+                    elseif step.state == "next" then
+                        giverLine = giverLine .. "  |cff2cd878- Available|r"
+                    end
+                end
+                row.giver:SetText(giverLine)
+
+                local noteLine = Dash(step.note or "")
+                if isAcquired and step.progress and #step.progress.lines > 0 then
+                    noteLine = table.concat(step.progress.lines, " - ")
+                end
+                row.note:SetText(noteLine)
+
+                local visGiver = giverLine:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                local giverLines = max(1, ceil(#visGiver / 145))
+                row.giverBtn:SetHeight(max(14, giverLines * 13))
+                local noteLines = max(1, ceil(#noteLine / 145))
+                local rowH = max(56, 30 + giverLines * 13 + noteLines * 13)
+
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -h)
                 row:SetPoint("TOPRIGHT", card, "TOPRIGHT", -2, -h)
                 row:SetHeight(rowH)
+                row._hoverSelf, row._hoverShare, row._hoverGiver = false, false, false
                 row:Show()
+                row.UpdateHover()
                 h = h + rowH
             end
             h = h + 6
@@ -877,6 +1133,102 @@ function G.RefreshUI()
     local cur = w.scroll:GetValue() or 0
     if cur > maxScroll then w.scroll:SetValue(maxScroll) end
     w.scroll:SetShown(maxScroll > 0)
+end
+
+local function EnsureWaypointPopup()
+    if G.waypointPopup then return G.waypointPopup end
+    local p = CreateFrame("Frame", "GatekeeperWaypointPopup", UIParent)
+    G.waypointPopup = p
+    p:Hide()
+    p:SetSize(480, 176)
+    p:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    p:SetFrameStrata("DIALOG")
+    if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(p) elseif p.SetToplevel then p:SetToplevel(true) end
+    p:SetClampedToScreen(true)
+    p:SetMovable(true)
+    p:EnableMouse(true)
+    p:RegisterForDrag("LeftButton")
+    p:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    p:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "GatekeeperWaypointPopup" end
+
+    p.bg = Fill(p, "BACKGROUND", C.hull); p.bg:SetAllPoints()
+    p.outerBorder = Border(p, C.black, 1, "BORDER", 0)
+    p.innerBorder = Border(p, C.border, 1, "BORDER", 1)
+    p.topStripe = Fill(p, "OVERLAY", C.accent)
+    p.topStripe:SetPoint("TOPLEFT", 2, -2); p.topStripe:SetPoint("TOPRIGHT", -2, -2); p.topStripe:SetHeight(2)
+    p.cornerTicks = CornerTicks(p, C.accentDim, 9, 7, 1, 2, 10)
+
+    local hdr = CreateFrame("Frame", nil, p)
+    Level(hdr, p, 1)
+    hdr:SetPoint("TOPLEFT", 2, -4); hdr:SetPoint("TOPRIGHT", -2, -4); hdr:SetHeight(34)
+    hdr.bg = Fill(hdr, "BACKGROUND", C.chrome); hdr.bg:SetAllPoints()
+    local hDiv = Fill(hdr, "BORDER", C.hairline)
+    hDiv:SetPoint("BOTTOMLEFT", 0, 0); hDiv:SetPoint("BOTTOMRIGHT", 0, 0); hDiv:SetHeight(1)
+    local hTitle = Font(hdr, 12, C.text, "LEFT")
+    hTitle:SetPoint("LEFT", 12, 0); hTitle:SetText("WAYPOINT / TOMTOM COMMAND")
+    p.closeBtn = CloseButton(hdr, 20, function() p:Hide() end)
+    p.closeBtn:SetPoint("RIGHT", -8, 0)
+
+    p.locLabel = Font(p, 10.5, C.text, "LEFT", false)
+    p.locLabel:SetPoint("TOPLEFT", hdr, "BOTTOMLEFT", 12, -10)
+    p.locLabel:SetPoint("TOPRIGHT", hdr, "BOTTOMRIGHT", -12, -10)
+
+    p.subLabel = Font(p, 9.5, C.muted, "LEFT", false)
+    p.subLabel:SetPoint("TOPLEFT", p.locLabel, "BOTTOMLEFT", 0, -4)
+    p.subLabel:SetPoint("TOPRIGHT", p.locLabel, "BOTTOMRIGHT", 0, -4)
+
+    local ebWrap = CreateFrame("Frame", nil, p)
+    ebWrap:SetPoint("TOPLEFT", p.subLabel, "BOTTOMLEFT", 0, -10)
+    ebWrap:SetPoint("TOPRIGHT", p.subLabel, "BOTTOMRIGHT", 0, -10)
+    ebWrap:SetHeight(26)
+    ebWrap.bg = Fill(ebWrap, "BACKGROUND", C.well); ebWrap.bg:SetAllPoints()
+    ebWrap.border = Border(ebWrap, C.accentDim, 1, "BORDER", 0)
+
+    local eb = CreateFrame("EditBox", nil, ebWrap)
+    eb:SetPoint("TOPLEFT", 8, -2); eb:SetPoint("BOTTOMRIGHT", -8, 2)
+    eb:SetAutoFocus(false)
+    if eb.SetFont then eb:SetFont(FONT_PATH, 10, "") end
+    if eb.SetTextColor then eb:SetTextColor(unpack(C.text)) end
+    eb:SetScript("OnEscapePressed", function() p:Hide() end)
+    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    p.editBox = eb
+
+    local hint = Font(p, 9, C.dim, "LEFT")
+    hint:SetPoint("TOPLEFT", ebWrap, "BOTTOMLEFT", 0, -6)
+    hint:SetText("Press Ctrl+C to copy the /way command.")
+
+    p.closeAction = AlloyButton(p, "Close", 70, 22, function() p:Hide() end)
+    p.closeAction:SetPoint("BOTTOMRIGHT", -12, 10)
+
+    p.openMapBtn = AlloyButton(p, "Open Map & Waypoint", 142, 22, function()
+        local loc = p.loc
+        p:Hide()
+        if loc then G.NavigateLocation(loc, false) end
+    end, "accent")
+    p.openMapBtn:SetPoint("RIGHT", p.closeAction, "LEFT", -8, 0)
+
+    OnTheme(function()
+        p.topStripe:SetColorTexture(unpack(C.accent))
+        p.cornerTicks:SetColor(C.accentDim)
+        ebWrap.border:SetColor(C.accentDim)
+    end)
+    return p
+end
+
+function G.ShowWaypointPopup(loc)
+    if not G.Table(loc) then return end
+    local p = EnsureWaypointPopup()
+    p.loc = loc
+    p.locLabel:SetText(loc.title or loc.zone or "Waypoint")
+    local detail = string.format("%s (%.1f, %.1f)", loc.zone or "?", loc.x or 0, loc.y or 0)
+    if loc.isEntrance then detail = detail .. " - Dungeon Entrance" end
+    p.subLabel:SetText(detail)
+    p.editBox:SetText(loc.wayCommand or "")
+    p:Show()
+    p:Raise()
+    if p.editBox.SetFocus then p.editBox:SetFocus() end
+    if p.editBox.HighlightText then p.editBox:HighlightText() end
 end
 
 function G.ShowWindow()
