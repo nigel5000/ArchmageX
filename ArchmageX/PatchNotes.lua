@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.6",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Toybox (0.1.6)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Spam-Jump Mid-Air Double Sound:|r Replaced the OnUpdate airborne watcher and 0.72s race bypass with a pure IsFalling() mid-air guard + 0.08s pre-takeoff debounce (live telemetry confirmed WoW Forever 1.60.1 reports IsFalling() == false on grounded jumps and true on every mid-air Spacebar press), eliminating mid-air double sounds completely at 0% CPU while keeping PlaySoundFile fallback and /tb debug [on|off]." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.5",
         date = "2026-12-26",
         sections = {

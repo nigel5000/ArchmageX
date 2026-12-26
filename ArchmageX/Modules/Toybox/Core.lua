@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.5"
+T.version = "0.1.6"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -433,34 +433,8 @@ function T.HandleAddonMessage(prefix, message, channel, sender)
     return played
 end
 
--- Self Jump Detection (zero-taint hooksecurefunc + 0ms frame-0 playback + zero idle CPU when grounded)
-local airborne = false
-local seenAir = false
-local watchElapsed = 0
+-- Self Jump Detection (zero-taint hooksecurefunc + 0ms frame-0 playback + pure IsFalling() guard, 0% CPU)
 local lastJumpAt = -10
-local landWatcher = CreateFrame("Frame")
-
-local function StopLandWatch()
-    airborne = false
-    seenAir = false
-    watchElapsed = 0
-    landWatcher:SetScript("OnUpdate", nil)
-end
-
-local function StartLandWatch(alreadyFalling)
-    airborne = true
-    seenAir = alreadyFalling == true
-    watchElapsed = 0
-    landWatcher:SetScript("OnUpdate", function(_, dt)
-        watchElapsed = watchElapsed + (dt or 0)
-        local falling = type(IsFalling) == "function" and T.Read(IsFalling) == true
-        if falling then
-            seenAir = true
-        elseif seenAir or watchElapsed >= 0.15 then
-            StopLandWatch()
-        end
-    end)
-end
 
 local function CanJumpPlayNow()
     if not T.IsJumpsActive() then return false end
@@ -477,7 +451,7 @@ local function IsPlayerMounted()
     return type(IsMounted) == "function" and T.Read(IsMounted) == true
 end
 
-function T.TriggerSelfJump(alreadyFalling, raceRecover, prevDt)
+function T.TriggerSelfJump(prevDt)
     if not CanJumpPlayNow() then return false end
     local mounted = IsPlayerMounted()
     local s
@@ -497,12 +471,11 @@ function T.TriggerSelfJump(alreadyFalling, raceRecover, prevDt)
     local now = Now()
     local dt = prevDt or (now - lastJumpAt)
     lastJumpAt = now
-    StartLandWatch(alreadyFalling == true)
     local suffix = PickPitchSuffix(mounted and "mounted" or "self", s)
     local played, handle, usedPath, fb = PlayWithFallback(s, "self", suffix)
     local base = (type(usedPath) == "string" and usedPath:match("([^\\]+)$")) or tostring(usedPath)
-    RecordDebug(played and "PLAY" or "FAIL", string.format("%s dt=%.3f f=%d race=%d fb=%d ch=%s h=%s",
-        base, dt, alreadyFalling and 1 or 0, raceRecover and 1 or 0, fb and 1 or 0, T.GetAudioChannel(), tostring(handle)))
+    RecordDebug(played and "PLAY" or "FAIL", string.format("%s dt=%.3f fb=%d ch=%s h=%s",
+        base, dt, fb and 1 or 0, T.GetAudioChannel(), tostring(handle)))
     if T.IsOtherJumpsActive() then
         T.BroadcastJump(s)
     end
@@ -519,20 +492,18 @@ local function OnJumpHook()
     local now = Now()
     local dt = now - lastJumpAt
     local fallingNow = type(IsFalling) == "function" and T.Read(IsFalling) == true
-    if airborne and seenAir and fallingNow and dt < 0.72 then
+    if fallingNow then
         RecordDebug("SKIP", string.format("midair dt=%.3f", dt))
         return
     end
-    if dt < 0.05 then
+    if dt < 0.08 then
         RecordDebug("SKIP", string.format("debounce dt=%.3f", dt))
         return
     end
-    local raceRecover = (airborne and seenAir and fallingNow and dt >= 0.72)
-    T.TriggerSelfJump(fallingNow, raceRecover, dt)
+    T.TriggerSelfJump(dt)
 end
 
 function T.ResetJumpRuntimeState()
-    StopLandWatch()
     lastJumpAt = -10
     lastGroupBroadcast = -10
     lastSayBroadcast = -10

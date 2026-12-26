@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.6] - 2026-12-26
+
+### Toybox (`0.1.6`)
+- **Fixed Spam-Jump Mid-Air Double Sound:** Replaced the `OnUpdate` airborne watcher and `0.72s` race bypass with a pure `IsFalling()` mid-air guard + `0.08s` pre-takeoff debounce (live telemetry confirmed WoW Forever `1.60.1` reports `IsFalling() == false` on grounded jumps and `true` on every mid-air Spacebar press), eliminating mid-air double sounds completely at `0%` CPU while keeping `PlaySoundFile` fallback and `/tb debug [on|off]`.
+
 ## [2.6.5] - 2026-12-26
 
 ### Toybox (`0.1.5`)
