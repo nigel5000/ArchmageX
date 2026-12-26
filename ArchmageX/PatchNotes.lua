@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.5.6",
+        date = "2026-12-25",
+        sections = {
+            {
+                title = "Greed is Good (0.1.26)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Net Worth Level-Up Marker Alignment:|r Fixed an off-by-one bug where Net Worth vertical level lines (LvXX) in Candlestick Mode snapped forward onto the next candle whenever a level-up happened in the second half of a candle bucket (for example, hitting a level at :42 of an hour snapped to the next hour's candle instead of the candle containing :42). Level lines now match the exact containing candle bucket [t, t + tf), with midpoint fallback for unrecorded gaps and clean omission of scrolled-off markers." },
+                },
+            },
+        },
+    },
+    {
         version = "2.5.5",
         date = "2026-12-24",
         sections = {

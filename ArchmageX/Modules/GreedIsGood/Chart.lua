@@ -1382,14 +1382,30 @@ function G.CreateChart(parent, opts)
                     local t0 = linePts[1].t or 0
                     local t1 = linePts[pCount].t or t0
                     if t1 <= t0 then return dataW * 0.5 end
+                    if ts < t0 or ts > (t1 + tf) then return nil end
                     return G.Clamp(((ts - t0) / (t1 - t0)) * dataW, 2, dataW - 2)
                 else
-                    if visCount <= 0 then return dataW * 0.5 end
-                    local bestIdx = 1
-                    local bestDist = math.huge
+                    if visCount <= 0 then return nil end
+                    local firstC = candles[startIdx]
+                    local lastC = candles[startIdx + visCount - 1]
+                    local firstVisT = (firstC and firstC.t) or 0
+                    local lastVisEnd = ((lastC and lastC.t) or 0) + tf
+                    if ts < firstVisT or ts >= lastVisEnd then return nil end
+                    -- 1. Exact containing candle bucket [c.t, c.t + tf)
                     for idx = 1, visCount do
                         local c = candles[startIdx + idx - 1]
-                        local d = math.abs((c.t or 0) - ts)
+                        local ct = c and c.t or 0
+                        if ts >= ct and ts < (ct + tf) then
+                            return (idx - 0.5) * slotW
+                        end
+                    end
+                    -- 2. Fallback for unrecorded gaps: nearest candle bucket midpoint (c.t + tf/2)
+                    local bestIdx = 1
+                    local bestDist = math.huge
+                    local halfTf = tf * 0.5
+                    for idx = 1, visCount do
+                        local c = candles[startIdx + idx - 1]
+                        local d = math.abs(((c and c.t or 0) + halfTf) - ts)
                         if d < bestDist then bestDist = d; bestIdx = idx end
                     end
                     return (bestIdx - 0.5) * slotW
@@ -1400,8 +1416,9 @@ function G.CreateChart(parent, opts)
                 local lastTagX = -999
                 for i = 1, #nw.levelMarkers do
                     local lm = nw.levelMarkers[i]
-                    local lx = math.floor(MapNWTimeX(lm.t) + 0.5)
-                    if lx >= 6 and lx <= dataW - 6 then
+                    local rawX = MapNWTimeX(lm.t)
+                    local lx = rawX and math.floor(rawX + 0.5) or nil
+                    if lx and lx >= 6 and lx <= dataW - 6 then
                         usedLvlLine = usedLvlLine + 1
                         local ll = GetTex(self.levelLines, usedLvlLine, plot, "BACKGROUND", 2)
                         ll:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.34)
@@ -1440,7 +1457,7 @@ function G.CreateChart(parent, opts)
                         tx = (idx - 0.5) * slotW
                     end
                     local labelTxt = G.FormatShortDate(ts, nw.spanSec)
-                    if labelTxt ~= "" and (tx - lastXPos) >= 64 and tx >= 18 and tx <= dataW - 18 then
+                    if tx and labelTxt ~= "" and (tx - lastXPos) >= 64 and tx >= 18 and tx <= dataW - 18 then
                         usedXLbl = usedXLbl + 1
                         local xl = self.xLabels[usedXLbl]
                         if not xl then

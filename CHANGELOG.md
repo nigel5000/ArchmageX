@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.5.6] - 2026-12-25
+
+### Greed is Good (`0.1.26`)
+- **Fixed Net Worth Level-Up Marker Alignment:** Fixed an off-by-one bug where Net Worth vertical level lines (`LvXX`) in Candlestick Mode snapped forward onto the *next* candle whenever a level-up happened in the second half of a candle bucket (for example, hitting a level at `:42` of an hour snapped to the next hour's candle instead of the candle containing `:42`). Level lines now match the exact containing candle bucket `[t, t + tf)`, with midpoint fallback for unrecorded gaps and clean omission of scrolled-off markers.
+
 ## [2.5.5] - 2026-12-24
 
 ### Mouse Tooltip (`0.2.14`)
