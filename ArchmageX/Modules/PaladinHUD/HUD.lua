@@ -15,12 +15,9 @@ local MAX_POOL = 10
 
 local SEAL_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RetributionAura"
 local FOCUS_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RighteousFury"
-local TALENT_MASK_ATLAS = "talents-node-square-mask"
-local OCTAGON_CHAMFER_RATIO = 0.125
-local TALENT_MASK_RATIO = 0.743
 local POD_BORDER_THICKNESS = 2
 local POD_OUTER_BLACK = 1
-local SEAL_ICON_INSET = 1.5
+local SEAL_ICON_INSET = 1.25
 local SEAL_CORNER_CAP = 4.3
 local MITER_K = math.sqrt(2) - 1
 
@@ -28,7 +25,7 @@ local POD_COLORS = {
     gold      = { 0.94, 0.78, 0.30, 1.00 },
     grey      = { 0.56, 0.60, 0.67, 1.00 },
     inactive  = { 0.36, 0.39, 0.45, 0.92 },
-    innerSeam = { 0.00, 0.00, 0.00, 0.85 },
+    innerSeam = { 0.00, 0.00, 0.00, 1.00 },
 }
 
 local function GetSubPad()
@@ -72,13 +69,6 @@ local C = {
     sheen        = { 1.000, 1.000, 1.000, 0.05 },
 }
 P.C = C
-
-local function AnchorMaskRect(tex, parent, outset)
-    local o = outset or 0
-    tex:ClearAllPoints()
-    tex:SetPoint("TOPLEFT", parent, "TOPLEFT", -o, o)
-    tex:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", o, -o)
-end
 
 local function CreateOctagonRing(parent, layer, sublevel)
     local segs = {}
@@ -171,19 +161,17 @@ end
 
 local function LayoutOctagonBorder(border, anchorTo, size, isHero)
     if not border or not border.isOctagonBorder then return end
-    local outset = isHero and 3.0 or 1.5
+    local outset = isHero and 3.5 or 2.0
     local S = (size or ICON_SIZE) + outset * 2
-    local chamfer = S * OCTAGON_CHAMFER_RATIO
+    local chamfer = isHero and 7.0 or 4.0
+    local innerThick = isHero and 1.75 or 0.5
     LayoutOctagonRing(border.outer, anchorTo, outset, S, chamfer, 0, POD_OUTER_BLACK)
     LayoutOctagonRing(border.main, anchorTo, outset, S, chamfer, POD_OUTER_BLACK, POD_OUTER_BLACK + POD_BORDER_THICKNESS)
-    if isHero then
-        LayoutOctagonRing(border.inner, anchorTo, outset, S, chamfer, POD_OUTER_BLACK + POD_BORDER_THICKNESS, POD_OUTER_BLACK + POD_BORDER_THICKNESS + 1)
-        SetOctagonRingShown(border.inner, true)
-    else
-        SetOctagonRingShown(border.inner, false)
-    end
+    LayoutOctagonRing(border.inner, anchorTo, outset, S, chamfer, POD_OUTER_BLACK + POD_BORDER_THICKNESS, POD_OUTER_BLACK + POD_BORDER_THICKNESS + innerThick)
+    SetOctagonRingShown(border.inner, true)
     border.outerSpan = S
     border.outset = outset
+    border.chamfer = chamfer
     border.thickness = POD_BORDER_THICKNESS
 end
 
@@ -208,11 +196,6 @@ local function ApplyTalentBorder(border, isActive)
     end
     border.color = { r, g, b, a }
     SetOctagonRingColor(border.main, r, g, b, a)
-end
-
-local function HasTalentMaskAtlas()
-    return C_Texture and type(C_Texture.GetAtlasInfo) == "function"
-        and P.Read(C_Texture.GetAtlasInfo, TALENT_MASK_ATLAS) ~= nil
 end
 
 local function IsHeroViewMode()
@@ -545,10 +528,8 @@ end
 local function ApplyPodGeometry(pod, size, isHero)
     if not pod then return end
     local podSize = size or ICON_SIZE
-    local useMask = HasTalentMaskAtlas()
-    local iconInset = useMask and (isHero and -1.0 or 0.5) or (isHero and 1.0 or SEAL_ICON_INSET)
-    local capSize = isHero and 7.0 or SEAL_CORNER_CAP
-    local cdInset = isHero and 2.5 or 2.0
+    local iconInset = isHero and 1.0 or SEAL_ICON_INSET
+    local cdInset = 1.5
 
     SetInsetRect(pod.bg, pod, iconInset)
     SetInsetRect(pod.emptyBg, pod, iconInset)
@@ -565,44 +546,7 @@ local function ApplyPodGeometry(pod, size, isHero)
         LayoutOctagonBorder(pod.emptyFrame, pod, podSize, isHero)
     end
 
-    local MASK_KEYS = { "bg", "emptyBg", "icon", "emptyIcon", "oomIcon" }
-    if useMask and type(pod.CreateMaskTexture) == "function" then
-        if not pod.octagonMask then
-            local m = pod:CreateMaskTexture()
-            if m then
-                pcall(m.SetAtlas, m, TALENT_MASK_ATLAS, false)
-                pod.octagonMask = m
-            end
-        end
-        if pod.octagonMask then
-            local targetMaskSpan = isHero and 70.0 or 37.5
-            local maskOutset = math.floor(((targetMaskSpan / TALENT_MASK_RATIO - podSize) * 0.5) * 10 + 0.5) / 10
-            AnchorMaskRect(pod.octagonMask, pod, maskOutset)
-            pod.octagonMask:Show()
-            if not pod.octagonMaskApplied then
-                for _, key in ipairs(MASK_KEYS) do
-                    local tex = pod[key]
-                    if tex and type(tex.AddMaskTexture) == "function" then
-                        pcall(tex.AddMaskTexture, tex, pod.octagonMask)
-                    end
-                end
-                pod.octagonMaskApplied = true
-            end
-        end
-    elseif pod.octagonMask then
-        if pod.octagonMaskApplied then
-            for _, key in ipairs(MASK_KEYS) do
-                local tex = pod[key]
-                if tex and type(tex.RemoveMaskTexture) == "function" then
-                    pcall(tex.RemoveMaskTexture, tex, pod.octagonMask)
-                end
-            end
-            pod.octagonMaskApplied = false
-        end
-        pod.octagonMask:Hide()
-    end
-
-    UpdateCornerCaps(pod.cornerCaps, frameHost, iconInset, capSize, not useMask)
+    UpdateCornerCaps(pod.cornerCaps, frameHost, iconInset, SEAL_CORNER_CAP, false)
 end
 
 function P.RefreshPodBorders()

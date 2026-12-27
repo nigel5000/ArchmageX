@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.10",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.16)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Octagonal Pod Corner Bleed:|r Eliminated the tiny dark square tips poking outside the 4 chamfered corners of the Seal and Focused Spell pods by replacing Blizzard's square-shaped talents-node-square-mask dependency with pure geometric containment (75x75 Hero / 42x42 Mode 1) where every icon, backing, cooldown swipe, and glow terminates strictly inside the opaque 2px colored + 1px outer black octagonal rim." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.9",
         date = "2026-12-26",
         sections = {

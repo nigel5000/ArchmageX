@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.10] - 2026-12-26
+
+### Paladin HUD (`0.1.16`)
+- **Fixed Octagonal Pod Corner Bleed:** Eliminated the tiny dark square tips poking outside the 4 chamfered corners of the Seal and Focused Spell pods by replacing Blizzard's square-shaped `talents-node-square-mask` dependency with pure geometric containment (`75×75` Hero / `42×42` Mode 1) where every icon, backing, cooldown swipe, and glow terminates strictly inside the opaque `2px` colored + `1px` outer black octagonal rim.
+
 ## [2.6.9] - 2026-12-26
 
 ### Paladin HUD (`0.1.15`)
