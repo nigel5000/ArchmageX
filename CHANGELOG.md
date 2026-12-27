@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.11] - 2026-12-26
+
+### Paladin HUD (`0.1.17`)
+- **Removed Inner Square Glow Box on Mode 3 Focused Spell Pod:** Removed the rectangular Ready-to-Cast Glow overlay (`focusSlot.readyGlow`) from the octagonal Focused Spell Hero Pod so no inner square frame appears on top of the spell icon while **Subtle Ready-to-Cast Glow** is enabled (keeping Ready Glow intact on the square main cooldown bar slots).
+
 ## [2.6.10] - 2026-12-26
 
 ### Paladin HUD (`0.1.16`)

@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.11",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.17)",
+                items = {
+                    { indent = 0, text = "|cffffffffRemoved Inner Square Glow Box on Mode 3 Focused Spell Pod:|r Removed the rectangular Ready-to-Cast Glow overlay (focusSlot.readyGlow) from the octagonal Focused Spell Hero Pod so no inner square frame appears on top of the spell icon while |cffffffffSubtle Ready-to-Cast Glow|r is enabled (keeping Ready Glow intact on the square main cooldown bar slots)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.10",
         date = "2026-12-26",
         sections = {

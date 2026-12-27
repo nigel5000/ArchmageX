@@ -1055,7 +1055,6 @@ function P.RefreshFocusedSlot()
     hud.focusBox:Show()
     local slot = hud.focusSlot
     local entry = P.GetFocusedSpellEntry and P.GetFocusedSpellEntry() or nil
-    local wantGlow = P.db.readyGlow == true
     local now = P.Read(GetTime) or 0
     local showFallbackText = ShowFallbackTimerText()
     local heroCdSize = ScaleHeroFont(P.db.cooldownFontSize or 13, 1.45)
@@ -1091,7 +1090,7 @@ function P.RefreshFocusedSlot()
                 slot.timerText:Hide()
             end
         end
-        ApplySlotPowerAndOverlays(slot, spellID, entry.key, slot.entryIcon, entry.isReady == true, true, wantGlow, "F", true)
+        ApplySlotPowerAndOverlays(slot, spellID, entry.key, slot.entryIcon, entry.isReady == true, true, false, "F", true)
         ApplyTalentBorder(slot.talentFrame, true)
     else
         slot.hasFocused = false
@@ -1109,8 +1108,6 @@ function P.RefreshFocusedSlot()
         slot.timerText:Hide()
         if slot.hotkey then slot.hotkey:Hide() end
         if slot.castCountOverlay then slot.castCountOverlay:Hide() end
-        if slot.readyGlowHost then slot.readyGlowHost:SetAlpha(1) end
-        SetReadyGlowVisible(slot, false)
         ApplyTalentBorder(slot.talentFrame, false)
     end
     slot:Show()
@@ -1128,7 +1125,7 @@ function P.RefreshSlotPowerOverlays()
     end
     if P.db.viewMode == 3 and hud.focusSlot and hud.focusSlot.hasFocused and hud.focusSlot.entryKey then
         local f = hud.focusSlot
-        ApplySlotPowerAndOverlays(f, f.entrySpellID, f.entryKey, f.entryIcon, f.isReady == true, true, P.db.readyGlow == true, "F", true)
+        ApplySlotPowerAndOverlays(f, f.entrySpellID, f.entryKey, f.entryIcon, f.isReady == true, true, false, "F", true)
     end
 end
 
@@ -1736,53 +1733,6 @@ function P.InitHUD()
     ConfigureCooldown(focusSlot.cooldown, false)
     P.Method(focusSlot.cooldown, "SetSwipeColor", 0, 0, 0, 0.55)
 
-    local fgHost = CreateFrame("Frame", nil, focusSlot)
-    fgHost:SetAllPoints(focusSlot)
-    fgHost:EnableMouse(false)
-    if fgHost.SetFrameLevel and focusSlot.GetFrameLevel then
-        pcall(fgHost.SetFrameLevel, fgHost, (focusSlot:GetFrameLevel() or 1) + 2)
-    end
-    focusSlot.readyGlowHost = fgHost
-    local fg = CreateFrame("Frame", nil, fgHost)
-    fg:SetPoint("TOPLEFT", focusSlot, "TOPLEFT", 3, -3)
-    fg:SetPoint("BOTTOMRIGHT", focusSlot, "BOTTOMRIGHT", -3, 3)
-    fg:EnableMouse(false)
-    if fg.SetFrameLevel and fgHost.GetFrameLevel then
-        pcall(fg.SetFrameLevel, fg, (fgHost:GetFrameLevel() or 1) + 1)
-    end
-    fg.outer = Border(fg, { C.accent[1], C.accent[2], C.accent[3], 0.42 }, 1, "OVERLAY", 0, 1)
-    fg.inner = Border(fg, { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 }, 1, "OVERLAY", 1, 2)
-    fg.sheen = Fill(fg, "OVERLAY", { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14 }, 1)
-    fg.sheen:SetPoint("TOPLEFT", fg, "TOPLEFT", 2, -2)
-    fg.sheen:SetPoint("TOPRIGHT", fg, "TOPRIGHT", -2, -2)
-    fg.sheen:SetHeight(8)
-    fg.wash = Fill(fg, "OVERLAY", { C.accent[1], C.accent[2], C.accent[3], 0.08 }, 0)
-    fg.wash:SetPoint("TOPLEFT", fg, "TOPLEFT", 2, -2)
-    fg.wash:SetPoint("BOTTOMRIGHT", fg, "BOTTOMRIGHT", -2, 2)
-    for _, tex in ipairs({
-        fg.outer.top, fg.outer.bottom, fg.outer.left, fg.outer.right,
-        fg.inner.top, fg.inner.bottom, fg.inner.left, fg.inner.right,
-        fg.sheen, fg.wash,
-    }) do
-        P.Method(tex, "SetBlendMode", "ADD")
-    end
-    if type(fg.CreateAnimationGroup) == "function" then
-        local okAnim, ag = pcall(fg.CreateAnimationGroup, fg)
-        if okAnim and ag then
-            P.Method(ag, "SetLooping", "BOUNCE")
-            local okA, alphaAnim = pcall(ag.CreateAnimation, ag, "Alpha")
-            if okA and alphaAnim then
-                P.Method(alphaAnim, "SetFromAlpha", 0.55)
-                P.Method(alphaAnim, "SetToAlpha", 1.0)
-                P.Method(alphaAnim, "SetDuration", 1.35)
-                P.Method(alphaAnim, "SetSmoothing", "IN_OUT")
-            end
-            fg.pulse = ag
-        end
-    end
-    fg:Hide()
-    focusSlot.readyGlow = fg
-
     local fOverlay = CreateFrame("Frame", nil, focusSlot)
     fOverlay:SetAllPoints(focusSlot)
     fOverlay:EnableMouse(false)
@@ -1824,10 +1774,6 @@ function P.InitHUD()
         local r, g, b, a = unpack(C.accentDim)
         for _, t in ipairs(ticks) do t:SetColorTexture(r, g, b, a) end
         for _, t in ipairs(barTicks) do t:SetColorTexture(r, g, b, a) end
-        fg.outer:SetColor({ C.accent[1], C.accent[2], C.accent[3], 0.42 })
-        fg.inner:SetColor({ C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 })
-        fg.sheen:SetColorTexture(C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14)
-        fg.wash:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.08)
         P.RefreshPodBorders()
     end)
 
