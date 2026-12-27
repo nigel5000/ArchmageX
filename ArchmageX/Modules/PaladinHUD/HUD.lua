@@ -5,14 +5,19 @@ local unpack = unpack or table.unpack
 local FONT_PATH = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
 local ICON_SIZE = 38
+local HERO_ICON_SIZE = 68
+local HERO_POD_SPAN = 76
+local HERO_TUCK = 2
 local OUTER_PAD = 4
 local SUB_GAP = 2
 local SLOT_GAP = 4
 local MAX_POOL = 10
 
 local SEAL_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RetributionAura"
+local FOCUS_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RighteousFury"
 local TALENT_GRAY_ATLASES = { "talents-node-square-gray", "talents-node-square-locked" }
 local TALENT_GOLD_ATLASES = { "talents-node-square-yellow", "talents-node-square-gold", "talents-node-square-maxed" }
+local TALENT_MASK_ATLAS = "talents-node-square-mask"
 local TALENT_FRAME_OUTSET = 3.5
 local SEAL_ICON_INSET = 1.5
 local SEAL_CORNER_CAP = 4.3
@@ -31,25 +36,6 @@ local function PickAtlas(candidates)
         end
     end
     return candidates[1]
-end
-
-local function AnchorTalentFrame(tex, parent)
-    tex:ClearAllPoints()
-    tex:SetPoint("TOPLEFT", parent, "TOPLEFT", -TALENT_FRAME_OUTSET, TALENT_FRAME_OUTSET)
-    tex:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", TALENT_FRAME_OUTSET, -TALENT_FRAME_OUTSET)
-end
-
-local function ApplyTalentBorder(tex, isGold)
-    local atlas = PickAtlas(isGold and TALENT_GOLD_ATLASES or TALENT_GRAY_ATLASES)
-    tex.talentAtlas = atlas
-    local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
-    if not ok then
-        if isGold then
-            tex:SetColorTexture(0.95, 0.78, 0.20, 0.90)
-        else
-            tex:SetColorTexture(0.45, 0.48, 0.54, 0.85)
-        end
-    end
 end
 
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
@@ -88,6 +74,71 @@ local C = {
     sheen        = { 1.000, 1.000, 1.000, 0.05 },
 }
 P.C = C
+
+local function AnchorTalentFrame(tex, parent, outset)
+    local o = outset or TALENT_FRAME_OUTSET
+    tex:ClearAllPoints()
+    tex:SetPoint("TOPLEFT", parent, "TOPLEFT", -o, o)
+    tex:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", o, -o)
+end
+
+local function ApplyTalentBorder(tex, isActive)
+    if not tex then return end
+    local mode = (P.db and P.db.podBorderColor) or "gold"
+    if not isActive or mode == "grey" then
+        local atlas = PickAtlas(TALENT_GRAY_ATLASES)
+        tex.talentAtlas = atlas
+        tex.borderMode = not isActive and "inactive" or "grey"
+        local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
+        P.Method(tex, "SetDesaturated", false)
+        if ok then
+            P.Method(tex, "SetVertexColor", 1, 1, 1, 1)
+        else
+            tex:SetColorTexture(0.45, 0.48, 0.54, 0.85)
+        end
+    elseif mode == "theme" then
+        local atlas = PickAtlas(TALENT_GOLD_ATLASES)
+        tex.talentAtlas = atlas
+        tex.borderMode = "theme"
+        local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
+        if ok then
+            P.Method(tex, "SetDesaturated", true)
+            P.Method(tex, "SetVertexColor", C.accent[1], C.accent[2], C.accent[3], 1)
+        else
+            P.Method(tex, "SetDesaturated", false)
+            tex:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
+        end
+    else
+        local atlas = PickAtlas(TALENT_GOLD_ATLASES)
+        tex.talentAtlas = atlas
+        tex.borderMode = "gold"
+        local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
+        P.Method(tex, "SetDesaturated", false)
+        if ok then
+            P.Method(tex, "SetVertexColor", 1, 1, 1, 1)
+        else
+            tex:SetColorTexture(0.95, 0.78, 0.20, 0.90)
+        end
+    end
+end
+
+local function HasTalentMaskAtlas()
+    return C_Texture and type(C_Texture.GetAtlasInfo) == "function"
+        and P.Read(C_Texture.GetAtlasInfo, TALENT_MASK_ATLAS) ~= nil
+end
+
+local function IsHeroViewMode()
+    local m = P.db and P.db.viewMode or 1
+    return m == 2 or m == 3
+end
+
+local function GetSealPodSize()
+    return IsHeroViewMode() and HERO_ICON_SIZE or ICON_SIZE
+end
+
+local function ScaleHeroFont(base, factor)
+    return math.floor((base or 10) * factor + 0.5)
+end
 
 local themeHooks = {}
 local themeSubscribed = false
@@ -372,6 +423,115 @@ local function AddCornerCaps(parent, anchorTo, layer, sublevel)
     return caps
 end
 
+local function UpdateCornerCaps(caps, anchorTo, inset, capSize, show)
+    if not caps then return end
+    local ul = UPPER_LEFT_VERTEX or 1
+    local ll = LOWER_LEFT_VERTEX or 2
+    local ur = UPPER_RIGHT_VERTEX or 3
+    local lr = LOWER_RIGHT_VERTEX or 4
+    local specs = {
+        { "TOPLEFT",      inset, -inset, lr, 0,  capSize },
+        { "TOPRIGHT",    -inset, -inset, ll, 0,  capSize },
+        { "BOTTOMLEFT",   inset,  inset, ur, 0, -capSize },
+        { "BOTTOMRIGHT", -inset,  inset, ul, 0, -capSize },
+    }
+    for i, s in ipairs(specs) do
+        local cap = caps[i]
+        if cap then
+            cap:ClearAllPoints()
+            cap:SetPoint(s[1], anchorTo, s[1], s[2], s[3])
+            cap:SetSize(capSize, capSize)
+            P.Method(cap, "SetVertexOffset", s[4], s[5], s[6])
+            cap:SetShown(show == true)
+        end
+    end
+end
+
+local function SetInsetRect(region, parent, inset)
+    if not region then return end
+    region:ClearAllPoints()
+    region:SetPoint("TOPLEFT", parent, "TOPLEFT", inset, -inset)
+    region:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
+end
+
+local function ApplyPodGeometry(pod, size, isHero)
+    if not pod then return end
+    local ratio = (size or ICON_SIZE) / ICON_SIZE
+    local outset = math.floor(TALENT_FRAME_OUTSET * ratio * 10 + 0.5) / 10
+    local inset = math.floor(SEAL_ICON_INSET * ratio * 10 + 0.5) / 10
+    local capSize = math.floor(SEAL_CORNER_CAP * ratio * 10 + 0.5) / 10
+    local cdInset = isHero and (inset + 1.5) or inset
+
+    SetInsetRect(pod.bg, pod, inset)
+    SetInsetRect(pod.emptyBg, pod, inset)
+    SetInsetRect(pod.icon, pod, inset)
+    SetInsetRect(pod.emptyIcon, pod, inset)
+    SetInsetRect(pod.oomIcon, pod, inset)
+    SetInsetRect(pod.cooldown, pod, cdInset)
+
+    local frameHost = pod.frameOverlay or pod
+    if pod.talentFrame then
+        AnchorTalentFrame(pod.talentFrame, frameHost, outset)
+    end
+    if pod.emptyFrame then
+        AnchorTalentFrame(pod.emptyFrame, pod, outset)
+    end
+
+    local MASK_KEYS = { "bg", "emptyBg", "icon", "emptyIcon", "oomIcon" }
+    local useMask = isHero and HasTalentMaskAtlas()
+    if useMask and type(pod.CreateMaskTexture) == "function" then
+        if not pod.octagonMask then
+            local m = pod:CreateMaskTexture()
+            if m then
+                pcall(m.SetAtlas, m, TALENT_MASK_ATLAS, false)
+                pod.octagonMask = m
+            end
+        end
+        if pod.octagonMask then
+            AnchorTalentFrame(pod.octagonMask, pod, outset)
+            pod.octagonMask:Show()
+            if not pod.octagonMaskApplied then
+                for _, key in ipairs(MASK_KEYS) do
+                    local tex = pod[key]
+                    if tex and type(tex.AddMaskTexture) == "function" then
+                        pcall(tex.AddMaskTexture, tex, pod.octagonMask)
+                    end
+                end
+                pod.octagonMaskApplied = true
+            end
+        end
+    elseif pod.octagonMask then
+        if pod.octagonMaskApplied then
+            for _, key in ipairs(MASK_KEYS) do
+                local tex = pod[key]
+                if tex and type(tex.RemoveMaskTexture) == "function" then
+                    pcall(tex.RemoveMaskTexture, tex, pod.octagonMask)
+                end
+            end
+            pod.octagonMaskApplied = false
+        end
+        pod.octagonMask:Hide()
+    end
+
+    UpdateCornerCaps(pod.cornerCaps, frameHost, inset, capSize, not useMask)
+end
+
+function P.RefreshPodBorders()
+    if not hud then return end
+    if hud.sealSocket and hud.sealSocket.emptyFrame then
+        ApplyTalentBorder(hud.sealSocket.emptyFrame, false)
+    end
+    if hud.fallbackSeal and hud.fallbackSeal.talentFrame then
+        ApplyTalentBorder(hud.fallbackSeal.talentFrame, true)
+    end
+    if hud.nativeSealButton and hud.nativeSealButton.talentFrame then
+        ApplyTalentBorder(hud.nativeSealButton.talentFrame, true)
+    end
+    if hud.focusSlot and hud.focusSlot.talentFrame then
+        ApplyTalentBorder(hud.focusSlot.talentFrame, hud.focusSlot.hasFocused == true)
+    end
+end
+
 local function BuildNativeSealContainer(parent)
     if P.IsInCombat() then return nil end
     if C_AddOns and type(C_AddOns.IsAddOnLoaded) == "function"
@@ -389,27 +549,24 @@ local function BuildNativeSealContainer(parent)
     local slotOK = pcall(container.AddAuraSlot, container, "ActiveSeal", "HELPFUL", {
         candidateFilters = { includeSpellIDs = CopySealIDs() },
         initializeFrame = function(button)
+            local curSize = GetSealPodSize()
+            local isHero = IsHeroViewMode()
             button:ClearAllPoints()
             button:SetAllPoints(container)
-            button:SetSize(ICON_SIZE, ICON_SIZE)
+            button:SetSize(curSize, curSize)
             P.Method(button, "EnableMouse", false)
 
             local bg = Fill(button, "BACKGROUND", C.black, 0)
-            bg:SetPoint("TOPLEFT", button, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
-            bg:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
+            button.bg = bg
 
             local icon = button:CreateTexture(nil, "ARTWORK")
-            icon:SetPoint("TOPLEFT", button, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
-            icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
             P.Method(icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
             P.Method(button, "SetIcon", icon)
+            button.icon = icon
 
             local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
             ConfigureCooldown(cd, true)
             P.Method(cd, "SetSwipeColor", 0, 0, 0, 0.55)
-            cd:ClearAllPoints()
-            cd:SetPoint("TOPLEFT", button, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
-            cd:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
             P.Method(button, "SetDurationCooldown", cd)
             button.cooldown = cd
 
@@ -421,15 +578,16 @@ local function BuildNativeSealContainer(parent)
             end
             button.cornerCaps = AddCornerCaps(frameOverlay, frameOverlay, "OVERLAY", 1)
             local talentFrame = frameOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
-            AnchorTalentFrame(talentFrame, frameOverlay)
-            ApplyTalentBorder(talentFrame, true)
             button.frameOverlay = frameOverlay
             button.talentFrame = talentFrame
+            ApplyPodGeometry(button, curSize, isHero)
+            ApplyTalentBorder(talentFrame, true)
 
             if hud then hud.nativeSealButton = button end
             if type(button.HookScript) == "function" then
                 pcall(button.HookScript, button, "OnShow", function()
-                    local cdSize = P.db and P.db.cooldownFontSize or 13
+                    local baseCd = P.db and P.db.cooldownFontSize or 13
+                    local cdSize = IsHeroViewMode() and ScaleHeroFont(baseCd, 1.45) or baseCd
                     if button.cooldown and button.cooldown._appliedFontSize ~= cdSize then
                         ApplyCooldownFontSize(button.cooldown, cdSize)
                     end
@@ -745,7 +903,7 @@ local function GetSlotOOMState(spellID)
     return FallbackOOMState(spellID)
 end
 
-local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, alwaysShow, wantGlow, slotIdx)
+local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, alwaysShow, wantGlow, slotIdx, isHero)
     if not btn then return end
     EnsurePCCHook()
 
@@ -761,10 +919,12 @@ local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, al
 
     -- 2. Power Cast Count in bottom-left corner (via shared PowerCastCount engine)
     local pcc = GetPCC()
-    local countSize = P.db and P.db.castCountFontSize or 10
+    local baseCount = P.db and P.db.castCountFontSize or 10
+    local countSize = isHero and ScaleHeroFont(baseCount, 1.2) or baseCount
+    local countPad = isHero and 6 or 2
     if pcc and type(pcc.CreateExternalOverlay) == "function" and type(pcc.UpdateExternalOverlay) == "function" then
         if not btn.castCountOverlay and btn.textOverlay then
-            btn.castCountOverlay = pcc.CreateExternalOverlay(btn.textOverlay, { fontSize = countSize, x = 2, y = 2 })
+            btn.castCountOverlay = pcc.CreateExternalOverlay(btn.textOverlay, { fontSize = countSize, x = countPad, y = countPad })
         elseif btn.castCountOverlay and btn.castCountOverlay.fontSize ~= countSize and type(pcc.SetExternalOverlayFontSize) == "function" then
             pcc.SetExternalOverlayFontSize(btn.castCountOverlay, countSize)
         end
@@ -853,6 +1013,76 @@ local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, al
     end
 end
 
+function P.RefreshFocusedSlot()
+    if not hud or not hud.focusBox or not hud.focusSlot or not P.db then return end
+    if P.db.viewMode ~= 3 then
+        hud.focusBox:Hide()
+        return
+    end
+    hud.focusBox:Show()
+    local slot = hud.focusSlot
+    local entry = P.GetFocusedSpellEntry and P.GetFocusedSpellEntry() or nil
+    local wantGlow = P.db.readyGlow == true
+    local now = P.Read(GetTime) or 0
+    local showFallbackText = ShowFallbackTimerText()
+    local heroCdSize = ScaleHeroFont(P.db.cooldownFontSize or 13, 1.45)
+
+    if entry then
+        local spellID = entry.spellID or (P.byKey[entry.key] and P.byKey[entry.key].id) or nil
+        slot.hasFocused = true
+        slot.entryKey = entry.key
+        slot.entrySpellID = spellID
+        slot.entryIcon = entry.icon or 134400
+        slot.isReady = entry.isReady == true
+        slot.icon:SetTexture(slot.entryIcon)
+        if entry.isReady == true then
+            P.Method(slot.cooldown, "Clear")
+            slot.cooldown:Hide()
+            slot.timerText:Hide()
+        else
+            local usedObj = entry.durationObj and P.Method(slot.cooldown, "SetCooldownFromDurationObject", entry.durationObj)
+            if usedObj then
+                slot.cooldown:Show()
+                if slot.cooldown._appliedFontSize ~= heroCdSize then ApplyCooldownFontSize(slot.cooldown, heroCdSize) end
+            elseif entry.start and entry.duration and entry.duration > 0 then
+                P.Method(slot.cooldown, "SetCooldown", entry.start, entry.duration)
+                slot.cooldown:Show()
+                if slot.cooldown._appliedFontSize ~= heroCdSize then ApplyCooldownFontSize(slot.cooldown, heroCdSize) end
+            else
+                slot.cooldown:Hide()
+            end
+            if showFallbackText and entry.expiresAt and not entry.durationObj then
+                slot.timerText:SetText(P.FormatDurationShort(entry.expiresAt - now))
+                slot.timerText:Show()
+            else
+                slot.timerText:Hide()
+            end
+        end
+        ApplySlotPowerAndOverlays(slot, spellID, entry.key, slot.entryIcon, entry.isReady == true, true, wantGlow, "F", true)
+        ApplyTalentBorder(slot.talentFrame, true)
+    else
+        slot.hasFocused = false
+        slot.entryKey = nil
+        slot.entrySpellID = nil
+        slot.entryIcon = nil
+        slot.isReady = nil
+        slot.isOOM = nil
+        slot.icon:SetTexture(FOCUS_PLACEHOLDER_ICON)
+        P.Method(slot.icon, "SetDesaturated", true)
+        P.Method(slot.icon, "SetVertexColor", 0.60, 0.62, 0.68, 0.55)
+        if slot.oomIcon then slot.oomIcon:SetAlpha(0); slot.oomIcon:Hide() end
+        P.Method(slot.cooldown, "Clear")
+        slot.cooldown:Hide()
+        slot.timerText:Hide()
+        if slot.hotkey then slot.hotkey:Hide() end
+        if slot.castCountOverlay then slot.castCountOverlay:Hide() end
+        if slot.readyGlowHost then slot.readyGlowHost:SetAlpha(1) end
+        SetReadyGlowVisible(slot, false)
+        ApplyTalentBorder(slot.talentFrame, false)
+    end
+    slot:Show()
+end
+
 function P.RefreshSlotPowerOverlays()
     if not hud or not P.db then return end
     local alwaysShow = P.db.alwaysShowSpells == true
@@ -860,14 +1090,19 @@ function P.RefreshSlotPowerOverlays()
     for i = 1, MAX_POOL do
         local btn = hud.cdSlots[i]
         if btn and btn:IsShown() and btn.entryKey then
-            ApplySlotPowerAndOverlays(btn, btn.entrySpellID, btn.entryKey, btn.entryIcon, btn.isReady == true, alwaysShow, wantGlow, i)
+            ApplySlotPowerAndOverlays(btn, btn.entrySpellID, btn.entryKey, btn.entryIcon, btn.isReady == true, alwaysShow, wantGlow, i, false)
         end
+    end
+    if P.db.viewMode == 3 and hud.focusSlot and hud.focusSlot.hasFocused and hud.focusSlot.entryKey then
+        local f = hud.focusSlot
+        ApplySlotPowerAndOverlays(f, f.entrySpellID, f.entryKey, f.entryIcon, f.isReady == true, true, P.db.readyGlow == true, "F", true)
     end
 end
 
 function P.RefreshHUD()
     if not hud or not P.db then return end
     P.RefreshSeal()
+    P.RefreshFocusedSlot()
     local slots = P.GetOrderedCooldownSlots()
     local maxSlots = P.db.maxSlots
     local alwaysShow = P.db.alwaysShowSpells == true
@@ -927,46 +1162,154 @@ function P.RefreshHUD()
     end
 end
 
+function P.CaptureVerticalCenterOffset()
+    if not hud or not P.db then return end
+    local _, cy = P.Read(hud.GetCenter, hud)
+    local uy
+    if UIParent then
+        local _, y = P.Read(UIParent.GetCenter, UIParent)
+        uy = y
+    end
+    local scale = P.Read(hud.GetScale, hud) or P.db.scale or 1
+    if P.Number(cy) and P.Number(uy) and P.Number(scale) and scale > 0 then
+        P.db.y = math.floor((cy - (uy / scale)) + 0.5)
+        return
+    end
+    local pt, _, relPt, _, y = hud:GetPoint(1)
+    if P.Text(pt) and P.Text(relPt) and pt == "CENTER" and relPt == "CENTER" and P.Number(y) then
+        P.db.y = math.floor(y + 0.5)
+    end
+end
+
 function P.ApplyPosition()
     if not hud or not P.db then return end
     hud:ClearAllPoints()
-    hud:SetPoint(P.db.point, UIParent, P.db.relativePoint, P.db.x, P.db.y)
+    if P.db.forceCentered == true then
+        hud:SetPoint("CENTER", UIParent, "CENTER", P.db.centerOffset or 0, P.db.y or 0)
+    else
+        hud:SetPoint(P.db.point, UIParent, P.db.relativePoint, P.db.x, P.db.y)
+    end
+end
+
+local function SetBorderEdgesShown(edges, show)
+    if not edges then return end
+    for _, edge in pairs(edges) do
+        if type(edge) == "table" and type(edge.SetShown) == "function" then
+            edge:SetShown(show)
+        end
+    end
 end
 
 function P.ApplyLayout()
     if not hud or not P.db then return end
     local maxSlots = P.db.maxSlots
     local horiz = P.db.horizontalMode == true
+    local viewMode = P.db.viewMode or 1
+    local isHero = (viewMode == 2 or viewMode == 3)
     local subPad = GetSubPad()
     local subSpan = ICON_SIZE + subPad * 2
     local cdSpan = maxSlots * ICON_SIZE + (maxSlots - 1) * SLOT_GAP + subPad * 2
 
+    -- Toggle compact full-hull vs Mode 2/3 split barHull + protruding hero pods
+    hud.bg:SetShown(not isHero)
+    SetBorderEdgesShown(hud.outerBorder, not isHero)
+    SetBorderEdgesShown(hud.innerBorder, not isHero)
+    hud.topStripe:SetShown(not isHero)
+    for _, t in ipairs(hud.cornerTicks or {}) do t:SetShown(not isHero) end
+    if hud.barHull then hud.barHull:SetShown(isHero) end
+
+    local sealSize = isHero and HERO_ICON_SIZE or ICON_SIZE
+    hud.sealSocket:SetSize(sealSize, sealSize)
+    if hud.nativeSealButton and not P.IsInCombat() then
+        hud.nativeSealButton:SetSize(sealSize, sealSize)
+    end
+
+    hud.sealBox:ClearAllPoints()
     hud.cdBox:ClearAllPoints()
-    if horiz then
-        local totalW = OUTER_PAD + subSpan + SUB_GAP + cdSpan + OUTER_PAD
-        local totalH = subSpan + OUTER_PAD * 2
-        hud:SetSize(totalW, totalH)
-        hud.sealBox:SetSize(subSpan, subSpan)
-        hud.cdBox:SetSize(cdSpan, subSpan)
-        hud.cdBox:SetPoint("TOPLEFT", hud.sealBox, "TOPRIGHT", SUB_GAP, 0)
-        for i = 1, MAX_POOL do
-            local slot = hud.cdSlots[i]
-            slot:ClearAllPoints()
-            slot:SetPoint("LEFT", hud.cdBox, "LEFT", subPad + (i - 1) * (ICON_SIZE + SLOT_GAP), 0)
+    if hud.barHull then hud.barHull:ClearAllPoints() end
+    if hud.focusBox then hud.focusBox:ClearAllPoints() end
+
+    if not isHero then
+        if hud.focusBox then hud.focusBox:Hide() end
+        hud.sealBox:SetPoint("TOPLEFT", hud, "TOPLEFT", OUTER_PAD, -OUTER_PAD)
+        if horiz then
+            local totalW = OUTER_PAD + subSpan + SUB_GAP + cdSpan + OUTER_PAD
+            local totalH = subSpan + OUTER_PAD * 2
+            hud:SetSize(totalW, totalH)
+            hud.sealBox:SetSize(subSpan, subSpan)
+            hud.cdBox:SetSize(cdSpan, subSpan)
+            hud.cdBox:SetPoint("TOPLEFT", hud.sealBox, "TOPRIGHT", SUB_GAP, 0)
+        else
+            local totalW = subSpan + OUTER_PAD * 2
+            local totalH = OUTER_PAD + subSpan + SUB_GAP + cdSpan + OUTER_PAD
+            hud:SetSize(totalW, totalH)
+            hud.sealBox:SetSize(subSpan, subSpan)
+            hud.cdBox:SetSize(subSpan, cdSpan)
+            hud.cdBox:SetPoint("TOPLEFT", hud.sealBox, "BOTTOMLEFT", 0, -SUB_GAP)
         end
     else
-        local totalW = subSpan + OUTER_PAD * 2
-        local totalH = OUTER_PAD + subSpan + SUB_GAP + cdSpan + OUTER_PAD
-        hud:SetSize(totalW, totalH)
-        hud.sealBox:SetSize(subSpan, subSpan)
-        hud.cdBox:SetSize(subSpan, cdSpan)
-        hud.cdBox:SetPoint("TOPLEFT", hud.sealBox, "BOTTOMLEFT", 0, -SUB_GAP)
-        for i = 1, MAX_POOL do
-            local slot = hud.cdSlots[i]
-            slot:ClearAllPoints()
+        hud.sealBox:SetSize(HERO_POD_SPAN, HERO_POD_SPAN)
+        if hud.focusBox then
+            hud.focusBox:SetSize(HERO_POD_SPAN, HERO_POD_SPAN)
+            hud.focusSlot:SetSize(HERO_ICON_SIZE, HERO_ICON_SIZE)
+        end
+        if horiz then
+            local barW = cdSpan + OUTER_PAD * 2
+            local barH = subSpan + OUTER_PAD * 2
+            local totalH = math.max(HERO_POD_SPAN, barH)
+            local totalW = (viewMode == 3)
+                and (HERO_POD_SPAN + barW + HERO_POD_SPAN - HERO_TUCK * 2)
+                or (HERO_POD_SPAN + barW - HERO_TUCK)
+            hud:SetSize(totalW, totalH)
+            hud.sealBox:SetPoint("LEFT", hud, "LEFT", 0, 0)
+            hud.barHull:SetSize(barW, barH)
+            hud.barHull:SetPoint("LEFT", hud.sealBox, "RIGHT", -HERO_TUCK, 0)
+            hud.cdBox:SetSize(cdSpan, subSpan)
+            hud.cdBox:SetPoint("CENTER", hud.barHull, "CENTER", 0, 0)
+            if hud.focusBox then
+                hud.focusBox:SetPoint("LEFT", hud.barHull, "RIGHT", -HERO_TUCK, 0)
+                hud.focusBox:SetShown(viewMode == 3)
+            end
+        else
+            local barW = subSpan + OUTER_PAD * 2
+            local barH = cdSpan + OUTER_PAD * 2
+            local totalW = math.max(HERO_POD_SPAN, barW)
+            local totalH = (viewMode == 3)
+                and (HERO_POD_SPAN + barH + HERO_POD_SPAN - HERO_TUCK * 2)
+                or (HERO_POD_SPAN + barH - HERO_TUCK)
+            hud:SetSize(totalW, totalH)
+            hud.sealBox:SetPoint("TOP", hud, "TOP", 0, 0)
+            hud.barHull:SetSize(barW, barH)
+            hud.barHull:SetPoint("TOP", hud.sealBox, "BOTTOM", 0, HERO_TUCK)
+            hud.cdBox:SetSize(subSpan, cdSpan)
+            hud.cdBox:SetPoint("CENTER", hud.barHull, "CENTER", 0, 0)
+            if hud.focusBox then
+                hud.focusBox:SetPoint("TOP", hud.barHull, "BOTTOM", 0, HERO_TUCK)
+                hud.focusBox:SetShown(viewMode == 3)
+            end
+        end
+    end
+
+    for i = 1, MAX_POOL do
+        local slot = hud.cdSlots[i]
+        slot:ClearAllPoints()
+        if horiz then
+            slot:SetPoint("LEFT", hud.cdBox, "LEFT", subPad + (i - 1) * (ICON_SIZE + SLOT_GAP), 0)
+        else
             slot:SetPoint("TOP", hud.cdBox, "TOP", 0, -(subPad + (i - 1) * (ICON_SIZE + SLOT_GAP)))
         end
     end
+
+    ApplyPodGeometry(hud.sealSocket, sealSize, isHero)
+    ApplyPodGeometry(hud.fallbackSeal, sealSize, isHero)
+    if hud.nativeSealButton then
+        ApplyPodGeometry(hud.nativeSealButton, sealSize, isHero)
+    end
+    if hud.focusSlot then
+        ApplyPodGeometry(hud.focusSlot, HERO_ICON_SIZE, true)
+    end
+    P.RefreshPodBorders()
+
     hud:SetScale(P.db.scale)
     P.ApplyPosition()
     if P.ApplyTextSizes then P.ApplyTextSizes() end
@@ -977,16 +1320,22 @@ function P.ApplyTextSizes()
     local cdSize = P.db.cooldownFontSize or 13
     local countSize = P.db.castCountFontSize or 10
     local hkSize = P.db.hotkeyFontSize or 10
+    local isHero = IsHeroViewMode()
+    local sealCdSize = isHero and ScaleHeroFont(cdSize, 1.45) or cdSize
+    local heroCdSize = ScaleHeroFont(cdSize, 1.45)
+    local heroCountSize = ScaleHeroFont(countSize, 1.2)
+    local heroHkSize = ScaleHeroFont(hkSize, 1.2)
+
     if hud.fallbackSeal then
         if hud.fallbackSeal.timerText then
-            hud.fallbackSeal.timerText:SetFont(FONT_PATH, cdSize, "OUTLINE")
+            hud.fallbackSeal.timerText:SetFont(FONT_PATH, sealCdSize, "OUTLINE")
         end
         if hud.fallbackSeal.cooldown then
-            ApplyCooldownFontSize(hud.fallbackSeal.cooldown, cdSize)
+            ApplyCooldownFontSize(hud.fallbackSeal.cooldown, sealCdSize)
         end
     end
     if hud.nativeSealButton and hud.nativeSealButton.cooldown then
-        ApplyCooldownFontSize(hud.nativeSealButton.cooldown, cdSize)
+        ApplyCooldownFontSize(hud.nativeSealButton.cooldown, sealCdSize)
     end
     local pcc = GetPCC()
     for _, slot in ipairs(hud.cdSlots or {}) do
@@ -1001,6 +1350,15 @@ function P.ApplyTextSizes()
         end
         if slot.castCountOverlay and pcc and type(pcc.SetExternalOverlayFontSize) == "function" then
             pcc.SetExternalOverlayFontSize(slot.castCountOverlay, countSize)
+        end
+    end
+    if hud.focusSlot then
+        local f = hud.focusSlot
+        if f.timerText then f.timerText:SetFont(FONT_PATH, heroCdSize, "OUTLINE") end
+        if f.cooldown then ApplyCooldownFontSize(f.cooldown, heroCdSize) end
+        if f.hotkey then f.hotkey:SetFont(FONT_PATH, heroHkSize, "OUTLINE") end
+        if f.castCountOverlay and pcc and type(pcc.SetExternalOverlayFontSize) == "function" then
+            pcc.SetExternalOverlayFontSize(f.castCountOverlay, heroCountSize)
         end
     end
 end
@@ -1196,10 +1554,42 @@ function P.InitHUD()
     end
     hud.cornerTicks = ticks
 
-    -- Top Subframe: Active Seal Bay (borderless layout container so the beveled talent octagon sits cleanly on the HUD hull).
+    -- Mode 2/3 middle spells bar hull (tightly wraps cdBox behind protruding Hero Pods).
+    local barHull = CreateFrame("Frame", nil, hud)
+    barHull:EnableMouse(false)
+    if barHull.SetFrameLevel and hud.GetFrameLevel then
+        pcall(barHull.SetFrameLevel, barHull, (hud:GetFrameLevel() or 10) + 1)
+    end
+    barHull.bg = Fill(barHull, "BACKGROUND", C.hull, 0)
+    barHull.bg:SetAllPoints()
+    barHull.outerBorder = Border(barHull, C.black, 1, "BORDER", 0, 0)
+    barHull.innerBorder = Border(barHull, C.border, 1, "BORDER", 1, 1)
+    barHull.topStripe = Fill(barHull, "OVERLAY", C.accent, 2)
+    barHull.topStripe:SetPoint("TOPLEFT", barHull, "TOPLEFT", 1, -1)
+    barHull.topStripe:SetPoint("TOPRIGHT", barHull, "TOPRIGHT", -1, -1)
+    barHull.topStripe:SetHeight(2)
+    local barTicks = {}
+    for _, spec in ipairs({
+        { "TOPLEFT", 2, -3 }, { "TOPRIGHT", -2, -3 },
+        { "BOTTOMLEFT", 2, 2 }, { "BOTTOMRIGHT", -2, 2 },
+    }) do
+        local h = Fill(barHull, "OVERLAY", C.accentDim, 3)
+        h:SetPoint(spec[1], barHull, spec[1], spec[2], spec[3]); h:SetSize(4, 1)
+        local v = Fill(barHull, "OVERLAY", C.accentDim, 3)
+        v:SetPoint(spec[1], barHull, spec[1], spec[2], spec[3]); v:SetSize(1, 4)
+        barTicks[#barTicks + 1] = h; barTicks[#barTicks + 1] = v
+    end
+    barHull.cornerTicks = barTicks
+    barHull:Hide()
+    hud.barHull = barHull
+
+    -- Top/Left Subframe: Active Seal Bay (sits above barHull so Hero Pod bevel cleanly overlaps the bar edge).
     local sealBox = CreateFrame("Frame", nil, hud)
     sealBox:SetPoint("TOPLEFT", hud, "TOPLEFT", OUTER_PAD, -OUTER_PAD)
     sealBox:EnableMouse(false)
+    if sealBox.SetFrameLevel and hud.GetFrameLevel then
+        pcall(sealBox.SetFrameLevel, sealBox, (hud:GetFrameLevel() or 10) + 3)
+    end
     hud.sealBox = sealBox
 
     local sealSocket = CreateFrame("Frame", nil, sealBox)
@@ -1262,10 +1652,13 @@ function P.InitHUD()
     fb:Hide()
     hud.fallbackSeal = fb
 
-    -- Bottom Subframe: Taller vertical Cooldown Well (up to maxSlots, default 5).
+    -- Bottom/Right Subframe: Cooldown Well (up to maxSlots, default 5).
     local cdBox = CreateFrame("Frame", nil, hud)
     cdBox:SetPoint("TOPLEFT", sealBox, "BOTTOMLEFT", 0, -SUB_GAP)
     cdBox:EnableMouse(false)
+    if cdBox.SetFrameLevel and hud.GetFrameLevel then
+        pcall(cdBox.SetFrameLevel, cdBox, (hud:GetFrameLevel() or 10) + 2)
+    end
     cdBox.bg = Fill(cdBox, "BACKGROUND", C.cdWell, 0)
     cdBox.bg:SetAllPoints()
     cdBox.border = Border(cdBox, C.hairline, 1, "BORDER", 0)
@@ -1276,10 +1669,126 @@ function P.InitHUD()
         hud.cdSlots[i] = CreateCooldownSlot(cdBox)
     end
 
+    -- Mode 3 Opposite Hero Pod: Focused Spell Bay (equal size to Large Seal pod).
+    local focusBox = CreateFrame("Frame", nil, hud)
+    focusBox:SetSize(HERO_POD_SPAN, HERO_POD_SPAN)
+    focusBox:EnableMouse(false)
+    if focusBox.SetFrameLevel and hud.GetFrameLevel then
+        pcall(focusBox.SetFrameLevel, focusBox, (hud:GetFrameLevel() or 10) + 3)
+    end
+    focusBox:Hide()
+    hud.focusBox = focusBox
+
+    local focusSlot = CreateFrame("Frame", nil, focusBox)
+    focusSlot:SetSize(HERO_ICON_SIZE, HERO_ICON_SIZE)
+    focusSlot:SetPoint("CENTER", focusBox, "CENTER", 0, 0)
+    focusSlot:EnableMouse(false)
+    focusSlot.bg = Fill(focusSlot, "BACKGROUND", C.black, 0)
+    focusSlot.icon = focusSlot:CreateTexture(nil, "ARTWORK", nil, 0)
+    P.Method(focusSlot.icon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+    focusSlot.oomIcon = focusSlot:CreateTexture(nil, "ARTWORK", nil, 1)
+    P.Method(focusSlot.oomIcon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+    P.Method(focusSlot.oomIcon, "SetDesaturated", true)
+    P.Method(focusSlot.oomIcon, "SetVertexColor", 0.45, 0.48, 0.55, 1)
+    focusSlot.oomIcon:SetAlpha(0)
+    focusSlot.oomIcon:Hide()
+    focusSlot.cooldown = CreateFrame("Cooldown", nil, focusSlot, "CooldownFrameTemplate")
+    ConfigureCooldown(focusSlot.cooldown, false)
+    P.Method(focusSlot.cooldown, "SetSwipeColor", 0, 0, 0, 0.55)
+
+    local fgHost = CreateFrame("Frame", nil, focusSlot)
+    fgHost:SetAllPoints(focusSlot)
+    fgHost:EnableMouse(false)
+    if fgHost.SetFrameLevel and focusSlot.GetFrameLevel then
+        pcall(fgHost.SetFrameLevel, fgHost, (focusSlot:GetFrameLevel() or 1) + 2)
+    end
+    focusSlot.readyGlowHost = fgHost
+    local fg = CreateFrame("Frame", nil, fgHost)
+    fg:SetPoint("TOPLEFT", focusSlot, "TOPLEFT", 2, -2)
+    fg:SetPoint("BOTTOMRIGHT", focusSlot, "BOTTOMRIGHT", -2, 2)
+    fg:EnableMouse(false)
+    if fg.SetFrameLevel and fgHost.GetFrameLevel then
+        pcall(fg.SetFrameLevel, fg, (fgHost:GetFrameLevel() or 1) + 1)
+    end
+    fg.outer = Border(fg, { C.accent[1], C.accent[2], C.accent[3], 0.42 }, 1, "OVERLAY", 0, 1)
+    fg.inner = Border(fg, { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 }, 1, "OVERLAY", 1, 2)
+    fg.sheen = Fill(fg, "OVERLAY", { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14 }, 1)
+    fg.sheen:SetPoint("TOPLEFT", fg, "TOPLEFT", 2, -2)
+    fg.sheen:SetPoint("TOPRIGHT", fg, "TOPRIGHT", -2, -2)
+    fg.sheen:SetHeight(8)
+    fg.wash = Fill(fg, "OVERLAY", { C.accent[1], C.accent[2], C.accent[3], 0.08 }, 0)
+    fg.wash:SetPoint("TOPLEFT", fg, "TOPLEFT", 2, -2)
+    fg.wash:SetPoint("BOTTOMRIGHT", fg, "BOTTOMRIGHT", -2, 2)
+    for _, tex in ipairs({
+        fg.outer.top, fg.outer.bottom, fg.outer.left, fg.outer.right,
+        fg.inner.top, fg.inner.bottom, fg.inner.left, fg.inner.right,
+        fg.sheen, fg.wash,
+    }) do
+        P.Method(tex, "SetBlendMode", "ADD")
+    end
+    if type(fg.CreateAnimationGroup) == "function" then
+        local okAnim, ag = pcall(fg.CreateAnimationGroup, fg)
+        if okAnim and ag then
+            P.Method(ag, "SetLooping", "BOUNCE")
+            local okA, alphaAnim = pcall(ag.CreateAnimation, ag, "Alpha")
+            if okA and alphaAnim then
+                P.Method(alphaAnim, "SetFromAlpha", 0.55)
+                P.Method(alphaAnim, "SetToAlpha", 1.0)
+                P.Method(alphaAnim, "SetDuration", 1.35)
+                P.Method(alphaAnim, "SetSmoothing", "IN_OUT")
+            end
+            fg.pulse = ag
+        end
+    end
+    fg:Hide()
+    focusSlot.readyGlow = fg
+
+    local fOverlay = CreateFrame("Frame", nil, focusSlot)
+    fOverlay:SetAllPoints(focusSlot)
+    fOverlay:EnableMouse(false)
+    if fOverlay.SetFrameLevel and focusSlot.GetFrameLevel then
+        pcall(fOverlay.SetFrameLevel, fOverlay, (focusSlot:GetFrameLevel() or 1) + 3)
+    end
+    focusSlot.frameOverlay = fOverlay
+    focusSlot.cornerCaps = AddCornerCaps(fOverlay, fOverlay, "OVERLAY", 1)
+    focusSlot.talentFrame = fOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
+    ApplyPodGeometry(focusSlot, HERO_ICON_SIZE, true)
+    ApplyTalentBorder(focusSlot.talentFrame, false)
+
+    local fText = CreateFrame("Frame", nil, focusSlot)
+    fText:SetAllPoints(focusSlot)
+    fText:EnableMouse(false)
+    if fText.SetFrameLevel and focusSlot.GetFrameLevel then
+        pcall(fText.SetFrameLevel, fText, (focusSlot:GetFrameLevel() or 1) + 5)
+    end
+    focusSlot.textOverlay = fText
+    focusSlot.timerText = fText:CreateFontString(nil, "OVERLAY")
+    focusSlot.timerText:SetFont(FONT_PATH, 19, "OUTLINE")
+    focusSlot.timerText:SetPoint("CENTER", fText, "CENTER", 0, 0)
+    focusSlot.timerText:SetTextColor(1, 1, 1, 1)
+    focusSlot.timerText:Hide()
+    focusSlot.hotkey = fText:CreateFontString(nil, "OVERLAY")
+    focusSlot.hotkey:SetFont(FONT_PATH, 12, "OUTLINE")
+    focusSlot.hotkey:SetPoint("TOPRIGHT", fText, "TOPRIGHT", -6, -6)
+    focusSlot.hotkey:SetJustifyH("RIGHT")
+    focusSlot.hotkey:SetWordWrap(false)
+    focusSlot.hotkey:SetTextColor(0.86, 0.88, 0.92, 1)
+    P.Method(focusSlot.hotkey, "SetShadowColor", 0, 0, 0, 1)
+    P.Method(focusSlot.hotkey, "SetShadowOffset", 1, -1)
+    focusSlot.hotkey:Hide()
+    hud.focusSlot = focusSlot
+
     P.OnTheme(function()
         hud.topStripe:SetColorTexture(unpack(C.accent))
+        barHull.topStripe:SetColorTexture(unpack(C.accent))
         local r, g, b, a = unpack(C.accentDim)
         for _, t in ipairs(ticks) do t:SetColorTexture(r, g, b, a) end
+        for _, t in ipairs(barTicks) do t:SetColorTexture(r, g, b, a) end
+        fg.outer:SetColor({ C.accent[1], C.accent[2], C.accent[3], 0.42 })
+        fg.inner:SetColor({ C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 })
+        fg.sheen:SetColorTexture(C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14)
+        fg.wash:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.08)
+        P.RefreshPodBorders()
     end)
 
     hud:SetScript("OnDragStart", function(self)
@@ -1292,6 +1801,14 @@ function P.InitHUD()
         self:StopMovingOrSizing()
         if not self._dragging then return end
         self._dragging = nil
+        if P.db and P.db.forceCentered == true then
+            P.CaptureVerticalCenterOffset()
+            P.db.point = "CENTER"
+            P.db.relativePoint = "CENTER"
+            P.db.x = P.db.centerOffset or 0
+            P.ApplyPosition()
+            return
+        end
         local pt, _, relPt, x, y = self:GetPoint(1)
         if P.db and P.Text(pt) and P.Text(relPt) and P.Number(x) and P.Number(y) then
             P.db.point = pt
@@ -1309,7 +1826,10 @@ function P.InitHUD()
         if P.db and not P.db.locked and GameTooltip and not (GameTooltip.IsForbidden and GameTooltip:IsForbidden()) then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Paladin HUD", 1, 1, 1)
-            GameTooltip:AddLine("Drag to move  |  Right-click for Settings", 0.72, 0.76, 0.82, true)
+            local dragHint = (P.db.forceCentered == true)
+                and "Drag vertically to move  |  Right-click for Settings"
+                or "Drag to move  |  Right-click for Settings"
+            GameTooltip:AddLine(dragHint, 0.72, 0.76, 0.82, true)
             GameTooltip:Show()
         end
     end)

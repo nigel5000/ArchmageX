@@ -2,6 +2,27 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.8",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.14)",
+                items = {
+                    { indent = 0, text = "|cffffffffView Modes 2 & 3 (Large Seal Pod & Twin Hero Pods):|r Added selectable |cffffffffView Mode|r (Mode 1 Compact default, Mode 2 Large 68x68 Seal Hero Pod flanking a sleek middle spells bar, Mode 3 Twin 68x68 Hero Pods with Active Seal on one side and a dedicated |cffffffffFocused Spell|r pod on the opposite side) supporting both Horizontal and Vertical orientations (/phud mode <1|2|3>)." },
+                    { indent = 0, text = "|cffffffffFocused Spell Slot (Mode 3):|r Added a compact |cffffffffFocus|r button on every spell row in /phud (and /phud focus <spell|clear>) to assign one spell to the Mode 3 Focused Spell Hero Pod - automatically excluding it from the main cooldown block while giving it full cooldown swipe, hero-scaled timer/hotkey/Power Cast Count, OOM grey-out, and Ready Glow parity." },
+                    { indent = 0, text = "|cffffffffForce Horizontally Centered + ±5px Offset:|r Added |cffffffffForce Horizontally Centered|r (default OFF, /phud center [on|off]) to keep Paladin HUD centered horizontally on screen while still allowing free vertical dragging when unlocked, paired with a |cffffffffCenter X Offset|r control (-600px to +600px in 5px ticks, /phud offset <px>)." },
+                    { indent = 0, text = "|cffffffffSelectable Pod Border Color (Gold / Grey / Theme):|r Added |cffffffffPod Border|r color choices (|cffffffffGold|r default, |cffffffffGrey|r, or |cffffffffTheme|r synced live with Spec Theme / ArchmageX Crimson, /phud border <gold|grey|theme>) for active Seal and Focused Spell pods." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.22)",
+                items = {
+                    { indent = 0, text = "|cffffffffExpanded Paladin HUD Profile Coverage:|r Newly saved profiles now include Paladin HUD View Mode, Focused Spell, Force Horizontally Centered, Center X Offset, Pod Border Color, Button Padding, and text size settings." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.7",
         date = "2026-12-26",
         sections = {

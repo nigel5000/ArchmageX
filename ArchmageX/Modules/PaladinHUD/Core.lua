@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.13, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.14, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.13"
+P.version = "0.1.14"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
@@ -120,6 +120,11 @@ local DEFAULTS = {
     autoHideOOC = false,
     showOnlyWhenActive = false,
     horizontalMode = false,
+    viewMode = 1,
+    focusedSpell = "",
+    forceCentered = false,
+    centerOffset = 0,
+    podBorderColor = "gold",
     alwaysShowSpells = false,
     readyGlow = false,
     startAtBottom = false,
@@ -143,6 +148,12 @@ local VALID_POINTS = {
     TOPLEFT = true, TOP = true, TOPRIGHT = true,
     LEFT = true, CENTER = true, RIGHT = true,
     BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
+}
+
+local VALID_BORDER_COLORS = {
+    gold = true,
+    grey = true,
+    theme = true,
 }
 
 -- All Classic + WoW Forever Paladin Seal spell IDs (non-Paladin ring/quest seals excluded).
@@ -205,6 +216,11 @@ local function NormalizeDB()
     end
     if not VALID_POINTS[db.point] then db.point = DEFAULTS.point end
     if not VALID_POINTS[db.relativePoint] then db.relativePoint = DEFAULTS.relativePoint end
+    db.viewMode = math.max(1, math.min(3, math.floor((db.viewMode or 1) + 0.5)))
+    db.focusedSpell = Text(db.focusedSpell) and db.focusedSpell or ""
+    db.forceCentered = db.forceCentered == true
+    db.centerOffset = math.max(-600, math.min(600, math.floor(((db.centerOffset or 0) / 5) + 0.5) * 5))
+    if not VALID_BORDER_COLORS[db.podBorderColor] then db.podBorderColor = DEFAULTS.podBorderColor end
     db.maxSlots = math.max(3, math.min(10, math.floor((db.maxSlots or 5) + 0.5)))
     db.scale = math.max(0.5, math.min(2.0, math.floor((db.scale or 1.0) * 100 + 0.5) / 100))
     db.buttonPadding = math.max(0, math.min(10, math.floor((db.buttonPadding or 1) + 0.5)))
@@ -568,6 +584,18 @@ function P.GetSealCastExpiresAt()
     return activeSealCastExpiresAt
 end
 
+local function GetActiveFocusedKey()
+    if P.db and P.db.viewMode == 3 and Text(P.db.focusedSpell) then
+        return P.db.focusedSpell
+    end
+    return nil
+end
+
+local function IsSpellTracked(key)
+    if not P.db or not Text(key) then return false end
+    return P.db.selectedSpells[key] == true or GetActiveFocusedKey() == key
+end
+
 function P.HasActiveCooldown()
     local now = Read(GetTime) or 0
     for _, entry in ipairs(P.activeCooldowns) do
@@ -608,7 +636,7 @@ function P.OnSpellCastSucceeded(spellID)
         activeSealCastAt = 0
     end
 
-    if not P.db.selectedSpells[key] then
+    if not IsSpellTracked(key) then
         if P.SyncVisibility then P.SyncVisibility() end
         return
     end
@@ -642,7 +670,7 @@ function P.SyncCooldowns()
     -- 1. Reconcile existing tracked entries and prune finished cooldowns.
     for i = #P.activeCooldowns, 1, -1 do
         local entry = P.activeCooldowns[i]
-        local stillSelected = P.db.selectedSpells[entry.key] == true
+        local stillSelected = IsSpellTracked(entry.key)
         local remove = not stillSelected
         if not remove then
             local spellID = (P.byKey[entry.key] and P.byKey[entry.key].id) or entry.spellID
@@ -682,10 +710,16 @@ function P.SyncCooldowns()
         end
     end
 
-    -- 2. Discover any selected spells on public cooldown (e.g. after /reload or shared CD).
+    -- 2. Discover any selected or Mode-3 focused spells on public cooldown (e.g. after /reload or shared CD).
     local discovered = {}
+    local checkKeys = {}
     for key, on in pairs(P.db.selectedSpells) do
-        if on == true and not FindActiveEntry(key) then
+        if on == true then checkKeys[key] = true end
+    end
+    local fKey = GetActiveFocusedKey()
+    if fKey then checkKeys[fKey] = true end
+    for key in pairs(checkKeys) do
+        if not FindActiveEntry(key) then
             local row = P.byKey[key]
             local spellID = row and row.id
             if spellID then
@@ -816,6 +850,48 @@ function P.SetPreview(enabled)
     if P.RefreshSettings then P.RefreshSettings() end
 end
 
+-- Returns focused spell display entry for Mode 3 (or nil when not in Mode 3 or unassigned).
+function P.GetFocusedSpellEntry()
+    local db = P.db
+    if not db or db.viewMode ~= 3 then return nil end
+    local key = Text(db.focusedSpell) and db.focusedSpell or (P.preview and "Judgement" or nil)
+    if not key then return nil end
+    local source = P.preview and previewCooldowns or P.activeCooldowns
+    local now = Read(GetTime) or 0
+    local active
+    for _, entry in ipairs(source) do
+        if entry.key == key and (not entry.expiresAt or entry.expiresAt > now + 0.02) then
+            active = entry
+            break
+        end
+    end
+    local row = P.byKey[key]
+    local previewIcon
+    if P.preview then
+        for _, tpl in ipairs(PREVIEW_POOL) do
+            if tpl.key == key then previewIcon = tpl.icon; break end
+        end
+    end
+    if active then
+        return {
+            key = key,
+            spellID = active.spellID or (row and row.id) or nil,
+            icon = active.icon or (row and row.icon) or previewIcon or 134400,
+            start = active.start,
+            duration = active.duration,
+            expiresAt = active.expiresAt,
+            durationObj = active.durationObj,
+            isReady = false,
+        }
+    end
+    return {
+        key = key,
+        spellID = row and row.id or nil,
+        icon = (row and row.icon) or previewIcon or 134400,
+        isReady = true,
+    }
+end
+
 -- Maps spells into visual slots [1..maxSlots] (1 = top/left, maxSlots = bottom/right).
 function P.GetOrderedCooldownSlots()
     local db = P.db
@@ -823,6 +899,10 @@ function P.GetOrderedCooldownSlots()
     local source = P.preview and previewCooldowns or P.activeCooldowns
     local now = Read(GetTime) or 0
     local startAtBottom = db and db.startAtBottom == true
+    local focusedKey = GetActiveFocusedKey()
+    if not focusedKey and P.preview and db and db.viewMode == 3 then
+        focusedKey = "Judgement"
+    end
 
     if db and db.alwaysShowSpells == true then
         local activeByKey = {}
@@ -832,17 +912,23 @@ function P.GetOrderedCooldownSlots()
             end
         end
 
-        local keys = P.GetSelectedSpellList()
+        local rawKeys = P.GetSelectedSpellList()
+        local keys = {}
         local previewIconByKey = {}
         if P.preview then
             for _, tpl in ipairs(PREVIEW_POOL) do
                 previewIconByKey[tpl.key] = tpl.icon
             end
-            if #keys == 0 then
+            if #rawKeys == 0 then
                 for _, tpl in ipairs(PREVIEW_POOL) do
-                    keys[#keys + 1] = tpl.key
+                    rawKeys[#rawKeys + 1] = tpl.key
                 end
-                table.sort(keys)
+                table.sort(rawKeys)
+            end
+        end
+        for _, k in ipairs(rawKeys) do
+            if k ~= focusedKey then
+                keys[#keys + 1] = k
             end
         end
 
@@ -878,7 +964,7 @@ function P.GetOrderedCooldownSlots()
 
     local list = {}
     for _, entry in ipairs(source) do
-        if not entry.expiresAt or entry.expiresAt > now + 0.02 then
+        if entry.key ~= focusedKey and (not entry.expiresAt or entry.expiresAt > now + 0.02) then
             list[#list + 1] = entry
         end
     end
@@ -1042,6 +1128,24 @@ function P.GetSpellHotkey(spellID, key)
     return nil
 end
 
+function P.SetFocusedSpell(key)
+    if not P.db then return end
+    P.db.focusedSpell = Text(key) and key or ""
+    P.SyncCooldowns()
+    if P.RefreshHUD then P.RefreshHUD() end
+    if P.SyncVisibility then P.SyncVisibility() end
+    if P.RefreshSettings then P.RefreshSettings() end
+end
+
+function P.ToggleFocusedSpell(key)
+    if not P.db or not Text(key) then return end
+    if P.db.focusedSpell == key then
+        P.SetFocusedSpell("")
+    else
+        P.SetFocusedSpell(key)
+    end
+end
+
 function P.SetSpellSelected(key, selected)
     if not P.db or not Text(key) then return end
     if selected then
@@ -1096,6 +1200,34 @@ function P.SetOption(key, value)
         or key == "horizontalMode" or key == "alwaysShowSpells" or key == "readyGlow"
         or key == "startAtBottom" or key == "stackOutward" or key == "cooldownsOnly" then
         P.db[key] = value == true
+    elseif key == "forceCentered" then
+        local on = value == true
+        if on and P.db.forceCentered ~= true then
+            if P.CaptureVerticalCenterOffset then P.CaptureVerticalCenterOffset() end
+            P.db.point = "CENTER"
+            P.db.relativePoint = "CENTER"
+            P.db.x = P.db.centerOffset or 0
+        end
+        P.db.forceCentered = on
+    elseif key == "viewMode" then
+        if not Number(value) then return end
+        P.db.viewMode = math.max(1, math.min(3, math.floor(value + 0.5)))
+        P.SyncCooldowns()
+    elseif key == "centerOffset" then
+        if not Number(value) then return end
+        P.db.centerOffset = math.max(-600, math.min(600, math.floor((value / 5) + 0.5) * 5))
+        if P.db.forceCentered == true then
+            P.db.x = P.db.centerOffset
+        end
+    elseif key == "podBorderColor" then
+        if not Text(value) then return end
+        local lower = value:lower()
+        if lower == "gray" then lower = "grey" end
+        if not VALID_BORDER_COLORS[lower] then return end
+        P.db.podBorderColor = lower
+    elseif key == "focusedSpell" then
+        P.SetFocusedSpell(value)
+        return
     elseif key == "maxSlots" then
         if not Number(value) then return end
         P.db.maxSlots = math.max(3, math.min(10, math.floor(value + 0.5)))
@@ -1117,6 +1249,7 @@ function P.SetOption(key, value)
     end
     if P.SyncDriverTick then P.SyncDriverTick() end
     if P.ApplyLayout then P.ApplyLayout() end
+    if P.RefreshPodBorders then P.RefreshPodBorders() end
     if P.ApplyTextSizes then P.ApplyTextSizes() end
     if P.SyncVisibility then P.SyncVisibility() end
     if P.RefreshHUD then P.RefreshHUD() end
@@ -1129,7 +1262,9 @@ function P.ResetPosition()
     P.db.relativePoint = DEFAULTS.relativePoint
     P.db.x = DEFAULTS.x
     P.db.y = DEFAULTS.y
+    P.db.centerOffset = 0
     if P.ApplyPosition then P.ApplyPosition() end
+    if P.RefreshSettings then P.RefreshSettings() end
 end
 
 local function RegisterWithHub()
@@ -1162,6 +1297,57 @@ local function HandleSlash(msg)
         Say("Preview mode " .. (P.preview and "enabled." or "disabled."))
     elseif cmd == "reset" then
         P.ResetPosition(); Say("Position reset.")
+    elseif cmd == "mode" then
+        local num = tonumber(rest)
+        if not Number(num) or num < 1 or num > 3 then
+            Say("Usage: /phud mode <1|2|3>")
+            return
+        end
+        P.SetOption("viewMode", num)
+        Say("View mode set to Mode " .. tostring(P.db and P.db.viewMode or 1) .. ".")
+    elseif cmd == "center" then
+        if rest == "on" then P.SetOption("forceCentered", true)
+        elseif rest == "off" then P.SetOption("forceCentered", false)
+        else P.SetOption("forceCentered", not (P.db and P.db.forceCentered)) end
+        Say("Force Centered " .. ((P.db and P.db.forceCentered) and "enabled." or "disabled."))
+    elseif cmd == "offset" then
+        local num = tonumber(rest)
+        if not Number(num) then
+            Say("Usage: /phud offset <-600..600> (ticks of 5)")
+            return
+        end
+        P.SetOption("centerOffset", num)
+        Say("Center X offset set to " .. tostring(P.db and P.db.centerOffset or 0) .. "px.")
+    elseif cmd == "border" then
+        local b = (rest or ""):lower()
+        if b == "gray" then b = "grey" end
+        if not VALID_BORDER_COLORS[b] then
+            Say("Usage: /phud border <gold|grey|theme>")
+            return
+        end
+        P.SetOption("podBorderColor", b)
+        Say("Pod border color set to " .. b .. ".")
+    elseif cmd == "focus" then
+        if rest == "" or rest == "clear" or rest == "none" then
+            P.SetFocusedSpell("")
+            Say("Focused spell cleared.")
+            return
+        end
+        local matched
+        for _, sp in ipairs(P.spells or {}) do
+            if sp.key:lower() == rest then matched = sp.key; break end
+        end
+        if not matched then
+            for _, sp in ipairs(P.spells or {}) do
+                if sp.key:lower():find(rest, 1, true) then matched = sp.key; break end
+            end
+        end
+        if not matched then
+            Say("No Paladin spell matched '" .. rest .. "'.")
+            return
+        end
+        P.SetFocusedSpell(matched)
+        Say("Focused spell set to " .. matched .. ".")
     elseif cmd == "padding" then
         local num = tonumber(rest)
         if not Number(num) then

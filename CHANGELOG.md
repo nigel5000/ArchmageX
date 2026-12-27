@@ -2,6 +2,17 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.8] - 2026-12-26
+
+### Paladin HUD (`0.1.14`)
+- **View Modes 2 & 3 (Large Seal Pod & Twin Hero Pods):** Added selectable **View Mode** (`Mode 1` Compact default, `Mode 2` Large `68×68` Seal Hero Pod flanking a sleek middle spells bar, `Mode 3` Twin `68×68` Hero Pods with Active Seal on one side and a dedicated **Focused Spell** pod on the opposite side) supporting both Horizontal and Vertical orientations (`/phud mode <1|2|3>`).
+- **Focused Spell Slot (Mode 3):** Added a compact **Focus** button on every spell row in `/phud` (and `/phud focus <spell|clear>`) to assign one spell to the Mode 3 Focused Spell Hero Pod — automatically excluding it from the main cooldown block while giving it full cooldown swipe, hero-scaled timer/hotkey/Power Cast Count, OOM grey-out, and Ready Glow parity.
+- **Force Horizontally Centered + `±5px` Offset:** Added **Force Horizontally Centered** (default OFF, `/phud center [on|off]`) to keep Paladin HUD centered horizontally on screen while still allowing free vertical dragging when unlocked, paired with a **Center X Offset** control (`-600px` to `+600px` in `5px` ticks, `/phud offset <px>`).
+- **Selectable Pod Border Color (Gold / Grey / Theme):** Added **Pod Border** color choices (**Gold** default, **Grey**, or **Theme** synced live with Spec Theme / ArchmageX Crimson, `/phud border <gold|grey|theme>`) for active Seal and Focused Spell pods.
+
+### Settings Sync (`0.1.22`)
+- **Expanded Paladin HUD Profile Coverage:** Newly saved profiles now include Paladin HUD View Mode, Focused Spell, Force Horizontally Centered, Center X Offset, Pod Border Color, Button Padding, and text size settings.
+
 ## [2.6.7] - 2026-12-26
 
 ### Toybox (`0.1.7`)
