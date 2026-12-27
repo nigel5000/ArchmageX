@@ -1,6 +1,18 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.26"
+G.version = "0.1.27"
+
+G.PLAYBACK_SPEEDS = { 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200 }
+G.DEFAULT_PLAYBACK_SPEED = 120
+G.PLAYBACK_ICONS = {
+    repair = "Interface\\Icons\\Trade_BlackSmithing",
+    sale   = "Interface\\Icons\\INV_Misc_Coin_02",
+    vendor = "Interface\\Icons\\INV_Misc_Bag_08",
+    ah     = "Interface\\Icons\\INV_Misc_Coin_01",
+    coin   = "Interface\\Icons\\INV_Misc_Coin_02",
+    spend  = "Interface\\Icons\\INV_Misc_Coin_05",
+    loot   = "Interface\\Icons\\INV_Misc_Bag_10_Green",
+}
 
 G.POPOUT_BASE_W = 320
 G.POPOUT_BASE_H = 180
@@ -28,6 +40,8 @@ local MAX_BASE_CANDLES = 720
 local MAX_CANDLES = 240
 local MAX_HISTORY = 40
 local MAX_LOOT_HISTORY = 200
+local MAX_SESSION_EVENTS = 600
+local MAX_NW_EVENTS = 1500
 local PRICE_CACHE_TTL = 60
 
 local unpack = unpack or table.unpack
@@ -153,6 +167,19 @@ function G.FormatDuration(sec)
     end
 end
 
+function G.FormatPlaybackGold(copper)
+    if not G.Number(copper) then return "0g" end
+    local absC = math.abs(copper)
+    if absC < 0.5 then return "0g" end
+    local sign = (copper < -0.5) and "-" or ""
+    if absC < 100 then
+        return sign .. "<0.01g"
+    end
+    local g = absC / 10000
+    local s = string.format("%.2f", g):gsub("0+$", ""):gsub("%.$", "")
+    return sign .. s .. "g"
+end
+
 local DEFAULTS = {
     popoutOpen = true,
     popoutScale = 1.0,
@@ -217,6 +244,10 @@ local DEFAULTS = {
     nwShowPercentChange = true,
     nwShowBagValue = true,
     nwIncludeZero = false,
+
+    playbackSpeed = 120,
+    playbackPopups = true,
+    playbackSounds = true,
 }
 
 G.DEFAULT_COLORS = {
@@ -323,7 +354,82 @@ local function NewSession()
         points = { { t = 0, v = 0 } },
         items = {},
         costBasis = {},
+        events = {},
     }
+end
+
+local function SnapPlaybackSpeed(val)
+    local best = G.DEFAULT_PLAYBACK_SPEED
+    if not G.Number(val) then return best end
+    local bestDiff = math.huge
+    for _, sp in ipairs(G.PLAYBACK_SPEEDS) do
+        local d = math.abs(sp - val)
+        if d < bestDiff then
+            bestDiff = d
+            best = sp
+        end
+    end
+    return best
+end
+
+function G.StepPlaybackSpeed(dir)
+    local db = G.db or G.EnsureDB()
+    local cur = SnapPlaybackSpeed(db.playbackSpeed)
+    local idx = 1
+    for i, sp in ipairs(G.PLAYBACK_SPEEDS) do
+        if sp == cur then idx = i; break end
+    end
+    local nextIdx = G.Clamp(idx + (dir or 0), 1, #G.PLAYBACK_SPEEDS)
+    local nextSpeed = G.PLAYBACK_SPEEDS[nextIdx]
+    G.SetOption("playbackSpeed", nextSpeed)
+    return nextSpeed
+end
+
+local pbSoundLastByKind = {}
+local pbSoundWindowStart = 0
+local pbSoundWindowCount = 0
+
+function G.ResetPlaybackSoundThrottle()
+    for k in pairs(pbSoundLastByKind) do pbSoundLastByKind[k] = nil end
+    pbSoundWindowStart = 0
+    pbSoundWindowCount = 0
+end
+
+function G.PlayPlaybackSound(kind)
+    local db = G.db or G.EnsureDB()
+    if db.playbackSounds == false then return false end
+    local sk = _G.SOUNDKIT
+    local id
+    if kind == "repair" then
+        id = (sk and sk.ITEM_REPAIR) or 7994
+    elseif kind == "vendor" or kind == "spend" then
+        id = (sk and sk.MONEY_FRAME_OPEN) or 891
+    elseif kind == "loot" then
+        id = (sk and sk.PUT_DOWN_GEMS) or (sk and sk.LOOT_WINDOW_COIN_SOUND) or 1204
+    else
+        id = (sk and sk.LOOT_WINDOW_COIN_SOUND) or 120
+    end
+    local now = NowClock()
+    local k = kind or "coin"
+    if (pbSoundLastByKind[k] or -10) + 0.08 > now then
+        return false
+    end
+    if (now - pbSoundWindowStart) > 0.06 then
+        pbSoundWindowStart = now
+        pbSoundWindowCount = 0
+    elseif pbSoundWindowCount >= 3 then
+        return false
+    end
+    pbSoundLastByKind[k] = now
+    pbSoundWindowCount = pbSoundWindowCount + 1
+    if C_Sound and type(C_Sound.PlaySound) == "function" then
+        pcall(C_Sound.PlaySound, id, "SFX")
+        return true
+    elseif type(PlaySound) == "function" then
+        pcall(PlaySound, id, "SFX")
+        return true
+    end
+    return false
 end
 
 local function RecordPoint(sess, t, v)
@@ -388,6 +494,9 @@ local function EnsureDB()
     if db.nwChartMode ~= "line" and db.nwChartMode ~= "candles" then db.nwChartMode = "candles" end
     db.outlierGold = G.Clamp(db.outlierGold or 25, 1, 10000)
     db.maxAuctionAgeDays = G.Clamp(db.maxAuctionAgeDays or 14, 1, 365)
+    db.playbackSpeed = SnapPlaybackSpeed(db.playbackSpeed)
+    if db.playbackPopups == nil then db.playbackPopups = true end
+    if db.playbackSounds == nil then db.playbackSounds = true end
     if type(db.history) ~= "table" then db.history = {} end
     if type(db.itemRules) ~= "table" then db.itemRules = {} end
     if type(db.lootHistory) ~= "table" then db.lootHistory = {} end
@@ -397,6 +506,7 @@ local function EnsureDB()
         if type(db.netWorth.candles1d) ~= "table" then db.netWorth.candles1d = {} end
         if type(db.netWorth.levels) ~= "table" then db.netWorth.levels = {} end
         if type(db.netWorth.milestones) ~= "table" then db.netWorth.milestones = {} end
+        if type(db.netWorth.events) ~= "table" then db.netWorth.events = {} end
     end
     if type(db.colors) ~= "table" then db.colors = {} end
     for k, def in pairs(G.DEFAULT_COLORS) do
@@ -417,6 +527,7 @@ local function EnsureDB()
         end
     end
     if type(db.session.costBasis) ~= "table" then db.session.costBasis = {} end
+    if type(db.session.events) ~= "table" then db.session.events = {} end
     if type(db.session.baseCandles) ~= "table" then
         local bc = {}
         for i, c in ipairs(db.session.candles) do
@@ -529,9 +640,37 @@ local transferDirty = false
 local activeWindows = {}
 local merchantClosedAt = 0
 local MERCHANT_BUY_GRACE = 0.5
+local lastRepairCost = 0
+local repairHintUntil = 0
+local repairHookInstalled = false
 local tickClock = nil
 local bagScanPending = false
 local loginBagSettleUntil = 0
+
+local function HookRepair()
+    if repairHookInstalled or type(hooksecurefunc) ~= "function" then return end
+    if type(_G.RepairAllItems) == "function" then
+        repairHookInstalled = true
+        pcall(hooksecurefunc, "RepairAllItems", function()
+            repairHintUntil = NowClock() + 1.5
+        end)
+    end
+end
+G.HookRepair = HookRepair
+
+local function CheckRepairCostDrop()
+    if not activeWindows.merchant or type(GetRepairAllCost) ~= "function" then return false end
+    local rc = G.Read(GetRepairAllCost)
+    if G.Number(rc) then
+        local dropped = (lastRepairCost > 0 and rc < lastRepairCost)
+        if dropped then
+            repairHintUntil = NowClock() + 1.5
+        end
+        lastRepairCost = rc
+        return dropped
+    end
+    return false
+end
 
 local function IsMerchantBuying()
     if activeWindows.merchant then return true end
@@ -540,6 +679,27 @@ local function IsMerchantBuying()
     end
     return false
 end
+
+local function ClassifyMoneyDelta(delta)
+    if not G.Number(delta) or delta == 0 then return "coin" end
+    if delta < 0 and activeWindows.merchant then
+        CheckRepairCostDrop()
+    end
+    if delta > 0 then
+        if activeWindows.merchant then return "sale" end
+        if activeWindows.mail or activeWindows.ah then return "ah" end
+        return "coin"
+    else
+        if IsMerchantBuying() then
+            if NowClock() <= repairHintUntil then
+                return "repair"
+            end
+            return "vendor"
+        end
+        return "spend"
+    end
+end
+G.ClassifyMoneyDelta = ClassifyMoneyDelta
 
 -- Unsold (expired / cancelled) Auction House return mail exclusion:
 -- Layer 1: read-only hooksecurefunc on TakeInboxItem / AutoLootMailItem (catches manual clicks,
@@ -1099,7 +1259,43 @@ function G.GetAllLootHistory()
     return out
 end
 
-local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
+local function AppendSessionEvent(sess, ev)
+    if not sess or type(ev) ~= "table" then return end
+    if type(sess.events) ~= "table" then sess.events = {} end
+    local list = sess.events
+    list[#list + 1] = ev
+    while #list > MAX_SESSION_EVENTS do
+        table.remove(list, 1)
+    end
+end
+
+local function AppendNWEvent(nw, ev)
+    if not nw or type(ev) ~= "table" then return end
+    if type(nw.events) ~= "table" then nw.events = {} end
+    local list = nw.events
+    list[#list + 1] = ev
+    while #list > MAX_NW_EVENTS do
+        table.remove(list, 1)
+    end
+end
+
+function G.RecordNetWorthLootEvent(deltaVal, icon, name, itemID, count)
+    if not G.Number(deltaVal) or deltaVal <= 0 then return end
+    local db = G.db
+    local nw = db and db.netWorth
+    if not G.Table(nw) or not G.Number(nw.initializedAt) or nw.initializedAt <= 0 then return end
+    AppendNWEvent(nw, {
+        t = NowStamp(),
+        kind = "loot",
+        delta = deltaVal,
+        icon = icon or G.PLAYBACK_ICONS.loot,
+        label = name or "Loot",
+        itemID = itemID,
+        count = count or 1,
+    })
+end
+
+local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems, coinKind)
     local db = G.db or EnsureDB()
     local sess = db.session
     if not sess or sess.paused then return end
@@ -1121,6 +1317,17 @@ local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
 
     local now = NowStamp()
     local elapsed = sess.activeElapsed or 0
+    if coinDelta ~= 0 then
+        local k = coinKind or (coinDelta > 0 and "coin" or "spend")
+        AppendSessionEvent(sess, {
+            t = elapsed,
+            ts = now,
+            kind = k,
+            delta = coinDelta,
+            icon = G.PLAYBACK_ICONS[k] or G.PLAYBACK_ICONS.coin,
+            label = sess.zone or CurrentZoneLabel(),
+        })
+    end
     local topName, topVal = nil, 0
     if gainedItems then
         for key, g in pairs(gainedItems) do
@@ -1153,9 +1360,22 @@ local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems)
             rec.totalCopper = (rec.totalCopper or 0) + (g.deltaVal or 0)
             rec.source = g.source or rec.source
             rec.lastLootedAt = now
-            if (not g.kept) and (g.deltaVal or 0) > topVal then
-                topVal = g.deltaVal
-                topName = g.name
+            if (not g.kept) and (g.deltaVal or 0) > 0 then
+                AppendSessionEvent(sess, {
+                    t = elapsed,
+                    ts = now,
+                    kind = "loot",
+                    delta = g.deltaVal,
+                    icon = g.icon or G.PLAYBACK_ICONS.loot,
+                    label = g.name or "Loot",
+                    itemID = g.itemID,
+                    count = g.deltaCount or 1,
+                })
+                G.RecordNetWorthLootEvent(g.deltaVal, g.icon, g.name, g.itemID, g.deltaCount)
+                if g.deltaVal > topVal then
+                    topVal = g.deltaVal
+                    topName = g.name
+                end
             end
         end
     end
@@ -1185,19 +1405,21 @@ end
 function G.PollMoney()
     local m = G.Read(GetMoney)
     if not G.Number(m) then return end
-    if G.RecordNetWorth then G.RecordNetWorth(m) end
     if lastMoney == nil then
         lastMoney = m
+        if G.RecordNetWorth then G.RecordNetWorth(m) end
         return
     end
     local delta = m - lastMoney
     lastMoney = m
+    local kind = (delta ~= 0) and ClassifyMoneyDelta(delta) or nil
+    if G.RecordNetWorth then G.RecordNetWorth(m, nil, kind) end
     if delta == 0 then return end
     if IsTransferSuppressed() then
         transferDirty = true
         return
     end
-    RecordLedgerDelta(delta, 0, nil)
+    RecordLedgerDelta(delta, 0, nil, kind)
 end
 
 function G.PollBags()
@@ -1559,8 +1781,48 @@ function G.BuildDemoSession()
     local totalElapsed = idx * BASE_TF
     local coinNet = math.floor(cur * 0.38)
     local lootNet = cur - coinNet
+    local demoNow = NowStamp()
+    local demoEvents = {}
+    local demoItemIcons = {
+        ["Runecloth"] = 132903,
+        ["Dreamfoil"] = 134204,
+        ["Plaguebloom"] = 134220,
+        ["Righteous Orb"] = 135241,
+        ["Large Brilliant Shard"] = 132874,
+        ["Mountain Silversage"] = 134216,
+        ["Arcane Crystal"] = 134112,
+        ["Thorium Ore"] = 134578,
+        ["Essence of Water"] = 132861,
+        ["Black Lotus"] = 134214,
+        ["Larval Acid"] = 134436,
+    }
+    for i, s in ipairs(steps) do
+        local evT = (i - 1) * 300 + 140
+        local kind, icon
+        if s.item == "Repairs" then
+            kind = "repair"
+            icon = G.PLAYBACK_ICONS.repair
+        elseif s.d < 0 then
+            kind = "vendor"
+            icon = G.PLAYBACK_ICONS.vendor
+        elseif (i % 4) == 0 then
+            kind = "sale"
+            icon = G.PLAYBACK_ICONS.sale
+        else
+            kind = "loot"
+            icon = demoItemIcons[s.item] or G.PLAYBACK_ICONS.loot
+        end
+        demoEvents[#demoEvents + 1] = {
+            t = evT,
+            ts = demoNow - totalElapsed + evT,
+            kind = kind,
+            delta = s.d,
+            icon = icon,
+            label = s.item,
+        }
+    end
     return {
-        startedAt = NowStamp() - totalElapsed,
+        startedAt = demoNow - totalElapsed,
         zone = "Eastern Plaguelands (Demo)",
         activeElapsed = totalElapsed,
         paused = false,
@@ -1571,12 +1833,13 @@ function G.BuildDemoSession()
         baseCandles = baseCandles,
         candles = baseCandles,
         points = points,
+        events = demoEvents,
         items = {
-            ["13468:t"] = { itemID = 13468, name = "Black Lotus", icon = 134214, count = 1, lootedCount = 1, heldCount = 1, heldCopper = 85000, totalCopper = 85000, unitPrice = 85000, source = "AH", firstLootedElapsed = 4500, lastLootedAt = NowStamp() - 600 },
-            ["12811:t"] = { itemID = 12811, name = "Righteous Orb", icon = 135241, count = 2, lootedCount = 2, heldCount = 2, heldCopper = 62000, totalCopper = 62000, unitPrice = 31000, source = "AH", firstLootedElapsed = 1200, lastLootedAt = NowStamp() - 1200 },
-            ["13466:t"] = { itemID = 13466, name = "Plaguebloom", icon = 134220, count = 18, lootedCount = 18, heldCount = 18, heldCopper = 41500, totalCopper = 41500, unitPrice = 2306, source = "AH", firstLootedElapsed = 900, lastLootedAt = NowStamp() - 300 },
-            ["13463:t"] = { itemID = 13463, name = "Dreamfoil", icon = 134204, count = 14, lootedCount = 14, heldCount = 14, heldCopper = 33000, totalCopper = 33000, unitPrice = 2357, source = "AH", firstLootedElapsed = 300, lastLootedAt = NowStamp() - 180 },
-            ["14047:t"] = { itemID = 14047, name = "Runecloth", icon = 132903, count = 64, lootedCount = 64, heldCount = 64, heldCopper = 19200, totalCopper = 19200, unitPrice = 300, source = "Vendor", firstLootedElapsed = 60, lastLootedAt = NowStamp() - 60 },
+            ["13468:t"] = { itemID = 13468, name = "Black Lotus", icon = 134214, count = 1, lootedCount = 1, heldCount = 1, heldCopper = 85000, totalCopper = 85000, unitPrice = 85000, source = "AH", firstLootedElapsed = 4500, lastLootedAt = demoNow - 600 },
+            ["12811:t"] = { itemID = 12811, name = "Righteous Orb", icon = 135241, count = 2, lootedCount = 2, heldCount = 2, heldCopper = 62000, totalCopper = 62000, unitPrice = 31000, source = "AH", firstLootedElapsed = 1200, lastLootedAt = demoNow - 1200 },
+            ["13466:t"] = { itemID = 13466, name = "Plaguebloom", icon = 134220, count = 18, lootedCount = 18, heldCount = 18, heldCopper = 41500, totalCopper = 41500, unitPrice = 2306, source = "AH", firstLootedElapsed = 900, lastLootedAt = demoNow - 300 },
+            ["13463:t"] = { itemID = 13463, name = "Dreamfoil", icon = 134204, count = 14, lootedCount = 14, heldCount = 14, heldCopper = 33000, totalCopper = 33000, unitPrice = 2357, source = "AH", firstLootedElapsed = 300, lastLootedAt = demoNow - 180 },
+            ["14047:t"] = { itemID = 14047, name = "Runecloth", icon = 132903, count = 64, lootedCount = 64, heldCount = 64, heldCopper = 19200, totalCopper = 19200, unitPrice = 300, source = "Vendor", firstLootedElapsed = 60, lastLootedAt = demoNow - 60 },
         },
     }
 end
@@ -1702,7 +1965,7 @@ local function AddNWMilestone(nw, kind, ts, gold, delta, level, zone, note)
     end
 end
 
-function G.RecordNetWorth(explicitMoney, explicitLevel)
+function G.RecordNetWorth(explicitMoney, explicitLevel, eventKind)
     local db = G.db or EnsureDB()
     local money = G.Number(explicitMoney) and explicitMoney or G.Read(GetMoney)
     if not G.Number(money) or money < 0 then return nil end
@@ -1729,6 +1992,7 @@ function G.RecordNetWorth(explicitMoney, explicitLevel)
             candles1d = {},
             levels = {},
             milestones = {},
+            events = {},
         }
         db.netWorth = nw
         UpsertNWCandle(nw.candles15m, NW_TF_15M, MAX_NW_15M, now, money, 0, level)
@@ -1754,6 +2018,7 @@ function G.RecordNetWorth(explicitMoney, explicitLevel)
     if type(nw.candles1d) ~= "table" then nw.candles1d = {} end
     if type(nw.levels) ~= "table" then nw.levels = {} end
     if type(nw.milestones) ~= "table" then nw.milestones = {} end
+    if type(nw.events) ~= "table" then nw.events = {} end
 
     local prevGold = G.Number(nw.currentGold) and nw.currentGold or money
     local delta = money - prevGold
@@ -1825,6 +2090,17 @@ function G.RecordNetWorth(explicitMoney, explicitLevel)
     local swingMin = (money < 500000) and 10000 or 50000
     if absDelta >= swingMin then
         AddNWMilestone(nw, delta > 0 and "gain" or "spend", now, money, delta, level, zone, zone)
+    end
+
+    if delta ~= 0 then
+        local k = eventKind or (delta > 0 and "coin" or "spend")
+        AppendNWEvent(nw, {
+            t = now,
+            kind = k,
+            delta = delta,
+            icon = G.PLAYBACK_ICONS[k] or G.PLAYBACK_ICONS.coin,
+            label = zone,
+        })
     end
 
     local last15 = nw.candles15m[#nw.candles15m]
@@ -2072,6 +2348,7 @@ function G.BuildDemoNetWorth()
     local c1d, c1h, c15 = {}, {}, {}
     local levels = {}
     local milestones = {}
+    local nwEvents = {}
     local gold = 480000 -- 48g at Lv 40
     local startGold = gold
     local ath, athAt = gold, startTs
@@ -2146,6 +2423,17 @@ function G.BuildDemoNetWorth()
             })
         end
 
+        if (d % 4) == 0 or math.abs(realD) >= 200000 then
+            local k = realD < 0 and (((d % 2) == 0) and "repair" or "vendor") or (((d % 8) == 0) and "ah" or "sale")
+            nwEvents[#nwEvents + 1] = {
+                t = bDay + 43200,
+                kind = k,
+                delta = realD,
+                icon = G.PLAYBACK_ICONS[k],
+                label = k == "repair" and "Repairs" or (k == "ah" and "Auction House" or "Vendor"),
+            }
+        end
+
         -- Populate fine hourly bars for last 14 days
         if d >= days - 14 then
             local subCur = o
@@ -2162,6 +2450,19 @@ function G.BuildDemoNetWorth()
                         l = math.max(40000, math.min(subCur, hc) - 6000),
                         c = hc, vol = math.floor(vol / 24), lvl = curLvl,
                     }
+                    if d >= days - 2 and (hr % 4) == 0 then
+                        local kinds = { "sale", "repair", "loot", "vendor" }
+                        local k = kinds[((hr / 4) % 4) + 1]
+                        local dVal = (k == "repair" or k == "vendor") and -math.max(4500, math.floor(math.abs(hc - subCur) * 0.4))
+                            or math.max(8500, math.abs(hc - subCur))
+                        nwEvents[#nwEvents + 1] = {
+                            t = hTs + 1800,
+                            kind = k,
+                            delta = dVal,
+                            icon = G.PLAYBACK_ICONS[k],
+                            label = k == "repair" and "Repairs" or (k == "loot" and "Loot" or "Vendor"),
+                        }
+                    end
                     -- Populate 15m bars for last 2 days
                     if d >= days - 1 then
                         local qCur = subCur
@@ -2204,10 +2505,243 @@ function G.BuildDemoNetWorth()
         candles1d = c1d,
         levels = levels,
         milestones = milestones,
+        events = nwEvents,
+    }
+end
+
+function G.GetSessionPlaybackTimeline(sess)
+    sess = sess or G.GetActiveSession()
+    local totalDur = math.max(1, (sess and G.Number(sess.activeElapsed)) and sess.activeElapsed or 0)
+    local events = {}
+    if sess and type(sess.events) == "table" and #sess.events > 0 then
+        for i = 1, #sess.events do
+            local e = sess.events[i]
+            if type(e) == "table" and G.Number(e.delta) and e.delta ~= 0 then
+                events[#events + 1] = {
+                    t = G.Clamp(e.t or 0, 0, totalDur),
+                    ts = e.ts,
+                    kind = e.kind or (e.delta > 0 and "coin" or "spend"),
+                    delta = e.delta,
+                    icon = e.icon or G.PLAYBACK_ICONS[e.kind] or G.PLAYBACK_ICONS.coin,
+                    label = e.label or "",
+                }
+            end
+        end
+    else
+        -- Historical backfill for existing sessions recorded before event logging
+        if sess and type(sess.items) == "table" then
+            for _, rec in pairs(sess.items) do
+                if type(rec) == "table" and G.Number(rec.totalCopper) and rec.totalCopper > 0
+                    and G.GetItemDisposition(rec.itemID) ~= "keep" then
+                    local et = G.Number(rec.firstLootedElapsed) and rec.firstLootedElapsed or (totalDur * 0.5)
+                    events[#events + 1] = {
+                        t = G.Clamp(et, 0, totalDur),
+                        kind = "loot",
+                        delta = rec.totalCopper,
+                        icon = rec.icon or G.PLAYBACK_ICONS.loot,
+                        label = rec.name or "Loot",
+                    }
+                end
+            end
+        end
+        if #events == 0 and sess and type(sess.baseCandles) == "table" then
+            for _, c in ipairs(sess.baseCandles) do
+                local d = (c.c or 0) - (c.o or 0)
+                if math.abs(d) >= 1 then
+                    local k = d > 0 and "coin" or "spend"
+                    events[#events + 1] = {
+                        t = G.Clamp((c.t or 0) + BASE_TF * 0.5, 0, totalDur),
+                        kind = k,
+                        delta = d,
+                        icon = G.PLAYBACK_ICONS[k],
+                        label = c.topItem or (sess.zone or ""),
+                    }
+                end
+            end
+        end
+    end
+    table.sort(events, function(a, b) return (a.t or 0) < (b.t or 0) end)
+
+    local pts = (sess and type(sess.points) == "table" and #sess.points > 0) and sess.points or nil
+    local bcs = (sess and type(sess.baseCandles) == "table" and #sess.baseCandles > 0) and sess.baseCandles or nil
+    local function ValueAt(t)
+        if pts then
+            if t <= (pts[1].t or 0) then return pts[1].v or 0 end
+            local last = pts[#pts]
+            if t >= (last.t or 0) then return last.v or 0 end
+            for i = 2, #pts do
+                local p0, p1 = pts[i - 1], pts[i]
+                local t0, t1 = p0.t or 0, p1.t or 0
+                if t <= t1 then
+                    local frac = (t1 > t0) and ((t - t0) / (t1 - t0)) or 1
+                    return (p0.v or 0) + ((p1.v or 0) - (p0.v or 0)) * frac
+                end
+            end
+            return last.v or 0
+        elseif bcs then
+            for i = #bcs, 1, -1 do
+                if (bcs[i].t or 0) <= t then return bcs[i].c or 0 end
+            end
+            return bcs[1].o or 0
+        end
+        return G.SessionNet(sess)
+    end
+
+    return {
+        mode = "session",
+        totalDur = totalDur,
+        events = events,
+        speedScale = 1,
+        ValueAt = ValueAt,
+    }
+end
+
+function G.GetNetWorthPlaybackTimeline(nwSeries)
+    local db = G.db or EnsureDB()
+    nwSeries = nwSeries or G.GetNetWorthSeries(db.nwRange, G.nwSelectedLevel)
+    local nw = (G.demoMode and G.demoNetWorth) or db.netWorth
+    local candles = (nwSeries and nwSeries.candles) or {}
+    local bucketSec = math.max(60, (nwSeries and nwSeries.bucketSec) or NW_TF_15M)
+
+    -- Contiguous active-bucket timeline so offline days/gaps skip smoothly during playback
+    local segs = {}
+    local acc = 0
+    for i = 1, #candles do
+        local c = candles[i]
+        local rawStart = c.t or 0
+        local rawEnd = rawStart + bucketSec
+        segs[i] = {
+            pbStart = acc,
+            pbEnd = acc + bucketSec,
+            rawStart = rawStart,
+            rawEnd = rawEnd,
+            o = c.o or c.c or 0,
+            c = c.c or c.o or 0,
+        }
+        acc = acc + bucketSec
+    end
+    local totalDur = math.max(1, acc)
+
+    local function MapRawToActive(rawT)
+        if #segs == 0 then return 0 end
+        if rawT <= segs[1].rawStart then return 0 end
+        local last = segs[#segs]
+        if rawT >= last.rawEnd then return last.pbEnd end
+        for i = 1, #segs do
+            local s = segs[i]
+            if rawT >= s.rawStart and rawT <= s.rawEnd then
+                local frac = (rawT - s.rawStart) / math.max(1, s.rawEnd - s.rawStart)
+                return s.pbStart + frac * (s.pbEnd - s.pbStart)
+            elseif rawT < s.rawStart then
+                return s.pbStart
+            end
+        end
+        return totalDur
+    end
+
+    local function RawTimeAt(pbT)
+        if #segs == 0 then return (nwSeries and nwSeries.winEnd) or 0 end
+        local t = G.Clamp(pbT or 0, 0, totalDur)
+        for i = 1, #segs do
+            local s = segs[i]
+            if t <= s.pbEnd or i == #segs then
+                local frac = (t - s.pbStart) / math.max(1, s.pbEnd - s.pbStart)
+                return s.rawStart + frac * (s.rawEnd - s.rawStart)
+            end
+        end
+        return segs[#segs].rawEnd
+    end
+
+    local function ValueAt(pbT)
+        if #segs == 0 then return (nwSeries and nwSeries.currentGold) or 0 end
+        local t = G.Clamp(pbT or 0, 0, totalDur)
+        for i = 1, #segs do
+            local s = segs[i]
+            if t <= s.pbEnd or i == #segs then
+                local frac = (t - s.pbStart) / math.max(1, s.pbEnd - s.pbStart)
+                return s.o + (s.c - s.o) * frac
+            end
+        end
+        return segs[#segs].c
+    end
+
+    local winStart = (#segs > 0) and segs[1].rawStart or ((nwSeries and nwSeries.winStart) or 0)
+    local winEnd = (#segs > 0) and segs[#segs].rawEnd or ((nwSeries and nwSeries.winEnd) or 0)
+    local events = {}
+    if nw and type(nw.events) == "table" and #nw.events > 0 then
+        for i = 1, #nw.events do
+            local e = nw.events[i]
+            if type(e) == "table" and G.Number(e.t) and e.t >= winStart and e.t <= winEnd
+                and G.Number(e.delta) and e.delta ~= 0 then
+                events[#events + 1] = {
+                    t = MapRawToActive(e.t),
+                    rawT = e.t,
+                    kind = e.kind or (e.delta > 0 and "coin" or "spend"),
+                    delta = e.delta,
+                    icon = e.icon or G.PLAYBACK_ICONS[e.kind] or G.PLAYBACK_ICONS.coin,
+                    label = e.label or "",
+                }
+            end
+        end
+    end
+    if #events == 0 then
+        local coveredBuckets = {}
+        if nw and type(nw.milestones) == "table" then
+            for i = 1, #nw.milestones do
+                local m = nw.milestones[i]
+                if type(m) == "table" and G.Number(m.t) and m.t >= winStart and m.t <= winEnd
+                    and G.Number(m.delta) and m.delta ~= 0 then
+                    local k = m.delta > 0 and "sale" or "spend"
+                    events[#events + 1] = {
+                        t = MapRawToActive(m.t),
+                        rawT = m.t,
+                        kind = k,
+                        delta = m.delta,
+                        icon = G.PLAYBACK_ICONS[k],
+                        label = m.note or m.zone or "",
+                    }
+                    coveredBuckets[math.floor(m.t / bucketSec)] = true
+                end
+            end
+        end
+        if #candles > 0 then
+            for i = 1, #candles do
+                local c = candles[i]
+                local bKey = math.floor((c.t or 0) / bucketSec)
+                local d = (c.c or 0) - (c.o or 0)
+                if (not coveredBuckets[bKey]) and math.abs(d) >= 100 then
+                    local k = d > 0 and "coin" or "spend"
+                    local rawT = (c.t or 0) + bucketSec * 0.5
+                    events[#events + 1] = {
+                        t = MapRawToActive(rawT),
+                        rawT = rawT,
+                        kind = k,
+                        delta = d,
+                        icon = G.PLAYBACK_ICONS[k],
+                        label = "",
+                    }
+                end
+            end
+        end
+    end
+    table.sort(events, function(a, b) return (a.t or 0) < (b.t or 0) end)
+
+    local speedScale = (totalDur > 7200) and math.max(1, totalDur / 3600) or 1
+
+    return {
+        mode = "networth",
+        totalDur = totalDur,
+        events = events,
+        speedScale = speedScale,
+        bucketSec = bucketSec,
+        spanSec = nwSeries and nwSeries.spanSec or totalDur,
+        RawTimeAt = RawTimeAt,
+        ValueAt = ValueAt,
     }
 end
 
 function G.SetDemoMode(on)
+    if G.StopAllPlayback then G.StopAllPlayback() end
     G.demoMode = on == true
     G.demoSession = G.demoMode and G.BuildDemoSession() or nil
     G.demoNetWorth = G.demoMode and G.BuildDemoNetWorth() or nil
@@ -2215,6 +2749,7 @@ function G.SetDemoMode(on)
 end
 
 function G.ResetSession(archivePrevious)
+    if G.StopSessionPlayback then G.StopSessionPlayback() end
     local db = G.db or EnsureDB()
     local old = db.session
     if archivePrevious ~= false and old and (old.activeElapsed or 0) >= 60 then
@@ -2280,6 +2815,8 @@ function G.SetOption(key, value)
         value = G.Clamp(value, 1, 10000)
     elseif key == "popoutYZoom" or key == "fullYZoom" or key == "nwYZoom" then
         value = G.Clamp(value, 0.10, 16.0)
+    elseif key == "playbackSpeed" then
+        value = SnapPlaybackSpeed(value)
     end
     db[key] = value
     if key == "useAuctionator" or key == "subtractAHCut" or key == "useDisenchant" or key == "maxAuctionAgeDays" then
@@ -2484,7 +3021,8 @@ G.driver = driver
 driver:RegisterEvent("ADDON_LOADED")
 for _, ev in ipairs({
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_MONEY", "BAG_UPDATE_DELAYED",
-    "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW", "MERCHANT_CLOSED",
+    "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE",
+    "UPDATE_INVENTORY_DURABILITY",
     "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
     "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
     "ZONE_CHANGED_NEW_AREA", "PLAYER_FLAGS_CHANGED", "PLAYER_LEVEL_UP",
@@ -2537,6 +3075,7 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         if arg1 == ADDON then
             EnsureDB()
             HookMailLoot()
+            HookRepair()
             RegisterHub()
             if G.SyncTheme then G.SyncTheme() end
         elseif arg1 == "ArchmageX" then
@@ -2595,9 +3134,17 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif event == "MERCHANT_SHOW" then
         activeWindows.merchant = true
         merchantClosedAt = 0
+        HookRepair()
+        local rc = G.Read(GetRepairAllCost)
+        lastRepairCost = G.Number(rc) and rc or 0
+    elseif event == "MERCHANT_UPDATE" or event == "UPDATE_INVENTORY_DURABILITY" then
+        if activeWindows.merchant then
+            CheckRepairCostDrop()
+        end
     elseif event == "MERCHANT_CLOSED" then
         activeWindows.merchant = nil
         merchantClosedAt = NowClock()
+        lastRepairCost = 0
     elseif event == "BANKFRAME_OPENED" then G.SetTransferWindow("bank", true)
     elseif event == "BANKFRAME_CLOSED" then G.SetTransferWindow("bank", false)
     elseif event == "MAIL_SHOW" then

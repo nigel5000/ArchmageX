@@ -514,6 +514,244 @@ function G.CreateChart(parent, opts)
     chart.athTag = Label(heroLayer, 8, 0.96, 0.84, 0.44, "RIGHT")
     chart.athTag:Hide()
 
+    -- Playback cursor, future-dimming veil, and pooled floating event popups
+    chart.pbVeil = Solid(heroLayer, "BACKGROUND", { 0.016, 0.019, 0.026, 0.56 }, 0)
+    chart.pbVeil:Hide()
+    chart.pbCursor = Solid(heroLayer, "OVERLAY", { C.accent[1], C.accent[2], C.accent[3], 0.95 }, 6)
+    chart.pbCursor:Hide()
+    chart.pbCapTop = Solid(heroLayer, "OVERLAY", { C.accent[1], C.accent[2], C.accent[3], 1.0 }, 6)
+    chart.pbCapTop:SetSize(6, 2)
+    chart.pbCapTop:Hide()
+    chart.pbCapBot = Solid(heroLayer, "OVERLAY", { C.accent[1], C.accent[2], C.accent[3], 1.0 }, 6)
+    chart.pbCapBot:SetSize(6, 2)
+    chart.pbCapBot:Hide()
+
+    local MAX_POPUPS = 18
+    local POPUP_LIFE = 1.65
+    local POPUP_GOLD = { 1.00, 0.84, 0.25, 1.0 }
+    chart.pbPopups = {}
+    chart._pbPopupCursor = 0
+    for i = 1, MAX_POPUPS do
+        local p = CreateFrame("Frame", nil, heroLayer)
+        p:SetSize(56, 40)
+        if p.SetFrameLevel and heroLayer.GetFrameLevel then
+            p:SetFrameLevel((heroLayer:GetFrameLevel() or 1) + 4)
+        end
+        local iconRim = Solid(p, "BACKGROUND", { 0.96, 0.80, 0.28, 0.85 }, 0)
+        iconRim:SetSize(26, 26)
+        iconRim:SetPoint("TOP", p, "TOP", 0, 1)
+        local iconBg = Solid(p, "BACKGROUND", { 0.04, 0.05, 0.07, 0.92 }, 1)
+        iconBg:SetSize(24, 24)
+        iconBg:SetPoint("CENTER", iconRim, "CENTER", 0, 0)
+        local icon = p:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(22, 22)
+        icon:SetPoint("CENTER", iconBg, "CENTER", 0, 0)
+        if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        local valText = p:CreateFontString(nil, "OVERLAY")
+        valText:SetFont(FONT, 9.5, "OUTLINE")
+        valText:SetJustifyH("CENTER")
+        valText:SetWordWrap(false)
+        valText:SetPoint("TOP", iconBg, "BOTTOM", 0, -2)
+        valText:SetTextColor(POPUP_GOLD[1], POPUP_GOLD[2], POPUP_GOLD[3], POPUP_GOLD[4])
+        p.iconBg = iconBg
+        p.iconRim = iconRim
+        p.icon = icon
+        p.valText = valText
+        p._active = false
+        p:Hide()
+        chart.pbPopups[i] = p
+    end
+
+    function chart:MapTimeToX(t, isRawNW)
+        local geom = self.lastGeom
+        if not geom then return 4 end
+        local dataW = math.max(4, geom.dataW or 100)
+        local minX, maxX = 2, math.max(2, dataW - 2)
+        if geom.mode == "line" then
+            if geom.isNetWorth or isRawNW then
+                local spanT = math.max(1, geom.nwSpanT or 1)
+                return G.Clamp(((t - (geom.nwMinT or 0)) / spanT) * dataW, minX, maxX)
+            end
+            return G.Clamp((t / math.max(1, geom.maxT or 1)) * dataW, minX, maxX)
+        end
+        local candles = self.lastCandles or {}
+        local startIdx = geom.startIdx or 1
+        local visCount = geom.visCount or 0
+        local slotW = geom.slotW or 12
+        local tf = math.max(1, geom.tf or 60)
+        if visCount <= 0 then return minX end
+        local firstC = candles[startIdx]
+        local lastC = candles[startIdx + visCount - 1]
+        if not firstC or not lastC then return minX end
+        if t <= (firstC.t or 0) then return minX end
+        if t >= ((lastC.t or 0) + tf) then
+            return G.Clamp(visCount * slotW, minX, maxX)
+        end
+        for idx = 1, visCount do
+            local c = candles[startIdx + idx - 1]
+            local ct = c and c.t or 0
+            if t >= ct and t <= (ct + tf) then
+                local frac = (t - ct) / tf
+                return G.Clamp(((idx - 1) + frac) * slotW, minX, maxX)
+            elseif t < ct then
+                return G.Clamp((idx - 1) * slotW, minX, maxX)
+            end
+        end
+        return G.Clamp(visCount * slotW, minX, maxX)
+    end
+
+    function chart:ClearPlaybackPopups()
+        for i = 1, #self.pbPopups do
+            local p = self.pbPopups[i]
+            p._active = false
+            p._age = 0
+            p:Hide()
+        end
+    end
+
+    function chart:SpawnPlaybackPopup(ev, cursorX)
+        local db = G.db or G.EnsureDB()
+        if db.playbackPopups == false or not ev then return nil end
+        local geom = self.lastGeom
+        local pw = (geom and geom.pw) or G.Read(plot.GetWidth, plot) or 300
+        local ph = (geom and geom.ph) or G.Read(plot.GetHeight, plot) or 180
+        local padBot = (geom and geom.padBot) or 8
+
+        local slot = nil
+        for i = 1, #self.pbPopups do
+            if not self.pbPopups[i]._active then
+                slot = self.pbPopups[i]
+                break
+            end
+        end
+        if not slot then
+            self._pbPopupCursor = (self._pbPopupCursor % #self.pbPopups) + 1
+            slot = self.pbPopups[self._pbPopupCursor]
+        end
+
+        local seq = (self._pbPopupSeq or 0) + 1
+        self._pbPopupSeq = seq
+        local jitterX = ((seq % 3) - 1) * 7
+        local startX = G.Clamp((cursorX or (pw * 0.5)) + jitterX, 28, math.max(28, pw - 28))
+        local startY = G.Clamp(padBot + 22 + (seq % 2) * 6, 22, math.max(22, ph - 26))
+        local driftX = -(32 + (seq % 4) * 6)
+        local riseY = 56 + (seq % 3) * 10
+
+        local iconTex = ev.icon or (G.PLAYBACK_ICONS and G.PLAYBACK_ICONS[ev.kind]) or 134400
+        slot.icon:SetTexture(iconTex)
+        slot.valText:SetText(G.FormatPlaybackGold(ev.delta))
+        slot.valText:SetTextColor(POPUP_GOLD[1], POPUP_GOLD[2], POPUP_GOLD[3], POPUP_GOLD[4])
+        slot._active = true
+        slot._age = 0
+        slot._life = POPUP_LIFE
+        slot._startX = startX
+        slot._startY = startY
+        slot._driftX = driftX
+        slot._riseY = riseY
+        slot._x = startX
+        slot._y = startY
+        slot._kind = ev.kind
+        slot._delta = ev.delta
+        slot:ClearAllPoints()
+        slot:SetPoint("CENTER", plot, "BOTTOMLEFT", startX, startY)
+        if slot.SetAlpha then slot:SetAlpha(1.0) end
+        slot:Show()
+        return slot
+    end
+
+    function chart:UpdatePlaybackPopups(dt)
+        local step = G.Number(dt) and dt or 0
+        local geom = self.lastGeom
+        local pw = (geom and geom.pw) or G.Read(plot.GetWidth, plot) or 300
+        local ph = (geom and geom.ph) or G.Read(plot.GetHeight, plot) or 180
+        local active = 0
+        for i = 1, #self.pbPopups do
+            local p = self.pbPopups[i]
+            if p._active then
+                p._age = (p._age or 0) + step
+                local life = p._life or POPUP_LIFE
+                if p._age >= life then
+                    p._active = false
+                    p:Hide()
+                else
+                    active = active + 1
+                    local u = G.Clamp(p._age / life, 0, 1)
+                    local easeOut = 1 - (1 - u) * (1 - u)
+                    local x = G.Clamp(p._startX + p._driftX * u, 28, math.max(28, pw - 28))
+                    local y = G.Clamp(p._startY + p._riseY * easeOut, 22, math.max(22, ph - 22))
+                    p._x = x
+                    p._y = y
+                    p:ClearAllPoints()
+                    p:SetPoint("CENTER", plot, "BOTTOMLEFT", x, y)
+                    if p.SetAlpha then
+                        local alpha = 1.0
+                        if u < 0.08 then
+                            alpha = u / 0.08
+                        elseif u > 0.68 then
+                            alpha = (1 - u) / 0.32
+                        end
+                        p:SetAlpha(G.Clamp(alpha, 0, 1))
+                    end
+                end
+            end
+        end
+        return active
+    end
+
+    local function ApplyPlaybackOverlay(self)
+        local st = self._pbState
+        if not st or not st.active then
+            self.pbVeil:Hide()
+            self.pbCursor:Hide()
+            self.pbCapTop:Hide()
+            self.pbCapBot:Hide()
+            return
+        end
+        local geom = self.lastGeom
+        if not geom then return end
+        local cx = math.floor(self:MapTimeToX(st.chartT or 0, st.isRawNW) + 0.5)
+        st.cursorX = cx
+        self.pbCursor:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
+        self.pbCapTop:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1.0)
+        self.pbCapBot:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1.0)
+        Rect(self.pbCursor, plot, cx, 0, 2, geom.ph)
+        Rect(self.pbCapTop, plot, cx - 2, geom.ph - 2, 6, 2)
+        Rect(self.pbCapBot, plot, cx - 2, 0, 6, 2)
+        local veilW = geom.pw - (cx + 2)
+        if veilW >= 1 then
+            Rect(self.pbVeil, plot, cx + 2, 0, veilW, geom.ph)
+        else
+            self.pbVeil:Hide()
+        end
+        local db = G.db or G.EnsureDB()
+        if G.Number(st.value) then
+            self.heroText:SetText(G.FormatHeroValue(st.value, db.heroDecimals == true))
+            if st.isRawNW then
+                self.heroUnit:SetText("replay")
+                self.heroUnit:SetTextColor(C.accent[1], C.accent[2], C.accent[3], 1)
+            else
+                self.heroUnit:SetText("net (replay)")
+                self.heroUnit:SetTextColor(C.accent[1], C.accent[2], C.accent[3], 1)
+            end
+        end
+    end
+
+    function chart:SetPlaybackState(state)
+        local wasActive = self._pbState and self._pbState.active
+        self._pbState = state
+        if not state or not state.active then
+            self.pbVeil:Hide()
+            self.pbCursor:Hide()
+            self.pbCapTop:Hide()
+            self.pbCapBot:Hide()
+            if wasActive and self.Refresh then
+                self:Refresh()
+            end
+            return
+        end
+        ApplyPlaybackOverlay(self)
+    end
+
     -- Auto-hiding clickable Y-axis zoom badge (visible only when yZoom ~= 1.0)
     local zbParent = opts.zoomBadgeParent or heroLayer
     local zoomBadge = CreateFrame("Button", nil, zbParent)
@@ -1059,6 +1297,7 @@ function G.CreateChart(parent, opts)
             fcMins = fcMins,
             visSlots = visSlots,
             startIdx = startIdx, visCount = isLineMode and #linePts or visCount, slotW = slotW, bodyW = bodyW, dataW = dataW,
+            tf = tf,
             pw = pw, ph = ph, padBot = padBot, plotH = plotH, minV = minV, maxV = maxV, span = span,
             maxT = (#linePts > 0 and math.max(1, linePts[#linePts].t or 1)) or 1,
             nwMinT = (isNetWorth and #linePts > 0 and (linePts[1].t or 0)) or 0,
@@ -1692,6 +1931,9 @@ function G.CreateChart(parent, opts)
             end
         end
         HidePool(self.axisLabels, usedLbl)
+        if self._pbState and self._pbState.active then
+            ApplyPlaybackOverlay(self)
+        end
     end
 
     -- Hover crosshair (zero idle CPU: OnUpdate only while hovered)

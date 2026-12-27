@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.13",
+        date = "2026-12-27",
+        sections = {
+            {
+                title = "Greed is Good (0.1.27)",
+                items = {
+                    { indent = 0, text = "|cffffffffFull Ledger & Net Worth Playback:|r Added a clean, simple playback bar directly below both the |cffffffffSession|r and |cffffffffNet Worth|r charts in the Full Ledger window (/gig full / /gig nw) with |cffffffffPlay/Pause|r, |cffffffffLive|r, clickable/draggable scrubber, timestamp readout, and the exact same speed presets as Level Tracker's Journey View (1x / 2x / 5x / 10x / 30x / 60x / 120x / 300x / 600x / 1200x, default 120x, no looping or trim handles)." },
+                    { indent = 0, text = "|cffffffffFloating Backward-Drifting Gold Event Popups:|r Toggleable |cffffffffEvent Popups|r (default ON, via the |cffffffffPopups|r bar pill or |cffffffffSettings -> Ledger Playback|r) pop up from the bottom of the graph above the playback cursor and float slightly backward as they rise inside the chart window, showing each sale, repair, vendor purchase, AH payout, coin change, or loot icon with its gold-colored decimal value below (<1s displays as <0.01g, 1g 50s displays as 1.5g)." },
+                    { indent = 0, text = "|cffffffffBuilt-in Playback Sound Effects:|r Toggleable |cffffffffPlayback Sound Effects|r (default ON, via the |cffffffffSFX|r bar pill or |cffffffffSettings -> Ledger Playback|r) play WoW's built-in repair, coin/sale, vendor, and loot sounds (cleanly burst-throttled and muted while scrubbing) as events pass the playback cursor." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.12",
         date = "2026-12-27",
         sections = {

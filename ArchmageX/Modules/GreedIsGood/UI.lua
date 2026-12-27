@@ -930,6 +930,27 @@ function G.OpenSettings(initialTab)
         AddR(crow)
     end
 
+    yR = yR - 6
+    SecR("LEDGER PLAYBACK")
+    f.playbackPopupsRow = ToggleRow(sessionPane, "Playback Event Popups", yR,
+        function() return G.db.playbackPopups ~= false end,
+        function(v)
+            G.SetOption("playbackPopups", v)
+            if not v and G.fullWin then
+                if G.fullWin.chart then G.fullWin.chart:ClearPlaybackPopups() end
+                if G.fullWin.nwChart then G.fullWin.nwChart:ClearPlaybackPopups() end
+            end
+        end, RIGHT_X, COL_W,
+        "Playback Event Popups",
+        "Show floating event icons and gold-colored decimal values rising from the playback cursor during Full Ledger and Net Worth playback.")
+    AddR(f.playbackPopupsRow)
+    f.playbackSoundsRow = ToggleRow(sessionPane, "Playback Sound Effects", yR,
+        function() return G.db.playbackSounds ~= false end,
+        function(v) G.SetOption("playbackSounds", v) end, RIGHT_X, COL_W,
+        "Playback Sound Effects",
+        "Play built-in WoW repair, vendor, coin, and loot sound effects as events pass the playback cursor.")
+    AddR(f.playbackSoundsRow)
+
     -- Net Worth Settings Tab (independent visibility settings)
     local nwYL, nwYR = -40, -40
     local function NwSecL(text)
@@ -1118,8 +1139,8 @@ function G.ApplyFullGeometry()
     local innerW = math.max(300, w - 28)
     local leftW = math.floor((innerW - 12) * 0.5957 + 0.5)
     local rightW = math.max(120, innerW - 12 - leftW)
-    local sessChartH = math.max(110, h - 230)
-    local nwChartH = math.max(100, h - 258)
+    local sessChartH = math.max(110, h - 258)
+    local nwChartH = math.max(100, h - 286)
 
     if frame.chart then frame.chart:SetSize(innerW, sessChartH) end
     if frame.nwChart then frame.nwChart:SetSize(innerW, nwChartH) end
@@ -1263,6 +1284,297 @@ local function AttachFullResizeGrip(frame)
 end
 
 -- Full 16:9 Ledger, Loot Items & Permanent Net Worth Window
+local function CreatePlaybackBar(parent, chart, mode)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(24)
+    bar.bg = Fill(bar, "BACKGROUND", C.chrome); bar.bg:SetAllPoints()
+    bar.border = Border(bar, C.hairline)
+
+    bar.mode = mode
+    bar.chart = chart
+    bar.active = false
+    bar.playing = false
+    bar.t = 0
+    bar.nextIdx = 1
+    bar.timeline = nil
+    bar._scrubbing = false
+
+    local function BuildTimeline()
+        if mode == "networth" then
+            return G.GetNetWorthPlaybackTimeline(chart.lastNetWorth)
+        end
+        return G.GetSessionPlaybackTimeline(G.GetActiveSession())
+    end
+
+    local function FormatReadout(tl, curT, isActive)
+        if not isActive or not tl then
+            return (mode == "networth") and "Live" or "Live"
+        end
+        if mode == "networth" then
+            local rawT = tl.RawTimeAt and tl.RawTimeAt(curT) or 0
+            local dt = G.FormatHoverDate(rawT)
+            return (dt ~= "") and dt or G.FormatDuration(curT)
+        end
+        return string.format("%s / %s", G.FormatDuration(curT), G.FormatDuration(tl.totalDur or 1))
+    end
+
+    local function PushChartOverlay()
+        if not bar.active or not bar.timeline then
+            chart:SetPlaybackState(nil)
+            return nil
+        end
+        local tl = bar.timeline
+        local isNW = (mode == "networth")
+        local chartT = (isNW and tl.RawTimeAt) and tl.RawTimeAt(bar.t) or bar.t
+        local val = tl.ValueAt and tl.ValueAt(bar.t) or 0
+        local st = {
+            active = true,
+            t = bar.t,
+            chartT = chartT,
+            rawT = isNW and chartT or nil,
+            isRawNW = isNW,
+            value = val,
+        }
+        chart:SetPlaybackState(st)
+        return st
+    end
+
+    local function PaintScrubber()
+        local w = G.Read(bar.scrubber.GetWidth, bar.scrubber) or 200
+        local frac = 0
+        if bar.active and bar.timeline and (bar.timeline.totalDur or 0) > 0 then
+            frac = G.Clamp(bar.t / bar.timeline.totalDur, 0, 1)
+        else
+            frac = 1
+        end
+        local fillW = math.max(1, math.floor(w * frac + 0.5))
+        bar.scrubFill:SetWidth(fillW)
+        bar.scrubFill:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], bar.active and 0.92 or 0.35)
+        bar.scrubKnob:ClearAllPoints()
+        bar.scrubKnob:SetPoint("CENTER", bar.scrubber, "LEFT", G.Clamp(fillW, 3, math.max(3, w - 3)), 0)
+        bar.scrubKnob:SetColorTexture(C.accentBright[1], C.accentBright[2], C.accentBright[3], bar.active and 1.0 or 0.50)
+    end
+
+    function bar:Sync()
+        local db = G.db or G.EnsureDB()
+        local sp = db.playbackSpeed or G.DEFAULT_PLAYBACK_SPEED
+        self.speedText:SetText(tostring(sp) .. "x")
+        self.playBtn.label:SetText(self.playing and "Pause" or "Play")
+        self.playBtn:SetActive(self.playing)
+        self.liveBtn:SetActive(not self.active)
+        self.popupsBtn:SetActive(db.playbackPopups ~= false)
+        self.sfxBtn:SetActive(db.playbackSounds ~= false)
+        self.timeText:SetText(FormatReadout(self.timeline, self.t, self.active))
+        PaintScrubber()
+    end
+
+    function bar:Step(dt)
+        local step = G.Number(dt) and dt or 0
+        local activePopups = chart.UpdatePlaybackPopups and chart:UpdatePlaybackPopups(step) or 0
+        if self.playing and self.timeline then
+            local tl = self.timeline
+            local db = G.db or G.EnsureDB()
+            local speed = db.playbackSpeed or G.DEFAULT_PLAYBACK_SPEED
+            local adv = step * speed * (tl.speedScale or 1)
+            self.t = math.min(tl.totalDur or 1, self.t + adv)
+            local st = PushChartOverlay()
+            local cursorX = st and st.cursorX or nil
+            local evs = tl.events or {}
+            while self.nextIdx <= #evs and (evs[self.nextIdx].t or 0) <= self.t do
+                local ev = evs[self.nextIdx]
+                self.nextIdx = self.nextIdx + 1
+                if chart.SpawnPlaybackPopup and chart:SpawnPlaybackPopup(ev, cursorX) then
+                    activePopups = activePopups + 1
+                end
+                if G.PlayPlaybackSound then
+                    G.PlayPlaybackSound(ev.kind)
+                end
+            end
+            if self.t >= (tl.totalDur or 1) then
+                self.playing = false
+            end
+            self:Sync()
+        end
+        if (not self.playing) and (not self._scrubbing) and activePopups <= 0 then
+            self:SetScript("OnUpdate", nil)
+        end
+    end
+
+    local function OnFrameUpdate(_, dt)
+        if bar._scrubbing then
+            local cx = G.Read(GetCursorPosition)
+            local scale = G.Read(bar.scrubber.GetEffectiveScale, bar.scrubber)
+            local left = G.Read(bar.scrubber.GetLeft, bar.scrubber)
+            local width = G.Read(bar.scrubber.GetWidth, bar.scrubber)
+            if G.Number(cx) and G.Number(scale) and scale > 0 and G.Number(left) and G.Number(width) and width > 1 then
+                local frac = G.Clamp(((cx / scale) - left) / width, 0, 1)
+                bar:SeekFraction(frac)
+            end
+        end
+        bar:Step(dt)
+    end
+
+    function bar:Play()
+        local tl = BuildTimeline()
+        self.timeline = tl
+        if (not self.active) or (self.t >= (tl.totalDur or 1) - 0.01) then
+            self.t = 0
+            self.nextIdx = 1
+            if chart.ClearPlaybackPopups then chart:ClearPlaybackPopups() end
+            if G.ResetPlaybackSoundThrottle then G.ResetPlaybackSoundThrottle() end
+        end
+        self.active = true
+        self.playing = true
+        PushChartOverlay()
+        self:SetScript("OnUpdate", OnFrameUpdate)
+        self:Sync()
+    end
+
+    function bar:Pause()
+        self.playing = false
+        self:Sync()
+    end
+
+    function bar:Stop()
+        local wasActive = self.active
+        self.active = false
+        self.playing = false
+        self._scrubbing = false
+        self.t = 0
+        self.nextIdx = 1
+        self.timeline = nil
+        self:SetScript("OnUpdate", nil)
+        if chart.ClearPlaybackPopups then chart:ClearPlaybackPopups() end
+        if wasActive then
+            chart:SetPlaybackState(nil)
+        end
+        self:Sync()
+    end
+
+    function bar:SeekFraction(frac)
+        local tl = self.timeline or BuildTimeline()
+        self.timeline = tl
+        self.active = true
+        self.t = G.Clamp(frac or 0, 0, 1) * (tl.totalDur or 1)
+        local evs = tl.events or {}
+        local idx = 1
+        while idx <= #evs and (evs[idx].t or 0) <= self.t do
+            idx = idx + 1
+        end
+        self.nextIdx = idx
+        PushChartOverlay()
+        self:Sync()
+    end
+
+    -- Left controls: Play/Pause, Live, Speed (- / 120x / +)
+    bar.playBtn = MicroBtn(bar, "Play", 44, 17, function()
+        if bar.playing then bar:Pause() else bar:Play() end
+    end, "Play / Pause", "Play back recorded sales, repairs, vendor purchases, and loot events across the chart.")
+    bar.playBtn:SetPoint("LEFT", bar, "LEFT", 5, 0)
+
+    bar.liveBtn = MicroBtn(bar, "Live", 36, 17, function()
+        bar:Stop()
+    end, "Return to Live", "Stop playback, clear popups, and return to live ledger view.")
+    bar.liveBtn:SetPoint("LEFT", bar.playBtn, "RIGHT", 4, 0)
+
+    bar.speedDown = MicroBtn(bar, "-", 16, 17, function()
+        G.StepPlaybackSpeed(-1)
+        bar:Sync()
+    end, "Slower Playback", "Step down playback speed (1x to 1200x, same presets as Journey View).")
+    bar.speedDown:SetPoint("LEFT", bar.liveBtn, "RIGHT", 6, 0)
+
+    bar.speedText = Font(bar, 8.5, C.text, "CENTER")
+    bar.speedText:SetPoint("LEFT", bar.speedDown, "RIGHT", 2, 0)
+    bar.speedText:SetWidth(36)
+    bar.speedText:SetText("120x")
+
+    bar.speedUp = MicroBtn(bar, "+", 16, 17, function()
+        G.StepPlaybackSpeed(1)
+        bar:Sync()
+    end, "Faster Playback", "Step up playback speed (1x to 1200x, same presets as Journey View).")
+    bar.speedUp:SetPoint("LEFT", bar.speedText, "RIGHT", 2, 0)
+
+    -- Right controls: SFX, Popups, Time Readout
+    bar.sfxBtn = MicroBtn(bar, "SFX", 34, 17, function()
+        local db = G.db or G.EnsureDB()
+        G.SetOption("playbackSounds", not (db.playbackSounds ~= false))
+    end, "Playback Sound Effects", "Toggle built-in WoW repair, coin, vendor, and loot sounds during playback.")
+    bar.sfxBtn:SetPoint("RIGHT", bar, "RIGHT", -5, 0)
+
+    bar.popupsBtn = MicroBtn(bar, "Popups", 46, 17, function()
+        local db = G.db or G.EnsureDB()
+        local nextVal = not (db.playbackPopups ~= false)
+        G.SetOption("playbackPopups", nextVal)
+        if not nextVal and chart.ClearPlaybackPopups then chart:ClearPlaybackPopups() end
+    end, "Playback Event Popups", "Toggle floating event icons and gold-colored decimal values rising from the playback cursor.")
+    bar.popupsBtn:SetPoint("RIGHT", bar.sfxBtn, "LEFT", -4, 0)
+
+    bar.timeText = Font(bar, 8.5, C.muted, "RIGHT")
+    bar.timeText:SetPoint("RIGHT", bar.popupsBtn, "LEFT", -8, 0)
+    bar.timeText:SetWidth(94)
+    bar.timeText:SetText("Live")
+
+    -- Center clickable/draggable scrubber rail
+    local scrubber = CreateFrame("Button", nil, bar)
+    scrubber:SetPoint("LEFT", bar.speedUp, "RIGHT", 10, 0)
+    scrubber:SetPoint("RIGHT", bar.timeText, "LEFT", -10, 0)
+    scrubber:SetHeight(18)
+    scrubber:EnableMouse(true)
+    local rail = Fill(scrubber, "BACKGROUND", { 1, 1, 1, 0.08 }, 1)
+    rail:SetPoint("LEFT", scrubber, "LEFT", 0, 0)
+    rail:SetPoint("RIGHT", scrubber, "RIGHT", 0, 0)
+    rail:SetHeight(4)
+    local fill = Fill(scrubber, "ARTWORK", C.accent, 2)
+    fill:SetPoint("LEFT", rail, "LEFT", 0, 0)
+    fill:SetHeight(4)
+    fill:SetWidth(1)
+    local knob = Fill(scrubber, "OVERLAY", C.accentBright, 3)
+    knob:SetSize(6, 12)
+    knob:SetPoint("CENTER", scrubber, "LEFT", 3, 0)
+    bar.scrubber = scrubber
+    bar.scrubRail = rail
+    bar.scrubFill = fill
+    bar.scrubKnob = knob
+
+    scrubber:SetScript("OnMouseDown", function(_, btn)
+        if btn ~= "LeftButton" then return end
+        bar._scrubbing = true
+        local cx = G.Read(GetCursorPosition)
+        local scale = G.Read(scrubber.GetEffectiveScale, scrubber)
+        local left = G.Read(scrubber.GetLeft, scrubber)
+        local width = G.Read(scrubber.GetWidth, scrubber)
+        if G.Number(cx) and G.Number(scale) and scale > 0 and G.Number(left) and G.Number(width) and width > 1 then
+            bar:SeekFraction(G.Clamp(((cx / scale) - left) / width, 0, 1))
+        end
+        bar:SetScript("OnUpdate", OnFrameUpdate)
+    end)
+    scrubber:SetScript("OnMouseUp", function(_, btn)
+        if btn ~= "LeftButton" then return end
+        bar._scrubbing = false
+        if not bar.playing then
+            bar:Step(0)
+        end
+    end)
+    scrubber:SetScript("OnSizeChanged", PaintScrubber)
+
+    OnTheme(PaintScrubber)
+    bar:Sync()
+    return bar
+end
+
+function G.StopSessionPlayback()
+    if G.fullWin and G.fullWin.sessionPlaybackBar then
+        G.fullWin.sessionPlaybackBar:Stop()
+    end
+end
+
+function G.StopAllPlayback()
+    if G.fullWin then
+        if G.fullWin.sessionPlaybackBar then G.fullWin.sessionPlaybackBar:Stop() end
+        if G.fullWin.nwPlaybackBar then G.fullWin.nwPlaybackBar:Stop() end
+    end
+end
+
 function G.OpenFull(initialTab)
     if G.fullWin then
         if initialTab and G.fullWin.SetMainTab then
@@ -1344,8 +1656,13 @@ function G.OpenFull(initialTab)
     local chart = G.CreateChart(sessionPane, { zoomKey = "fullYZoom", markerWidth = 10, scaleWidth = 44 })
     chart:SetPoint("TOPLEFT", sessionPane, "TOPLEFT", 14, -40)
     chart:SetPoint("TOPRIGHT", sessionPane, "TOPRIGHT", -14, -40)
-    chart:SetHeight(310)
+    chart:SetHeight(282)
     f.chart = chart
+
+    local sessionPlaybackBar = CreatePlaybackBar(sessionPane, chart, "session")
+    sessionPlaybackBar:SetPoint("TOPLEFT", chart, "BOTTOMLEFT", 0, -4)
+    sessionPlaybackBar:SetPoint("TOPRIGHT", chart, "BOTTOMRIGHT", 0, -4)
+    f.sessionPlaybackBar = sessionPlaybackBar
 
     local leftBox = CreateFrame("Frame", nil, sessionPane)
     leftBox:SetPoint("BOTTOMLEFT", sessionPane, "BOTTOMLEFT", 14, 14)
@@ -1489,6 +1806,7 @@ function G.OpenFull(initialTab)
     for _, r in ipairs(G.NW_RANGES or {}) do
         local w = (r.key == "level") and 56 or 38
         local rb = MicroBtn(nwBar, r.label, w, 17, function()
+            if f.nwPlaybackBar then f.nwPlaybackBar:Stop() end
             G.nwSelectedLevel = nil
             G.SetOption("nwRange", r.key)
         end, "Zoom: " .. r.label, "View Net Worth history over " .. r.label .. ".")
@@ -1534,8 +1852,13 @@ function G.OpenFull(initialTab)
     local nwChart = G.CreateChart(nwPane, { mode = "networth", zoomKey = "nwYZoom", markerWidth = 10, scaleWidth = 48 })
     nwChart:SetPoint("TOPLEFT", nwBar, "BOTTOMLEFT", 0, -4)
     nwChart:SetPoint("TOPRIGHT", nwBar, "BOTTOMRIGHT", 0, -4)
-    nwChart:SetHeight(282)
+    nwChart:SetHeight(254)
     f.nwChart = nwChart
+
+    local nwPlaybackBar = CreatePlaybackBar(nwPane, nwChart, "networth")
+    nwPlaybackBar:SetPoint("TOPLEFT", nwChart, "BOTTOMLEFT", 0, -4)
+    nwPlaybackBar:SetPoint("TOPRIGHT", nwChart, "BOTTOMRIGHT", 0, -4)
+    f.nwPlaybackBar = nwPlaybackBar
 
     -- Bottom Left: Wealth Telemetry (Overview 6 KPI Tiles / By Level scrollable breakdown)
     local nwLeft = CreateFrame("Frame", nil, nwPane)
@@ -1640,6 +1963,7 @@ function G.OpenFull(initialTab)
         end)
         row:SetScript("OnClick", function(self)
             if not self._level then return end
+            if f.nwPlaybackBar then f.nwPlaybackBar:Stop() end
             if G.nwSelectedLevel == self._level then
                 G.nwSelectedLevel = nil
             else
@@ -1694,7 +2018,12 @@ function G.OpenFull(initialTab)
     end)
 
     f.SetMainTab = function(tab)
-        f.mainTab = (tab == "networth") and "networth" or "session"
+        local nextTab = (tab == "networth") and "networth" or "session"
+        if nextTab ~= f.mainTab then
+            if f.sessionPlaybackBar then f.sessionPlaybackBar:Stop() end
+            if f.nwPlaybackBar then f.nwPlaybackBar:Stop() end
+        end
+        f.mainTab = nextTab
         sessionPane:SetShown(f.mainTab == "session")
         nwPane:SetShown(f.mainTab == "networth")
         reset:SetShown(f.mainTab == "session")
@@ -1702,6 +2031,11 @@ function G.OpenFull(initialTab)
         f.tabNetWorthBtn:SetActive(f.mainTab == "networth")
         if f.Refresh then f.Refresh() end
     end
+
+    f:SetScript("OnHide", function()
+        if f.sessionPlaybackBar then f.sessionPlaybackBar:Stop() end
+        if f.nwPlaybackBar then f.nwPlaybackBar:Stop() end
+    end)
 
     f.Refresh = function()
         demo:SetActive(G.demoMode == true)
@@ -1726,6 +2060,7 @@ function G.OpenFull(initialTab)
             nwLevelsPane:SetShown(f.nwSubTab == "levels")
 
             nwChart:Refresh()
+            if f.nwPlaybackBar then f.nwPlaybackBar:Sync() end
             local nw = nwChart.lastNetWorth or G.GetNetWorthSeries(db.nwRange, G.nwSelectedLevel)
             local sinceStr = G.FormatTimestamp(nw.initializedAt, "%b %d, %Y")
             f.nwSinceTxt:SetText(sinceStr ~= "" and ("Since " .. sinceStr) or "Permanent Ledger")
@@ -1837,6 +2172,7 @@ function G.OpenFull(initialTab)
         end
 
         chart:Refresh()
+        if f.sessionPlaybackBar then f.sessionPlaybackBar:Sync() end
         f.sessTab:SetActive(f.lootTab == "session")
         f.histTab:SetActive(f.lootTab == "history")
 

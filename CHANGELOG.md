@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.13] - 2026-12-27
+
+### Greed is Good (`0.1.27`)
+- **Full Ledger & Net Worth Playback:** Added a clean, simple playback bar directly below both the **Session** and **Net Worth** charts in the Full Ledger window (`/gig full` / `/gig nw`) with **Play/Pause**, **Live**, clickable/draggable scrubber, timestamp readout, and the exact same speed presets as Level Tracker's Journey View (`1x / 2x / 5x / 10x / 30x / 60x / 120x / 300x / 600x / 1200x`, default `120x`, no looping or trim handles).
+- **Floating Backward-Drifting Gold Event Popups:** Toggleable **Event Popups** (default ON, via the **Popups** bar pill or **Settings → Ledger Playback**) pop up from the bottom of the graph above the playback cursor and float slightly backward as they rise inside the chart window, showing each sale, repair, vendor purchase, AH payout, coin change, or loot icon with its gold-colored decimal value below (`<1s` displays as `<0.01g`, `1g 50s` displays as `1.5g`).
+- **Built-in Playback Sound Effects:** Toggleable **Playback Sound Effects** (default ON, via the **SFX** bar pill or **Settings → Ledger Playback**) play WoW's built-in repair, coin/sale, vendor, and loot sounds (cleanly burst-throttled and muted while scrubbing) as events pass the playback cursor.
+
 ## [2.6.12] - 2026-12-27
 
 ### Paladin HUD (`0.1.18`)
