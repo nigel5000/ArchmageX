@@ -35,6 +35,13 @@ T.JUMP_SOUNDS = {
         spatialPrefix = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1_50\\",
         hasPitchVariants = true,
     },
+    {
+        id = "nostalgic_jump_1_25",
+        label = "Nostalgic Jump 1 - 25% Volume",
+        selfFile = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1_25\\self.ogg",
+        spatialPrefix = "Interface\\AddOns\\ArchmageX\\Modules\\Toybox\\Sounds\\NostalgicJump1_25\\",
+        hasPitchVariants = true,
+    },
 }
 
 T.MOUNTED_JUMP_SOUNDS = {

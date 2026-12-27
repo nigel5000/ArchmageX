@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.18] - 2026-12-27
+
+### Toybox (`0.1.10`)
+- **Nostalgic Jump 1 - 25% Volume:** Added a quieter **25% Volume** (`-13.5 dB`) option to the **Nostalgic Jumps** sound dropdown (80 pre-baked 44.1 kHz Ogg Vorbis files covering self + all 15 spatialized ally slots across all 5 pitch-variance steps).
+
 ## [2.6.17] - 2026-12-27
 
 ### Toybox (`0.1.9`)

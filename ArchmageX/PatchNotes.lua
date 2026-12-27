@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.18",
+        date = "2026-12-27",
+        sections = {
+            {
+                title = "Toybox (0.1.10)",
+                items = {
+                    { indent = 0, text = "|cffffffffNostalgic Jump 1 - 25% Volume:|r Added a quieter |cffffffff25% Volume|r (-13.5 dB) option to the |cffffffffNostalgic Jumps|r sound dropdown (80 pre-baked 44.1 kHz Ogg Vorbis files covering self + all 15 spatialized ally slots across all 5 pitch-variance steps)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.17",
         date = "2026-12-27",
         sections = {
