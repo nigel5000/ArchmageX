@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.15",
+        date = "2026-12-27",
+        sections = {
+            {
+                title = "Greed is Good (0.1.28)",
+                items = {
+                    { indent = 0, text = "|cffffffffReal-Time Animated Playback (Zero Future Ahead of Play Line):|r During both |cffffffffSession|r and |cffffffffNet Worth|r playback, candlesticks (bodies, wicks, volume bars, EMA trend line), smooth |cffffffffLine Mode|r curves + gradient area fills, and the right-axis live pointer now animate live left-to-right at the play line - nothing is drawn ahead of the play line (future candles, future line segments, future Net Worth level-up markers, and Session forecast cones stay completely hidden until reached)." },
+                    { indent = 0, text = "|cffffffffSkip Dead Space Toggle (Skip Dead):|r Added a |cffffffffSkip Dead|r button directly on both Playback Bars (and |cffffffffSettings -> Ledger Playback -> Skip Dead Space During Playback|r, default OFF) to jump smoothly past idle/flat stretches between events so playback delivers event ticks with no dead delay while still pacing cleanly with your chosen speed (1x..1200x)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.14",
         date = "2026-12-27",
         sections = {

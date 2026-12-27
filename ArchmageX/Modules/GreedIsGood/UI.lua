@@ -950,6 +950,12 @@ function G.OpenSettings(initialTab)
         "Playback Sound Effects",
         "Play built-in WoW repair, vendor, coin, and loot sound effects as events pass the playback cursor.")
     AddR(f.playbackSoundsRow)
+    f.playbackSkipDeadRow = ToggleRow(sessionPane, "Skip Dead Space During Playback", yR,
+        function() return G.db.playbackSkipDead == true end,
+        function(v) G.SetOption("playbackSkipDead", v) end, RIGHT_X, COL_W,
+        "Skip Dead Space",
+        "Jump cleanly past idle/flat stretches between events during playback so event ticks fire with no dead delay.")
+    AddR(f.playbackSkipDeadRow)
 
     -- Net Worth Settings Tab (independent visibility settings)
     local nwYL, nwYR = -40, -40
@@ -1325,8 +1331,13 @@ local function CreatePlaybackBar(parent, chart, mode)
         end
         local tl = bar.timeline
         local isNW = (mode == "networth")
-        local chartT = (isNW and tl.RawTimeAt) and tl.RawTimeAt(bar.t) or bar.t
-        local val = tl.ValueAt and tl.ValueAt(bar.t) or 0
+        local chartT, val, candleIdx, candleFrac
+        if isNW and tl.SegmentAt then
+            candleIdx, candleFrac, chartT, val = tl.SegmentAt(bar.t)
+        else
+            chartT = (isNW and tl.RawTimeAt) and tl.RawTimeAt(bar.t) or bar.t
+            val = tl.ValueAt and tl.ValueAt(bar.t) or 0
+        end
         local st = {
             active = true,
             t = bar.t,
@@ -1334,6 +1345,8 @@ local function CreatePlaybackBar(parent, chart, mode)
             rawT = isNW and chartT or nil,
             isRawNW = isNW,
             value = val,
+            candleIdx = candleIdx,
+            candleFrac = candleFrac,
         }
         chart:SetPlaybackState(st)
         return st
@@ -1362,6 +1375,7 @@ local function CreatePlaybackBar(parent, chart, mode)
         self.playBtn.label:SetText(self.playing and "Pause" or "Play")
         self.playBtn:SetActive(self.playing)
         self.liveBtn:SetActive(not self.active)
+        self.skipBtn:SetActive(db.playbackSkipDead == true)
         self.popupsBtn:SetActive(db.playbackPopups ~= false)
         self.sfxBtn:SetActive(db.playbackSounds ~= false)
         self.timeText:SetText(FormatReadout(self.timeline, self.t, self.active))
@@ -1375,11 +1389,27 @@ local function CreatePlaybackBar(parent, chart, mode)
             local tl = self.timeline
             local db = G.db or G.EnsureDB()
             local speed = db.playbackSpeed or G.DEFAULT_PLAYBACK_SPEED
-            local adv = step * speed * (tl.speedScale or 1)
+            local rate = speed * (tl.speedScale or 1)
+            local adv = step * rate
+            local evs = tl.events or {}
+            if db.playbackSkipDead == true and #evs > 0 then
+                local targetRealGap = G.Clamp(18 / math.max(1, speed), 0.04, 0.75)
+                local maxDeadSpan = targetRealGap * rate
+                if self.nextIdx <= #evs then
+                    local nextT = evs[self.nextIdx].t or 0
+                    if (nextT - self.t) > maxDeadSpan then
+                        self.t = nextT - maxDeadSpan
+                    end
+                else
+                    local totalD = tl.totalDur or 1
+                    if (totalD - self.t) > maxDeadSpan then
+                        self.t = totalD - maxDeadSpan
+                    end
+                end
+            end
             self.t = math.min(tl.totalDur or 1, self.t + adv)
             local st = PushChartOverlay()
             local cursorX = st and st.cursorX or nil
-            local evs = tl.events or {}
             while self.nextIdx <= #evs and (evs[self.nextIdx].t or 0) <= self.t do
                 local ev = evs[self.nextIdx]
                 self.nextIdx = self.nextIdx + 1
@@ -1411,7 +1441,7 @@ local function CreatePlaybackBar(parent, chart, mode)
                 bar:SeekFraction(frac)
             end
         end
-        bar:Step(dt)
+        bar:Step(G.Number(dt) and math.min(dt, 0.1) or 0)
     end
 
     function bar:Play()
@@ -1509,8 +1539,14 @@ local function CreatePlaybackBar(parent, chart, mode)
     end, "Playback Event Popups", "Toggle floating event icons and gold-colored decimal values rising from the playback cursor.")
     bar.popupsBtn:SetPoint("RIGHT", bar.sfxBtn, "LEFT", -4, 0)
 
+    bar.skipBtn = MicroBtn(bar, "Skip Dead", 62, 17, function()
+        local db = G.db or G.EnsureDB()
+        G.SetOption("playbackSkipDead", not (db.playbackSkipDead == true))
+    end, "Skip Dead Space", "Jump cleanly past idle/flat stretches between events so playback delivers event ticks with no dead delay.")
+    bar.skipBtn:SetPoint("RIGHT", bar.popupsBtn, "LEFT", -4, 0)
+
     bar.timeText = Font(bar, 8.5, C.muted, "RIGHT")
-    bar.timeText:SetPoint("RIGHT", bar.popupsBtn, "LEFT", -8, 0)
+    bar.timeText:SetPoint("RIGHT", bar.skipBtn, "LEFT", -8, 0)
     bar.timeText:SetWidth(94)
     bar.timeText:SetText("Live")
 

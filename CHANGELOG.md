@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.15] - 2026-12-27
+
+### Greed is Good (`0.1.28`)
+- **Real-Time Animated Playback (Zero Future Ahead of Play Line):** During both **Session** and **Net Worth** playback, candlesticks (bodies, wicks, volume bars, EMA trend line), smooth **Line Mode** curves + gradient area fills, and the right-axis live pointer now animate live left-to-right at the play line — nothing is drawn ahead of the play line (future candles, future line segments, future Net Worth level-up markers, and Session forecast cones stay completely hidden until reached).
+- **Skip Dead Space Toggle (`Skip Dead`):** Added a **`Skip Dead`** button directly on both Playback Bars (and **Settings → Ledger Playback → Skip Dead Space During Playback**, default OFF) to jump smoothly past idle/flat stretches between events so playback delivers event ticks with no dead delay while still pacing cleanly with your chosen speed (`1x..1200x`).
+
 ## [2.6.14] - 2026-12-27
 
 ### Toybox (`0.1.8`)

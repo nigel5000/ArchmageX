@@ -562,7 +562,7 @@ function G.CreateChart(parent, opts)
         chart.pbPopups[i] = p
     end
 
-    function chart:MapTimeToX(t, isRawNW)
+    function chart:MapTimeToX(t, isRawNW, candleIdx, candleFrac)
         local geom = self.lastGeom
         if not geom then return 4 end
         local dataW = math.max(4, geom.dataW or 100)
@@ -580,6 +580,13 @@ function G.CreateChart(parent, opts)
         local slotW = geom.slotW or 12
         local tf = math.max(1, geom.tf or 60)
         if visCount <= 0 then return minX end
+        if isRawNW and G.Number(candleIdx) then
+            local visIdx = candleIdx - startIdx + 1
+            if visIdx < 1 then return minX end
+            if visIdx > visCount then return G.Clamp(visCount * slotW, minX, maxX) end
+            local f = G.Clamp(candleFrac or 0, 0, 1)
+            return G.Clamp(((visIdx - 1) + f) * slotW, minX, maxX)
+        end
         local firstC = candles[startIdx]
         local lastC = candles[startIdx + visCount - 1]
         if not firstC or not lastC then return minX end
@@ -709,20 +716,15 @@ function G.CreateChart(parent, opts)
         end
         local geom = self.lastGeom
         if not geom then return end
-        local cx = math.floor(self:MapTimeToX(st.chartT or 0, st.isRawNW) + 0.5)
+        local cx = math.floor(self:MapTimeToX(st.chartT or 0, st.isRawNW, st.candleIdx, st.candleFrac) + 0.5)
         st.cursorX = cx
+        self.pbVeil:Hide()
         self.pbCursor:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
         self.pbCapTop:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1.0)
         self.pbCapBot:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1.0)
         Rect(self.pbCursor, plot, cx, 0, 2, geom.ph)
         Rect(self.pbCapTop, plot, cx - 2, geom.ph - 2, 6, 2)
         Rect(self.pbCapBot, plot, cx - 2, 0, 6, 2)
-        local veilW = geom.pw - (cx + 2)
-        if veilW >= 1 then
-            Rect(self.pbVeil, plot, cx + 2, 0, veilW, geom.ph)
-        else
-            self.pbVeil:Hide()
-        end
         local db = G.db or G.EnsureDB()
         if G.Number(st.value) then
             self.heroText:SetText(G.FormatHeroValue(st.value, db.heroDecimals == true))
@@ -740,6 +742,9 @@ function G.CreateChart(parent, opts)
         local wasActive = self._pbState and self._pbState.active
         self._pbState = state
         if not state or not state.active then
+            self._pbCachedNW = nil
+            self._pbDrawnCount = nil
+            self._pbMaxT = nil
             self.pbVeil:Hide()
             self.pbCursor:Hide()
             self.pbCapTop:Hide()
@@ -749,7 +754,14 @@ function G.CreateChart(parent, opts)
             end
             return
         end
-        ApplyPlaybackOverlay(self)
+        if not wasActive and self.opts and self.opts.mode == "networth" and self.lastNetWorth then
+            self._pbCachedNW = self.lastNetWorth
+        end
+        if self.Refresh then
+            self:Refresh()
+        else
+            ApplyPlaybackOverlay(self)
+        end
     end
 
     -- Auto-hiding clickable Y-axis zoom badge (visible only when yZoom ~= 1.0)
@@ -881,11 +893,14 @@ function G.CreateChart(parent, opts)
             self:ApplyColors()
         end
         local isNetWorth = (self.opts.mode == "networth")
+        local pbState = self._pbState
+        local pbActive = (pbState and pbState.active == true)
         local sess, fc, nw
         self:ApplyHeroLayout()
 
         if isNetWorth then
-            nw = G.GetNetWorthSeries(db.nwRange, G.nwSelectedLevel)
+            nw = (pbActive and self._pbCachedNW) or G.GetNetWorthSeries(db.nwRange, G.nwSelectedLevel)
+            if pbActive and not self._pbCachedNW then self._pbCachedNW = nw end
             self.lastNetWorth = nw
             self.heroText:SetText(G.FormatHeroValue(nw.currentGold or 0, db.heroDecimals == true))
             self.heroText:SetTextColor(0.95, 0.98, 0.96, 1)
@@ -1043,9 +1058,10 @@ function G.CreateChart(parent, opts)
         self.lastCandles = visCandles
         self.lastLinePoints = linePts
 
-        local showFc = (not isNetWorth) and db.showForecast ~= false and (n >= 1 or #linePts >= 2) and (fc.activeElapsed or 0) >= 15
+        local hasFcSpace = (not isNetWorth) and db.showForecast ~= false and (n >= 1 or #linePts >= 2) and (fc.activeElapsed or 0) >= 15
+        local showFc = (not pbActive) and hasFcSpace
         local dataW
-        if showFc then
+        if hasFcSpace then
             if rollingPopout then
                 local fcFrac = G.Clamp((fcMins / math.max(1, rollingMins + fcMins)) * 1.25, 0.15, 0.50)
                 dataW = math.floor(pw * (1 - fcFrac))
@@ -1308,12 +1324,117 @@ function G.CreateChart(parent, opts)
         local clipBot, clipTop = 1, ph - 1
         local maxDrawX = math.max(1, math.floor(dataW - 1))
 
+        -- Real-time playback candle slicer: returns nil for future candles, full candle for past,
+        -- and live forming OHLCV for the active candle at the play line.
+        local function SlicePlaybackCandle(srcIdx, c)
+            if not pbActive then return c, false end
+            if isNetWorth then
+                local pbIdx = pbState.candleIdx
+                if G.Number(pbIdx) then
+                    if srcIdx > pbIdx then return nil, false end
+                    if srcIdx < pbIdx then return c, false end
+                    local frac = G.Clamp(pbState.candleFrac or 0, 0, 1)
+                    local o = c.o or 0
+                    local curC = G.Number(pbState.value) and pbState.value or (o + ((c.c or o) - o) * frac)
+                    local wickUp = math.max(0, (c.h or curC) - math.max(o, c.c or o))
+                    local wickDn = math.max(0, math.min(o, c.c or o) - (c.l or curC))
+                    return {
+                        t = c.t, o = o,
+                        h = math.max(o, curC) + wickUp * frac,
+                        l = math.min(o, curC) - wickDn * frac,
+                        c = curC,
+                        vol = (c.vol or 0) * frac,
+                        lvl = c.lvl,
+                    }, true
+                end
+            end
+            local pbT = pbState.chartT or 0
+            local ct = c.t or 0
+            if ct > pbT then return nil, false end
+            if (ct + tf) <= pbT then return c, false end
+            local frac = G.Clamp((pbT - ct) / math.max(1, tf), 0, 1)
+            local o = c.o or 0
+            local curC = G.Number(pbState.value) and pbState.value or (o + ((c.c or o) - o) * frac)
+            local curH = math.max(o, curC)
+            local curL = math.min(o, curC)
+            local curVol = 0
+            local bcs = (not isNetWorth) and sess and type(sess.baseCandles) == "table" and sess.baseCandles or nil
+            if bcs and tf > 60 then
+                for i = 1, #bcs do
+                    local b = bcs[i]
+                    local bt = b and b.t or 0
+                    if bt >= ct and bt < (ct + tf) then
+                        if (bt + 60) <= pbT then
+                            if (b.h or curH) > curH then curH = b.h end
+                            if (b.l or curL) < curL then curL = b.l end
+                            curVol = curVol + (b.vol or 0)
+                        elseif bt <= pbT then
+                            local sf = G.Clamp((pbT - bt) / 60, 0, 1)
+                            local bo = b.o or o
+                            local bc = b.c or curC
+                            local sH = math.max(bo, curC) + math.max(0, (b.h or curC) - math.max(bo, bc)) * sf
+                            local sL = math.min(bo, curC) - math.max(0, math.min(bo, bc) - (b.l or curC)) * sf
+                            if sH > curH then curH = sH end
+                            if sL < curL then curL = sL end
+                            curVol = curVol + (b.vol or 0) * sf
+                        end
+                    end
+                end
+                local pts = sess and type(sess.points) == "table" and sess.points or nil
+                if pts then
+                    for i = 1, #pts do
+                        local pt = pts[i]
+                        local ptT = pt and pt.t or 0
+                        if ptT >= ct and ptT <= pbT then
+                            local v = pt.v or curC
+                            if v > curH then curH = v end
+                            if v < curL then curL = v end
+                        end
+                    end
+                end
+            else
+                local wickUp = math.max(0, (c.h or curC) - math.max(o, c.c or o))
+                local wickDn = math.max(0, math.min(o, c.c or o) - (c.l or curC))
+                curH = curH + wickUp * frac
+                curL = curL - wickDn * frac
+                curVol = (c.vol or 0) * frac
+            end
+            return {
+                t = c.t, o = o, h = curH, l = curL, c = curC, vol = curVol,
+                topItem = c.topItem, lvl = c.lvl,
+            }, true
+        end
+
+        local pbCandles = nil
+        local pbDrawnCount = visCount
+        local pbLastCandle = nil
+        local pbCloses = closes
+        if (not isLineMode) and pbActive and visCount > 0 then
+            pbCandles = {}
+            pbDrawnCount = 0
+            pbCloses = {}
+            for i = 1, startIdx - 1 do pbCloses[i] = closes[i] end
+            for idx = 1, visCount do
+                local srcIdx = rollingPopout and visSlots[idx].srcIdx or (startIdx + idx - 1)
+                local rawC = rollingPopout and visSlots[idx].candle or candles[srcIdx]
+                local sc = SlicePlaybackCandle(srcIdx, rawC)
+                if not sc then break end
+                pbDrawnCount = idx
+                pbCandles[idx] = sc
+                pbLastCandle = sc
+                pbCloses[srcIdx] = sc.c or 0
+            end
+            self._pbDrawnCount = pbDrawnCount
+        else
+            self._pbDrawnCount = nil
+        end
+
         -- Volume histogram along bottom 18% (Candlestick Mode only; keeps Line Mode razor-clean like Level Tracker)
         local usedVol = 0
-        if (not isLineMode) and showVol and maxVol > 0 and visCount > 0 then
+        if (not isLineMode) and showVol and maxVol > 0 and pbDrawnCount > 0 then
             local maxVolH = math.max(8, plotH * 0.18)
-            for idx = 1, visCount do
-                local c = rollingPopout and visSlots[idx].candle or candles[startIdx + idx - 1]
+            for idx = 1, pbDrawnCount do
+                local c = (pbCandles and pbCandles[idx]) or (rollingPopout and visSlots[idx].candle) or candles[startIdx + idx - 1]
                 local vol = c.vol or 0
                 if vol > 0 then
                     local cx = rollingPopout and visSlots[idx].cx or ((idx - 0.5) * slotW)
@@ -1432,10 +1553,23 @@ function G.CreateChart(parent, opts)
                 end
                 local px, py = MapLineX(linePts[1].t or 0, 1), MapY(linePts[1].v or 0)
                 lastX, lastRightX, lastY = px, px, py
+                local pbT = pbActive and (pbState.chartT or 0) or nil
+                if pbActive then self._pbMaxT = pbT else self._pbMaxT = nil end
                 for i = 2, pCount do
+                    local prevPt = linePts[i - 1]
                     local pt = linePts[i]
-                    local cx = MapLineX(pt.t or 0, i)
+                    local ptT0 = prevPt.t or 0
+                    local ptT1 = pt.t or 0
+                    if pbT and ptT0 >= pbT then break end
+                    local cx = MapLineX(ptT1, i)
                     local cy = MapY(pt.v or 0)
+                    local hitTip = false
+                    if pbT and ptT1 > pbT then
+                        local segF = G.Clamp((pbT - ptT0) / math.max(0.001, ptT1 - ptT0), 0, 1)
+                        cx = px + (cx - px) * segF
+                        cy = py + (cy - py) * segF
+                        hitTip = true
+                    end
                     ShadeSegment(px, py, cx, cy)
                     local lx1, ly1, lx2, ly2 = ClipSegment(px, py, cx, cy, 0, clipBot, dataW, clipTop)
                     if lx1 then
@@ -1448,21 +1582,22 @@ function G.CreateChart(parent, opts)
                     end
                     px, py = cx, cy
                     lastX, lastRightX, lastY = cx, cx, cy
+                    if hitTip then break end
                 end
             elseif pCount == 1 then
                 local cy = MapY(linePts[1].v or 0)
-                if cy >= clipBot and cy <= clipTop then
+                if (not pbActive) and cy >= clipBot and cy <= clipTop then
                     usedMain = usedMain + 1
                     local ln = GetLine(self.mainLines, usedMain, plot, "ARTWORK", 3)
                     DrawSegment(ln, plot, 0, cy, dataW, cy, 2.0, C.lineSeries[1], C.lineSeries[2], C.lineSeries[3], 0.9)
                 end
-                lastX, lastRightX, lastY = dataW, dataW, cy
+                lastX, lastRightX, lastY = pbActive and 2 or dataW, pbActive and 2 or dataW, cy
             end
-        elseif visCount > 0 then
-            for idx = 1, visCount do
-                local c = rollingPopout and visSlots[idx].candle or candles[startIdx + idx - 1]
+        elseif pbDrawnCount > 0 then
+            for idx = 1, pbDrawnCount do
+                local c = (pbCandles and pbCandles[idx]) or (rollingPopout and visSlots[idx].candle) or candles[startIdx + idx - 1]
                 local cx = rollingPopout and visSlots[idx].cx or ((idx - 0.5) * slotW)
-                local isLatest = (idx == visCount)
+                local isLatest = (idx == pbDrawnCount)
                 local yO, yC = MapY(c.o or 0), MapY(c.c or 0)
                 local yH, yL = MapY(c.h or 0), MapY(c.l or 0)
                 local bull = (c.c or 0) > (c.o or 0)
@@ -1546,9 +1681,9 @@ function G.CreateChart(parent, opts)
             end
 
             -- Optional thin EMA overlay (computed over full closes so left edge stays continuous)
-            if showEMA and visCount >= 2 then
-                local ema = ComputeEMA(closes, 5)
-                for idx = 2, visCount do
+            if showEMA and pbDrawnCount >= 2 then
+                local ema = ComputeEMA(pbCloses, 5)
+                for idx = 2, pbDrawnCount do
                     local pSrc = rollingPopout and visSlots[idx - 1].srcIdx or (startIdx + idx - 2)
                     local cSrc = rollingPopout and visSlots[idx].srcIdx or (startIdx + idx - 1)
                     local px = rollingPopout and visSlots[idx - 1].cx or ((idx - 1.5) * slotW)
@@ -1655,7 +1790,8 @@ function G.CreateChart(parent, opts)
                 local lastTagX = -999
                 for i = 1, #nw.levelMarkers do
                     local lm = nw.levelMarkers[i]
-                    local rawX = MapNWTimeX(lm.t)
+                    local hideFuture = pbActive and (lm.t or 0) > (pbState.chartT or 0)
+                    local rawX = (not hideFuture) and MapNWTimeX(lm.t) or nil
                     local lx = rawX and math.floor(rawX + 0.5) or nil
                     if lx and lx >= 6 and lx <= dataW - 6 then
                         usedLvlLine = usedLvlLine + 1
@@ -1841,7 +1977,7 @@ function G.CreateChart(parent, opts)
         -- Double Vertical Right Axis:
         --   Inner Marker Rail (slim 16px/18px): Textless cockpit pointers at EXACT true Y
         --   Outer Graduated Scale Rail: 0g badge + ALL fixed-interval labels + high-res minor ticks
-        local liveShown = (isLineMode and #linePts > 0) or (visCount > 0)
+        local liveShown = (isLineMode and #linePts > 0) or (pbDrawnCount > 0)
         local liveInView = liveShown and (lastY >= 2 and lastY <= ph - 2)
         local fcInView = fcShown and (yTarget >= 2 and yTarget <= ph - 2)
         local zeroPillShown = hasZero
@@ -1857,8 +1993,8 @@ function G.CreateChart(parent, opts)
         local mStyle = (db.markerStyle == "block") and "block" or "arrow"
         if liveInView then
             local liveC
-            if (not isLineMode) and db.matchCandleColor ~= false and visCount > 0 then
-                local lastC = rollingPopout and visSlots[visCount].candle or candles[startIdx + visCount - 1]
+            if (not isLineMode) and db.matchCandleColor ~= false and pbDrawnCount > 0 then
+                local lastC = (pbActive and pbLastCandle) or (rollingPopout and visSlots[visCount].candle) or candles[startIdx + visCount - 1]
                 local cOpen = lastC and lastC.o or 0
                 local cClose = lastC and lastC.c or 0
                 if cClose > cOpen then
@@ -1967,6 +2103,10 @@ function G.CreateChart(parent, opts)
             else
                 targetT = G.Clamp(lx / math.max(1, geom.dataW), 0, 1) * geom.maxT
             end
+            if chart._pbState and chart._pbState.active and G.Number(chart._pbMaxT) and targetT > chart._pbMaxT then
+                chart.crossV:Hide(); chart.crossH:Hide(); chart.ohlcStrip:Hide()
+                return
+            end
             local best, bestDist = pts[1], math.huge
             for i = 1, #pts do
                 local d = math.abs((pts[i].t or 0) - targetT)
@@ -2017,6 +2157,10 @@ function G.CreateChart(parent, opts)
             snapX = bestSlot.cx
         else
             local idx = G.Clamp(math.floor(lx / geom.slotW) + 1, 1, geom.visCount)
+            if chart._pbState and chart._pbState.active and G.Number(chart._pbDrawnCount) and idx > chart._pbDrawnCount then
+                chart.crossV:Hide(); chart.crossH:Hide(); chart.ohlcStrip:Hide()
+                return
+            end
             candle = chart.lastCandles[geom.startIdx + idx - 1]
             snapX = (idx - 0.5) * geom.slotW
         end

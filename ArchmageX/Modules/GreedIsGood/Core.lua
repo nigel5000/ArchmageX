@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.27"
+G.version = "0.1.28"
 
 G.PLAYBACK_SPEEDS = { 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200 }
 G.DEFAULT_PLAYBACK_SPEED = 120
@@ -248,6 +248,7 @@ local DEFAULTS = {
     playbackSpeed = 120,
     playbackPopups = true,
     playbackSounds = true,
+    playbackSkipDead = false,
 }
 
 G.DEFAULT_COLORS = {
@@ -497,6 +498,7 @@ local function EnsureDB()
     db.playbackSpeed = SnapPlaybackSpeed(db.playbackSpeed)
     if db.playbackPopups == nil then db.playbackPopups = true end
     if db.playbackSounds == nil then db.playbackSounds = true end
+    if db.playbackSkipDead == nil then db.playbackSkipDead = false end
     if type(db.history) ~= "table" then db.history = {} end
     if type(db.itemRules) ~= "table" then db.itemRules = {} end
     if type(db.lootHistory) ~= "table" then db.lootHistory = {} end
@@ -2639,30 +2641,34 @@ function G.GetNetWorthPlaybackTimeline(nwSeries)
         return totalDur
     end
 
-    local function RawTimeAt(pbT)
-        if #segs == 0 then return (nwSeries and nwSeries.winEnd) or 0 end
+    local function SegmentAt(pbT)
+        if #segs == 0 then
+            local fallbackT = (nwSeries and nwSeries.winEnd) or 0
+            local fallbackV = (nwSeries and nwSeries.currentGold) or 0
+            return 1, 1, fallbackT, fallbackV
+        end
         local t = G.Clamp(pbT or 0, 0, totalDur)
         for i = 1, #segs do
             local s = segs[i]
             if t <= s.pbEnd or i == #segs then
-                local frac = (t - s.pbStart) / math.max(1, s.pbEnd - s.pbStart)
-                return s.rawStart + frac * (s.rawEnd - s.rawStart)
+                local frac = G.Clamp((t - s.pbStart) / math.max(1, s.pbEnd - s.pbStart), 0, 1)
+                local rawT = s.rawStart + frac * (s.rawEnd - s.rawStart)
+                local val = s.o + (s.c - s.o) * frac
+                return i, frac, rawT, val
             end
         end
-        return segs[#segs].rawEnd
+        local last = segs[#segs]
+        return #segs, 1, last.rawEnd, last.c
+    end
+
+    local function RawTimeAt(pbT)
+        local _, _, rawT = SegmentAt(pbT)
+        return rawT
     end
 
     local function ValueAt(pbT)
-        if #segs == 0 then return (nwSeries and nwSeries.currentGold) or 0 end
-        local t = G.Clamp(pbT or 0, 0, totalDur)
-        for i = 1, #segs do
-            local s = segs[i]
-            if t <= s.pbEnd or i == #segs then
-                local frac = (t - s.pbStart) / math.max(1, s.pbEnd - s.pbStart)
-                return s.o + (s.c - s.o) * frac
-            end
-        end
-        return segs[#segs].c
+        local _, _, _, val = SegmentAt(pbT)
+        return val
     end
 
     local winStart = (#segs > 0) and segs[1].rawStart or ((nwSeries and nwSeries.winStart) or 0)
@@ -2735,6 +2741,7 @@ function G.GetNetWorthPlaybackTimeline(nwSeries)
         speedScale = speedScale,
         bucketSec = bucketSec,
         spanSec = nwSeries and nwSeries.spanSec or totalDur,
+        SegmentAt = SegmentAt,
         RawTimeAt = RawTimeAt,
         ValueAt = ValueAt,
     }
