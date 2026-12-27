@@ -2,6 +2,25 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.12",
+        date = "2026-12-27",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.18)",
+                items = {
+                    { indent = 0, text = "|cffffffffLast-Used Seal Inactive Icon (Default: Seal of Righteousness):|r When no Seal is active, the desaturated grey Seal bay now displays the icon of your last-used Seal (automatically captured from Seal casts - even in combat - and active Seal auras, and persisted across reloads), defaulting to |cffffffffSeal of Righteousness|r if none has been used or detected yet." },
+                    { indent = 0, text = "|cffffffffAlways-Show Icon Spacing (0-20px, Default 4px):|r Added an indented |cffffffffIcon Spacing|r stepper under |cffffffffAlways Show Selected Spells (A-Z)|r in /phud Settings (and /phud spacing <0-20>) to control the exact gap between spell buttons while Always Show is enabled (reverting to the standard 4px gap when Always Show is off)." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.23)",
+                items = {
+                    { indent = 0, text = "|cffffffffPaladin HUD Icon Spacing Sync:|r Newly saved profiles now include the Paladin HUD Always-Show iconSpacing preference." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.11",
         date = "2026-12-26",
         sections = {

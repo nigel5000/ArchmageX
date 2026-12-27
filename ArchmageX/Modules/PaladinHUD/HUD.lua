@@ -13,7 +13,6 @@ local SUB_GAP = 2
 local SLOT_GAP = 4
 local MAX_POOL = 10
 
-local SEAL_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RetributionAura"
 local FOCUS_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RighteousFury"
 local POD_BORDER_THICKNESS = 2
 local POD_OUTER_BLACK = 1
@@ -31,6 +30,13 @@ local POD_COLORS = {
 local function GetSubPad()
     local pad = P.db and P.Number(P.db.buttonPadding) and P.db.buttonPadding or 1
     return 1 + math.max(0, math.min(10, math.floor(pad + 0.5)))
+end
+
+local function GetSlotGap()
+    if P.db and P.db.alwaysShowSpells == true and P.Number(P.db.iconSpacing) then
+        return math.max(0, math.min(20, math.floor(P.db.iconSpacing + 0.5)))
+    end
+    return SLOT_GAP
 end
 
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
@@ -759,8 +765,15 @@ function P.HasActiveSeal()
     return exp > (now + 0.02)
 end
 
+function P.UpdateInactiveSealIcon()
+    if not hud or not hud.sealSocket or not hud.sealSocket.emptyIcon then return end
+    local tex = P.GetInactiveSealIcon and P.GetInactiveSealIcon() or "Interface\\Icons\\Ability_ThunderBolt"
+    hud.sealSocket.emptyIcon:SetTexture(tex)
+end
+
 function P.RefreshSeal()
     if not hud then return end
+    P.UpdateInactiveSealIcon()
     local fb = hud.fallbackSeal
     if P.preview then
         if hud.nativeSeal then hud.nativeSeal:Hide() end
@@ -1237,8 +1250,9 @@ function P.ApplyLayout()
     local viewMode = P.db.viewMode or 1
     local isHero = (viewMode == 2 or viewMode == 3)
     local subPad = GetSubPad()
+    local slotGap = GetSlotGap()
     local subSpan = ICON_SIZE + subPad * 2
-    local cdSpan = maxSlots * ICON_SIZE + (maxSlots - 1) * SLOT_GAP + subPad * 2
+    local cdSpan = maxSlots * ICON_SIZE + (maxSlots - 1) * slotGap + subPad * 2
 
     -- Toggle compact full-hull vs Mode 2/3 split barHull + protruding hero pods
     hud.bg:SetShown(not isHero)
@@ -1324,9 +1338,9 @@ function P.ApplyLayout()
         local slot = hud.cdSlots[i]
         slot:ClearAllPoints()
         if horiz then
-            slot:SetPoint("LEFT", hud.cdBox, "LEFT", subPad + (i - 1) * (ICON_SIZE + SLOT_GAP), 0)
+            slot:SetPoint("LEFT", hud.cdBox, "LEFT", subPad + (i - 1) * (ICON_SIZE + slotGap), 0)
         else
-            slot:SetPoint("TOP", hud.cdBox, "TOP", 0, -(subPad + (i - 1) * (ICON_SIZE + SLOT_GAP)))
+            slot:SetPoint("TOP", hud.cdBox, "TOP", 0, -(subPad + (i - 1) * (ICON_SIZE + slotGap)))
         end
     end
 
@@ -1627,14 +1641,14 @@ function P.InitHUD()
     sealSocket:SetPoint("CENTER", sealBox, "CENTER", 0, 0)
     sealSocket:EnableMouse(false)
 
-    -- Inactive Seal state: full-bounds desaturated Seal of Fury icon framed by Blizzard's grey talent square.
+    -- Inactive Seal state: desaturated last-used Seal icon (defaults to Seal of Righteousness) in muted grey octagon.
     sealSocket.emptyBg = Fill(sealSocket, "BACKGROUND", C.black, 0)
     sealSocket.emptyBg:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
     sealSocket.emptyBg:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
     sealSocket.emptyIcon = sealSocket:CreateTexture(nil, "ARTWORK", nil, 0)
     sealSocket.emptyIcon:SetPoint("TOPLEFT", sealSocket, "TOPLEFT", SEAL_ICON_INSET, -SEAL_ICON_INSET)
     sealSocket.emptyIcon:SetPoint("BOTTOMRIGHT", sealSocket, "BOTTOMRIGHT", -SEAL_ICON_INSET, SEAL_ICON_INSET)
-    sealSocket.emptyIcon:SetTexture(SEAL_PLACEHOLDER_ICON)
+    sealSocket.emptyIcon:SetTexture(P.GetInactiveSealIcon and P.GetInactiveSealIcon() or "Interface\\Icons\\Ability_ThunderBolt")
     P.Method(sealSocket.emptyIcon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
     P.Method(sealSocket.emptyIcon, "SetDesaturated", true)
     P.Method(sealSocket.emptyIcon, "SetVertexColor", 0.72, 0.72, 0.75, 0.92)

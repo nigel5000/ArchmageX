@@ -1,13 +1,15 @@
--- Paladin HUD 0.1.17, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.18, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.17"
+P.version = "0.1.18"
+P.SEAL_DEFAULT_ICON = "Interface\\Icons\\Ability_ThunderBolt"
 P.spells = {}
 P.byKey = {}
 P.byID = {}
+P.sealIcons = {}
 P.activeCooldowns = {}
 P.preview = false
 
@@ -132,6 +134,8 @@ local DEFAULTS = {
     maxSlots = 5,
     scale = 1.0,
     buttonPadding = 1,
+    iconSpacing = 4,
+    lastSealIcon = "",
     cooldownFontSize = 13,
     castCountFontSize = 10,
     hotkeyFontSize = 10,
@@ -209,10 +213,16 @@ local function NormalizeDB()
         PaladinHUDDB = {}
     end
     local db = PaladinHUDDB
+    local savedSealIcon = db.lastSealIcon
     for k, v in pairs(DEFAULTS) do
-        if not Public(db[k]) or type(db[k]) ~= type(v) then
+        if k ~= "lastSealIcon" and (not Public(db[k]) or type(db[k]) ~= type(v)) then
             db[k] = v
         end
+    end
+    if (Integer(savedSealIcon) and savedSealIcon > 0 and savedSealIcon ~= 134400) or Text(savedSealIcon) then
+        db.lastSealIcon = savedSealIcon
+    else
+        db.lastSealIcon = ""
     end
     if not VALID_POINTS[db.point] then db.point = DEFAULTS.point end
     if not VALID_POINTS[db.relativePoint] then db.relativePoint = DEFAULTS.relativePoint end
@@ -224,6 +234,7 @@ local function NormalizeDB()
     db.maxSlots = math.max(3, math.min(10, math.floor((db.maxSlots or 5) + 0.5)))
     db.scale = math.max(0.5, math.min(2.0, math.floor((db.scale or 1.0) * 100 + 0.5) / 100))
     db.buttonPadding = math.max(0, math.min(10, math.floor((db.buttonPadding or 1) + 0.5)))
+    db.iconSpacing = math.max(0, math.min(20, math.floor((db.iconSpacing or 4) + 0.5)))
     db.cooldownFontSize = math.max(8, math.min(24, math.floor((db.cooldownFontSize or 13) + 0.5)))
     db.castCountFontSize = math.max(6, math.min(20, math.floor((db.castCountFontSize or 10) + 0.5)))
     db.hotkeyFontSize = math.max(6, math.min(20, math.floor((db.hotkeyFontSize or 10) + 0.5)))
@@ -301,6 +312,10 @@ local function AddBookSpell(families, allByID, id, name, subtext, icon, group, o
     allByID[id] = name
     if IsSealName(name) then
         MergeSealID(id)
+        if (Integer(icon) and icon > 0 and icon ~= 134400) or Text(icon) then
+            P.sealIcons[id] = icon
+            P.sealIcons[name] = icon
+        end
         return
     end
     local rank = Text(subtext) and tonumber(subtext:match("^%D*(%d+)%D*$")) or 0
@@ -492,9 +507,29 @@ function P.IsSealCastFresh(now)
     return (t - activeSealCastAt) <= SEAL_CAST_GRACE
 end
 
+function P.GetInactiveSealIcon()
+    local saved = P.db and P.db.lastSealIcon
+    if (Integer(saved) and saved > 0 and saved ~= 134400) or Text(saved) then
+        return saved
+    end
+    return P.SEAL_DEFAULT_ICON
+end
+
+function P.RecordLastSealIcon(icon)
+    if not P.db then return end
+    if not ((Integer(icon) and icon > 0 and icon ~= 134400) or Text(icon)) then return end
+    if P.db.lastSealIcon ~= icon then
+        P.db.lastSealIcon = icon
+        if P.UpdateInactiveSealIcon then P.UpdateInactiveSealIcon() end
+    end
+end
+
 function P.NoteSealAuraState(seal, allPublic)
     local now = Read(GetTime) or 0
     if seal then
+        if seal.icon then
+            P.RecordLastSealIcon(seal.icon)
+        end
         if Number(seal.duration) and seal.duration > 0 and Text(seal.name) then
             knownSealDurations[seal.name] = seal.duration
         end
@@ -621,6 +656,12 @@ function P.OnSpellCastSucceeded(spellID)
         activeSealInstanceID = nil
         activeSealCastAt = now
         activeSealCastExpiresAt = now + (knownSealDurations[key] or 30)
+        local sealIcon = P.sealIcons[spellID] or P.sealIcons[key] or icon
+        if not sealIcon then
+            local _, tex = ReadSpellInfo(spellID)
+            sealIcon = tex
+        end
+        if sealIcon then P.RecordLastSealIcon(sealIcon) end
         if MergeSealID(spellID) and not IsInCombat() and P.RebuildNativeSeal then
             P.RebuildNativeSeal()
         end
@@ -1237,6 +1278,9 @@ function P.SetOption(key, value)
     elseif key == "buttonPadding" then
         if not Number(value) then return end
         P.db.buttonPadding = math.max(0, math.min(10, math.floor(value + 0.5)))
+    elseif key == "iconSpacing" then
+        if not Number(value) then return end
+        P.db.iconSpacing = math.max(0, math.min(20, math.floor(value + 0.5)))
     elseif key == "cooldownFontSize" then
         if not Number(value) then return end
         P.db.cooldownFontSize = math.max(8, math.min(24, math.floor(value + 0.5)))
@@ -1356,6 +1400,14 @@ local function HandleSlash(msg)
         end
         P.SetOption("buttonPadding", num)
         Say("Button padding set to " .. tostring(P.db and P.db.buttonPadding or 1) .. "px.")
+    elseif cmd == "spacing" or cmd == "gap" then
+        local num = tonumber(rest)
+        if not Number(num) then
+            Say("Usage: /phud spacing <0-20> (active while Always Show Selected Spells is on)")
+            return
+        end
+        P.SetOption("iconSpacing", num)
+        Say("Always-Show icon spacing set to " .. tostring(P.db and P.db.iconSpacing or 4) .. "px.")
     elseif cmd == "cdsize" or cmd == "countsize" or cmd == "hotkeysize" then
         local num = tonumber(rest)
         local optKey = (cmd == "cdsize") and "cooldownFontSize" or ((cmd == "countsize") and "castCountFontSize" or "hotkeyFontSize")

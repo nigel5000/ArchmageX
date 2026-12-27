@@ -2,6 +2,15 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.12] - 2026-12-27
+
+### Paladin HUD (`0.1.18`)
+- **Last-Used Seal Inactive Icon (Default: Seal of Righteousness):** When no Seal is active, the desaturated grey Seal bay now displays the icon of your last-used Seal (automatically captured from Seal casts—even in combat—and active Seal auras, and persisted across reloads), defaulting to **Seal of Righteousness** if none has been used or detected yet.
+- **Always-Show Icon Spacing (`0–20px`, Default `4px`):** Added an indented **Icon Spacing** stepper under **Always Show Selected Spells (A–Z)** in `/phud` Settings (and `/phud spacing <0-20>`) to control the exact gap between spell buttons while Always Show is enabled (reverting to the standard `4px` gap when Always Show is off).
+
+### Settings Sync (`0.1.23`)
+- **Paladin HUD Icon Spacing Sync:** Newly saved profiles now include the Paladin HUD Always-Show `iconSpacing` preference.
+
 ## [2.6.11] - 2026-12-26
 
 ### Paladin HUD (`0.1.17`)
