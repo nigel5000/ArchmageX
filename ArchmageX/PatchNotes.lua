@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.9",
+        date = "2026-12-26",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.15)",
+                items = {
+                    { indent = 0, text = "|cffffffffCrisp 2px Octagonal Pod Outlines:|r Replaced the stretched bitmap talent border on the Seal and Focused Spell pods with a razor-sharp 2px procedural mitered octagonal outline (with 1px outer black framing) that matches the main spells bar's 2px top stripe in both thickness and exact |cffffffffTheme|r color across Modes 1, 2, and 3, while expanding the visible icon interior and removing the thick inner black gutter." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.8",
         date = "2026-12-26",
         sections = {

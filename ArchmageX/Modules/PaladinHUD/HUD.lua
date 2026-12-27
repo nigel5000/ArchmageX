@@ -15,27 +15,25 @@ local MAX_POOL = 10
 
 local SEAL_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RetributionAura"
 local FOCUS_PLACEHOLDER_ICON = "Interface\\Icons\\Spell_Holy_RighteousFury"
-local TALENT_GRAY_ATLASES = { "talents-node-square-gray", "talents-node-square-locked" }
-local TALENT_GOLD_ATLASES = { "talents-node-square-yellow", "talents-node-square-gold", "talents-node-square-maxed" }
 local TALENT_MASK_ATLAS = "talents-node-square-mask"
-local TALENT_FRAME_OUTSET = 3.5
+local OCTAGON_CHAMFER_RATIO = 0.125
+local TALENT_MASK_RATIO = 0.743
+local POD_BORDER_THICKNESS = 2
+local POD_OUTER_BLACK = 1
 local SEAL_ICON_INSET = 1.5
 local SEAL_CORNER_CAP = 4.3
+local MITER_K = math.sqrt(2) - 1
+
+local POD_COLORS = {
+    gold      = { 0.94, 0.78, 0.30, 1.00 },
+    grey      = { 0.56, 0.60, 0.67, 1.00 },
+    inactive  = { 0.36, 0.39, 0.45, 0.92 },
+    innerSeam = { 0.00, 0.00, 0.00, 0.85 },
+}
 
 local function GetSubPad()
     local pad = P.db and P.Number(P.db.buttonPadding) and P.db.buttonPadding or 1
     return 1 + math.max(0, math.min(10, math.floor(pad + 0.5)))
-end
-
-local function PickAtlas(candidates)
-    if C_Texture and type(C_Texture.GetAtlasInfo) == "function" then
-        for _, name in ipairs(candidates) do
-            if P.Read(C_Texture.GetAtlasInfo, name) then
-                return name
-            end
-        end
-    end
-    return candidates[1]
 end
 
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
@@ -75,51 +73,141 @@ local C = {
 }
 P.C = C
 
-local function AnchorTalentFrame(tex, parent, outset)
-    local o = outset or TALENT_FRAME_OUTSET
+local function AnchorMaskRect(tex, parent, outset)
+    local o = outset or 0
     tex:ClearAllPoints()
     tex:SetPoint("TOPLEFT", parent, "TOPLEFT", -o, o)
     tex:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", o, -o)
 end
 
-local function ApplyTalentBorder(tex, isActive)
-    if not tex then return end
-    local mode = (P.db and P.db.podBorderColor) or "gold"
-    if not isActive or mode == "grey" then
-        local atlas = PickAtlas(TALENT_GRAY_ATLASES)
-        tex.talentAtlas = atlas
-        tex.borderMode = not isActive and "inactive" or "grey"
-        local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
-        P.Method(tex, "SetDesaturated", false)
-        if ok then
-            P.Method(tex, "SetVertexColor", 1, 1, 1, 1)
-        else
-            tex:SetColorTexture(0.45, 0.48, 0.54, 0.85)
-        end
-    elseif mode == "theme" then
-        local atlas = PickAtlas(TALENT_GOLD_ATLASES)
-        tex.talentAtlas = atlas
-        tex.borderMode = "theme"
-        local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
-        if ok then
-            P.Method(tex, "SetDesaturated", true)
-            P.Method(tex, "SetVertexColor", C.accent[1], C.accent[2], C.accent[3], 1)
-        else
-            P.Method(tex, "SetDesaturated", false)
-            tex:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.95)
-        end
-    else
-        local atlas = PickAtlas(TALENT_GOLD_ATLASES)
-        tex.talentAtlas = atlas
-        tex.borderMode = "gold"
-        local ok = tex.SetAtlas and pcall(tex.SetAtlas, tex, atlas, false)
-        P.Method(tex, "SetDesaturated", false)
-        if ok then
-            P.Method(tex, "SetVertexColor", 1, 1, 1, 1)
-        else
-            tex:SetColorTexture(0.95, 0.78, 0.20, 0.90)
-        end
+local function CreateOctagonRing(parent, layer, sublevel)
+    local segs = {}
+    for i = 1, 8 do
+        local tex = parent:CreateTexture(nil, layer or "OVERLAY", nil, sublevel)
+        P.Method(tex, "SetSnapToPixelGrid", false)
+        P.Method(tex, "SetTexelSnappingBias", 0)
+        tex:SetColorTexture(1, 1, 1, 1)
+        segs[i] = tex
     end
+    return segs
+end
+
+local function LayoutOctagonRing(segs, anchorTo, outset, S, chamfer, inset0, inset1)
+    if not segs then return end
+    local ulIdx = UPPER_LEFT_VERTEX or 1
+    local llIdx = LOWER_LEFT_VERTEX or 2
+    local urIdx = UPPER_RIGHT_VERTEX or 3
+    local lrIdx = LOWER_RIGHT_VERTEX or 4
+    local function Verts(d)
+        local k = d * MITER_K
+        return {
+            { chamfer + k, d },
+            { S - chamfer - k, d },
+            { S - d, chamfer + k },
+            { S - d, S - chamfer - k },
+            { S - chamfer - k, S - d },
+            { chamfer + k, S - d },
+            { d, S - chamfer - k },
+            { d, chamfer + k },
+        }
+    end
+    local pv = Verts(inset0)
+    local qv = Verts(inset1)
+    local quads = {
+        { pv[1], pv[2], qv[2], qv[1] },
+        { pv[2], pv[3], qv[3], qv[2] },
+        { qv[3], pv[3], pv[4], qv[4] },
+        { qv[4], pv[4], pv[5], qv[5] },
+        { qv[6], qv[5], pv[5], pv[6] },
+        { pv[7], qv[7], qv[6], pv[6] },
+        { pv[8], qv[8], qv[7], pv[7] },
+        { pv[8], pv[1], qv[1], qv[8] },
+    }
+    for i = 1, 8 do
+        local tex = segs[i]
+        local q = quads[i]
+        local ul, ur, lr, ll = q[1], q[2], q[3], q[4]
+        local x0 = math.min(ul[1], ur[1], lr[1], ll[1])
+        local x1 = math.max(ul[1], ur[1], lr[1], ll[1])
+        local y0 = math.min(ul[2], ur[2], lr[2], ll[2])
+        local y1 = math.max(ul[2], ur[2], lr[2], ll[2])
+        tex:ClearAllPoints()
+        tex:SetPoint("TOPLEFT", anchorTo, "TOPLEFT", -outset + x0, outset - y0)
+        tex:SetSize(x1 - x0, y1 - y0)
+        P.Method(tex, "SetVertexOffset", ulIdx, ul[1] - x0, -(ul[2] - y0))
+        P.Method(tex, "SetVertexOffset", llIdx, ll[1] - x0, -(ll[2] - y1))
+        P.Method(tex, "SetVertexOffset", urIdx, ur[1] - x1, -(ur[2] - y0))
+        P.Method(tex, "SetVertexOffset", lrIdx, lr[1] - x1, -(lr[2] - y1))
+    end
+end
+
+local function SetOctagonRingColor(segs, r, g, b, a)
+    if not segs then return end
+    for i = 1, 8 do
+        segs[i]:SetColorTexture(r, g, b, a or 1)
+    end
+end
+
+local function SetOctagonRingShown(segs, show)
+    if not segs then return end
+    for i = 1, 8 do
+        segs[i]:SetShown(show == true)
+    end
+end
+
+local function CreateOctagonBorder(parent, layer, subBase)
+    local base = subBase or 2
+    local border = {
+        outer = CreateOctagonRing(parent, layer or "OVERLAY", base),
+        main  = CreateOctagonRing(parent, layer or "OVERLAY", base + 1),
+        inner = CreateOctagonRing(parent, layer or "OVERLAY", base + 2),
+        isOctagonBorder = true,
+        thickness = POD_BORDER_THICKNESS,
+    }
+    SetOctagonRingColor(border.outer, C.black[1], C.black[2], C.black[3], 1)
+    SetOctagonRingColor(border.inner, POD_COLORS.innerSeam[1], POD_COLORS.innerSeam[2], POD_COLORS.innerSeam[3], POD_COLORS.innerSeam[4])
+    return border
+end
+
+local function LayoutOctagonBorder(border, anchorTo, size, isHero)
+    if not border or not border.isOctagonBorder then return end
+    local outset = isHero and 3.0 or 1.5
+    local S = (size or ICON_SIZE) + outset * 2
+    local chamfer = S * OCTAGON_CHAMFER_RATIO
+    LayoutOctagonRing(border.outer, anchorTo, outset, S, chamfer, 0, POD_OUTER_BLACK)
+    LayoutOctagonRing(border.main, anchorTo, outset, S, chamfer, POD_OUTER_BLACK, POD_OUTER_BLACK + POD_BORDER_THICKNESS)
+    if isHero then
+        LayoutOctagonRing(border.inner, anchorTo, outset, S, chamfer, POD_OUTER_BLACK + POD_BORDER_THICKNESS, POD_OUTER_BLACK + POD_BORDER_THICKNESS + 1)
+        SetOctagonRingShown(border.inner, true)
+    else
+        SetOctagonRingShown(border.inner, false)
+    end
+    border.outerSpan = S
+    border.outset = outset
+    border.thickness = POD_BORDER_THICKNESS
+end
+
+local function ApplyTalentBorder(border, isActive)
+    if not border or not border.isOctagonBorder then return end
+    local mode = (P.db and P.db.podBorderColor) or "gold"
+    SetOctagonRingColor(border.outer, C.black[1], C.black[2], C.black[3], 1)
+    SetOctagonRingColor(border.inner, POD_COLORS.innerSeam[1], POD_COLORS.innerSeam[2], POD_COLORS.innerSeam[3], POD_COLORS.innerSeam[4])
+    local r, g, b, a
+    if not isActive then
+        border.borderMode = "inactive"
+        r, g, b, a = unpack(POD_COLORS.inactive)
+    elseif mode == "grey" then
+        border.borderMode = "grey"
+        r, g, b, a = unpack(POD_COLORS.grey)
+    elseif mode == "theme" then
+        border.borderMode = "theme"
+        r, g, b, a = C.accent[1], C.accent[2], C.accent[3], 1
+    else
+        border.borderMode = "gold"
+        r, g, b, a = unpack(POD_COLORS.gold)
+    end
+    border.color = { r, g, b, a }
+    SetOctagonRingColor(border.main, r, g, b, a)
 end
 
 local function HasTalentMaskAtlas()
@@ -456,29 +544,28 @@ end
 
 local function ApplyPodGeometry(pod, size, isHero)
     if not pod then return end
-    local ratio = (size or ICON_SIZE) / ICON_SIZE
-    local outset = math.floor(TALENT_FRAME_OUTSET * ratio * 10 + 0.5) / 10
-    local inset = math.floor(SEAL_ICON_INSET * ratio * 10 + 0.5) / 10
-    local capSize = math.floor(SEAL_CORNER_CAP * ratio * 10 + 0.5) / 10
-    local cdInset = isHero and (inset + 1.5) or inset
+    local podSize = size or ICON_SIZE
+    local useMask = HasTalentMaskAtlas()
+    local iconInset = useMask and (isHero and -1.0 or 0.5) or (isHero and 1.0 or SEAL_ICON_INSET)
+    local capSize = isHero and 7.0 or SEAL_CORNER_CAP
+    local cdInset = isHero and 2.5 or 2.0
 
-    SetInsetRect(pod.bg, pod, inset)
-    SetInsetRect(pod.emptyBg, pod, inset)
-    SetInsetRect(pod.icon, pod, inset)
-    SetInsetRect(pod.emptyIcon, pod, inset)
-    SetInsetRect(pod.oomIcon, pod, inset)
+    SetInsetRect(pod.bg, pod, iconInset)
+    SetInsetRect(pod.emptyBg, pod, iconInset)
+    SetInsetRect(pod.icon, pod, iconInset)
+    SetInsetRect(pod.emptyIcon, pod, iconInset)
+    SetInsetRect(pod.oomIcon, pod, iconInset)
     SetInsetRect(pod.cooldown, pod, cdInset)
 
     local frameHost = pod.frameOverlay or pod
     if pod.talentFrame then
-        AnchorTalentFrame(pod.talentFrame, frameHost, outset)
+        LayoutOctagonBorder(pod.talentFrame, frameHost, podSize, isHero)
     end
     if pod.emptyFrame then
-        AnchorTalentFrame(pod.emptyFrame, pod, outset)
+        LayoutOctagonBorder(pod.emptyFrame, pod, podSize, isHero)
     end
 
     local MASK_KEYS = { "bg", "emptyBg", "icon", "emptyIcon", "oomIcon" }
-    local useMask = isHero and HasTalentMaskAtlas()
     if useMask and type(pod.CreateMaskTexture) == "function" then
         if not pod.octagonMask then
             local m = pod:CreateMaskTexture()
@@ -488,7 +575,9 @@ local function ApplyPodGeometry(pod, size, isHero)
             end
         end
         if pod.octagonMask then
-            AnchorTalentFrame(pod.octagonMask, pod, outset)
+            local targetMaskSpan = isHero and 70.0 or 37.5
+            local maskOutset = math.floor(((targetMaskSpan / TALENT_MASK_RATIO - podSize) * 0.5) * 10 + 0.5) / 10
+            AnchorMaskRect(pod.octagonMask, pod, maskOutset)
             pod.octagonMask:Show()
             if not pod.octagonMaskApplied then
                 for _, key in ipairs(MASK_KEYS) do
@@ -513,7 +602,7 @@ local function ApplyPodGeometry(pod, size, isHero)
         pod.octagonMask:Hide()
     end
 
-    UpdateCornerCaps(pod.cornerCaps, frameHost, inset, capSize, not useMask)
+    UpdateCornerCaps(pod.cornerCaps, frameHost, iconInset, capSize, not useMask)
 end
 
 function P.RefreshPodBorders()
@@ -577,7 +666,7 @@ local function BuildNativeSealContainer(parent)
                 pcall(frameOverlay.SetFrameLevel, frameOverlay, (button:GetFrameLevel() or 1) + 3)
             end
             button.cornerCaps = AddCornerCaps(frameOverlay, frameOverlay, "OVERLAY", 1)
-            local talentFrame = frameOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
+            local talentFrame = CreateOctagonBorder(frameOverlay, "OVERLAY", 2)
             button.frameOverlay = frameOverlay
             button.talentFrame = talentFrame
             ApplyPodGeometry(button, curSize, isHero)
@@ -1609,8 +1698,8 @@ function P.InitHUD()
     P.Method(sealSocket.emptyIcon, "SetDesaturated", true)
     P.Method(sealSocket.emptyIcon, "SetVertexColor", 0.72, 0.72, 0.75, 0.92)
     sealSocket.cornerCaps = AddCornerCaps(sealSocket, sealSocket, "OVERLAY", 1)
-    sealSocket.emptyFrame = sealSocket:CreateTexture(nil, "OVERLAY", nil, 2)
-    AnchorTalentFrame(sealSocket.emptyFrame, sealSocket)
+    sealSocket.emptyFrame = CreateOctagonBorder(sealSocket, "OVERLAY", 2)
+    LayoutOctagonBorder(sealSocket.emptyFrame, sealSocket, ICON_SIZE, false)
     ApplyTalentBorder(sealSocket.emptyFrame, false)
     hud.sealSocket = sealSocket
 
@@ -1641,12 +1730,19 @@ function P.InitHUD()
         pcall(fb.frameOverlay.SetFrameLevel, fb.frameOverlay, (fb:GetFrameLevel() or 1) + 3)
     end
     fb.cornerCaps = AddCornerCaps(fb.frameOverlay, fb.frameOverlay, "OVERLAY", 1)
-    fb.talentFrame = fb.frameOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
-    AnchorTalentFrame(fb.talentFrame, fb.frameOverlay)
+    fb.talentFrame = CreateOctagonBorder(fb.frameOverlay, "OVERLAY", 2)
+    LayoutOctagonBorder(fb.talentFrame, fb.frameOverlay, ICON_SIZE, false)
     ApplyTalentBorder(fb.talentFrame, true)
-    fb.timerText = fb.frameOverlay:CreateFontString(nil, "OVERLAY")
+    local fbText = CreateFrame("Frame", nil, fb)
+    fbText:SetAllPoints(fb)
+    fbText:EnableMouse(false)
+    if fbText.SetFrameLevel and fb.GetFrameLevel then
+        pcall(fbText.SetFrameLevel, fbText, (fb:GetFrameLevel() or 1) + 5)
+    end
+    fb.textOverlay = fbText
+    fb.timerText = fbText:CreateFontString(nil, "OVERLAY")
     fb.timerText:SetFont(FONT_PATH, 13, "OUTLINE")
-    fb.timerText:SetPoint("CENTER", fb.frameOverlay, "CENTER", 0, 0)
+    fb.timerText:SetPoint("CENTER", fbText, "CENTER", 0, 0)
     fb.timerText:SetTextColor(1, 1, 1, 1)
     fb.timerText:Hide()
     fb:Hide()
@@ -1704,8 +1800,8 @@ function P.InitHUD()
     end
     focusSlot.readyGlowHost = fgHost
     local fg = CreateFrame("Frame", nil, fgHost)
-    fg:SetPoint("TOPLEFT", focusSlot, "TOPLEFT", 2, -2)
-    fg:SetPoint("BOTTOMRIGHT", focusSlot, "BOTTOMRIGHT", -2, 2)
+    fg:SetPoint("TOPLEFT", focusSlot, "TOPLEFT", 3, -3)
+    fg:SetPoint("BOTTOMRIGHT", focusSlot, "BOTTOMRIGHT", -3, 3)
     fg:EnableMouse(false)
     if fg.SetFrameLevel and fgHost.GetFrameLevel then
         pcall(fg.SetFrameLevel, fg, (fgHost:GetFrameLevel() or 1) + 1)
@@ -1751,7 +1847,7 @@ function P.InitHUD()
     end
     focusSlot.frameOverlay = fOverlay
     focusSlot.cornerCaps = AddCornerCaps(fOverlay, fOverlay, "OVERLAY", 1)
-    focusSlot.talentFrame = fOverlay:CreateTexture(nil, "OVERLAY", nil, 2)
+    focusSlot.talentFrame = CreateOctagonBorder(fOverlay, "OVERLAY", 2)
     ApplyPodGeometry(focusSlot, HERO_ICON_SIZE, true)
     ApplyTalentBorder(focusSlot.talentFrame, false)
 

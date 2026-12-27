@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.9] - 2026-12-26
+
+### Paladin HUD (`0.1.15`)
+- **Crisp `2px` Octagonal Pod Outlines:** Replaced the stretched bitmap talent border on the Seal and Focused Spell pods with a razor-sharp `2px` procedural mitered octagonal outline (with `1px` outer black framing) that matches the main spells bar's `2px` top stripe in both thickness and exact **Theme** color across Modes 1, 2, and 3, while expanding the visible icon interior and removing the thick inner black gutter.
+
 ## [2.6.8] - 2026-12-26
 
 ### Paladin HUD (`0.1.14`)
