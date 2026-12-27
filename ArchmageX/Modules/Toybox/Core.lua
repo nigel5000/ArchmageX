@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.7"
+T.version = "0.1.8"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -435,7 +435,10 @@ function T.HandleAddonMessage(prefix, message, channel, sender)
     local variant = T.ComputeSpatialVariant(unit, channel)
     if not variant then return false end
 
-    local sound = (T.FindExactSoundById and T.FindExactSoundById(soundId)) or T.GetSoundById(soundId)
+    local incoming = T.FindExactSoundById and T.FindExactSoundById(soundId) or nil
+    if incoming and incoming.placeholder then return false end
+
+    local sound = T.GetSelectedSound()
     if not sound or sound.placeholder or not sound.spatialPrefix then return false end
 
     senderCooldowns[sKey] = now

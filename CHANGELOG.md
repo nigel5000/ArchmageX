@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.14] - 2026-12-27
+
+### Toybox (`0.1.8`)
+- **Play Others' Jumps Uses Your Selected Sound:** When another broadcasting ArchmageX player jumps nearby, **Nostalgic Jumps** now always plays **your own currently selected jump sound (and volume level)** spatialized at their location and direction rather than the sender's chosen sound.
+
 ## [2.6.13] - 2026-12-27
 
 ### Greed is Good (`0.1.27`)

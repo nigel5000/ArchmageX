@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.14",
+        date = "2026-12-27",
+        sections = {
+            {
+                title = "Toybox (0.1.8)",
+                items = {
+                    { indent = 0, text = "|cffffffffPlay Others' Jumps Uses Your Selected Sound:|r When another broadcasting ArchmageX player jumps nearby, |cffffffffNostalgic Jumps|r now always plays |cffffffffyour own currently selected jump sound (and volume level)|r spatialized at their location and direction rather than the sender's chosen sound." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.13",
         date = "2026-12-27",
         sections = {

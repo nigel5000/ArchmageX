@@ -670,7 +670,7 @@ local function EnsureWindow()
     w.otherDesc = Font(otherCard, 9, C.muted, "LEFT", true)
     w.otherDesc:SetPoint("TOPLEFT", w.otherTitle, "BOTTOMLEFT", 0, -6)
     w.otherDesc:SetPoint("RIGHT", -14, 0)
-    w.otherDesc:SetText("Hear spatialized jumps from nearby ArchmageX players who are broadcasting.")
+    w.otherDesc:SetText("Hear spatialized jumps (using your selected sound) from nearby ArchmageX players who are broadcasting.")
 
     -- Card 3: Audio Channel Selector
     local chCard = CreateFrame("Frame", nil, detail)
