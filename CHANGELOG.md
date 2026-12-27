@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.16] - 2026-12-27
+
+### Greed is Good (`0.1.29`)
+- **Prompt Reset on Login (`Yes - Reset / No - Keep`):** Replaced silent automatic session resets on fresh login with a compact **Welcome Back** `Yes - Reset / No - Keep` prompt matching the instance-entry prompt (preserving your previous session unless you click **Yes - Reset**, skipping already-fresh `0g` sessions, never prompting on `/reload` or zone transitions, and never double-prompting when logging in inside an instance). Controlled by **Settings → Prompt Reset on Login** (default ON).
+
 ## [2.6.15] - 2026-12-27
 
 ### Greed is Good (`0.1.28`)

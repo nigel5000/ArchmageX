@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.16",
+        date = "2026-12-27",
+        sections = {
+            {
+                title = "Greed is Good (0.1.29)",
+                items = {
+                    { indent = 0, text = "|cffffffffPrompt Reset on Login (Yes - Reset / No - Keep):|r Replaced silent automatic session resets on fresh login with a compact |cffffffffWelcome Back|r Yes - Reset / No - Keep prompt matching the instance-entry prompt (preserving your previous session unless you click |cffffffffYes - Reset|r, skipping already-fresh 0g sessions, never prompting on /reload or zone transitions, and never double-prompting when logging in inside an instance). Controlled by |cffffffffSettings -> Prompt Reset on Login|r (default ON)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.15",
         date = "2026-12-27",
         sections = {

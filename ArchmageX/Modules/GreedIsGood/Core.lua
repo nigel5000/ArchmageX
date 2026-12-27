@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.28"
+G.version = "0.1.29"
 
 G.PLAYBACK_SPEEDS = { 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200 }
 G.DEFAULT_PLAYBACK_SPEED = 120
@@ -3077,6 +3077,14 @@ function G.CheckInstanceEntry(isInitial, isReload, justReset)
     return false
 end
 
+local function HasSessionActivity(sess)
+    if type(sess) ~= "table" then return false end
+    if (sess.activeElapsed or 0) > 0 then return true end
+    if (sess.coinNet or 0) ~= 0 or (sess.lootNet or 0) ~= 0 then return true end
+    if type(sess.events) == "table" and #sess.events > 0 then return true end
+    return false
+end
+
 driver:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
@@ -3107,13 +3115,7 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         RegisterHub()
         local isInitial = G.Public(arg1) and arg1 == true
         local isReload = G.Public(arg2) and arg2 == true
-        local didReset = false
-        if isInitial and not isReload and G.db.resetOnLogin then
-            G.ResetSession(true)
-            didReset = true
-        else
-            G.BaselineLedgers()
-        end
+        G.BaselineLedgers()
         G.RecordNetWorth()
         if isInitial or isReload then
             loginBagSettleUntil = NowClock() + 2.0
@@ -3125,7 +3127,14 @@ driver:SetScript("OnEvent", function(_, event, arg1, arg2)
         if G.SyncTheme then G.SyncTheme() end
         if G.db.popoutOpen and G.ShowPopout then G.ShowPopout() end
         if G.RefreshAll then G.RefreshAll() end
-        G.CheckInstanceEntry(isInitial, isReload, didReset)
+        local didPromptLogin = false
+        if isInitial and not isReload and G.db.resetOnLogin and HasSessionActivity(G.db.session) then
+            if G.ShowLoginResetPrompt then
+                G.ShowLoginResetPrompt()
+                didPromptLogin = true
+            end
+        end
+        G.CheckInstanceEntry(isInitial, isReload, didPromptLogin)
     elseif event == "PLAYER_LEVEL_UP" then
         local newLvl = G.Number(arg1) and arg1 or nil
         G.RecordNetWorth(nil, newLvl)

@@ -891,7 +891,7 @@ function G.OpenSettings(initialTab)
     AddR(ToggleRow(sessionPane, "Auto-Pause on AFK (Auto-Resume)", yR,
         function() return G.db.pauseOnAFK end,
         function(v) G.SetOption("pauseOnAFK", v) end, RIGHT_X, COL_W))
-    AddR(ToggleRow(sessionPane, "Reset Session on Login", yR,
+    AddR(ToggleRow(sessionPane, "Prompt Reset on Login", yR,
         function() return G.db.resetOnLogin end,
         function(v) G.SetOption("resetOnLogin", v) end, RIGHT_X, COL_W))
     AddR(ToggleRow(sessionPane, "Prompt Reset on Instance Entry", yR,
@@ -2350,11 +2350,12 @@ function G.RefreshAll()
     end
 end
 
-function G.ShowInstanceResetPrompt(instName)
+local function EnsureResetPrompt()
     local f = G.instancePrompt
     if not f then
         f = CreateFrame("Frame", "GreedIsGoodInstancePrompt", UIParent)
         G.instancePrompt = f
+        G.resetPrompt = f
         f:SetSize(336, 126)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
         f:SetFrameStrata("DIALOG")
@@ -2390,7 +2391,6 @@ function G.ShowInstanceResetPrompt(instName)
         f.sub = Font(f, 9.5, C.muted, "LEFT")
         f.sub:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -49)
         f.sub:SetWidth(308)
-        f.sub:SetText("Start a fresh gold session for this instance run?")
 
         f.summary = Font(f, 9, C.dim, "LEFT")
         f.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -67)
@@ -2413,8 +2413,28 @@ function G.ShowInstanceResetPrompt(instName)
         end)
         f.noBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 12)
     end
+    return f
+end
+
+function G.ShowInstanceResetPrompt(instName)
+    local f = EnsureResetPrompt()
+    f._mode = "instance"
     f._instName = instName or "Instance"
     f.heading:SetText("Entered " .. f._instName)
+    f.sub:SetText("Start a fresh gold session for this instance run?")
+    local fc = G.ComputeForecast(G.db and G.db.session)
+    f.summary:SetText(string.format("Current session: %s  |  %s net",
+        G.FormatDuration(fc.activeElapsed or 0), G.FormatGold(fc.net or 0, true)))
+    f:Show()
+    return f
+end
+
+function G.ShowLoginResetPrompt()
+    local f = EnsureResetPrompt()
+    f._mode = "login"
+    f._instName = nil
+    f.heading:SetText("Welcome Back")
+    f.sub:SetText("Start a fresh gold session for this login?")
     local fc = G.ComputeForecast(G.db and G.db.session)
     f.summary:SetText(string.format("Current session: %s  |  %s net",
         G.FormatDuration(fc.activeElapsed or 0), G.FormatGold(fc.net or 0, true)))
