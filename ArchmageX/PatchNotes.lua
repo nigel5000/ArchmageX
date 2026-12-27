@@ -2,6 +2,22 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.17",
+        date = "2026-12-27",
+        sections = {
+            {
+                title = "Toybox (0.1.9)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Multiplayer Nostalgic Jumps Comms & Range Fallbacks:|r Fixed multiple WoW Forever (1.60.1) issues that could prevent friends from hearing each other's jumps:" },
+                    { indent = 1, text = "Added ungrouped |cffffffffGUILD|r and silent friendly-target |cffffffffWHISPER|r broadcasting (since Blizzard blocks \"SAY\" addon messages on 1.60.1), plus friendly nameplate unit resolution (C_NamePlate)." },
+                    { indent = 1, text = "Added a C_Map zone-coordinate spatialization fallback and secret-safe UnitInRange + UnitIsVisible fallback so party/raid members in dungeons, cities, or combat are never silently dropped when UnitPosition or UnitInRange returns restricted/secret values." },
+                    { indent = 1, text = "Hardened RegisterAddonMessagePrefix (retries cleanly if an early call returns false) and guarded secret CHAT_MSG_ADDON prefixes and SendAddonMessage return values." },
+                    { indent = 1, text = "Added TX/RX multiplayer telemetry to /tb debug and a /tb ping command to test group/guild/target jump comms on demand." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.16",
         date = "2026-12-27",
         sections = {

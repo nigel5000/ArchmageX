@@ -2,6 +2,15 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.17] - 2026-12-27
+
+### Toybox (`0.1.9`)
+- **Fixed Multiplayer Nostalgic Jumps Comms & Range Fallbacks:** Fixed multiple WoW Forever (`1.60.1`) issues that could prevent friends from hearing each other's jumps:
+  - Added ungrouped **`GUILD`** and silent friendly-target **`WHISPER`** broadcasting (since Blizzard blocks `"SAY"` addon messages on `1.60.1`), plus friendly nameplate unit resolution (`C_NamePlate`).
+  - Added a `C_Map` zone-coordinate spatialization fallback and secret-safe `UnitInRange` + `UnitIsVisible` fallback so party/raid members in dungeons, cities, or combat are never silently dropped when `UnitPosition` or `UnitInRange` returns restricted/secret values.
+  - Hardened `RegisterAddonMessagePrefix` (retries cleanly if an early call returns `false`) and guarded secret `CHAT_MSG_ADDON` prefixes and `SendAddonMessage` return values.
+  - Added `TX`/`RX` multiplayer telemetry to `/tb debug` and a `/tb ping` command to test group/guild/target jump comms on demand.
+
 ## [2.6.16] - 2026-12-27
 
 ### Greed is Good (`0.1.29`)

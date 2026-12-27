@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.8"
+T.version = "0.1.9"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -244,6 +244,12 @@ local function PlayWithFallback(sound, variant, suffix)
             played, handle, path, fellBack = true, baseHandle, basePath, true
         end
     end
+    if not played and variant and variant ~= "self" and sound and sound.selfFile then
+        local okSelf, selfHandle = T.PlayFile(sound.selfFile)
+        if okSelf then
+            played, handle, path, fellBack = true, selfHandle, sound.selfFile, true
+        end
+    end
     return played, handle, path, fellBack
 end
 
@@ -261,18 +267,33 @@ end
 -- Addon communication state
 local prefixRegistered = false
 local lastGroupBroadcast = -10
+local lastUngroupedBroadcast = -10
 local lastSayBroadcast = -10
 local sayAllowed = true
 local senderCooldowns = {}
 local lastGlobalAllyAt = -10
 
 local function RegisterPrefix()
-    if prefixRegistered then return end
-    if C_ChatInfo and type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
-        local ok = pcall(C_ChatInfo.RegisterAddonMessagePrefix, T.ADDON_PREFIX)
-        if ok then prefixRegistered = true end
+    if not C_ChatInfo then return false end
+    if type(C_ChatInfo.IsAddonMessagePrefixRegistered) == "function" then
+        local okChk, reg = pcall(C_ChatInfo.IsAddonMessagePrefixRegistered, T.ADDON_PREFIX)
+        if okChk and T.Public(reg) and reg == true then
+            prefixRegistered = true
+            return true
+        end
+    elseif prefixRegistered then
+        return true
     end
+    if type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
+        local ok, res = pcall(C_ChatInfo.RegisterAddonMessagePrefix, T.ADDON_PREFIX)
+        if ok and (not T.Public(res) or res == true or res == 0) then
+            prefixRegistered = true
+            return true
+        end
+    end
+    return false
 end
+T.EnsureAddonPrefix = RegisterPrefix
 
 local function NormalizeShortName(name)
     if not T.Text(name) or name == "" then return "" end
@@ -286,20 +307,33 @@ local function IsSelfSender(sender)
     return NormalizeShortName(sender) == NormalizeShortName(pName)
 end
 
-local function SendAddonMsg(payload, channel)
-    if not (C_ChatInfo and type(C_ChatInfo.SendAddonMessage) == "function") then return false end
+local function SendAddonMsg(payload, channel, target)
+    if not (C_ChatInfo and type(C_ChatInfo.SendAddonMessage) == "function") then
+        return false, "no_api"
+    end
     RegisterPrefix()
-    local ok, res = pcall(C_ChatInfo.SendAddonMessage, T.ADDON_PREFIX, payload, channel)
-    if not ok then return false end
-    if res == false then return false end
-    if type(res) == "number" and res ~= 0 then return false end
-    return true
+    if type(C_ChatInfo.InChatMessagingLockdown) == "function"
+        and T.Read(C_ChatInfo.InChatMessagingLockdown) == true then
+        return false, "lockdown"
+    end
+    local ok, res = pcall(C_ChatInfo.SendAddonMessage, T.ADDON_PREFIX, payload, channel, target)
+    if not ok then return false, "err" end
+    if not T.Public(res) then return true, "secret" end
+    if res == false then return false, "false" end
+    if type(res) == "number" and res ~= 0 then return false, tostring(res) end
+    return true, tostring(res or 0)
 end
 
 function T.BroadcastJump(sound)
-    if not T.IsBroadcastJumpsActive() then return false end
+    if not T.IsBroadcastJumpsActive() then
+        RecordDebug("TX_SKIP", "broadcast_off")
+        return false, "broadcast_off"
+    end
     local s = sound or T.GetSelectedSound()
-    if not s or s.placeholder or not s.spatialPrefix then return false end
+    if not s or s.placeholder or not s.spatialPrefix then
+        RecordDebug("TX_SKIP", "placeholder")
+        return false, "placeholder"
+    end
     local now = Now()
     local payload = "J1:" .. s.id
 
@@ -314,36 +348,93 @@ function T.BroadcastJump(sound)
     elseif inParty then channel = "PARTY" end
 
     if channel then
-        if (now - lastGroupBroadcast) < 0.65 then return false end
+        if (now - lastGroupBroadcast) < 0.45 then
+            return false, "cd"
+        end
         lastGroupBroadcast = now
-        return SendAddonMsg(payload, channel)
+        local sent, res = SendAddonMsg(payload, channel)
+        RecordDebug(sent and "TX" or "TX_FAIL", string.format("ch=%s res=%s", channel, tostring(res)))
+        return sent, channel
     end
 
-    -- Ungrouped nearby players: attempt SAY only out of combat, disabling cleanly if restricted
+    -- Ungrouped nearby players: GUILD and/or silent WHISPER to friendly target (SAY is blocked on 16001)
+    if (now - lastUngroupedBroadcast) < 0.65 then
+        return false, "cd"
+    end
+    local anySent = false
+    local usedCh = nil
+
+    if type(IsInGuild) == "function" and T.Read(IsInGuild) == true then
+        local sent, res = SendAddonMsg(payload, "GUILD")
+        RecordDebug(sent and "TX" or "TX_FAIL", string.format("ch=GUILD res=%s", tostring(res)))
+        if sent then anySent = true; usedCh = "GUILD" end
+    end
+
+    if type(UnitExists) == "function" and T.Read(UnitExists, "target") == true
+        and type(UnitIsPlayer) == "function" and T.Read(UnitIsPlayer, "target") == true
+        and type(UnitIsFriend) == "function" and T.Read(UnitIsFriend, "player", "target") == true
+        and (type(UnitIsUnit) ~= "function" or T.Read(UnitIsUnit, "target", "player") ~= true) then
+        local realmRel = (type(UnitRealmRelationship) == "function") and T.Read(UnitRealmRelationship, "target") or nil
+        if realmRel ~= 2 then
+            local tName = (type(GetUnitName) == "function" and T.Read(GetUnitName, "target", true))
+                or (type(UnitName) == "function" and T.Read(UnitName, "target"))
+            if T.Text(tName) and tName ~= "" then
+                local sent, res = SendAddonMsg(payload, "WHISPER", tName)
+                RecordDebug(sent and "TX" or "TX_FAIL", string.format("ch=WHISPER to=%s res=%s", tName, tostring(res)))
+                if sent then anySent = true; usedCh = usedCh and (usedCh .. "+WHISPER") or "WHISPER" end
+            end
+        end
+    end
+
+    if anySent then
+        lastUngroupedBroadcast = now
+        return true, usedCh
+    end
+
+    -- Final fallback for ungrouped non-guilded players without a target: attempt SAY out of combat
     if sayAllowed then
         local inCombat = type(InCombatLockdown) == "function" and T.Read(InCombatLockdown) == true
         if not inCombat and (now - lastSayBroadcast) >= 1.2 then
             lastSayBroadcast = now
-            local sent = SendAddonMsg(payload, "SAY")
+            local sent, res = SendAddonMsg(payload, "SAY")
+            RecordDebug(sent and "TX" or "TX_FAIL", string.format("ch=SAY res=%s", tostring(res)))
             if not sent then
                 sayAllowed = false
-                return false
+                return false, "say_blocked"
             end
-            return true
+            lastUngroupedBroadcast = now
+            return true, "SAY"
         end
     end
-    return false
+    RecordDebug("TX_SKIP", "no_channel")
+    return false, "no_channel"
 end
 
 local function ResolveSenderUnit(sender)
     local targetShort = NormalizeShortName(sender)
-    if targetShort == "" then return nil end
+    if targetShort == "" then return nil, false end
+    local hadSecretNames = false
 
     local function matches(unit)
         if type(UnitExists) == "function" and T.Read(UnitExists, unit) ~= true then return false end
         if type(UnitIsUnit) == "function" and T.Read(UnitIsUnit, unit, "player") == true then return false end
-        local uname = type(UnitName) == "function" and T.Read(UnitName, unit) or nil
-        return T.Text(uname) and NormalizeShortName(uname) == targetShort
+        if type(UnitName) == "function" then
+            local okN, uname = pcall(UnitName, unit)
+            if okN and not T.Public(uname) then
+                hadSecretNames = true
+                return false
+            end
+            if okN and T.Text(uname) and NormalizeShortName(uname) == targetShort then
+                return true
+            end
+        end
+        if type(GetUnitName) == "function" then
+            local full = T.Read(GetUnitName, unit, true)
+            if T.Text(full) and NormalizeShortName(full) == targetShort then
+                return true
+            end
+        end
+        return false
     end
 
     if type(IsInRaid) == "function" and T.Read(IsInRaid) == true then
@@ -351,34 +442,53 @@ local function ResolveSenderUnit(sender)
         if not T.Number(n) or n < 1 then n = 40 end
         for i = 1, math.min(40, math.floor(n)) do
             local u = "raid" .. i
-            if matches(u) then return u end
+            if matches(u) then return u, hadSecretNames end
         end
     elseif type(IsInGroup) == "function" and T.Read(IsInGroup) == true then
         for i = 1, 4 do
             local u = "party" .. i
-            if matches(u) then return u end
+            if matches(u) then return u, hadSecretNames end
         end
     end
 
     for _, u in ipairs({ "target", "mouseover", "focus" }) do
-        if matches(u) then return u end
+        if matches(u) then return u, hadSecretNames end
     end
-    return nil
+
+    if C_NamePlate and type(C_NamePlate.GetNamePlates) == "function" then
+        local okP, plates = pcall(C_NamePlate.GetNamePlates)
+        if okP and T.Table(plates) then
+            for i = 1, #plates do
+                local u = plates[i] and plates[i].namePlateUnitToken
+                if T.Text(u) and matches(u) then return u, hadSecretNames end
+            end
+        end
+    end
+
+    return nil, hadSecretNames
 end
 
-function T.ComputeSpatialVariant(senderUnit, channel)
+local function PanToKey(pan)
+    if pan < -0.65 then return "l2"
+    elseif pan < -0.22 then return "l1"
+    elseif pan <= 0.22 then return "c"
+    elseif pan <= 0.65 then return "r1"
+    else return "r2" end
+end
+
+function T.ComputeSpatialVariant(senderUnit, channel, hadSecretNames)
     -- 1. Outdoors with valid UnitPosition on both player and ally (same instance)
     if senderUnit and type(UnitPosition) == "function" then
         local okP, py, px, _, pInst = pcall(UnitPosition, "player")
         local okU, uy, ux, _, uInst = pcall(UnitPosition, senderUnit)
         if okP and okU
             and T.Number(py) and T.Number(px) and T.Number(pInst)
-            and T.Number(uy) and T.Number(ux) and T.Number(uInst)
-            and pInst == uInst then
+            and T.Number(uy) and T.Number(ux) and T.Number(uInst) then
+            if pInst ~= uInst then return nil, "diff_inst" end
             local dy = uy - py
             local dx = ux - px
             local dist = math.sqrt(dx * dx + dy * dy)
-            if dist > 40 then return nil end
+            if dist > 40 then return nil, string.format("far_%.0f", dist) end
             local tier = dist <= 12 and "close" or (dist <= 25 and "mid" or "far")
             local facing = (type(GetPlayerFacing) == "function" and T.Read(GetPlayerFacing)) or 0
             if not T.Number(facing) then facing = 0 end
@@ -387,64 +497,137 @@ function T.ComputeSpatialVariant(senderUnit, channel)
             local rightY = math.sin(facing)
             local rightX = -math.cos(facing)
             local pan = dist > 0.01 and ((dy * rightY + dx * rightX) / dist) or 0
-            local panKey
-            if pan < -0.65 then panKey = "l2"
-            elseif pan < -0.22 then panKey = "l1"
-            elseif pan <= 0.22 then panKey = "c"
-            elseif pan <= 0.65 then panKey = "r1"
-            else panKey = "r2" end
-            return tier .. "_" .. panKey
+            return tier .. "_" .. PanToKey(pan), "pos"
         end
     end
 
-    -- 2. Indoors / instances fallback using native WoW range checks
+    -- 2. Zone map coordinate fallback (C_Map.GetPlayerMapPosition + GetMapWorldSize)
+    if senderUnit and C_Map and type(C_Map.GetBestMapForUnit) == "function"
+        and type(C_Map.GetPlayerMapPosition) == "function"
+        and type(C_Map.GetMapWorldSize) == "function" then
+        local pMap = T.Read(C_Map.GetBestMapForUnit, "player")
+        local uMap = T.Read(C_Map.GetBestMapForUnit, senderUnit)
+        if T.Number(pMap) and T.Number(uMap) and pMap == uMap then
+            local pPos = T.Read(C_Map.GetPlayerMapPosition, pMap, "player")
+            local uPos = T.Read(C_Map.GetPlayerMapPosition, uMap, senderUnit)
+            local okS, worldW, worldH = pcall(C_Map.GetMapWorldSize, pMap)
+            if T.Table(pPos) and T.Table(uPos) and okS and T.Number(worldW) and T.Number(worldH)
+                and worldW > 0 and worldH > 0 then
+                local px, py = pPos.x, pPos.y
+                local ux, uy = uPos.x, uPos.y
+                if T.Number(px) and T.Number(py) and T.Number(ux) and T.Number(uy) then
+                    local dEast = (ux - px) * worldW
+                    local dNorth = (py - uy) * worldH
+                    local dist = math.sqrt(dEast * dEast + dNorth * dNorth)
+                    if dist > 40 then return nil, string.format("map_far_%.0f", dist) end
+                    local tier = dist <= 12 and "close" or (dist <= 25 and "mid" or "far")
+                    local facing = (type(GetPlayerFacing) == "function" and T.Read(GetPlayerFacing)) or 0
+                    if not T.Number(facing) then facing = 0 end
+                    local rightNorth = math.sin(facing)
+                    local rightEast = math.cos(facing)
+                    local pan = dist > 0.01 and ((dNorth * rightNorth + dEast * rightEast) / dist) or 0
+                    return tier .. "_" .. PanToKey(pan), "map"
+                end
+            end
+        end
+    end
+
+    -- 3. Indoors / instances fallback using native WoW range checks + Midnight secret-safe visibility
     if senderUnit then
         if type(CheckInteractDistance) == "function" then
-            if T.Read(CheckInteractDistance, senderUnit, 3) == true then return "close_c" end
-            if T.Read(CheckInteractDistance, senderUnit, 4) == true then return "mid_c" end
+            if T.Read(CheckInteractDistance, senderUnit, 3) == true then return "close_c", "cid3" end
+            if T.Read(CheckInteractDistance, senderUnit, 4) == true then return "mid_c", "cid4" end
         end
+        local rangeWasSecret = false
         if type(UnitInRange) == "function" then
-            local inRange = T.Read(UnitInRange, senderUnit)
-            if inRange == true then return "far_c" end
+            local okR, inRange, checkedRange = pcall(UnitInRange, senderUnit)
+            if okR then
+                if not T.Public(inRange) then
+                    rangeWasSecret = true
+                elseif inRange == true then
+                    return "far_c", "inrange"
+                elseif T.Public(checkedRange) and checkedRange == true and inRange == false then
+                    return nil, "out_of_range"
+                elseif checkedRange == nil and inRange == false and type(UnitIsVisible) ~= "function" then
+                    return nil, "out_of_range"
+                end
+            end
         end
-        return nil
+        if type(UnitIsVisible) == "function" then
+            local vis = T.Read(UnitIsVisible, senderUnit)
+            if vis == false then return nil, "not_visible" end
+            if vis == true then return "mid_c", "visible" end
+        end
+        if rangeWasSecret and (channel == "PARTY" or channel == "RAID" or channel == "INSTANCE_CHAT") then
+            if type(UnitIsConnected) ~= "function" or T.Read(UnitIsConnected, senderUnit) ~= false then
+                return "mid_c", "secret_fallback"
+            end
+        end
+        return nil, "out_of_range"
     end
 
-    -- 3. SAY messages are already server-scoped to ~25yd proximity
+    -- 4. Unresolved unit fallbacks
     if channel == "SAY" then
-        return "mid_c"
+        return "mid_c", "say"
+    elseif channel == "WHISPER" then
+        return "close_c", "whisper"
+    elseif (channel == "PARTY" or channel == "RAID" or channel == "INSTANCE_CHAT") and hadSecretNames then
+        return "mid_c", "group_secret"
     end
-    return nil
+    return nil, "no_unit"
 end
 
 function T.HandleAddonMessage(prefix, message, channel, sender)
-    if prefix ~= T.ADDON_PREFIX then return false end
-    if not T.IsOtherJumpsActive() then return false end
-    if not T.Text(message) or not T.Text(sender) then return false end
+    if not T.Text(prefix) or prefix ~= T.ADDON_PREFIX then return false end
+    local ch = T.Text(channel) and channel or ""
+    if not T.IsOtherJumpsActive() then
+        RecordDebug("RX_SKIP", "others_off ch=" .. ch)
+        return false
+    end
+    if not T.Text(message) or not T.Text(sender) then
+        RecordDebug("RX_SKIP", "secret_payload ch=" .. ch)
+        return false
+    end
     if IsSelfSender(sender) then return false end
 
     local soundId = message:match("^J1:([%w_%-]+)$")
-    if not soundId then return false end
+    if not soundId then
+        RecordDebug("RX_SKIP", "bad_msg from=" .. sender)
+        return false
+    end
 
     local now = Now()
     if (now - lastGlobalAllyAt) < 0.12 then return false end
     local sKey = NormalizeShortName(sender)
     if senderCooldowns[sKey] and (now - senderCooldowns[sKey]) < 0.40 then return false end
 
-    local unit = ResolveSenderUnit(sender)
-    local variant = T.ComputeSpatialVariant(unit, channel)
-    if not variant then return false end
+    local unit, hadSecretNames = ResolveSenderUnit(sender)
+    local variant, reason = T.ComputeSpatialVariant(unit, ch, hadSecretNames)
+    if not variant then
+        RecordDebug("RX_SKIP", string.format("from=%s ch=%s u=%s why=%s",
+            sKey, ch, tostring(unit or "nil"), tostring(reason or "nil")))
+        return false
+    end
 
     local incoming = T.FindExactSoundById and T.FindExactSoundById(soundId) or nil
-    if incoming and incoming.placeholder then return false end
+    if incoming and incoming.placeholder then
+        RecordDebug("RX_SKIP", "placeholder from=" .. sKey)
+        return false
+    end
 
     local sound = T.GetSelectedSound()
-    if not sound or sound.placeholder or not sound.spatialPrefix then return false end
+    if not sound or sound.placeholder or not sound.spatialPrefix then
+        RecordDebug("RX_SKIP", "no_local_sound")
+        return false
+    end
 
     senderCooldowns[sKey] = now
     lastGlobalAllyAt = now
     local suffix = PickPitchSuffix("ally:" .. sKey, sound)
-    local played = PlayWithFallback(sound, variant, suffix)
+    local played, handle, usedPath, fb = PlayWithFallback(sound, variant, suffix)
+    local base = (type(usedPath) == "string" and usedPath:match("([^\\]+)$")) or tostring(usedPath)
+    RecordDebug(played and "RX" or "RX_FAIL", string.format("from=%s ch=%s u=%s var=%s(%s) %s fb=%d h=%s",
+        sKey, ch, tostring(unit or "nil"), variant, tostring(reason or ""), base, fb and 1 or 0, tostring(handle)))
     return played
 end
 
@@ -521,6 +704,7 @@ end
 function T.ResetJumpRuntimeState()
     lastJumpAt = -10
     lastGroupBroadcast = -10
+    lastUngroupedBroadcast = -10
     lastSayBroadcast = -10
     sayAllowed = true
     lastGlobalAllyAt = -10
@@ -592,6 +776,12 @@ function T.Command(msg)
         end
     elseif cmd == "preview" or cmd == "test" then
         T.PreviewJumpSound()
+    elseif cmd == "ping" then
+        lastGroupBroadcast = -10
+        lastUngroupedBroadcast = -10
+        local sent, info = T.BroadcastJump()
+        T.Say(sent and ("Jump ping sent (" .. tostring(info) .. ").")
+            or ("Jump ping not sent (" .. tostring(info or "blocked") .. "). Run /tb debug for details."))
     elseif cmd == "reset" then
         T.db.x, T.db.y = 0, 0
         if T.ResetPosition then T.ResetPosition() end
