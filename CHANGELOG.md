@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.21] - 2026-12-28
+
+### Paladin HUD (`0.1.20`)
+- **Fixed Hammer of Wrath & Conditional Spell Usability Grey-Out:** Mode 3's **Focused Spell** Hero Pod and main Cooldown Bar slots now accurately grey out whenever a spell is not currently usable — including **Hammer of Wrath** when there is no valid attackable target, the target is dead, or the target is above its `20%` health threshold — both out of combat and in combat under WoW Forever `1.60.1` secret target health & player mana (`UnitHealthPercent` / `UnitPowerPercent` step curves).
+- **Unusable / OOM Hero Pod Border Dimming:** While the Focused Spell is unusable or out of mana, its active Gold/Grey/Theme octagonal border dims to muted slate-grey and lights up automatically as soon as the spell becomes both funded and castable; main bar **Ready Glow** is similarly suppressed while unusable or OOM.
+
 ## [2.6.20] - 2026-12-28
 
 ### Greed is Good (`0.1.30`)

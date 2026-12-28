@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.21",
+        date = "2026-12-28",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.20)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Hammer of Wrath & Conditional Spell Usability Grey-Out:|r Mode 3's |cffffffffFocused Spell|r Hero Pod and main Cooldown Bar slots now accurately grey out whenever a spell is not currently usable - including |cffffffffHammer of Wrath|r when there is no valid attackable target, the target is dead, or the target is above its 20% health threshold - both out of combat and in combat under WoW Forever 1.60.1 secret target health & player mana (UnitHealthPercent / UnitPowerPercent step curves)." },
+                    { indent = 0, text = "|cffffffffUnusable / OOM Hero Pod Border Dimming:|r While the Focused Spell is unusable or out of mana, its active Gold/Grey/Theme octagonal border dims to muted slate-grey and lights up automatically as soon as the spell becomes both funded and castable; main bar |cffffffffReady Glow|r is similarly suppressed while unusable or OOM." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.20",
         date = "2026-12-28",
         sections = {

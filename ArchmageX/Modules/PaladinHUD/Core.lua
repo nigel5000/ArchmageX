@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.19, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.20, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.19"
+P.version = "0.1.20"
 P.SEAL_DEFAULT_ICON = "Interface\\Icons\\Ability_ThunderBolt"
 P.spells = {}
 P.byKey = {}
@@ -1046,6 +1046,8 @@ local ACTION_BAR_GROUPS = {
 
 local hotkeyByID = {}
 local hotkeyByKey = {}
+local actionSlotByID = {}
+local actionSlotByKey = {}
 P.hotkeysDirty = true
 
 local function ShortenHotkey(raw)
@@ -1108,7 +1110,7 @@ local function ResolveButtonSpell(button)
         local ov = Read(C_Spell.GetOverrideSpell, spell)
         if Integer(ov) and ov > 0 then spell = ov end
     end
-    return spell
+    return spell, slot
 end
 
 local function ResolveButtonHotkey(button, defaultBinding)
@@ -1134,21 +1136,29 @@ end
 function P.RebuildHotkeyMap()
     for k in pairs(hotkeyByID) do hotkeyByID[k] = nil end
     for k in pairs(hotkeyByKey) do hotkeyByKey[k] = nil end
+    for k in pairs(actionSlotByID) do actionSlotByID[k] = nil end
+    for k in pairs(actionSlotByKey) do actionSlotByKey[k] = nil end
     P.hotkeysDirty = false
     for _, grp in ipairs(ACTION_BAR_GROUPS) do
         for idx = 1, grp.count do
             local btn = _G[grp.prefix .. idx]
             if btn and not (btn.IsForbidden and Read(btn.IsForbidden, btn) == true) then
-                local spell = ResolveButtonSpell(btn)
+                local spell, slot = ResolveButtonSpell(btn)
                 if spell then
+                    local key = P.byID[spell]
+                    if not Text(key) then
+                        local name = ReadSpellInfo(spell)
+                        key = name
+                    end
+                    if Integer(slot) and slot > 0 then
+                        if not actionSlotByID[spell] then actionSlotByID[spell] = slot end
+                        if Text(key) and not actionSlotByKey[key] then
+                            actionSlotByKey[key] = slot
+                        end
+                    end
                     local hk = ResolveButtonHotkey(btn, grp.binding .. idx)
                     if hk then
                         if not hotkeyByID[spell] then hotkeyByID[spell] = hk end
-                        local key = P.byID[spell]
-                        if not Text(key) then
-                            local name = ReadSpellInfo(spell)
-                            key = name
-                        end
                         if Text(key) and not hotkeyByKey[key] then
                             hotkeyByKey[key] = hk
                         end
@@ -1157,6 +1167,13 @@ function P.RebuildHotkeyMap()
             end
         end
     end
+end
+
+function P.GetSpellActionSlot(spellID, key)
+    if P.hotkeysDirty then P.RebuildHotkeyMap() end
+    if Integer(spellID) and actionSlotByID[spellID] then return actionSlotByID[spellID] end
+    if Text(key) and actionSlotByKey[key] then return actionSlotByKey[key] end
+    return nil
 end
 
 function P.GetSpellHotkey(spellID, key)
@@ -1446,6 +1463,14 @@ SlashCmdList.PALADINHUD = HandleSlash
 
 local events = CreateFrame("Frame")
 P.eventFrame = events
+local targetEvents = CreateFrame("Frame")
+P.targetEventFrame = targetEvents
+targetEvents:SetScript("OnEvent", function(_, _, unit)
+    if not P.db then return end
+    if (unit == nil or (Public(unit) and unit == "target")) and P.db.enabled and (P.IsPaladin() or P.preview) and P.RefreshSlotPowerOverlays then
+        P.RefreshSlotPowerOverlays()
+    end
+end)
 events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     if event == "ADDON_LOADED" then
@@ -1457,6 +1482,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
                     "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB",
                     "SPELL_DATA_LOAD_RESULT", "SPELL_UPDATE_COOLDOWN",
                     "SPELL_UPDATE_USABLE", "ACTIONBAR_UPDATE_USABLE",
+                    "PLAYER_TARGET_CHANGED",
                     "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED",
                     "UPDATE_BONUS_ACTIONBAR", "UPDATE_OVERRIDE_ACTIONBAR", "UPDATE_MACROS",
                     "BAG_UPDATE_DELAYED", "SPELL_UPDATE_USES",
@@ -1470,6 +1496,10 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
                 }) do
                     local ok = pcall(self.RegisterUnitEvent, self, uev, "player")
                     if not ok then pcall(self.RegisterEvent, self, uev) end
+                end
+                for _, tev in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_FLAGS" }) do
+                    local ok = pcall(targetEvents.RegisterUnitEvent, targetEvents, tev, "target")
+                    if not ok then pcall(targetEvents.RegisterEvent, targetEvents, tev) end
                 end
             end
             RegisterWithHub()
@@ -1506,6 +1536,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
             P.RefreshSlotPowerOverlays()
         end
     elseif event == "SPELL_UPDATE_USABLE" or event == "ACTIONBAR_UPDATE_USABLE"
+        or event == "PLAYER_TARGET_CHANGED"
         or event == "BAG_UPDATE_DELAYED" or event == "SPELL_UPDATE_USES" then
         if P.db.enabled and (P.IsPaladin() or P.preview) and P.RefreshSlotPowerOverlays then
             P.RefreshSlotPowerOverlays()
@@ -1569,7 +1600,7 @@ local function OnDriverUpdate(_, dt)
         if P.RefreshHUD then P.RefreshHUD() end
     else
         if P.RefreshSeal then P.RefreshSeal() end
-        if P.db.alwaysShowSpells == true and P.RefreshSlotPowerOverlays then
+        if (P.db.alwaysShowSpells == true or P.db.viewMode == 3) and P.RefreshSlotPowerOverlays then
             P.RefreshSlotPowerOverlays()
         end
     end

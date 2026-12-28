@@ -561,9 +561,13 @@ local function ApplyPodGeometry(pod, size, isHero)
     SetInsetRect(pod.icon, pod, iconInset)
     SetInsetRect(pod.emptyIcon, pod, iconInset)
     SetInsetRect(pod.oomIcon, pod, iconInset)
+    SetInsetRect(pod.unusableIcon, pod, iconInset)
     SetInsetRect(pod.cooldown, pod, cdInset)
 
     local frameHost = pod.frameOverlay or pod
+    if pod.inactiveFrame then
+        LayoutOctagonBorder(pod.inactiveFrame, frameHost, podSize, isHero)
+    end
     if pod.talentFrame then
         LayoutOctagonBorder(pod.talentFrame, frameHost, podSize, isHero)
     end
@@ -588,6 +592,9 @@ function P.RefreshPodBorders()
         else
             ApplyTalentBorder(hud.nativeSealButton.talentFrame, true)
         end
+    end
+    if hud.focusSlot and hud.focusSlot.inactiveFrame then
+        ApplyTalentBorder(hud.focusSlot.inactiveFrame, false)
     end
     if hud.focusSlot and hud.focusSlot.talentFrame then
         ApplyTalentBorder(hud.focusSlot.talentFrame, hud.focusSlot.hasFocused == true)
@@ -889,12 +896,124 @@ local function SetReadyGlowVisible(btn, visible)
     end
 end
 
--- Shared PowerCastCount bridge + secret-safe OOM state & combat step curves.
+-- Shared PowerCastCount bridge + secret-safe OOM / usability / target-threshold step curves.
 local pccHooked = false
 local oomCurves = {}
+local thresholdCurves = {}
+
+local DEFAULT_THRESHOLDS = {
+    ["Hammer of Wrath"] = { percent = 20, below = true },
+}
 
 local function GetPCC()
     return _AMX and _AMX.Module and _AMX.Module("PowerCastCount") or nil
+end
+
+local function GetKillConfirmed()
+    return _AMX and _AMX.Module and _AMX.Module("KillConfirmed") or nil
+end
+
+local function GetSpellThreshold(key, spellID)
+    local kc = GetKillConfirmed()
+    if kc and type(kc.GetThreshold) == "function" then
+        if P.Text(key) then
+            local t = P.SafeCall(kc.GetThreshold, key)
+            if P.Table(t) and P.Number(t.percent) then return t end
+        end
+        if P.Integer(spellID) then
+            local t = P.SafeCall(kc.GetThreshold, spellID)
+            if P.Table(t) and P.Number(t.percent) then return t end
+        end
+    end
+    if P.Text(key) and DEFAULT_THRESHOLDS[key] then
+        return DEFAULT_THRESHOLDS[key]
+    end
+    return nil
+end
+
+local function GetThresholdCurves(pct, below)
+    local key = tostring(pct) .. ":" .. tostring(below ~= false)
+    local cached = thresholdCurves[key]
+    if cached then return cached end
+    if not C_CurveUtil or type(C_CurveUtil.CreateCurve) ~= "function"
+        or not Enum or not Enum.LuaCurveType or not Enum.LuaCurveType.Step then
+        return nil
+    end
+    local frac = math.max(0, math.min(1, pct / 100))
+    local edge = math.min(1, frac + 0.0005)
+    local unusableAlpha = C_CurveUtil.CreateCurve()
+    unusableAlpha:SetType(Enum.LuaCurveType.Step)
+    local usableAlpha = C_CurveUtil.CreateCurve()
+    usableAlpha:SetType(Enum.LuaCurveType.Step)
+    if below == false then
+        unusableAlpha:AddPoint(0, 1)
+        if frac > 0 then unusableAlpha:AddPoint(frac, 0) end
+        usableAlpha:AddPoint(0, 0)
+        if frac > 0 then usableAlpha:AddPoint(frac, 1) end
+    else
+        unusableAlpha:AddPoint(0, 0)
+        unusableAlpha:AddPoint(edge, 1)
+        usableAlpha:AddPoint(0, 1)
+        usableAlpha:AddPoint(edge, 0)
+    end
+    cached = { unusableAlpha = unusableAlpha, usableAlpha = usableAlpha }
+    thresholdCurves[key] = cached
+    return cached
+end
+
+local function GetSlotUsabilityState(spellID, key)
+    local checkUsable = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+    if P.Integer(spellID) and spellID > 0 and type(checkUsable) == "function" then
+        local ok, usable, oom = pcall(checkUsable, spellID)
+        if ok and P.Public(usable) and usable == false then
+            if not (P.Public(oom) and oom == true) then
+                return "unusable"
+            end
+        end
+    end
+    local actionSlot = P.GetSpellActionSlot and P.GetSpellActionSlot(spellID, key) or nil
+    if P.Integer(actionSlot) and actionSlot > 0 then
+        local checkAction = (C_ActionBar and C_ActionBar.IsUsableAction) or IsUsableAction
+        if type(checkAction) == "function" then
+            local ok, usable, oom = pcall(checkAction, actionSlot)
+            if ok and P.Public(usable) and usable == false then
+                if not (P.Public(oom) and oom == true) then
+                    return "unusable"
+                end
+            end
+        end
+    end
+    local thresh = GetSpellThreshold(key, spellID)
+    if thresh and P.Number(thresh.percent) then
+        if type(UnitExists) == "function" then
+            local exists = P.Read(UnitExists, "target")
+            if P.Public(exists) and not exists then return "unusable" end
+        end
+        if type(UnitIsDeadOrGhost) == "function" then
+            local dead = P.Read(UnitIsDeadOrGhost, "target")
+            if P.Public(dead) and dead == true then return "unusable" end
+        end
+        if type(UnitCanAttack) == "function" then
+            local canAtk = P.Read(UnitCanAttack, "player", "target")
+            if P.Public(canAtk) and canAtk == false then return "unusable" end
+        end
+        if type(UnitHealth) == "function" and type(UnitHealthMax) == "function" then
+            local hp = P.Read(UnitHealth, "target")
+            local maxHP = P.Read(UnitHealthMax, "target")
+            if P.Number(hp) and P.Number(maxHP) and maxHP > 0 then
+                local pct = (hp / maxHP) * 100
+                if thresh.below == false then
+                    if pct < thresh.percent then return "unusable" end
+                else
+                    if pct > thresh.percent + 0.05 then return "unusable" end
+                end
+                return "ok"
+            elseif P.Secret(hp) or P.Secret(maxHP) then
+                return "secret_threshold", thresh
+            end
+        end
+    end
+    return "ok"
 end
 
 local function EnsurePCCHook()
@@ -1025,16 +1144,23 @@ local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, al
         btn.castCountOverlay:Hide()
     end
 
-    -- 3. Out-of-mana desaturated grey-out (public + combat secret-safe step curves)
+    -- 3. Out-of-mana & usability / target-threshold desaturated grey-out (public + combat secret-safe step curves)
     local mode, pType, reqCost, maxP = "ok"
+    local useState, thresh = "ok"
     if not P.preview and P.Integer(spellID) and spellID > 0 then
         mode, pType, reqCost, maxP = GetSlotOOMState(spellID)
+        useState, thresh = GetSlotUsabilityState(spellID, key)
     end
-    if mode == "oom" then
-        btn.isOOM = true
+    if mode == "oom" or useState == "unusable" then
+        btn.isOOM = (mode == "oom")
+        btn.isUnusable = (useState == "unusable")
         if btn.oomIcon then
             btn.oomIcon:SetAlpha(0)
             btn.oomIcon:Hide()
+        end
+        if btn.unusableIcon then
+            btn.unusableIcon:SetAlpha(0)
+            btn.unusableIcon:Hide()
         end
         P.Method(btn.icon, "SetDesaturated", true)
         if isReady then
@@ -1043,48 +1169,11 @@ local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, al
             P.Method(btn.icon, "SetVertexColor", 0.36, 0.38, 0.44, 1)
         end
         if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+        if btn.readyGlowUsableHost then btn.readyGlowUsableHost:SetAlpha(1) end
+        if btn.activeBorderPowerHost then btn.activeBorderPowerHost:SetAlpha(mode == "oom" and 0 or 1) end
+        if btn.activeBorderHost then btn.activeBorderHost:SetAlpha(useState == "unusable" and 0 or 1) end
         SetReadyGlowVisible(btn, false)
-    elseif mode == "secret" and type(UnitPowerPercent) == "function" then
-        local curves = GetOOMCurves(reqCost, maxP)
-        if curves then
-            btn.isOOM = "secret"
-            P.Method(btn.icon, "SetDesaturated", false)
-            if isReady then
-                P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
-            elseif alwaysShow then
-                P.Method(btn.icon, "SetVertexColor", 0.55, 0.55, 0.58, 1)
-            else
-                P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
-            end
-            if btn.oomIcon then
-                btn.oomIcon:SetTexture(iconTex or 134400)
-                btn.oomIcon:Show()
-                local alpha = P.SafeCall(UnitPowerPercent, "player", pType, false, curves.oomAlpha)
-                if alpha ~= nil then P.Method(btn.oomIcon, "SetAlpha", alpha) end
-            end
-            if isReady and wantGlow then
-                SetReadyGlowVisible(btn, true)
-                if btn.readyGlowHost then
-                    local gAlpha = P.SafeCall(UnitPowerPercent, "player", pType, false, curves.fundedAlpha)
-                    if gAlpha ~= nil then P.Method(btn.readyGlowHost, "SetAlpha", gAlpha) end
-                end
-            else
-                if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
-                SetReadyGlowVisible(btn, false)
-            end
-        else
-            btn.isOOM = false
-            if btn.oomIcon then btn.oomIcon:SetAlpha(0); btn.oomIcon:Hide() end
-            P.Method(btn.icon, "SetDesaturated", false)
-            if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
-            SetReadyGlowVisible(btn, isReady and wantGlow)
-        end
     else
-        btn.isOOM = false
-        if btn.oomIcon then
-            btn.oomIcon:SetAlpha(0)
-            btn.oomIcon:Hide()
-        end
         P.Method(btn.icon, "SetDesaturated", false)
         if isReady then
             P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
@@ -1093,7 +1182,75 @@ local function ApplySlotPowerAndOverlays(btn, spellID, key, iconTex, isReady, al
         else
             P.Method(btn.icon, "SetVertexColor", 1, 1, 1, 1)
         end
-        if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+
+        if mode == "secret" and type(UnitPowerPercent) == "function" then
+            local curves = GetOOMCurves(reqCost, maxP)
+            if curves then
+                btn.isOOM = "secret"
+                if btn.oomIcon then
+                    btn.oomIcon:SetTexture(iconTex or 134400)
+                    btn.oomIcon:Show()
+                    local alpha = P.SafeCall(UnitPowerPercent, "player", pType, false, curves.oomAlpha)
+                    if alpha ~= nil then P.Method(btn.oomIcon, "SetAlpha", alpha) end
+                end
+                local fundedAlpha = P.SafeCall(UnitPowerPercent, "player", pType, false, curves.fundedAlpha)
+                if btn.activeBorderPowerHost and fundedAlpha ~= nil then
+                    P.Method(btn.activeBorderPowerHost, "SetAlpha", fundedAlpha)
+                end
+                if btn.readyGlowHost then
+                    if isReady and wantGlow and fundedAlpha ~= nil then
+                        P.Method(btn.readyGlowHost, "SetAlpha", fundedAlpha)
+                    else
+                        btn.readyGlowHost:SetAlpha(1)
+                    end
+                end
+            else
+                btn.isOOM = false
+                if btn.oomIcon then btn.oomIcon:SetAlpha(0); btn.oomIcon:Hide() end
+                if btn.activeBorderPowerHost then btn.activeBorderPowerHost:SetAlpha(1) end
+                if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+            end
+        else
+            btn.isOOM = false
+            if btn.oomIcon then btn.oomIcon:SetAlpha(0); btn.oomIcon:Hide() end
+            if btn.activeBorderPowerHost then btn.activeBorderPowerHost:SetAlpha(1) end
+            if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+        end
+
+        if useState == "secret_threshold" and thresh and type(UnitHealthPercent) == "function" then
+            local tCurves = GetThresholdCurves(thresh.percent, thresh.below)
+            if tCurves then
+                btn.isUnusable = "secret"
+                if btn.unusableIcon then
+                    btn.unusableIcon:SetTexture(iconTex or 134400)
+                    btn.unusableIcon:Show()
+                    local uAlpha = P.SafeCall(UnitHealthPercent, "target", true, tCurves.unusableAlpha)
+                    if uAlpha ~= nil then P.Method(btn.unusableIcon, "SetAlpha", uAlpha) end
+                end
+                local okAlpha = P.SafeCall(UnitHealthPercent, "target", true, tCurves.usableAlpha)
+                if btn.activeBorderHost and okAlpha ~= nil then
+                    P.Method(btn.activeBorderHost, "SetAlpha", okAlpha)
+                end
+                if btn.readyGlowUsableHost then
+                    if isReady and wantGlow and okAlpha ~= nil then
+                        P.Method(btn.readyGlowUsableHost, "SetAlpha", okAlpha)
+                    else
+                        btn.readyGlowUsableHost:SetAlpha(1)
+                    end
+                end
+            else
+                btn.isUnusable = false
+                if btn.unusableIcon then btn.unusableIcon:SetAlpha(0); btn.unusableIcon:Hide() end
+                if btn.activeBorderHost then btn.activeBorderHost:SetAlpha(1) end
+                if btn.readyGlowUsableHost then btn.readyGlowUsableHost:SetAlpha(1) end
+            end
+        else
+            btn.isUnusable = false
+            if btn.unusableIcon then btn.unusableIcon:SetAlpha(0); btn.unusableIcon:Hide() end
+            if btn.activeBorderHost then btn.activeBorderHost:SetAlpha(1) end
+            if btn.readyGlowUsableHost then btn.readyGlowUsableHost:SetAlpha(1) end
+        end
+
         SetReadyGlowVisible(btn, isReady and wantGlow)
     end
 end
@@ -1151,10 +1308,14 @@ function P.RefreshFocusedSlot()
         slot.entryIcon = nil
         slot.isReady = nil
         slot.isOOM = nil
+        slot.isUnusable = nil
         slot.icon:SetTexture(FOCUS_PLACEHOLDER_ICON)
         P.Method(slot.icon, "SetDesaturated", true)
         P.Method(slot.icon, "SetVertexColor", 0.60, 0.62, 0.68, 0.55)
         if slot.oomIcon then slot.oomIcon:SetAlpha(0); slot.oomIcon:Hide() end
+        if slot.unusableIcon then slot.unusableIcon:SetAlpha(0); slot.unusableIcon:Hide() end
+        if slot.activeBorderPowerHost then slot.activeBorderPowerHost:SetAlpha(1) end
+        if slot.activeBorderHost then slot.activeBorderHost:SetAlpha(1) end
         P.Method(slot.cooldown, "Clear")
         slot.cooldown:Hide()
         slot.timerText:Hide()
@@ -1234,10 +1395,13 @@ function P.RefreshHUD()
             btn.entryIcon = nil
             btn.isReady = nil
             btn.isOOM = nil
+            btn.isUnusable = nil
             if btn.oomIcon then btn.oomIcon:SetAlpha(0); btn.oomIcon:Hide() end
+            if btn.unusableIcon then btn.unusableIcon:SetAlpha(0); btn.unusableIcon:Hide() end
             if btn.hotkey then btn.hotkey:Hide() end
             if btn.castCountOverlay then btn.castCountOverlay:Hide() end
             if btn.readyGlowHost then btn.readyGlowHost:SetAlpha(1) end
+            if btn.readyGlowUsableHost then btn.readyGlowUsableHost:SetAlpha(1) end
             SetReadyGlowVisible(btn, false)
             btn:Hide()
         end
@@ -1535,10 +1699,20 @@ local function CreateCooldownSlot(parent)
     slot.oomIcon:SetAlpha(0)
     slot.oomIcon:Hide()
 
+    -- Combat secret-target-HP desaturated unusable overlay driven by UnitHealthPercent step curve.
+    slot.unusableIcon = slot:CreateTexture(nil, "ARTWORK", nil, 2)
+    slot.unusableIcon:SetPoint("TOPLEFT", slot, "TOPLEFT", 1, -1)
+    slot.unusableIcon:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -1, 1)
+    P.Method(slot.unusableIcon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+    P.Method(slot.unusableIcon, "SetDesaturated", true)
+    P.Method(slot.unusableIcon, "SetVertexColor", 0.45, 0.48, 0.55, 1)
+    slot.unusableIcon:SetAlpha(0)
+    slot.unusableIcon:Hide()
+
     slot.cooldown = CreateFrame("Cooldown", nil, slot, "CooldownFrameTemplate")
     ConfigureCooldown(slot.cooldown, false)
 
-    -- Subtle Flight Deck ready-to-cast glow (hosted so secret funded-alpha curves never fight pulse anim).
+    -- Subtle Flight Deck ready-to-cast glow (nested power + usability hosts so secret curves compose cleanly).
     local glowHost = CreateFrame("Frame", nil, slot)
     glowHost:SetAllPoints(slot)
     glowHost:EnableMouse(false)
@@ -1547,12 +1721,20 @@ local function CreateCooldownSlot(parent)
     end
     slot.readyGlowHost = glowHost
 
-    local glow = CreateFrame("Frame", nil, glowHost)
+    local glowUsableHost = CreateFrame("Frame", nil, glowHost)
+    glowUsableHost:SetAllPoints(slot)
+    glowUsableHost:EnableMouse(false)
+    if glowUsableHost.SetFrameLevel and glowHost.GetFrameLevel then
+        pcall(glowUsableHost.SetFrameLevel, glowUsableHost, (glowHost:GetFrameLevel() or 1) + 1)
+    end
+    slot.readyGlowUsableHost = glowUsableHost
+
+    local glow = CreateFrame("Frame", nil, glowUsableHost)
     glow:SetPoint("TOPLEFT", slot, "TOPLEFT", -1, 1)
     glow:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", 1, -1)
     glow:EnableMouse(false)
-    if glow.SetFrameLevel and glowHost.GetFrameLevel then
-        pcall(glow.SetFrameLevel, glow, (glowHost:GetFrameLevel() or 1) + 1)
+    if glow.SetFrameLevel and glowUsableHost.GetFrameLevel then
+        pcall(glow.SetFrameLevel, glow, (glowUsableHost:GetFrameLevel() or 1) + 1)
     end
     glow.outer = Border(glow, { C.accent[1], C.accent[2], C.accent[3], 0.42 }, 1, "OVERLAY", 0, 1)
     glow.inner = Border(glow, { C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 }, 1, "OVERLAY", 1, 2)
@@ -1805,6 +1987,12 @@ function P.InitHUD()
     P.Method(focusSlot.oomIcon, "SetVertexColor", 0.45, 0.48, 0.55, 1)
     focusSlot.oomIcon:SetAlpha(0)
     focusSlot.oomIcon:Hide()
+    focusSlot.unusableIcon = focusSlot:CreateTexture(nil, "ARTWORK", nil, 2)
+    P.Method(focusSlot.unusableIcon, "SetTexCoord", 0.08, 0.92, 0.08, 0.92)
+    P.Method(focusSlot.unusableIcon, "SetDesaturated", true)
+    P.Method(focusSlot.unusableIcon, "SetVertexColor", 0.45, 0.48, 0.55, 1)
+    focusSlot.unusableIcon:SetAlpha(0)
+    focusSlot.unusableIcon:Hide()
     focusSlot.cooldown = CreateFrame("Cooldown", nil, focusSlot, "CooldownFrameTemplate")
     ConfigureCooldown(focusSlot.cooldown, false)
     P.Method(focusSlot.cooldown, "SetSwipeColor", 0, 0, 0, 0.55)
@@ -1817,15 +2005,25 @@ function P.InitHUD()
     end
     focusSlot.frameOverlay = fOverlay
     focusSlot.cornerCaps = AddCornerCaps(fOverlay, fOverlay, "OVERLAY", 1)
-    focusSlot.talentFrame = CreateOctagonBorder(fOverlay, "OVERLAY", 2)
+    focusSlot.inactiveFrame = CreateOctagonBorder(fOverlay, "OVERLAY", 1)
+    local fPowerHost = CreateFrame("Frame", nil, fOverlay)
+    fPowerHost:SetAllPoints(fOverlay)
+    fPowerHost:EnableMouse(false)
+    focusSlot.activeBorderPowerHost = fPowerHost
+    local fUsableHost = CreateFrame("Frame", nil, fPowerHost)
+    fUsableHost:SetAllPoints(fOverlay)
+    fUsableHost:EnableMouse(false)
+    focusSlot.activeBorderHost = fUsableHost
+    focusSlot.talentFrame = CreateOctagonBorder(fUsableHost, "OVERLAY", 2)
     ApplyPodGeometry(focusSlot, HERO_ICON_SIZE, true)
+    ApplyTalentBorder(focusSlot.inactiveFrame, false)
     ApplyTalentBorder(focusSlot.talentFrame, false)
 
     local fText = CreateFrame("Frame", nil, focusSlot)
     fText:SetAllPoints(focusSlot)
     fText:EnableMouse(false)
     if fText.SetFrameLevel and focusSlot.GetFrameLevel then
-        pcall(fText.SetFrameLevel, fText, (focusSlot:GetFrameLevel() or 1) + 5)
+        pcall(fText.SetFrameLevel, fText, (focusSlot:GetFrameLevel() or 1) + 6)
     end
     focusSlot.textOverlay = fText
     focusSlot.timerText = fText:CreateFontString(nil, "OVERLAY")
