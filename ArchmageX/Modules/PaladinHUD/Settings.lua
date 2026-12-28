@@ -674,7 +674,7 @@ local function CreateSettingsWindow()
     Label(optCard, "View Mode", 12, -33, 10.5, C.text)
     panel.viewModeBtns = {}
     for m = 1, 3 do
-        panel.viewModeBtns[m] = Button(optCard, "Mode " .. m, 130 + (m - 1) * 76, -30, 72, 20, function()
+        panel.viewModeBtns[m] = Button(optCard, "Mode " .. m, 94 + (m - 1) * 88, -30, 84, 20, function()
             P.SetOption("viewMode", m)
         end)
     end
@@ -683,7 +683,7 @@ local function CreateSettingsWindow()
     Label(optCard, "Pod Border", 12, -57, 10.5, C.text)
     panel.borderBtns = {}
     for idx, spec in ipairs({ { "gold", "Gold" }, { "grey", "Grey" }, { "theme", "Theme" } }) do
-        panel.borderBtns[spec[1]] = Button(optCard, spec[2], 130 + (idx - 1) * 76, -54, 72, 20, function()
+        panel.borderBtns[spec[1]] = Button(optCard, spec[2], 94 + (idx - 1) * 88, -54, 84, 20, function()
             P.SetOption("podBorderColor", spec[1])
         end)
     end
@@ -692,7 +692,7 @@ local function CreateSettingsWindow()
     Label(optCard, "Icon Border", 12, -81, 10.5, C.text)
     panel.iconBorderBtns = {}
     for idx, spec in ipairs({ { "theme", "Theme" }, { "white", "White" }, { "gunmetal", "Gunmetal" }, { "hidden", "Hidden" } }) do
-        local btn = Button(optCard, spec[2], 97 + (idx - 1) * 65, -78, 62, 20, function()
+        local btn = Button(optCard, spec[2], 94 + (idx - 1) * 66, -78, 62, 20, function()
             P.SetOption("iconBorderStyle", spec[1])
         end)
         btn.label:SetFont(FONT_PATH, 10, "")

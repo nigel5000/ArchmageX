@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.24",
+        date = "2026-12-28",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.23)",
+                items = {
+                    { indent = 0, text = "|cffffffffAligned Settings Selector Rows:|r Stretched the |cffffffffView Mode|r and |cffffffffPod Border|r button rows in /phud Settings so all three selector rows (|cffffffffView Mode|r, |cffffffffPod Border|r, and |cffffffffIcon Border|r) share exact left/right alignment and uniform 4px button gaps." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.23",
         date = "2026-12-28",
         sections = {

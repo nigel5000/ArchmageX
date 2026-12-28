@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.24] - 2026-12-28
+
+### Paladin HUD (`0.1.23`)
+- **Aligned Settings Selector Rows:** Stretched the **View Mode** and **Pod Border** button rows in `/phud` Settings so all three selector rows (**View Mode**, **Pod Border**, and **Icon Border**) share exact left/right alignment and uniform `4px` button gaps.
+
 ## [2.6.23] - 2026-12-28
 
 ### Paladin HUD (`0.1.22`)
