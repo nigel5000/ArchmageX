@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.20",
+        date = "2026-12-28",
+        sections = {
+            {
+                title = "Greed is Good (0.1.30)",
+                items = {
+                    { indent = 0, text = "|cffffffffLooted Items Rarity Colors:|r Item names in the Full Ledger's |cffffffffLooted Items|r list (both |cffffffffThis Session|r and |cffffffffAll-Time History|r tabs) now display in their WoW rarity color (Poor grey, Common white, Uncommon green, Rare blue, Epic purple, Legendary orange, Artifact gold, Heirloom cyan), resolving rarity for both newly looted and previously recorded items while softly dimming |cffffffffKeep|r and |cffffffffSold/Gone|r rows so rarity stays recognizable at a glance." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.19",
         date = "2026-12-28",
         sections = {

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.29"
+G.version = "0.1.30"
 
 G.PLAYBACK_SPEEDS = { 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200 }
 G.DEFAULT_PLAYBACK_SPEED = 120
@@ -12,6 +12,27 @@ G.PLAYBACK_ICONS = {
     coin   = "Interface\\Icons\\INV_Misc_Coin_02",
     spend  = "Interface\\Icons\\INV_Misc_Coin_05",
     loot   = "Interface\\Icons\\INV_Misc_Bag_10_Green",
+}
+
+G.ITEM_QUALITY_RGB = {
+    [0] = { 0.62, 0.62, 0.62 }, -- Poor
+    [1] = { 0.95, 0.95, 0.95 }, -- Common
+    [2] = { 0.12, 1.00, 0.00 }, -- Uncommon
+    [3] = { 0.18, 0.58, 1.00 }, -- Rare
+    [4] = { 0.72, 0.36, 0.98 }, -- Epic
+    [5] = { 1.00, 0.55, 0.12 }, -- Legendary
+    [6] = { 0.90, 0.80, 0.50 }, -- Artifact
+    [7] = { 0.00, 0.80, 1.00 }, -- Heirloom
+}
+local LINK_HEX_TO_QUALITY = {
+    ["9d9d9d"] = 0,
+    ["ffffff"] = 1,
+    ["1eff00"] = 2,
+    ["0070dd"] = 3,
+    ["a335ee"] = 4,
+    ["ff8000"] = 5,
+    ["e6cc80"] = 6,
+    ["00ccff"] = 7,
 }
 
 G.POPOUT_BASE_W = 320
@@ -559,6 +580,78 @@ function G.ClearPriceCache()
     priceCache = {}
 end
 
+function G.ResolveItemQuality(item)
+    if G.Number(item) then
+        local q = math.floor(item)
+        if q >= 0 and q <= 7 then return q end
+        return nil
+    end
+    if type(item) ~= "table" then return nil end
+    if G.Number(item.quality) then
+        local q = math.floor(item.quality)
+        if q >= 0 and q <= 7 then return q end
+    end
+    if G.Text(item.link) then
+        local hex = item.link:match("|cff(%x%x%x%x%x%x)")
+        if hex then
+            local q = LINK_HEX_TO_QUALITY[hex:lower()]
+            if q ~= nil then
+                item.quality = q
+                return q
+            end
+        end
+    end
+    if G.Number(item.itemID) and C_Item and type(C_Item.GetItemQualityByID) == "function" then
+        local q = G.Read(C_Item.GetItemQualityByID, item.itemID)
+        if G.Number(q) then
+            q = math.floor(q)
+            if q >= 0 and q <= 7 then
+                item.quality = q
+                return q
+            end
+        end
+    end
+    local key = (G.Text(item.link) and item.link) or (G.Number(item.itemID) and item.itemID) or nil
+    if key then
+        local q
+        if C_Item and type(C_Item.GetItemInfo) == "function" then
+            local _, _, iq = G.Read(C_Item.GetItemInfo, key)
+            q = iq
+        elseif type(GetItemInfo) == "function" then
+            local _, _, iq = G.Read(GetItemInfo, key)
+            q = iq
+        end
+        if G.Number(q) then
+            q = math.floor(q)
+            if q >= 0 and q <= 7 then
+                item.quality = q
+                return q
+            end
+        end
+    end
+    return nil
+end
+
+function G.GetItemQualityColor(item)
+    local q = G.ResolveItemQuality(item)
+    if q ~= nil and G.ITEM_QUALITY_RGB[q] then
+        local c = G.ITEM_QUALITY_RGB[q]
+        return c[1], c[2], c[3], q
+    end
+    if type(item) == "table" and G.Text(item.link) then
+        local hex = item.link:match("|cff(%x%x%x%x%x%x)")
+        if hex then
+            local r = tonumber(hex:sub(1, 2), 16)
+            local g = tonumber(hex:sub(3, 4), 16)
+            local b = tonumber(hex:sub(5, 6), 16)
+            if r and g and b then
+                return r / 255, g / 255, b / 255, nil
+            end
+        end
+    end
+    return 0.95, 0.95, 0.95, 1
+end
+
 local function GetItemSellPrice(link, itemID)
     local key = link or itemID
     if not key then return 0, nil, nil, nil end
@@ -578,7 +671,7 @@ function G.PriceItem(link, itemID, isSoulbound)
     local now = NowClock()
     local cached = priceCache[cacheKey]
     if cached and (now - cached.at) < PRICE_CACHE_TTL then
-        return cached.price, cached.source, cached.name, cached.icon
+        return cached.price, cached.source, cached.name, cached.icon, cached.quality
     end
 
     local vendorPrice, name, icon, bindType, quality = GetItemSellPrice(link, itemID)
@@ -628,8 +721,8 @@ function G.PriceItem(link, itemID, isSoulbound)
         end
     end
 
-    priceCache[cacheKey] = { price = price, source = source, name = name, icon = icon, at = now }
-    return price, source, name, icon
+    priceCache[cacheKey] = { price = price, source = source, name = name, icon = icon, quality = quality, at = now }
+    return price, source, name, icon, quality
 end
 
 -- Bag snapshot engine (zero-double-count two-ledger tracking)
@@ -909,7 +1002,10 @@ local function ScanBags()
                     if G.Table(info) and G.Number(info.itemID) and G.Number(info.stackCount) and info.stackCount > 0 then
                         local link = G.Text(info.hyperlink) and info.hyperlink or nil
                         local bound = info.isBound == true
-                        local unitPrice, source, name, icon = G.PriceItem(link, info.itemID, bound)
+                        local unitPrice, source, name, icon, quality = G.PriceItem(link, info.itemID, bound)
+                        if not G.Number(quality) and G.Number(info.quality) then
+                            quality = info.quality
+                        end
                         local key = tostring(info.itemID) .. ":" .. (bound and "b" or "t")
                         local entry = items[key]
                         if not entry then
@@ -919,12 +1015,15 @@ local function ScanBags()
                                 link = link,
                                 name = name or (link and link:match("%[(.-)%]")) or ("Item " .. info.itemID),
                                 icon = icon or info.iconFileID,
+                                quality = G.Number(quality) and quality or nil,
                                 count = 0,
                                 unitPrice = unitPrice,
                                 source = source,
                                 value = 0,
                             }
                             items[key] = entry
+                        elseif not G.Number(entry.quality) and G.Number(quality) then
+                            entry.quality = quality
                         end
                         entry.count = entry.count + info.stackCount
                         entry.value = entry.value + unitPrice * info.stackCount
@@ -946,7 +1045,7 @@ local function ScanBags()
                 local cnt = (type(GetInventoryItemCount) == "function") and G.Read(GetInventoryItemCount, "player", slot) or 1
                 cnt = (G.Number(cnt) and cnt > 0) and cnt or 1
                 local slotIcon = (type(GetInventoryItemTexture) == "function") and G.Read(GetInventoryItemTexture, "player", slot) or nil
-                local unitPrice, source, name, icon = G.PriceItem(link, itemID, true)
+                local unitPrice, source, name, icon, quality = G.PriceItem(link, itemID, true)
                 local key = tostring(itemID) .. ":b"
                 local entry = items[key]
                 if not entry then
@@ -956,12 +1055,15 @@ local function ScanBags()
                         link = link,
                         name = name or (link and link:match("%[(.-)%]")) or ("Item " .. itemID),
                         icon = icon or slotIcon,
+                        quality = G.Number(quality) and quality or nil,
                         count = 0,
                         unitPrice = unitPrice,
                         source = source,
                         value = 0,
                     }
                     items[key] = entry
+                elseif not G.Number(entry.quality) and G.Number(quality) then
+                    entry.quality = quality
                 end
                 entry.count = entry.count + cnt
                 entry.value = entry.value + unitPrice * cnt
@@ -1078,7 +1180,7 @@ function G.GetItemDisposition(itemID)
     return "sell"
 end
 
-local function RecordLootHistory(itemID, link, name, icon, source, unitPrice, addCount)
+local function RecordLootHistory(itemID, link, name, icon, source, unitPrice, addCount, quality)
     if not G.Number(itemID) then return end
     local db = G.db or EnsureDB()
     local hist = db.lootHistory
@@ -1097,6 +1199,7 @@ local function RecordLootHistory(itemID, link, name, icon, source, unitPrice, ad
         existing.link = link or existing.link
         existing.name = name or existing.name
         existing.icon = icon or existing.icon
+        existing.quality = G.Number(quality) and quality or existing.quality
         existing.source = source or existing.source
         existing.unitPrice = G.Number(unitPrice) and unitPrice or existing.unitPrice or 0
         existing.totalCount = (existing.totalCount or 0) + (addCount or 1)
@@ -1109,6 +1212,7 @@ local function RecordLootHistory(itemID, link, name, icon, source, unitPrice, ad
             link = link,
             name = name or ("Item " .. itemID),
             icon = icon,
+            quality = G.Number(quality) and quality or nil,
             source = source or "Vendor",
             unitPrice = G.Number(unitPrice) and unitPrice or 0,
             totalCount = addCount or 1,
@@ -1250,6 +1354,7 @@ function G.GetAllLootHistory()
                     link = rec.link,
                     name = rec.name,
                     icon = rec.icon,
+                    quality = rec.quality,
                     source = rec.source or "Vendor",
                     unitPrice = rec.unitPrice or (rec.lootedCount and rec.lootedCount > 0 and math.floor((rec.totalCopper or 0) / rec.lootedCount + 0.5) or 0),
                     totalCount = rec.lootedCount or rec.count or 1,
@@ -1340,6 +1445,7 @@ local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems, coinKind)
                     link = g.link,
                     name = g.name,
                     icon = g.icon,
+                    quality = g.quality,
                     count = 0,
                     lootedCount = 0,
                     heldCount = 0,
@@ -1354,6 +1460,7 @@ local function RecordLedgerDelta(coinDelta, bagDelta, gainedItems, coinKind)
             end
             rec.link = g.link or rec.link
             rec.icon = g.icon or rec.icon
+            rec.quality = G.Number(g.quality) and g.quality or rec.quality
             rec.unitPrice = g.unitPrice or rec.unitPrice
             rec.lootedCount = (rec.lootedCount or rec.count or 0) + (g.deltaCount or 0)
             rec.count = rec.lootedCount
@@ -1532,13 +1639,14 @@ function G.PollBags()
                     bagDelta = bagDelta + dv
                 end
                 if costBasis then costBasis[key] = unitPrice end
-                RecordLootHistory(cur.itemID, cur.link, cur.name, cur.icon, cur.source, unitPrice, dc)
+                RecordLootHistory(cur.itemID, cur.link, cur.name, cur.icon, cur.source, unitPrice, dc, cur.quality)
                 gained = gained or {}
                 gained[key] = {
                     itemID = cur.itemID,
                     link = cur.link,
                     name = cur.name,
                     icon = cur.icon,
+                    quality = cur.quality,
                     source = cur.source,
                     unitPrice = unitPrice,
                     deltaCount = dc,
@@ -1837,11 +1945,11 @@ function G.BuildDemoSession()
         points = points,
         events = demoEvents,
         items = {
-            ["13468:t"] = { itemID = 13468, name = "Black Lotus", icon = 134214, count = 1, lootedCount = 1, heldCount = 1, heldCopper = 85000, totalCopper = 85000, unitPrice = 85000, source = "AH", firstLootedElapsed = 4500, lastLootedAt = demoNow - 600 },
-            ["12811:t"] = { itemID = 12811, name = "Righteous Orb", icon = 135241, count = 2, lootedCount = 2, heldCount = 2, heldCopper = 62000, totalCopper = 62000, unitPrice = 31000, source = "AH", firstLootedElapsed = 1200, lastLootedAt = demoNow - 1200 },
-            ["13466:t"] = { itemID = 13466, name = "Plaguebloom", icon = 134220, count = 18, lootedCount = 18, heldCount = 18, heldCopper = 41500, totalCopper = 41500, unitPrice = 2306, source = "AH", firstLootedElapsed = 900, lastLootedAt = demoNow - 300 },
-            ["13463:t"] = { itemID = 13463, name = "Dreamfoil", icon = 134204, count = 14, lootedCount = 14, heldCount = 14, heldCopper = 33000, totalCopper = 33000, unitPrice = 2357, source = "AH", firstLootedElapsed = 300, lastLootedAt = demoNow - 180 },
-            ["14047:t"] = { itemID = 14047, name = "Runecloth", icon = 132903, count = 64, lootedCount = 64, heldCount = 64, heldCopper = 19200, totalCopper = 19200, unitPrice = 300, source = "Vendor", firstLootedElapsed = 60, lastLootedAt = demoNow - 60 },
+            ["13468:t"] = { itemID = 13468, name = "Black Lotus", icon = 134214, quality = 2, count = 1, lootedCount = 1, heldCount = 1, heldCopper = 85000, totalCopper = 85000, unitPrice = 85000, source = "AH", firstLootedElapsed = 4500, lastLootedAt = demoNow - 600 },
+            ["12811:t"] = { itemID = 12811, name = "Righteous Orb", icon = 135241, quality = 2, count = 2, lootedCount = 2, heldCount = 2, heldCopper = 62000, totalCopper = 62000, unitPrice = 31000, source = "AH", firstLootedElapsed = 1200, lastLootedAt = demoNow - 1200 },
+            ["13466:t"] = { itemID = 13466, name = "Plaguebloom", icon = 134220, quality = 1, count = 18, lootedCount = 18, heldCount = 18, heldCopper = 41500, totalCopper = 41500, unitPrice = 2306, source = "AH", firstLootedElapsed = 900, lastLootedAt = demoNow - 300 },
+            ["13463:t"] = { itemID = 13463, name = "Dreamfoil", icon = 134204, quality = 1, count = 14, lootedCount = 14, heldCount = 14, heldCopper = 33000, totalCopper = 33000, unitPrice = 2357, source = "AH", firstLootedElapsed = 300, lastLootedAt = demoNow - 180 },
+            ["14047:t"] = { itemID = 14047, name = "Runecloth", icon = 132903, quality = 1, count = 64, lootedCount = 64, heldCount = 64, heldCopper = 19200, totalCopper = 19200, unitPrice = 300, source = "Vendor", firstLootedElapsed = 60, lastLootedAt = demoNow - 60 },
         },
     }
 end

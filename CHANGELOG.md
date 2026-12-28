@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.20] - 2026-12-28
+
+### Greed is Good (`0.1.30`)
+- **Looted Items Rarity Colors:** Item names in the Full Ledger's **Looted Items** list (both **This Session** and **All-Time History** tabs) now display in their WoW rarity color (Poor grey, Common white, Uncommon green, Rare blue, Epic purple, Legendary orange, Artifact gold, Heirloom cyan), resolving rarity for both newly looted and previously recorded items while softly dimming **Keep** and **Sold/Gone** rows so rarity stays recognizable at a glance.
+
 ## [2.6.19] - 2026-12-28
 
 ### Paladin HUD (`0.1.19`)

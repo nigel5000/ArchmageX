@@ -2240,8 +2240,9 @@ function G.OpenFull(initialTab)
                 row.icon:SetTexture(d.icon or 134400)
                 local qty = (f.lootTab == "history") and (d.totalCount or 1) or (d.lootedCount or d.count or 1)
                 row.nameText:SetText(string.format("%dx %s", qty, d.name or ("Item " .. tostring(d.itemID))))
+                local qr, qg, qb = G.GetItemQualityColor(d)
                 if isKeep then
-                    row.nameText:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+                    row.nameText:SetTextColor(qr, qg, qb, 0.62)
                     row.valText:SetTextColor(0.72, 0.62, 0.90, 1)
                     row.valText:SetText("Ignored (Keep)")
                     row.toggleBtn.label:SetText("KEEP")
@@ -2252,16 +2253,16 @@ function G.OpenFull(initialTab)
                     if f.lootTab == "session" then
                         local held = d.heldCount or 0
                         if held > 0 then
-                            row.nameText:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+                            row.nameText:SetTextColor(qr, qg, qb, 1)
                             row.valText:SetTextColor(0.32, 0.86, 0.52, 1)
                             row.valText:SetText(string.format("[%s] %s", d.source or "Vendor", G.FormatGold(d.heldCopper or d.totalCopper or 0, true)))
                         else
-                            row.nameText:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
+                            row.nameText:SetTextColor(qr, qg, qb, 0.62)
                             row.valText:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
                             row.valText:SetText(string.format("[Sold/Gone] %s", G.FormatGold(d.totalCopper or 0, true)))
                         end
                     else
-                        row.nameText:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
+                        row.nameText:SetTextColor(qr, qg, qb, 1)
                         row.valText:SetTextColor(0.32, 0.86, 0.52, 1)
                         row.valText:SetText(string.format("[%s] %s ea", d.source or "Vendor", G.FormatGold(d.unitPrice or 0, true)))
                     end
