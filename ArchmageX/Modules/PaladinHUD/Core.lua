@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.18, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.19, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.18"
+P.version = "0.1.19"
 P.SEAL_DEFAULT_ICON = "Interface\\Icons\\Ability_ThunderBolt"
 P.spells = {}
 P.byKey = {}
@@ -12,6 +12,7 @@ P.byID = {}
 P.sealIcons = {}
 P.activeCooldowns = {}
 P.preview = false
+P.pendingCombatSync = false
 
 local GCD_THRESHOLD = 1.55
 local castSeq = 0
@@ -1532,6 +1533,13 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     elseif event == "PLAYER_REGEN_ENABLED" then
         combatActive = false
         if P.sealIDsDirty and P.RebuildNativeSeal then P.RebuildNativeSeal() end
+        if P.pendingCombatSync then
+            P.pendingCombatSync = false
+            if P.ApplyLayout then P.ApplyLayout() end
+            if P.RefreshPodBorders then P.RefreshPodBorders() end
+            if P.ApplyTextSizes then P.ApplyTextSizes() end
+            if P.RefreshHUD then P.RefreshHUD() end
+        end
         P.SyncCooldowns()
         if P.SyncVisibility then P.SyncVisibility() end
     elseif event == "WORLD_MAP_CLOSE" then

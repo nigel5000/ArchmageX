@@ -2,6 +2,36 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.19",
+        date = "2026-12-28",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.19)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Combat Forbidden-Object Errors When Adjusting Settings:|r Changing Paladin HUD settings (such as View Mode, Icon Spacing, Button Padding, Pod Border Color, or Text Sizes) or receiving theme/Seal updates during combat no longer throws calling 'ClearAllPoints' on bad self (Attempt to access forbidden object) on Blizzard's native AuraContainer Seal slot button. Protected/forbidden Seal slot and HUD frame updates are now cleanly guarded and automatically synchronized as soon as combat ends (PLAYER_REGEN_ENABLED)." },
+                },
+            },
+            {
+                title = "Error Collector (0.1.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffCall Stack Capture for Blocked & Forbidden Actions:|r ADDON_ACTION_BLOCKED and ADDON_ACTION_FORBIDDEN entries now capture the first-occurrence Lua call stack when available so blocked protected actions identify the exact calling file and line in exported reports." },
+                },
+            },
+            {
+                title = "Toybox (0.1.11)",
+                items = {
+                    { indent = 0, text = "|cffffffffCombat-Safe Addon Prefix Registration:|r Cached AMXTOY prefix registration once confirmed and deferred any late RegisterAddonMessagePrefix retries out of combat (PLAYER_REGEN_ENABLED) so combat jumps never invoke prefix registration during combat lockdown." },
+                },
+            },
+            {
+                title = "Bag Auto Sort (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffDefer Sorting While Looting:|r Opening bags while a loot window is active now defers C_Container.SortBags() until LOOT_CLOSED (resuming automatically if bags are still open), avoiding slot churn while looting and preventing third-party loot-tracking addons from faulting on empty bag slots." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.18",
         date = "2026-12-27",
         sections = {

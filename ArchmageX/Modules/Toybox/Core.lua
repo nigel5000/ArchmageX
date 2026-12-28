@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("Toybox") or _AMX
 T.title = "Toybox"
-T.version = "0.1.10"
+T.version = "0.1.11"
 T.ADDON_PREFIX = "AMXTOY"
 
 local VALID_CHANNELS = { SFX = true, Master = true, Dialog = true }
@@ -274,6 +274,7 @@ local senderCooldowns = {}
 local lastGlobalAllyAt = -10
 
 local function RegisterPrefix()
+    if prefixRegistered then return true end
     if not C_ChatInfo then return false end
     if type(C_ChatInfo.IsAddonMessagePrefixRegistered) == "function" then
         local okChk, reg = pcall(C_ChatInfo.IsAddonMessagePrefixRegistered, T.ADDON_PREFIX)
@@ -281,8 +282,9 @@ local function RegisterPrefix()
             prefixRegistered = true
             return true
         end
-    elseif prefixRegistered then
-        return true
+    end
+    if type(InCombatLockdown) == "function" and T.Read(InCombatLockdown) == true then
+        return false
     end
     if type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
         local ok, res = pcall(C_ChatInfo.RegisterAddonMessagePrefix, T.ADDON_PREFIX)
@@ -311,7 +313,9 @@ local function SendAddonMsg(payload, channel, target)
     if not (C_ChatInfo and type(C_ChatInfo.SendAddonMessage) == "function") then
         return false, "no_api"
     end
-    RegisterPrefix()
+    if not prefixRegistered and not RegisterPrefix() then
+        return false, "no_prefix"
+    end
     if type(C_ChatInfo.InChatMessagingLockdown) == "function"
         and T.Read(C_ChatInfo.InChatMessagingLockdown) == true then
         return false, "lockdown"
@@ -827,7 +831,7 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
-for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "CHAT_MSG_ADDON" }) do
+for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "CHAT_MSG_ADDON" }) do
     pcall(events.RegisterEvent, events, ev)
 end
 events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
@@ -847,6 +851,8 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         RegisterPrefix()
         RegisterHub()
         if T.SyncTheme then T.SyncTheme() end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if not prefixRegistered then RegisterPrefix() end
     elseif event == "CHAT_MSG_ADDON" then
         T.HandleAddonMessage(arg1, arg2, arg3, arg4)
     end

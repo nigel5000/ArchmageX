@@ -39,6 +39,15 @@ local function GetSlotGap()
     return SLOT_GAP
 end
 
+local function IsForbiddenObj(obj)
+    return (not obj) or P.Secret(obj) or (P.Read(obj.IsForbidden, obj) == true)
+end
+
+local function IsProtectedInCombat(frame)
+    return P.IsInCombat() and frame ~= nil and (not IsForbiddenObj(frame))
+        and (P.Read(frame.IsProtected, frame) == true)
+end
+
 local DEFAULT_ACCENT = { r = 0.910, g = 0.129, b = 0.153 }
 local C = {
     black        = { 0.000, 0.000, 0.000, 1.00 },
@@ -89,7 +98,7 @@ local function CreateOctagonRing(parent, layer, sublevel)
 end
 
 local function LayoutOctagonRing(segs, anchorTo, outset, S, chamfer, inset0, inset1)
-    if not segs then return end
+    if not segs or IsForbiddenObj(anchorTo) then return end
     local ulIdx = UPPER_LEFT_VERTEX or 1
     local llIdx = LOWER_LEFT_VERTEX or 2
     local urIdx = UPPER_RIGHT_VERTEX or 3
@@ -121,33 +130,39 @@ local function LayoutOctagonRing(segs, anchorTo, outset, S, chamfer, inset0, ins
     }
     for i = 1, 8 do
         local tex = segs[i]
-        local q = quads[i]
-        local ul, ur, lr, ll = q[1], q[2], q[3], q[4]
-        local x0 = math.min(ul[1], ur[1], lr[1], ll[1])
-        local x1 = math.max(ul[1], ur[1], lr[1], ll[1])
-        local y0 = math.min(ul[2], ur[2], lr[2], ll[2])
-        local y1 = math.max(ul[2], ur[2], lr[2], ll[2])
-        tex:ClearAllPoints()
-        tex:SetPoint("TOPLEFT", anchorTo, "TOPLEFT", -outset + x0, outset - y0)
-        tex:SetSize(x1 - x0, y1 - y0)
-        P.Method(tex, "SetVertexOffset", ulIdx, ul[1] - x0, -(ul[2] - y0))
-        P.Method(tex, "SetVertexOffset", llIdx, ll[1] - x0, -(ll[2] - y1))
-        P.Method(tex, "SetVertexOffset", urIdx, ur[1] - x1, -(ur[2] - y0))
-        P.Method(tex, "SetVertexOffset", lrIdx, lr[1] - x1, -(lr[2] - y1))
+        if tex and not IsForbiddenObj(tex) then
+            local q = quads[i]
+            local ul, ur, lr, ll = q[1], q[2], q[3], q[4]
+            local x0 = math.min(ul[1], ur[1], lr[1], ll[1])
+            local x1 = math.max(ul[1], ur[1], lr[1], ll[1])
+            local y0 = math.min(ul[2], ur[2], lr[2], ll[2])
+            local y1 = math.max(ul[2], ur[2], lr[2], ll[2])
+            tex:ClearAllPoints()
+            tex:SetPoint("TOPLEFT", anchorTo, "TOPLEFT", -outset + x0, outset - y0)
+            tex:SetSize(x1 - x0, y1 - y0)
+            P.Method(tex, "SetVertexOffset", ulIdx, ul[1] - x0, -(ul[2] - y0))
+            P.Method(tex, "SetVertexOffset", llIdx, ll[1] - x0, -(ll[2] - y1))
+            P.Method(tex, "SetVertexOffset", urIdx, ur[1] - x1, -(ur[2] - y0))
+            P.Method(tex, "SetVertexOffset", lrIdx, lr[1] - x1, -(lr[2] - y1))
+        end
     end
 end
 
 local function SetOctagonRingColor(segs, r, g, b, a)
     if not segs then return end
     for i = 1, 8 do
-        segs[i]:SetColorTexture(r, g, b, a or 1)
+        if segs[i] and not IsForbiddenObj(segs[i]) then
+            segs[i]:SetColorTexture(r, g, b, a or 1)
+        end
     end
 end
 
 local function SetOctagonRingShown(segs, show)
     if not segs then return end
     for i = 1, 8 do
-        segs[i]:SetShown(show == true)
+        if segs[i] and not IsForbiddenObj(segs[i]) then
+            segs[i]:SetShown(show == true)
+        end
     end
 end
 
@@ -327,11 +342,11 @@ local function ShowFallbackTimerText()
 end
 
 local function ApplyCooldownFontSize(cd, size)
-    if not cd or not P.Number(size) then return end
+    if IsForbiddenObj(cd) or not P.Number(size) then return end
     local applied = false
     if type(cd.GetCountdownFontString) == "function" then
         local fs = P.Read(cd.GetCountdownFontString, cd)
-        if fs and type(fs.SetFont) == "function" then
+        if fs and not IsForbiddenObj(fs) and type(fs.SetFont) == "function" then
             pcall(fs.SetFont, fs, FONT_PATH, size, "OUTLINE")
             applied = true
         end
@@ -342,7 +357,7 @@ local function ApplyCooldownFontSize(cd, size)
             local regs = { r1, r2, r3, r4, r5, r6 }
             for i = 1, #regs do
                 local r = regs[i]
-                if r and type(r.GetObjectType) == "function" and P.Read(r.GetObjectType, r) == "FontString"
+                if r and not IsForbiddenObj(r) and type(r.GetObjectType) == "function" and P.Read(r.GetObjectType, r) == "FontString"
                     and type(r.SetFont) == "function" then
                     pcall(r.SetFont, r, FONT_PATH, size, "OUTLINE")
                     applied = true
@@ -501,7 +516,7 @@ local function AddCornerCaps(parent, anchorTo, layer, sublevel)
 end
 
 local function UpdateCornerCaps(caps, anchorTo, inset, capSize, show)
-    if not caps then return end
+    if not caps or IsForbiddenObj(anchorTo) then return end
     local ul = UPPER_LEFT_VERTEX or 1
     local ll = LOWER_LEFT_VERTEX or 2
     local ur = UPPER_RIGHT_VERTEX or 3
@@ -514,7 +529,7 @@ local function UpdateCornerCaps(caps, anchorTo, inset, capSize, show)
     }
     for i, s in ipairs(specs) do
         local cap = caps[i]
-        if cap then
+        if cap and not IsForbiddenObj(cap) then
             cap:ClearAllPoints()
             cap:SetPoint(s[1], anchorTo, s[1], s[2], s[3])
             cap:SetSize(capSize, capSize)
@@ -525,14 +540,18 @@ local function UpdateCornerCaps(caps, anchorTo, inset, capSize, show)
 end
 
 local function SetInsetRect(region, parent, inset)
-    if not region then return end
+    if IsForbiddenObj(region) or IsForbiddenObj(parent) then return end
     region:ClearAllPoints()
     region:SetPoint("TOPLEFT", parent, "TOPLEFT", inset, -inset)
     region:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
 end
 
 local function ApplyPodGeometry(pod, size, isHero)
-    if not pod then return end
+    if not pod or IsForbiddenObj(pod) then return end
+    if hud and pod == hud.nativeSealButton and P.IsInCombat() then
+        P.pendingCombatSync = true
+        return
+    end
     local podSize = size or ICON_SIZE
     local iconInset = isHero and 1.0 or SEAL_ICON_INSET
     local cdInset = 1.5
@@ -564,7 +583,11 @@ function P.RefreshPodBorders()
         ApplyTalentBorder(hud.fallbackSeal.talentFrame, true)
     end
     if hud.nativeSealButton and hud.nativeSealButton.talentFrame then
-        ApplyTalentBorder(hud.nativeSealButton.talentFrame, true)
+        if P.IsInCombat() or IsForbiddenObj(hud.nativeSealButton) then
+            P.pendingCombatSync = true
+        else
+            ApplyTalentBorder(hud.nativeSealButton.talentFrame, true)
+        end
     end
     if hud.focusSlot and hud.focusSlot.talentFrame then
         ApplyTalentBorder(hud.focusSlot.talentFrame, hud.focusSlot.hasFocused == true)
@@ -605,6 +628,8 @@ local function BuildNativeSealContainer(parent)
 
             local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
             ConfigureCooldown(cd, true)
+            local baseCdInit = P.db and P.db.cooldownFontSize or 13
+            ApplyCooldownFontSize(cd, isHero and ScaleHeroFont(baseCdInit, 1.45) or baseCdInit)
             P.Method(cd, "SetSwipeColor", 0, 0, 0, 0.55)
             P.Method(button, "SetDurationCooldown", cd)
             button.cooldown = cd
@@ -627,7 +652,9 @@ local function BuildNativeSealContainer(parent)
                 pcall(button.HookScript, button, "OnShow", function()
                     local baseCd = P.db and P.db.cooldownFontSize or 13
                     local cdSize = IsHeroViewMode() and ScaleHeroFont(baseCd, 1.45) or baseCd
-                    if button.cooldown and button.cooldown._appliedFontSize ~= cdSize then
+                    if P.IsInCombat() or IsForbiddenObj(button) or IsForbiddenObj(button.cooldown) then
+                        P.pendingCombatSync = true
+                    elseif button.cooldown and button.cooldown._appliedFontSize ~= cdSize then
                         ApplyCooldownFontSize(button.cooldown, cdSize)
                     end
                     if P.SyncVisibility then P.SyncVisibility() end
@@ -776,7 +803,13 @@ function P.RefreshSeal()
     P.UpdateInactiveSealIcon()
     local fb = hud.fallbackSeal
     if P.preview then
-        if hud.nativeSeal then hud.nativeSeal:Hide() end
+        if hud.nativeSeal then
+            if P.IsInCombat() or IsForbiddenObj(hud.nativeSeal) then
+                P.pendingCombatSync = true
+            else
+                hud.nativeSeal:Hide()
+            end
+        end
         local ps = P.GetPreviewSeal()
         if ps then
             fb.icon:SetTexture(ps.icon)
@@ -798,7 +831,13 @@ function P.RefreshSeal()
     end
 
     if hud.nativeSeal then
-        if not hud.nativeSeal:IsShown() then hud.nativeSeal:Show() end
+        if P.IsInCombat() or IsForbiddenObj(hud.nativeSeal) then
+            if not IsForbiddenObj(hud.nativeSeal) and P.Read(hud.nativeSeal.IsShown, hud.nativeSeal) ~= true then
+                P.pendingCombatSync = true
+            end
+        elseif not hud.nativeSeal:IsShown() then
+            hud.nativeSeal:Show()
+        end
         fb:Hide()
         if P.db and P.db.showOnlyWhenActive == true then
             P.SyncVisibility()
@@ -1226,6 +1265,10 @@ end
 
 function P.ApplyPosition()
     if not hud or not P.db then return end
+    if IsProtectedInCombat(hud) then
+        P.pendingCombatSync = true
+        return
+    end
     hud:ClearAllPoints()
     if P.db.forceCentered == true then
         hud:SetPoint("CENTER", UIParent, "CENTER", P.db.centerOffset or 0, P.db.y or 0)
@@ -1245,6 +1288,13 @@ end
 
 function P.ApplyLayout()
     if not hud or not P.db then return end
+    local hudProtected = IsProtectedInCombat(hud) or IsProtectedInCombat(hud.sealBox) or IsProtectedInCombat(hud.sealSocket)
+    if hudProtected then
+        P.pendingCombatSync = true
+        P.RefreshPodBorders()
+        if P.ApplyTextSizes then P.ApplyTextSizes() end
+        return
+    end
     local maxSlots = P.db.maxSlots
     local horiz = P.db.horizontalMode == true
     local viewMode = P.db.viewMode or 1
@@ -1264,8 +1314,12 @@ function P.ApplyLayout()
 
     local sealSize = isHero and HERO_ICON_SIZE or ICON_SIZE
     hud.sealSocket:SetSize(sealSize, sealSize)
-    if hud.nativeSealButton and not P.IsInCombat() then
-        hud.nativeSealButton:SetSize(sealSize, sealSize)
+    if hud.nativeSealButton then
+        if P.IsInCombat() or IsForbiddenObj(hud.nativeSealButton) then
+            P.pendingCombatSync = true
+        else
+            hud.nativeSealButton:SetSize(sealSize, sealSize)
+        end
     end
 
     hud.sealBox:ClearAllPoints()
@@ -1347,7 +1401,11 @@ function P.ApplyLayout()
     ApplyPodGeometry(hud.sealSocket, sealSize, isHero)
     ApplyPodGeometry(hud.fallbackSeal, sealSize, isHero)
     if hud.nativeSealButton then
-        ApplyPodGeometry(hud.nativeSealButton, sealSize, isHero)
+        if P.IsInCombat() or IsForbiddenObj(hud.nativeSealButton) then
+            P.pendingCombatSync = true
+        else
+            ApplyPodGeometry(hud.nativeSealButton, sealSize, isHero)
+        end
     end
     if hud.focusSlot then
         ApplyPodGeometry(hud.focusSlot, HERO_ICON_SIZE, true)
@@ -1378,8 +1436,12 @@ function P.ApplyTextSizes()
             ApplyCooldownFontSize(hud.fallbackSeal.cooldown, sealCdSize)
         end
     end
-    if hud.nativeSealButton and hud.nativeSealButton.cooldown then
-        ApplyCooldownFontSize(hud.nativeSealButton.cooldown, sealCdSize)
+    if hud.nativeSealButton then
+        if P.IsInCombat() or IsForbiddenObj(hud.nativeSealButton) or IsForbiddenObj(hud.nativeSealButton.cooldown) then
+            P.pendingCombatSync = true
+        elseif hud.nativeSealButton.cooldown then
+            ApplyCooldownFontSize(hud.nativeSealButton.cooldown, sealCdSize)
+        end
     end
     local pcc = GetPCC()
     for _, slot in ipairs(hud.cdSlots or {}) do
@@ -1792,7 +1854,7 @@ function P.InitHUD()
     end)
 
     hud:SetScript("OnDragStart", function(self)
-        if P.db and not P.db.locked then
+        if P.db and not P.db.locked and not IsProtectedInCombat(self) then
             self._dragging = true
             self:StartMoving()
         end

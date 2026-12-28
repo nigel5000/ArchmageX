@@ -2,7 +2,7 @@ local addon = ...
 local db, hub
 local events = CreateFrame("Frame")
 local hooked = {}
-local sorted, waiting = false, false
+local sorted, waiting, looting = false, false, false
 
 local function Read(fn, ...)
     if type(fn) ~= "function" then return end
@@ -28,6 +28,12 @@ local function BagsOpen()
     return false
 end
 
+local function IsLooting()
+    if looting then return true end
+    if LootFrame and Read(LootFrame.IsShown, LootFrame) == true then return true end
+    return false
+end
+
 local function CheckBags()
     events:SetScript("OnUpdate", nil)
     if not BagsOpen() then
@@ -37,7 +43,7 @@ local function CheckBags()
     if not db or not db.enabled or sorted then return end
     local sort = C_Container and C_Container.SortBags
     if type(sort) ~= "function" then return end
-    if Read(InCombatLockdown) or Read(CursorHasItem) then
+    if Read(InCombatLockdown) or Read(CursorHasItem) or IsLooting() then
         waiting = true
         return
     end
@@ -86,7 +92,7 @@ end
 local function RegisterHub()
     if not db or not ArchmageX or type(ArchmageX.Register) ~= "function" or hub == ArchmageX then return end
     if ArchmageX:Register("BagAutoSort", {
-        title = "Bag Auto Sort", version = "0.1.4", alias = "bas",
+        title = "Bag Auto Sort", version = "0.1.5", alias = "bas",
         icon = "Interface\\AddOns\\ArchmageX\\Modules\\BagAutoSort\\Icon",
         description = "Use Blizzard's bag sort when you open your bags.",
         options = {{kind = "check", label = "Sort Bags on Open", get = IsEnabled, set = SetEnabled}},
@@ -113,7 +119,7 @@ SlashCmdList.BAGAUTOSORT = function(message)
     if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("Bag Auto Sort: " .. (db.enabled and "On" or "Off")) end
 end
 
-for _, event in ipairs({"ADDON_LOADED", "PLAYER_LOGIN", "BAG_OPEN", "BAG_CLOSED", "PLAYER_REGEN_ENABLED", "CURSOR_CHANGED"}) do
+for _, event in ipairs({"ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "BAG_OPEN", "BAG_CLOSED", "PLAYER_REGEN_ENABLED", "CURSOR_CHANGED", "LOOT_OPENED", "LOOT_READY", "LOOT_CLOSED"}) do
     pcall(events.RegisterEvent, events, event)
 end
 
@@ -132,6 +138,13 @@ events:SetScript("OnEvent", function(_, event, arg)
     elseif event == "PLAYER_LOGIN" then
         HookBags()
         RegisterHub()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        looting = false
+    elseif event == "LOOT_OPENED" or event == "LOOT_READY" then
+        looting = true
+    elseif event == "LOOT_CLOSED" then
+        looting = false
+        if waiting and db.enabled then QueueCheck() end
     elseif event == "BAG_OPEN" or event == "BAG_CLOSED" then
         if PlayerBag(arg) then QueueCheck() end
     elseif waiting and db.enabled then

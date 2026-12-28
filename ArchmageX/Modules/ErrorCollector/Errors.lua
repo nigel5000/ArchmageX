@@ -1,5 +1,5 @@
 local addon, _AMX = ...; local M = _AMX and _AMX.Module and _AMX.Module("ErrorCollector") or _AMX
-M.version = "0.1.10"
+M.version = "0.1.11"
 
 local MAX_ENTRIES, MAX_MESSAGE, MAX_STACK = 20, 768, 2200
 local db, activeHandler
@@ -34,6 +34,11 @@ local function LuaStack()
         end
     end
     return Text(debugstack(first, 18, 6), MAX_STACK)
+end
+
+local function EventStack()
+    if type(debugstack) ~= "function" then return end
+    return Text(debugstack(3, 18, 6), MAX_STACK)
 end
 
 local function EntryKey(entry)
@@ -80,8 +85,11 @@ local function Record(kind, message, captureStack)
     if not entry then
         -- Get a stack once per distinct message and keep recurring messages in the report.
         local stack
-        if captureStack then
+        if captureStack == true then
             local ok, trace = pcall(LuaStack)
+            if ok then stack = trace end
+        elseif captureStack == "event" then
+            local ok, trace = pcall(EventStack)
             if ok then stack = trace end
         end
         if #db.entries >= MAX_ENTRIES then
@@ -194,7 +202,7 @@ events:SetScript("OnEvent", function(_, event, first, second)
         else
             local name = Text(first, 128) or "Unknown addon"
             local action = Text(second, MAX_MESSAGE - 132) or "Unknown action"
-            Record(event, name .. " -> " .. action)
+            Record(event, name .. " -> " .. action, "event")
         end
         M.QueueNotice(event)
     end

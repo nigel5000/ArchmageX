@@ -2,6 +2,20 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.19] - 2026-12-28
+
+### Paladin HUD (`0.1.19`)
+- **Fixed Combat Forbidden-Object Errors When Adjusting Settings:** Changing Paladin HUD settings (such as View Mode, Icon Spacing, Button Padding, Pod Border Color, or Text Sizes) or receiving theme/Seal updates during combat no longer throws `calling 'ClearAllPoints' on bad self (Attempt to access forbidden object)` on Blizzard's native `AuraContainer` Seal slot button. Protected/forbidden Seal slot and HUD frame updates are now cleanly guarded and automatically synchronized as soon as combat ends (`PLAYER_REGEN_ENABLED`).
+
+### Error Collector (`0.1.11`)
+- **Call Stack Capture for Blocked & Forbidden Actions:** `ADDON_ACTION_BLOCKED` and `ADDON_ACTION_FORBIDDEN` entries now capture the first-occurrence Lua call stack when available so blocked protected actions identify the exact calling file and line in exported reports.
+
+### Toybox (`0.1.11`)
+- **Combat-Safe Addon Prefix Registration:** Cached `AMXTOY` prefix registration once confirmed and deferred any late `RegisterAddonMessagePrefix` retries out of combat (`PLAYER_REGEN_ENABLED`) so combat jumps never invoke prefix registration during combat lockdown.
+
+### Bag Auto Sort (`0.1.5`)
+- **Defer Sorting While Looting:** Opening bags while a loot window is active now defers `C_Container.SortBags()` until `LOOT_CLOSED` (resuming automatically if bags are still open), avoiding slot churn while looting and preventing third-party loot-tracking addons from faulting on empty bag slots.
+
 ## [2.6.18] - 2026-12-27
 
 ### Toybox (`0.1.10`)
