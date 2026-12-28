@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.22",
+        date = "2026-12-28",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.21)",
+                items = {
+                    { indent = 0, text = "|cffffffffCenter Icon Border Setting (Theme / White / Hidden):|r Added an |cffffffffIcon Border|r selector directly below |cffffffffPod Border|r in /phud Settings (and /phud iconborder <theme|white|hidden>) so you can style the center spell bar icons with a crisp 1px |cffffffffTheme|r border (default, live-synced to Spec Theme / ArchmageX Crimson), a clean 1px |cffffffffWhite|r border (also tinting Ready Glow white when enabled), or |cffffffffHidden|r (completely borderless flush spell art with Ready Glow border rims hidden)." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.24)",
+                items = {
+                    { indent = 0, text = "|cffffffffPaladin HUD Icon Border Sync:|r Newly saved profiles now include Paladin HUD's iconBorderStyle preference." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.21",
         date = "2026-12-28",
         sections = {

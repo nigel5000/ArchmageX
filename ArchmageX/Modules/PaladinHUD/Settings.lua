@@ -380,6 +380,7 @@ function P.RefreshSettings()
     local selectedCount = #P.GetSelectedSpellList()
     local viewMode = db.viewMode or 1
     local borderColor = db.podBorderColor or "gold"
+    local iconBorder = db.iconBorderStyle or "theme"
     local centered = db.forceCentered == true
     local offset = db.centerOffset or 0
 
@@ -391,6 +392,11 @@ function P.RefreshSettings()
     for _, key in ipairs({ "gold", "grey", "theme" }) do
         if panel.borderBtns and panel.borderBtns[key] then
             panel.borderBtns[key]:SetActive(borderColor == key)
+        end
+    end
+    for _, key in ipairs({ "theme", "white", "hidden" }) do
+        if panel.iconBorderBtns and panel.iconBorderBtns[key] then
+            panel.iconBorderBtns[key]:SetActive(iconBorder == key)
         end
     end
 
@@ -505,7 +511,7 @@ local function CreateSettingsWindow()
     if panel then return panel end
     local C = P.C
     panel = CreateFrame("Frame", "PaladinHUDSettings", UIParent)
-    panel:SetSize(780, 850)
+    panel:SetSize(780, 874)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     panel:SetFrameStrata("DIALOG")
     if ArchmageX and ArchmageX.MakeToplevel then ArchmageX.MakeToplevel(panel) elseif panel.SetToplevel then panel:SetToplevel(true) end
@@ -555,7 +561,7 @@ local function CreateSettingsWindow()
 
     -- LEFT COLUMN: Spell Selection Card
     local leftCard = CreateFrame("Frame", nil, panel)
-    leftCard:SetSize(372, 778)
+    leftCard:SetSize(372, 802)
     leftCard:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -58)
     P.Fill(leftCard, "BACKGROUND", C.well):SetAllPoints()
     P.Border(leftCard, C.hairline, 1, "BORDER", 0)
@@ -609,19 +615,19 @@ local function CreateSettingsWindow()
     P.Method(panel.empty, "SetWordWrap", true)
 
     -- Pagination & Quick Select footer
-    panel.prev = Button(leftCard, "<", 10, -704, 28, 22, function() page = math.max(1, page - 1); DrawSpells() end)
-    panel.counter = Label(leftCard, "1 / 1", 44, -709, 10.5, C.muted, "CENTER")
+    panel.prev = Button(leftCard, "<", 10, -728, 28, 22, function() page = math.max(1, page - 1); DrawSpells() end)
+    panel.counter = Label(leftCard, "1 / 1", 44, -733, 10.5, C.muted, "CENTER")
     panel.counter:SetWidth(64)
-    panel.next = Button(leftCard, ">", 114, -704, 28, 22, function() page = page + 1; DrawSpells() end)
+    panel.next = Button(leftCard, ">", 114, -728, 28, 22, function() page = page + 1; DrawSpells() end)
 
-    panel.selectAllBtn = Button(leftCard, "Select All CDs", 160, -704, 118, 22, function()
+    panel.selectAllBtn = Button(leftCard, "Select All CDs", 160, -728, 118, 22, function()
         P.SelectAllCooldownSpells()
     end)
-    panel.clearAll = Button(leftCard, "Clear All", 284, -704, 78, 22, function()
+    panel.clearAll = Button(leftCard, "Clear All", 284, -728, 78, 22, function()
         P.ClearSelectedSpells()
     end)
 
-    Label(leftCard, "Click row to track in bar  ·  Click Focus for Mode 3 hero pod.", 12, -742, 9.5, C.dim)
+    Label(leftCard, "Click row to track in bar  ·  Click Focus for Mode 3 hero pod.", 12, -766, 9.5, C.dim)
 
     -- RIGHT COLUMN TOP CARD: Selected Spells + Focused Spell (Mode 3)
     local selCard = CreateFrame("Frame", nil, panel)
@@ -657,7 +663,7 @@ local function CreateSettingsWindow()
 
     -- RIGHT COLUMN BOTTOM CARD: HUD Layout, View Modes & Behavior
     local optCard = CreateFrame("Frame", nil, panel)
-    optCard:SetSize(370, 622)
+    optCard:SetSize(370, 646)
     optCard:SetPoint("TOPLEFT", selCard, "BOTTOMLEFT", 0, -10)
     P.Fill(optCard, "BACKGROUND", C.well):SetAllPoints()
     P.Border(optCard, C.hairline, 1, "BORDER", 0)
@@ -682,135 +688,144 @@ local function CreateSettingsWindow()
         end)
     end
 
+    -- Center Icon Border selector (Theme / White / Hidden)
+    Label(optCard, "Icon Border", 12, -81, 10.5, C.text)
+    panel.iconBorderBtns = {}
+    for idx, spec in ipairs({ { "theme", "Theme" }, { "white", "White" }, { "hidden", "Hidden" } }) do
+        panel.iconBorderBtns[spec[1]] = Button(optCard, spec[2], 130 + (idx - 1) * 76, -78, 72, 20, function()
+            P.SetOption("iconBorderStyle", spec[1])
+        end)
+    end
+
     local modeRule = P.Fill(optCard, "BORDER", C.hairline, 2)
-    modeRule:SetPoint("TOPLEFT", optCard, "TOPLEFT", 12, -80)
-    modeRule:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -12, -80)
+    modeRule:SetPoint("TOPLEFT", optCard, "TOPLEFT", 12, -104)
+    modeRule:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -12, -104)
     modeRule:SetHeight(1)
 
-    panel.enabledSwitch = Switch(optCard, 12, -88, function(self) P.SetOption("enabled", self:GetChecked()) end)
-    Label(optCard, "Enable Paladin HUD", 56, -89, 10.5, C.text)
+    panel.enabledSwitch = Switch(optCard, 12, -112, function(self) P.SetOption("enabled", self:GetChecked()) end)
+    Label(optCard, "Enable Paladin HUD", 56, -113, 10.5, C.text)
 
-    panel.lockedSwitch = Switch(optCard, 12, -109, function(self) P.SetOption("locked", self:GetChecked()) end)
-    Label(optCard, "Lock Position (click-through when locked)", 56, -110, 10.5, C.text)
+    panel.lockedSwitch = Switch(optCard, 12, -133, function(self) P.SetOption("locked", self:GetChecked()) end)
+    Label(optCard, "Lock Position (click-through when locked)", 56, -134, 10.5, C.text)
 
-    panel.forceCenteredSwitch = Switch(optCard, 12, -130, function(self) P.SetOption("forceCentered", self:GetChecked()) end)
-    Label(optCard, "Force Horizontally Centered (vertical drag)", 56, -131, 10.5, C.text)
+    panel.forceCenteredSwitch = Switch(optCard, 12, -154, function(self) P.SetOption("forceCentered", self:GetChecked()) end)
+    Label(optCard, "Force Horizontally Centered (vertical drag)", 56, -155, 10.5, C.text)
 
-    panel.centerOffsetLabel = Label(optCard, "Center X Offset (5px ticks)", 26, -154, 10, C.dim)
-    panel.centerOffsetLess = Button(optCard, "-", 238, -151, 26, 19, function() P.SetOption("centerOffset", (P.db.centerOffset or 0) - 5) end)
-    panel.centerOffsetVal = Label(optCard, "0px", 268, -154, 10, C.dim, "CENTER")
+    panel.centerOffsetLabel = Label(optCard, "Center X Offset (5px ticks)", 26, -178, 10, C.dim)
+    panel.centerOffsetLess = Button(optCard, "-", 238, -175, 26, 19, function() P.SetOption("centerOffset", (P.db.centerOffset or 0) - 5) end)
+    panel.centerOffsetVal = Label(optCard, "0px", 268, -178, 10, C.dim, "CENTER")
     panel.centerOffsetVal:SetWidth(56)
-    panel.centerOffsetMore = Button(optCard, "+", 328, -151, 26, 19, function() P.SetOption("centerOffset", (P.db.centerOffset or 0) + 5) end)
+    panel.centerOffsetMore = Button(optCard, "+", 328, -175, 26, 19, function() P.SetOption("centerOffset", (P.db.centerOffset or 0) + 5) end)
 
-    panel.autoHideOOCSwitch = Switch(optCard, 12, -176, function(self) P.SetOption("autoHideOOC", self:GetChecked()) end)
-    panel.autoHideOOCLabel = Label(optCard, "Auto-Hide Out of Combat", 56, -177, 10.5, C.text)
+    panel.autoHideOOCSwitch = Switch(optCard, 12, -200, function(self) P.SetOption("autoHideOOC", self:GetChecked()) end)
+    panel.autoHideOOCLabel = Label(optCard, "Auto-Hide Out of Combat", 56, -201, 10.5, C.text)
 
-    panel.activeOnlySwitch = Switch(optCard, 12, -197, function(self) P.SetOption("showOnlyWhenActive", self:GetChecked()) end)
-    Label(optCard, "Show Only When Seal or CD Active", 56, -198, 10.5, C.text)
+    panel.activeOnlySwitch = Switch(optCard, 12, -221, function(self) P.SetOption("showOnlyWhenActive", self:GetChecked()) end)
+    Label(optCard, "Show Only When Seal or CD Active", 56, -222, 10.5, C.text)
 
-    panel.horizontalSwitch = Switch(optCard, 12, -218, function(self) P.SetOption("horizontalMode", self:GetChecked()) end)
-    Label(optCard, "Horizontal Mode (Seal on Left)", 56, -219, 10.5, C.text)
+    panel.horizontalSwitch = Switch(optCard, 12, -242, function(self) P.SetOption("horizontalMode", self:GetChecked()) end)
+    Label(optCard, "Horizontal Mode (Seal on Left)", 56, -243, 10.5, C.text)
 
-    panel.alwaysShowSwitch = Switch(optCard, 12, -239, function(self) P.SetOption("alwaysShowSpells", self:GetChecked()) end)
-    Label(optCard, "Always Show Selected Spells (A-Z)", 56, -240, 10.5, C.text)
+    panel.alwaysShowSwitch = Switch(optCard, 12, -263, function(self) P.SetOption("alwaysShowSpells", self:GetChecked()) end)
+    Label(optCard, "Always Show Selected Spells (A-Z)", 56, -264, 10.5, C.text)
 
-    panel.readyGlowSwitch = Switch(optCard, 26, -260, function(self) P.SetOption("readyGlow", self:GetChecked()) end)
-    panel.readyGlowLabel = Label(optCard, "Subtle Ready-to-Cast Glow", 70, -261, 10, C.dim)
+    panel.readyGlowSwitch = Switch(optCard, 26, -284, function(self) P.SetOption("readyGlow", self:GetChecked()) end)
+    panel.readyGlowLabel = Label(optCard, "Subtle Ready-to-Cast Glow", 70, -285, 10, C.dim)
 
-    panel.iconSpacingLabel = Label(optCard, "Icon Spacing", 26, -284, 10, C.dim)
-    panel.iconSpacingLess = Button(optCard, "-", 238, -281, 26, 19, function() P.SetOption("iconSpacing", (P.db.iconSpacing ~= nil and P.db.iconSpacing or 4) - 1) end)
-    panel.iconSpacingVal = Label(optCard, "4px", 268, -284, 10, C.dim, "CENTER")
+    panel.iconSpacingLabel = Label(optCard, "Icon Spacing", 26, -308, 10, C.dim)
+    panel.iconSpacingLess = Button(optCard, "-", 238, -305, 26, 19, function() P.SetOption("iconSpacing", (P.db.iconSpacing ~= nil and P.db.iconSpacing or 4) - 1) end)
+    panel.iconSpacingVal = Label(optCard, "4px", 268, -308, 10, C.dim, "CENTER")
     panel.iconSpacingVal:SetWidth(56)
-    panel.iconSpacingMore = Button(optCard, "+", 328, -281, 26, 19, function() P.SetOption("iconSpacing", (P.db.iconSpacing ~= nil and P.db.iconSpacing or 4) + 1) end)
+    panel.iconSpacingMore = Button(optCard, "+", 328, -305, 26, 19, function() P.SetOption("iconSpacing", (P.db.iconSpacing ~= nil and P.db.iconSpacing or 4) + 1) end)
 
     local optRule = P.Fill(optCard, "BORDER", C.hairline, 2)
-    optRule:SetPoint("TOPLEFT", optCard, "TOPLEFT", 12, -306)
-    optRule:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -12, -306)
+    optRule:SetPoint("TOPLEFT", optCard, "TOPLEFT", 12, -330)
+    optRule:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -12, -330)
     optRule:SetHeight(1)
 
-    panel.bottomSwitch = Switch(optCard, 12, -313, function(self) P.SetOption("startAtBottom", self:GetChecked()) end)
-    panel.bottomLabel = Label(optCard, "Start at Bottom (push upward)", 56, -314, 10.5, C.text)
+    panel.bottomSwitch = Switch(optCard, 12, -337, function(self) P.SetOption("startAtBottom", self:GetChecked()) end)
+    panel.bottomLabel = Label(optCard, "Start at Bottom (push upward)", 56, -338, 10.5, C.text)
 
-    panel.stackSwitch = Switch(optCard, 12, -334, function(self) P.SetOption("stackOutward", self:GetChecked()) end)
-    panel.stackLabel = Label(optCard, "Stack Downward (Keep First in Place)", 56, -335, 10.5, C.text)
+    panel.stackSwitch = Switch(optCard, 12, -358, function(self) P.SetOption("stackOutward", self:GetChecked()) end)
+    panel.stackLabel = Label(optCard, "Stack Downward (Keep First in Place)", 56, -359, 10.5, C.text)
 
-    panel.stackHint = Label(optCard, "", 12, -355, 9.5, C.muted)
+    panel.stackHint = Label(optCard, "", 12, -379, 9.5, C.muted)
     panel.stackHint:SetWidth(346)
     P.Method(panel.stackHint, "SetWordWrap", true)
 
     -- Max Cooldown Slots stepper
-    Label(optCard, "Max Cooldown Slots", 12, -388, 10.5, C.text)
-    panel.maxSlotsLess = Button(optCard, "-", 238, -385, 26, 20, function() P.SetOption("maxSlots", P.db.maxSlots - 1) end)
-    panel.maxSlotsVal = Label(optCard, "5", 268, -389, 10.5, C.text, "CENTER")
+    Label(optCard, "Max Cooldown Slots", 12, -412, 10.5, C.text)
+    panel.maxSlotsLess = Button(optCard, "-", 238, -409, 26, 20, function() P.SetOption("maxSlots", P.db.maxSlots - 1) end)
+    panel.maxSlotsVal = Label(optCard, "5", 268, -413, 10.5, C.text, "CENTER")
     panel.maxSlotsVal:SetWidth(56)
-    panel.maxSlotsMore = Button(optCard, "+", 328, -385, 26, 20, function() P.SetOption("maxSlots", P.db.maxSlots + 1) end)
+    panel.maxSlotsMore = Button(optCard, "+", 328, -409, 26, 20, function() P.SetOption("maxSlots", P.db.maxSlots + 1) end)
 
     -- HUD Scale stepper
-    Label(optCard, "HUD Scale", 12, -411, 10.5, C.text)
-    panel.scaleLess = Button(optCard, "-", 238, -408, 26, 20, function() P.SetOption("scale", P.db.scale - 0.05) end)
-    panel.scaleVal = Label(optCard, "100%", 268, -412, 10.5, C.text, "CENTER")
+    Label(optCard, "HUD Scale", 12, -435, 10.5, C.text)
+    panel.scaleLess = Button(optCard, "-", 238, -432, 26, 20, function() P.SetOption("scale", P.db.scale - 0.05) end)
+    panel.scaleVal = Label(optCard, "100%", 268, -436, 10.5, C.text, "CENTER")
     panel.scaleVal:SetWidth(56)
-    panel.scaleMore = Button(optCard, "+", 328, -408, 26, 20, function() P.SetOption("scale", P.db.scale + 0.05) end)
+    panel.scaleMore = Button(optCard, "+", 328, -432, 26, 20, function() P.SetOption("scale", P.db.scale + 0.05) end)
 
     -- Button Padding stepper (0-10px clear gap inside subframe border)
-    Label(optCard, "Button Padding", 12, -434, 10.5, C.text)
-    panel.paddingLess = Button(optCard, "-", 238, -431, 26, 20, function() P.SetOption("buttonPadding", (P.db.buttonPadding or 1) - 1) end)
-    panel.paddingVal = Label(optCard, "1px", 268, -435, 10.5, C.text, "CENTER")
+    Label(optCard, "Button Padding", 12, -458, 10.5, C.text)
+    panel.paddingLess = Button(optCard, "-", 238, -455, 26, 20, function() P.SetOption("buttonPadding", (P.db.buttonPadding or 1) - 1) end)
+    panel.paddingVal = Label(optCard, "1px", 268, -459, 10.5, C.text, "CENTER")
     panel.paddingVal:SetWidth(56)
-    panel.paddingMore = Button(optCard, "+", 328, -431, 26, 20, function() P.SetOption("buttonPadding", (P.db.buttonPadding or 1) + 1) end)
+    panel.paddingMore = Button(optCard, "+", 328, -455, 26, 20, function() P.SetOption("buttonPadding", (P.db.buttonPadding or 1) + 1) end)
 
     -- Fade-In Duration stepper (0 = instant)
-    Label(optCard, "Fade-In Time", 12, -457, 10.5, C.text)
-    panel.fadeInLess = Button(optCard, "-", 238, -454, 26, 20, function() P.SetOption("fadeIn", P.db.fadeIn - 0.05) end)
-    panel.fadeInVal = Label(optCard, "0.20s", 268, -458, 10.5, C.text, "CENTER")
+    Label(optCard, "Fade-In Time", 12, -481, 10.5, C.text)
+    panel.fadeInLess = Button(optCard, "-", 238, -478, 26, 20, function() P.SetOption("fadeIn", P.db.fadeIn - 0.05) end)
+    panel.fadeInVal = Label(optCard, "0.20s", 268, -482, 10.5, C.text, "CENTER")
     panel.fadeInVal:SetWidth(56)
-    panel.fadeInMore = Button(optCard, "+", 328, -454, 26, 20, function() P.SetOption("fadeIn", P.db.fadeIn + 0.05) end)
+    panel.fadeInMore = Button(optCard, "+", 328, -478, 26, 20, function() P.SetOption("fadeIn", P.db.fadeIn + 0.05) end)
 
     -- Fade-Out Duration stepper (0 = instant)
-    Label(optCard, "Fade-Out Time", 12, -480, 10.5, C.text)
-    panel.fadeOutLess = Button(optCard, "-", 238, -477, 26, 20, function() P.SetOption("fadeOut", P.db.fadeOut - 0.05) end)
-    panel.fadeOutVal = Label(optCard, "0.20s", 268, -481, 10.5, C.text, "CENTER")
+    Label(optCard, "Fade-Out Time", 12, -504, 10.5, C.text)
+    panel.fadeOutLess = Button(optCard, "-", 238, -501, 26, 20, function() P.SetOption("fadeOut", P.db.fadeOut - 0.05) end)
+    panel.fadeOutVal = Label(optCard, "0.20s", 268, -505, 10.5, C.text, "CENTER")
     panel.fadeOutVal:SetWidth(56)
-    panel.fadeOutMore = Button(optCard, "+", 328, -477, 26, 20, function() P.SetOption("fadeOut", P.db.fadeOut + 0.05) end)
+    panel.fadeOutMore = Button(optCard, "+", 328, -501, 26, 20, function() P.SetOption("fadeOut", P.db.fadeOut + 0.05) end)
 
     local textRule = P.Fill(optCard, "BORDER", C.hairline, 2)
-    textRule:SetPoint("TOPLEFT", optCard, "TOPLEFT", 12, -501)
-    textRule:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -12, -501)
+    textRule:SetPoint("TOPLEFT", optCard, "TOPLEFT", 12, -525)
+    textRule:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -12, -525)
     textRule:SetHeight(1)
 
     -- Cooldown / Seal Timer Text Size stepper (8-24px, default 13px)
-    Label(optCard, "Cooldown Text Size", 12, -509, 10.5, C.text)
-    panel.cdSizeLess = Button(optCard, "-", 238, -506, 26, 20, function() P.SetOption("cooldownFontSize", (P.db.cooldownFontSize or 13) - 1) end)
-    panel.cdSizeVal = Label(optCard, "13px", 268, -510, 10.5, C.text, "CENTER")
+    Label(optCard, "Cooldown Text Size", 12, -533, 10.5, C.text)
+    panel.cdSizeLess = Button(optCard, "-", 238, -530, 26, 20, function() P.SetOption("cooldownFontSize", (P.db.cooldownFontSize or 13) - 1) end)
+    panel.cdSizeVal = Label(optCard, "13px", 268, -534, 10.5, C.text, "CENTER")
     panel.cdSizeVal:SetWidth(56)
-    panel.cdSizeMore = Button(optCard, "+", 328, -506, 26, 20, function() P.SetOption("cooldownFontSize", (P.db.cooldownFontSize or 13) + 1) end)
+    panel.cdSizeMore = Button(optCard, "+", 328, -530, 26, 20, function() P.SetOption("cooldownFontSize", (P.db.cooldownFontSize or 13) + 1) end)
 
     -- Power Cast Count Text Size stepper (6-20px, default 10px)
-    Label(optCard, "Cast Count Text Size", 12, -532, 10.5, C.text)
-    panel.countSizeLess = Button(optCard, "-", 238, -529, 26, 20, function() P.SetOption("castCountFontSize", (P.db.castCountFontSize or 10) - 1) end)
-    panel.countSizeVal = Label(optCard, "10px", 268, -533, 10.5, C.text, "CENTER")
+    Label(optCard, "Cast Count Text Size", 12, -556, 10.5, C.text)
+    panel.countSizeLess = Button(optCard, "-", 238, -553, 26, 20, function() P.SetOption("castCountFontSize", (P.db.castCountFontSize or 10) - 1) end)
+    panel.countSizeVal = Label(optCard, "10px", 268, -557, 10.5, C.text, "CENTER")
     panel.countSizeVal:SetWidth(56)
-    panel.countSizeMore = Button(optCard, "+", 328, -529, 26, 20, function() P.SetOption("castCountFontSize", (P.db.castCountFontSize or 10) + 1) end)
+    panel.countSizeMore = Button(optCard, "+", 328, -553, 26, 20, function() P.SetOption("castCountFontSize", (P.db.castCountFontSize or 10) + 1) end)
 
     -- Hotkey Text Size stepper (6-20px, default 10px)
-    Label(optCard, "Hotkey Text Size", 12, -555, 10.5, C.text)
-    panel.hotkeySizeLess = Button(optCard, "-", 238, -552, 26, 20, function() P.SetOption("hotkeyFontSize", (P.db.hotkeyFontSize or 10) - 1) end)
-    panel.hotkeySizeVal = Label(optCard, "10px", 268, -556, 10.5, C.text, "CENTER")
+    Label(optCard, "Hotkey Text Size", 12, -579, 10.5, C.text)
+    panel.hotkeySizeLess = Button(optCard, "-", 238, -576, 26, 20, function() P.SetOption("hotkeyFontSize", (P.db.hotkeyFontSize or 10) - 1) end)
+    panel.hotkeySizeVal = Label(optCard, "10px", 268, -580, 10.5, C.text, "CENTER")
     panel.hotkeySizeVal:SetWidth(56)
-    panel.hotkeySizeMore = Button(optCard, "+", 328, -552, 26, 20, function() P.SetOption("hotkeyFontSize", (P.db.hotkeyFontSize or 10) + 1) end)
+    panel.hotkeySizeMore = Button(optCard, "+", 328, -576, 26, 20, function() P.SetOption("hotkeyFontSize", (P.db.hotkeyFontSize or 10) + 1) end)
 
     -- Action buttons row
-    panel.previewBtn = Button(optCard, "Preview Mode", 12, -580, 114, 24, function()
+    panel.previewBtn = Button(optCard, "Preview Mode", 12, -604, 114, 24, function()
         P.SetPreview(not P.preview)
     end)
-    panel.simCastBtn = Button(optCard, "Simulate Cast", 132, -580, 112, 24, function()
+    panel.simCastBtn = Button(optCard, "Simulate Cast", 132, -604, 112, 24, function()
         P.SimulatePreviewCast()
     end)
-    panel.resetPosBtn = Button(optCard, "Reset Pos", 250, -580, 108, 24, function()
+    panel.resetPosBtn = Button(optCard, "Reset Pos", 250, -604, 108, 24, function()
         P.ResetPosition()
     end)
 
-    local mapHint = Label(optCard, "Hides behind fullscreen World Map · Set fade to 0s for instant.", 12, -607, 9, C.dim)
+    local mapHint = Label(optCard, "Hides behind fullscreen World Map · Set fade to 0s for instant.", 12, -631, 9, C.dim)
     mapHint:SetWidth(346)
     P.Method(mapHint, "SetWordWrap", true)
 

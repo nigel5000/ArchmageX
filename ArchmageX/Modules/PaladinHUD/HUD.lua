@@ -333,6 +333,15 @@ local function Border(target, color, thickness, layer, inset, sublevel)
 end
 P.Border = Border
 
+local function SetBorderEdgesShown(edges, show)
+    if not edges then return end
+    for _, edge in pairs(edges) do
+        if type(edge) == "table" and type(edge.SetShown) == "function" then
+            edge:SetShown(show)
+        end
+    end
+end
+
 local function ShowFallbackTimerText()
     if type(GetCVarBool) == "function" then
         local on = P.Read(GetCVarBool, "countdownForCooldowns")
@@ -578,6 +587,69 @@ local function ApplyPodGeometry(pod, size, isHero)
     UpdateCornerCaps(pod.cornerCaps, frameHost, iconInset, SEAL_CORNER_CAP, false)
 end
 
+local function ApplySlotBorderStyle(slot)
+    if not slot or IsForbiddenObj(slot) then return end
+    local mode = (P.db and P.db.iconBorderStyle) or "theme"
+    slot.borderStyle = mode
+    if slot.accentEdge then slot.accentEdge:Hide() end
+
+    local glow = slot.readyGlow
+    if mode == "hidden" then
+        SetBorderEdgesShown(slot.border, false)
+        SetInsetRect(slot.icon, slot, 0)
+        SetInsetRect(slot.oomIcon, slot, 0)
+        SetInsetRect(slot.unusableIcon, slot, 0)
+        SetInsetRect(slot.cooldown, slot, 0)
+        if glow then
+            SetBorderEdgesShown(glow.outer, false)
+            SetBorderEdgesShown(glow.inner, false)
+            if glow.sheen then glow.sheen:SetColorTexture(C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14) end
+            if glow.wash then glow.wash:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.08) end
+        end
+    elseif mode == "white" then
+        SetBorderEdgesShown(slot.border, true)
+        if slot.border and slot.border.SetColor then
+            slot.border:SetColor({ 0.94, 0.96, 0.99, 0.92 })
+        end
+        SetInsetRect(slot.icon, slot, 1)
+        SetInsetRect(slot.oomIcon, slot, 1)
+        SetInsetRect(slot.unusableIcon, slot, 1)
+        SetInsetRect(slot.cooldown, slot, 1)
+        if glow then
+            SetBorderEdgesShown(glow.outer, true)
+            SetBorderEdgesShown(glow.inner, true)
+            if glow.outer then glow.outer:SetColor({ 0.92, 0.95, 1.00, 0.42 }) end
+            if glow.inner then glow.inner:SetColor({ 1.00, 1.00, 1.00, 0.72 }) end
+            if glow.sheen then glow.sheen:SetColorTexture(1.00, 1.00, 1.00, 0.14) end
+            if glow.wash then glow.wash:SetColorTexture(0.92, 0.95, 1.00, 0.08) end
+        end
+    else
+        SetBorderEdgesShown(slot.border, true)
+        if slot.border and slot.border.SetColor then
+            slot.border:SetColor({ C.accent[1], C.accent[2], C.accent[3], 0.85 })
+        end
+        SetInsetRect(slot.icon, slot, 1)
+        SetInsetRect(slot.oomIcon, slot, 1)
+        SetInsetRect(slot.unusableIcon, slot, 1)
+        SetInsetRect(slot.cooldown, slot, 1)
+        if glow then
+            SetBorderEdgesShown(glow.outer, true)
+            SetBorderEdgesShown(glow.inner, true)
+            if glow.outer then glow.outer:SetColor({ C.accent[1], C.accent[2], C.accent[3], 0.42 }) end
+            if glow.inner then glow.inner:SetColor({ C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 }) end
+            if glow.sheen then glow.sheen:SetColorTexture(C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14) end
+            if glow.wash then glow.wash:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.08) end
+        end
+    end
+end
+
+function P.RefreshSlotBorders()
+    if not hud or not hud.cdSlots then return end
+    for i = 1, #hud.cdSlots do
+        ApplySlotBorderStyle(hud.cdSlots[i])
+    end
+end
+
 function P.RefreshPodBorders()
     if not hud then return end
     if hud.sealSocket and hud.sealSocket.emptyFrame then
@@ -599,6 +671,7 @@ function P.RefreshPodBorders()
     if hud.focusSlot and hud.focusSlot.talentFrame then
         ApplyTalentBorder(hud.focusSlot.talentFrame, hud.focusSlot.hasFocused == true)
     end
+    P.RefreshSlotBorders()
 end
 
 local function BuildNativeSealContainer(parent)
@@ -1441,15 +1514,6 @@ function P.ApplyPosition()
     end
 end
 
-local function SetBorderEdgesShown(edges, show)
-    if not edges then return end
-    for _, edge in pairs(edges) do
-        if type(edge) == "table" and type(edge.SetShown) == "function" then
-            edge:SetShown(show)
-        end
-    end
-end
-
 function P.ApplyLayout()
     if not hud or not P.db then return end
     local hudProtected = IsProtectedInCombat(hud) or IsProtectedInCombat(hud.sealBox) or IsProtectedInCombat(hud.sealSocket)
@@ -1797,12 +1861,9 @@ local function CreateCooldownSlot(parent)
     slot.hotkey = hotkey
 
     P.OnTheme(function()
-        slot.accentEdge:SetColorTexture(unpack(C.accentDim))
-        glow.outer:SetColor({ C.accent[1], C.accent[2], C.accent[3], 0.42 })
-        glow.inner:SetColor({ C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.72 })
-        glow.sheen:SetColorTexture(C.accentBright[1], C.accentBright[2], C.accentBright[3], 0.14)
-        glow.wash:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.08)
+        ApplySlotBorderStyle(slot)
     end)
+    ApplySlotBorderStyle(slot)
 
     slot:Hide()
     return slot

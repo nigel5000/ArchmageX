@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.22] - 2026-12-28
+
+### Paladin HUD (`0.1.21`)
+- **Center Icon Border Setting (`Theme` / `White` / `Hidden`):** Added an **Icon Border** selector directly below **Pod Border** in `/phud` Settings (and `/phud iconborder <theme|white|hidden>`) so you can style the center spell bar icons with a crisp 1px **Theme** border (default, live-synced to Spec Theme / ArchmageX Crimson), a clean 1px **White** border (also tinting Ready Glow white when enabled), or **Hidden** (completely borderless flush spell art with Ready Glow border rims hidden).
+
+### Settings Sync (`0.1.24`)
+- **Paladin HUD Icon Border Sync:** Newly saved profiles now include Paladin HUD's `iconBorderStyle` preference.
+
 ## [2.6.21] - 2026-12-28
 
 ### Paladin HUD (`0.1.20`)

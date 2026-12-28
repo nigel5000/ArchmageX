@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.20, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.21, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.20"
+P.version = "0.1.21"
 P.SEAL_DEFAULT_ICON = "Interface\\Icons\\Ability_ThunderBolt"
 P.spells = {}
 P.byKey = {}
@@ -128,6 +128,7 @@ local DEFAULTS = {
     forceCentered = false,
     centerOffset = 0,
     podBorderColor = "gold",
+    iconBorderStyle = "theme",
     alwaysShowSpells = false,
     readyGlow = false,
     startAtBottom = false,
@@ -159,6 +160,12 @@ local VALID_BORDER_COLORS = {
     gold = true,
     grey = true,
     theme = true,
+}
+
+local VALID_ICON_BORDER_STYLES = {
+    theme = true,
+    white = true,
+    hidden = true,
 }
 
 -- All Classic + WoW Forever Paladin Seal spell IDs (non-Paladin ring/quest seals excluded).
@@ -232,6 +239,7 @@ local function NormalizeDB()
     db.forceCentered = db.forceCentered == true
     db.centerOffset = math.max(-600, math.min(600, math.floor(((db.centerOffset or 0) / 5) + 0.5) * 5))
     if not VALID_BORDER_COLORS[db.podBorderColor] then db.podBorderColor = DEFAULTS.podBorderColor end
+    if not VALID_ICON_BORDER_STYLES[db.iconBorderStyle] then db.iconBorderStyle = DEFAULTS.iconBorderStyle end
     db.maxSlots = math.max(3, math.min(10, math.floor((db.maxSlots or 5) + 0.5)))
     db.scale = math.max(0.5, math.min(2.0, math.floor((db.scale or 1.0) * 100 + 0.5) / 100))
     db.buttonPadding = math.max(0, math.min(10, math.floor((db.buttonPadding or 1) + 0.5)))
@@ -1284,6 +1292,12 @@ function P.SetOption(key, value)
         if lower == "gray" then lower = "grey" end
         if not VALID_BORDER_COLORS[lower] then return end
         P.db.podBorderColor = lower
+    elseif key == "iconBorderStyle" then
+        if not Text(value) then return end
+        local lower = value:lower()
+        if lower == "none" or lower == "off" then lower = "hidden" end
+        if not VALID_ICON_BORDER_STYLES[lower] then return end
+        P.db.iconBorderStyle = lower
     elseif key == "focusedSpell" then
         P.SetFocusedSpell(value)
         return
@@ -1389,6 +1403,15 @@ local function HandleSlash(msg)
         end
         P.SetOption("podBorderColor", b)
         Say("Pod border color set to " .. b .. ".")
+    elseif cmd == "iconborder" then
+        local b = (rest or ""):lower()
+        if b == "none" or b == "off" then b = "hidden" end
+        if not VALID_ICON_BORDER_STYLES[b] then
+            Say("Usage: /phud iconborder <theme|white|hidden>")
+            return
+        end
+        P.SetOption("iconBorderStyle", b)
+        Say("Center icon border set to " .. b .. ".")
     elseif cmd == "focus" then
         if rest == "" or rest == "clear" or rest == "none" then
             P.SetFocusedSpell("")
