@@ -1,10 +1,10 @@
--- Paladin HUD 0.1.21, intended for WoW Forever 1.60.1 (Interface 16001).
+-- Paladin HUD 0.1.22, intended for WoW Forever 1.60.1 (Interface 16001).
 -- Vertical or horizontal active Seal duration + customizable spell cooldown tracker.
 local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.21"
+P.version = "0.1.22"
 P.SEAL_DEFAULT_ICON = "Interface\\Icons\\Ability_ThunderBolt"
 P.spells = {}
 P.byKey = {}
@@ -165,6 +165,7 @@ local VALID_BORDER_COLORS = {
 local VALID_ICON_BORDER_STYLES = {
     theme = true,
     white = true,
+    gunmetal = true,
     hidden = true,
 }
 
@@ -1295,7 +1296,8 @@ function P.SetOption(key, value)
     elseif key == "iconBorderStyle" then
         if not Text(value) then return end
         local lower = value:lower()
-        if lower == "none" or lower == "off" then lower = "hidden" end
+        if lower == "none" or lower == "off" then lower = "hidden"
+        elseif lower == "grey" or lower == "gray" then lower = "gunmetal" end
         if not VALID_ICON_BORDER_STYLES[lower] then return end
         P.db.iconBorderStyle = lower
     elseif key == "focusedSpell" then
@@ -1405,9 +1407,10 @@ local function HandleSlash(msg)
         Say("Pod border color set to " .. b .. ".")
     elseif cmd == "iconborder" then
         local b = (rest or ""):lower()
-        if b == "none" or b == "off" then b = "hidden" end
+        if b == "none" or b == "off" then b = "hidden"
+        elseif b == "grey" or b == "gray" then b = "gunmetal" end
         if not VALID_ICON_BORDER_STYLES[b] then
-            Say("Usage: /phud iconborder <theme|white|hidden>")
+            Say("Usage: /phud iconborder <theme|white|gunmetal|hidden>")
             return
         end
         P.SetOption("iconBorderStyle", b)

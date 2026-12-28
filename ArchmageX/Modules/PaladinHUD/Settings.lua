@@ -394,7 +394,7 @@ function P.RefreshSettings()
             panel.borderBtns[key]:SetActive(borderColor == key)
         end
     end
-    for _, key in ipairs({ "theme", "white", "hidden" }) do
+    for _, key in ipairs({ "theme", "white", "gunmetal", "hidden" }) do
         if panel.iconBorderBtns and panel.iconBorderBtns[key] then
             panel.iconBorderBtns[key]:SetActive(iconBorder == key)
         end
@@ -688,13 +688,15 @@ local function CreateSettingsWindow()
         end)
     end
 
-    -- Center Icon Border selector (Theme / White / Hidden)
+    -- Center Icon Border selector (Theme / White / Gunmetal / Hidden)
     Label(optCard, "Icon Border", 12, -81, 10.5, C.text)
     panel.iconBorderBtns = {}
-    for idx, spec in ipairs({ { "theme", "Theme" }, { "white", "White" }, { "hidden", "Hidden" } }) do
-        panel.iconBorderBtns[spec[1]] = Button(optCard, spec[2], 130 + (idx - 1) * 76, -78, 72, 20, function()
+    for idx, spec in ipairs({ { "theme", "Theme" }, { "white", "White" }, { "gunmetal", "Gunmetal" }, { "hidden", "Hidden" } }) do
+        local btn = Button(optCard, spec[2], 97 + (idx - 1) * 65, -78, 62, 20, function()
             P.SetOption("iconBorderStyle", spec[1])
         end)
+        btn.label:SetFont(FONT_PATH, 10, "")
+        panel.iconBorderBtns[spec[1]] = btn
     end
 
     local modeRule = P.Fill(optCard, "BORDER", C.hairline, 2)

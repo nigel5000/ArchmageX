@@ -623,6 +623,23 @@ local function ApplySlotBorderStyle(slot)
             if glow.sheen then glow.sheen:SetColorTexture(1.00, 1.00, 1.00, 0.14) end
             if glow.wash then glow.wash:SetColorTexture(0.92, 0.95, 1.00, 0.08) end
         end
+    elseif mode == "gunmetal" then
+        SetBorderEdgesShown(slot.border, true)
+        if slot.border and slot.border.SetColor then
+            slot.border:SetColor({ 0.051, 0.057, 0.071, 0.95 })
+        end
+        SetInsetRect(slot.icon, slot, 1)
+        SetInsetRect(slot.oomIcon, slot, 1)
+        SetInsetRect(slot.unusableIcon, slot, 1)
+        SetInsetRect(slot.cooldown, slot, 1)
+        if glow then
+            SetBorderEdgesShown(glow.outer, true)
+            SetBorderEdgesShown(glow.inner, true)
+            if glow.outer then glow.outer:SetColor({ 0.051, 0.057, 0.071, 0.42 }) end
+            if glow.inner then glow.inner:SetColor({ 0.078, 0.086, 0.105, 0.72 }) end
+            if glow.sheen then glow.sheen:SetColorTexture(0.118, 0.130, 0.158, 0.12) end
+            if glow.wash then glow.wash:SetColorTexture(0.051, 0.057, 0.071, 0.06) end
+        end
     else
         SetBorderEdgesShown(slot.border, true)
         if slot.border and slot.border.SetColor then

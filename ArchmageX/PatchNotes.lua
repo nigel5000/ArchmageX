@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.23",
+        date = "2026-12-28",
+        sections = {
+            {
+                title = "Paladin HUD (0.1.22)",
+                items = {
+                    { indent = 0, text = "|cffffffffGunmetal Center Icon Border Option:|r Added a |cffffffffGunmetal|r (5% dark gunmetal gray) choice to Paladin HUD's |cffffffffIcon Border|r selector (|cffffffffTheme|r / |cffffffffWhite|r / |cffffffffGunmetal|r / |cffffffffHidden|r) in /phud and /phud iconborder gunmetal, subtly framing center bar icons and Ready Glow rims without pulling focus from the spell art." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.22",
         date = "2026-12-28",
         sections = {

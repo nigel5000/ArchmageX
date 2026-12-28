@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.23] - 2026-12-28
+
+### Paladin HUD (`0.1.22`)
+- **Gunmetal Center Icon Border Option:** Added a **Gunmetal** (`5%` dark gunmetal gray) choice to Paladin HUD's **Icon Border** selector (**Theme** / **White** / **Gunmetal** / **Hidden**) in `/phud` and `/phud iconborder gunmetal`, subtly framing center bar icons and Ready Glow rims without pulling focus from the spell art.
+
 ## [2.6.22] - 2026-12-28
 
 ### Paladin HUD (`0.1.21`)
