@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.2",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "TinkerHDR (0.1.2)",
+                items = {
+                    { indent = 0, text = "|cffffffffFPS Impact Color Bars & Labels:|r Added color-coded left-edge FPS impact bars (|cffffffffGreen|r = Low Impact, |cffffffffAmber|r = Medium Impact, |cffffffffRed|r = High Impact), inline impact labels (Low Impact / Med Impact / High Impact), hover tooltip ratings, and a compact left-rail |cffffffffFPS IMPACT|r legend across all 60 graphics CVars so you can immediately spot the biggest performance levers for World, City Mode, and Raid profiles." },
+                    { indent = 0, text = "|cffffffffCleaner Override Highlighting & Banner Polish:|r Moved the active-override Spec Theme accent pip to the right edge (with subtle accent border highlight) so it never collides with the left-edge FPS impact bar, and tightened the City profile banner subtitle so it never truncates." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.1",
         date = "2026-12-30",
         sections = {

@@ -291,6 +291,8 @@ local function ShowCVarTooltip(owner, def)
     if def.tip then
         GameTooltip:AddLine(def.tip, 0.82, 0.86, 0.92, true)
     end
+    local imp = T.GetImpactMeta(def)
+    GameTooltip:AddLine("FPS Impact: " .. imp.label, imp.color[1], imp.color[2], imp.color[3])
     if def.lowerIsBetter then
         GameTooltip:AddLine("Lower value = higher detail.", 0.65, 0.85, 0.98, true)
     elseif def.kind ~= "toggle" then
@@ -352,17 +354,19 @@ local function AcquireRow(w, idx)
     row:EnableMouse(true)
     row.bg = Fill(row, "BACKGROUND", C.card); row.bg:SetAllPoints()
     row.border = Border(row, C.hairline, 1, "BORDER", 0)
+    row.impactBar = Fill(row, "OVERLAY", T.IMPACT_META.low.color)
+    row.impactBar:SetPoint("TOPLEFT", 1, -1); row.impactBar:SetPoint("BOTTOMLEFT", 1, 1); row.impactBar:SetWidth(3)
     row.modPip = Fill(row, "OVERLAY", C.accent)
-    row.modPip:SetPoint("TOPLEFT", 1, -2); row.modPip:SetPoint("BOTTOMLEFT", 1, 2); row.modPip:SetWidth(2)
+    row.modPip:SetPoint("TOPRIGHT", -1, -2); row.modPip:SetPoint("BOTTOMRIGHT", -1, 2); row.modPip:SetWidth(2)
     row.modPip:Hide()
 
     row.label = Font(row, 11.5, C.text, "LEFT")
     row.label:SetPoint("TOPLEFT", 12, -9)
-    row.label:SetWidth(256)
+    row.label:SetWidth(264)
 
     row.sub = Font(row, 9.5, C.dim, "LEFT")
     row.sub:SetPoint("BOTTOMLEFT", 12, 9)
-    row.sub:SetWidth(256)
+    row.sub:SetWidth(268)
 
     row.toggle = ToggleSwitch(row, function(checked)
         if row.def then T.RequestChange(row.def.cvar, checked and 1 or 0) end
@@ -452,7 +456,7 @@ local function AcquireRow(w, idx)
     row:SetScript("OnLeave", function()
         row.hovered = false
         row.bg:SetColorTexture(unpack(C.card))
-        row.border:SetColor(C.hairline)
+        row.border:SetColor(row.isMod and C.accentDim or C.hairline)
         HideTooltip()
     end)
 
@@ -463,6 +467,8 @@ local function AcquireRow(w, idx)
         if row.hovered then
             row.bg:SetColorTexture(unpack(C.cardHover))
             row.border:SetColor(C.accentDim)
+        else
+            row.border:SetColor(row.isMod and C.accentDim or C.hairline)
         end
     end)
 
@@ -715,8 +721,30 @@ local function BuildWindow()
         w.navButtons[i] = nb
     end
 
+    local impactLegend = CreateFrame("Frame", nil, rail)
+    impactLegend:SetPoint("BOTTOMLEFT", 10, 32); impactLegend:SetPoint("BOTTOMRIGHT", -10, 32)
+    impactLegend:SetHeight(38)
+    impactLegend.bg = Fill(impactLegend, "BACKGROUND", C.cardDim); impactLegend.bg:SetAllPoints()
+    impactLegend.border = Border(impactLegend, C.hairline, 1, "BORDER", 0)
+    local legHdr = Font(impactLegend, 8.5, C.dim, "LEFT")
+    legHdr:SetPoint("TOPLEFT", 8, -5)
+    legHdr:SetText("FPS IMPACT")
+    local lx = 8
+    for _, spec in ipairs({ { "low", "Low", 54 }, { "med", "Med", 56 }, { "high", "High", 56 } }) do
+        local meta = T.IMPACT_META[spec[1]]
+        local sw = Fill(impactLegend, "OVERLAY", meta.color)
+        sw:SetSize(4, 11)
+        sw:SetPoint("BOTTOMLEFT", lx, 6)
+        local lbl = Font(impactLegend, 9, C.muted, "LEFT")
+        lbl:SetPoint("LEFT", sw, "RIGHT", 5, 0)
+        lbl:SetText(spec[2])
+        lx = lx + spec[3]
+    end
+    impactLegend:Show()
+    w.impactLegend = impactLegend
+
     local conflictBox = CreateFrame("Frame", nil, rail)
-    conflictBox:SetPoint("BOTTOMLEFT", 10, 34); conflictBox:SetPoint("BOTTOMRIGHT", -10, 34)
+    conflictBox:SetPoint("BOTTOMLEFT", 10, 76); conflictBox:SetPoint("BOTTOMRIGHT", -10, 76)
     conflictBox:SetHeight(64)
     conflictBox.bg = Fill(conflictBox, "BACKGROUND", C.amberBg); conflictBox.bg:SetAllPoints()
     conflictBox.border = Border(conflictBox, C.amberBorder, 1, "BORDER", 0)
@@ -925,7 +953,7 @@ function T.RefreshUI()
     local cat = T.CATEGORY_BY_KEY[selKey] or T.CATEGORIES[1]
     w.catTitle:SetText(cat.title)
     if prof == "city" then
-        w.catInfo:SetText("City profile: unedited rows inherit World. Game Defaults sets Blizzard defaults for cities.")
+        w.catInfo:SetText("Unedited rows inherit World · Game Defaults sets Blizzard defaults for cities.")
     elseif prof == "raid" and T.db.mirrorRaid then
         w.catInfo:SetText("Mirroring World. Edit any setting here to unlock independent Raid / Instance tuning.")
     else
@@ -958,11 +986,17 @@ function T.RefreshUI()
             row:Show()
 
             local isMod = profTbl[def.cvar] ~= nil
+            row.isMod = isMod
             if isMod then row.modPip:Show() else row.modPip:Hide() end
+            if not row.hovered then
+                row.border:SetColor(isMod and C.accentDim or C.hairline)
+            end
+            local imp = T.GetImpactMeta(def)
+            row.impactBar:SetColorTexture(unpack(imp.color))
             row.label:SetText(def.label)
 
             local live, isInherited = T.GetProfileDisplayValue(def.cvar, prof)
-            local subText = targetCvar
+            local subText = imp.hex .. imp.short .. "|r  ·  " .. targetCvar
             if prof == "city" then
                 subText = subText .. (isInherited and "  ·  Inherits World" or "  ·  City override")
             elseif def.lowerIsBetter then

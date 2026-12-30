@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.2] - 2026-12-30
+
+### TinkerHDR (`0.1.2`)
+- **FPS Impact Color Bars & Labels:** Added color-coded left-edge FPS impact bars (**Green** = Low Impact, **Amber** = Medium Impact, **Red** = High Impact), inline impact labels (`Low Impact` / `Med Impact` / `High Impact`), hover tooltip ratings, and a compact left-rail **FPS IMPACT** legend across all 60 graphics CVars so you can immediately spot the biggest performance levers for World, City Mode, and Raid profiles.
+- **Cleaner Override Highlighting & Banner Polish:** Moved the active-override Spec Theme accent pip to the right edge (with subtle accent border highlight) so it never collides with the left-edge FPS impact bar, and tightened the City profile banner subtitle so it never truncates.
+
 ## [2.7.1] - 2026-12-30
 
 ### TinkerHDR (`0.1.1`)
