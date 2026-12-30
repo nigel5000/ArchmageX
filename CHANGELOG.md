@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.3] - 2026-12-30
+
+### TinkerHDR (`0.1.3`)
+- **Fixed Slider Click-and-Drag:** Stopped `RefreshUI` from hiding and re-showing active rows and slider hosts during `OnValueChanged`, added active thumb-drag protection (`_dragging` / `IsDraggingThumb`) and `fromSlider` lightweight status updates, and enlarged slider vertical hit-rects so every slider drags smoothly without dropping mouse capture.
+- **Fixed Two-Way Pause & Compare:** `Pause & Compare` now snapshots the exact pre-pause live values of all active World, Raid, City (when active in a city), and companion CVars into `TinkerHDRDB.pauseRestore` — falling back to WoW's `GetCVarDefault` for settings locked via **Lock Current** — and restores every single CVar symmetrically when toggled back off.
+
 ## [2.7.2] - 2026-12-30
 
 ### TinkerHDR (`0.1.2`)

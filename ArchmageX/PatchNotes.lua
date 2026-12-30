@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.3",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "TinkerHDR (0.1.3)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Slider Click-and-Drag:|r Stopped RefreshUI from hiding and re-showing active rows and slider hosts during OnValueChanged, added active thumb-drag protection (_dragging / IsDraggingThumb) and fromSlider lightweight status updates, and enlarged slider vertical hit-rects so every slider drags smoothly without dropping mouse capture." },
+                    { indent = 0, text = "|cffffffffFixed Two-Way Pause & Compare:|r Pause & Compare now snapshots the exact pre-pause live values of all active World, Raid, City (when active in a city), and companion CVars into TinkerHDRDB.pauseRestore - falling back to WoW's GetCVarDefault for settings locked via |cffffffffLock Current|r - and restores every single CVar symmetrically when toggled back off." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.2",
         date = "2026-12-30",
         sections = {

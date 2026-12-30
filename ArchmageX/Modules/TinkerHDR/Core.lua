@@ -184,6 +184,8 @@ local function LoadSettings()
     if not T.Table(db.cityValues) then db.cityValues = {} end
     if not T.Table(db.raidValues) then db.raidValues = {} end
     if not T.Table(db.worldSnapshot) then db.worldSnapshot = {} end
+    if not T.Table(db.pauseRestore) then db.pauseRestore = {} end
+    if type(db.pauseHadCityApplied) ~= "boolean" then db.pauseHadCityApplied = false end
     if not T.Table(db.orig) then db.orig = {} end
     db.schemaVersion = 2
     T.db = db
@@ -713,18 +715,20 @@ function T.RequestChange(cvar, value, opts)
         return true
     end
 
-    if T.db.paused and prof ~= "city" then
-        T.db.paused = false
-        T.ApplySaved("manual", cvar)
-    elseif T.db.paused and prof == "city" and T.IsCityModeActive() then
-        T.db.paused = false
-        T.ApplySaved("manual", cvar)
+    if T.db.paused and (prof ~= "city" or T.IsCityModeActive()) then
+        T.SetPaused(false, cvar)
     end
 
     pendingQueue[QueueKey(prof, cvar)] = { prof = prof, cvar = cvar, value = snapped }
     T.lastStatus = "Pending write..."
     ScheduleFlush()
-    if T.RefreshUI then T.RefreshUI() end
+    if opts and opts.fromSlider then
+        if T.window and T.window.readbackText then
+            T.window.readbackText:SetText(T.lastStatus)
+        end
+    elseif T.RefreshUI then
+        T.RefreshUI()
+    end
     return true
 end
 
@@ -925,7 +929,11 @@ function T.ResetCategory(catKey, prof)
                 changedAny = true
             end
         end
-        if catKey == nil then T.db.paused = false end
+        if catKey == nil then
+            T.db.paused = false
+            T.db.pauseHadCityApplied = false
+            for k in pairs(T.db.pauseRestore) do T.db.pauseRestore[k] = nil end
+        end
     end
 
     if next(writes) or changedAny then
@@ -1080,7 +1088,7 @@ function T.LockCurrentSettings(prof)
     return locked
 end
 
-function T.SetPaused(on)
+function T.SetPaused(on, skipBase)
     if not T.db then LoadSettings() end
     on = on == true
     if InCombat() then
@@ -1090,37 +1098,115 @@ function T.SetPaused(on)
     end
     ClearPendingQueue()
     if on then
-        local writes = {}
-        local seen = {}
-        for _, tbl in ipairs({ T.db.values, T.db.cityValues, T.db.raidValues }) do
-            for base in pairs(tbl) do
-                if not seen[base] then
-                    seen[base] = true
-                    local def = T.DEFS[base]
-                    local candidates = { base }
-                    local rname = def and T.GetRaidCVar(def)
-                    if rname then candidates[#candidates + 1] = rname end
-                    if def and def.companion then candidates[#candidates + 1] = def.companion[1] end
-                    for _, name in ipairs(candidates) do
-                        local origVal = T.db.orig[name]
-                        if origVal ~= nil and origVal ~= false then
-                            local num = tonumber(origVal)
-                            if T.Number(num) then writes[name] = num end
-                        end
-                    end
+        if T.db.paused then
+            if T.RefreshUI then T.RefreshUI() end
+            return true
+        end
+        local activeNames = {}
+        local function AddActive(name)
+            if name and not T.IsBlockedCVar(name) and T.CVarExists(name) then
+                activeNames[name] = true
+            end
+        end
+
+        -- 1. Active World overrides (+ companion + RAID twins if mirrored)
+        for base in pairs(T.db.values) do
+            local def = T.DEFS[base]
+            if def then
+                AddActive(base)
+                if def.companion then AddActive(def.companion[1]) end
+                if T.db.mirrorRaid then AddActive(T.GetRaidCVar(def)) end
+            end
+        end
+        -- 2. Independent Raid overrides (when Mirror Raid is OFF)
+        if not T.db.mirrorRaid then
+            for base in pairs(T.db.raidValues) do
+                local def = T.DEFS[base]
+                if def then AddActive(T.GetRaidCVar(def)) end
+            end
+        end
+        -- 3. Active City overrides ONLY when City Mode is currently applied
+        if T.db.cityApplied then
+            for base in pairs(T.db.cityValues) do
+                local def = T.DEFS[base]
+                if def then
+                    AddActive(base)
+                    if def.companion then AddActive(def.companion[1]) end
                 end
             end
         end
+
+        for k in pairs(T.db.pauseRestore) do T.db.pauseRestore[k] = nil end
+        local writes = {}
+        local count = 0
+        for name in pairs(activeNames) do
+            local target = nil
+            local origVal = T.db.orig[name]
+            if origVal ~= nil and origVal ~= false then
+                target = tonumber(origVal)
+            end
+            if not T.Number(target) then
+                target = T.GetCVarDefaultNumber(name)
+            end
+            local liveStr = T.ReadCVarString(name)
+            local liveNum = tonumber(liveStr or "")
+            if T.Number(target) and not SameNum(liveNum, target) then
+                T.db.pauseRestore[name] = liveStr
+                writes[name] = target
+                count = count + 1
+            end
+        end
+
+        T.db.pauseHadCityApplied = T.db.cityApplied == true
         T.db.paused = true
         T.db.cityApplied = false
         T.lastStatus = "Paused (A/B Compare)"
         if next(writes) then
-            CommitBatch(writes, "pause")
+            CommitBatch(writes, "pause", { statusText = "Paused (A/B Compare)" })
+            T.Say(format("Paused: temporarily reverted %d setting(s) for A/B comparison.", count))
+        else
+            T.Say("Paused (no active TinkerHDR overrides to revert).")
         end
-        T.Say("Paused: showing pre-TinkerHDR values. Your saved TinkerHDR settings are preserved.")
     else
+        if not T.db.paused then
+            if T.RefreshUI then T.RefreshUI() end
+            return true
+        end
         T.db.paused = false
-        T.ApplySaved("manual")
+        local writes = {}
+        local count = 0
+        for name, savedStr in pairs(T.db.pauseRestore) do
+            local base = T.BaseCVar(name)
+            if not (skipBase and base == skipBase) then
+                local num = tonumber(savedStr or "")
+                if T.Number(num) and not T.IsBlockedCVar(name) and T.CVarExists(name)
+                    and not SameNum(T.ReadCVarNumber(name), num) then
+                    writes[name] = num
+                    count = count + 1
+                end
+            end
+        end
+        T.db.cityApplied = T.db.pauseHadCityApplied == true
+        T.db.pauseHadCityApplied = false
+        for k in pairs(T.db.pauseRestore) do T.db.pauseRestore[k] = nil end
+
+        if next(writes) then
+            CommitBatch(writes, "restore", {
+                statusText = T.db.cityApplied and "Synced (City Mode)" or "Synced",
+            })
+            if not skipBase then
+                T.Say(format("Resumed: restored %d TinkerHDR setting(s).", count))
+            end
+            T.ReconcileCityState("silent")
+        elseif not skipBase then
+            local applied = T.ApplySaved("manual")
+            if applied == 0 then
+                T.lastStatus = T.db.cityApplied and "Synced (City Mode)" or "Synced"
+                T.Say("Resumed TinkerHDR.")
+            end
+        else
+            T.ReconcileCityState("silent")
+        end
     end
     if T.RefreshUI then T.RefreshUI() end
     return true

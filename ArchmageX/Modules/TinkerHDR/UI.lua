@@ -409,8 +409,10 @@ local function AcquireRow(w, idx)
     sl:SetOrientation("HORIZONTAL")
     sl:SetPoint("LEFT", row.minusBtn, "RIGHT", 6, 0)
     sl:SetPoint("RIGHT", row.plusBtn, "LEFT", -6, 0)
-    sl:SetHeight(16)
+    sl:SetHeight(18)
     sl:EnableMouse(true)
+    if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
+    if sl.SetHitRectInsets then sl:SetHitRectInsets(0, 0, -4, -4) end
     sl.trackBg = Fill(sl, "BACKGROUND", C.trackBg)
     sl.trackBg:SetPoint("LEFT", 0, 0); sl.trackBg:SetPoint("RIGHT", 0, 0); sl.trackBg:SetHeight(4)
     sl.trackBorder = Border(sl, C.hairline, 1, "BORDER", 0)
@@ -437,13 +439,16 @@ local function AcquireRow(w, idx)
     end
     row.UpdateSliderFill = UpdateSliderFill
 
-    sl:SetScript("OnValueChanged", function(_, v)
-        if suppressSliderEvent or not row.def then return end
+    sl:SetScript("OnMouseDown", function(self) self._dragging = true end)
+    sl:SetScript("OnMouseUp", function(self) self._dragging = false end)
+    sl:SetScript("OnHide", function(self) self._dragging = false end)
+    sl:SetScript("OnValueChanged", function(_, v, userInput)
+        if suppressSliderEvent or userInput == false or not row.def then return end
         local snapped = T.ClampUserValue(row.def, v, false)
         if T.Number(snapped) then
             row.valueText:SetText(T.FormatDisplayValue(row.def, snapped))
             UpdateSliderFill(row.def, snapped)
-            T.RequestChange(row.def.cvar, snapped)
+            T.RequestChange(row.def.cvar, snapped, { fromSlider = true })
         end
     end)
 
@@ -960,7 +965,6 @@ function T.RefreshUI()
         w.catInfo:SetText(cat.info or "")
     end
 
-    for _, row in ipairs(w.rows) do row:Hide() end
     w.emptyNote:Hide()
 
     local visibleIdx = 0
@@ -1005,14 +1009,14 @@ function T.RefreshUI()
             row.sub:SetText(subText)
             row.label:SetTextColor(unpack((prof == "city" and isInherited) and C.muted or C.text))
 
-            row.toggle:Hide()
-            row.choiceHost:Hide()
-            row.sliderHost:Hide()
-
             if def.kind == "toggle" then
+                row.choiceHost:Hide()
+                row.sliderHost:Hide()
                 row.toggle:SetChecked((live or 0) >= 1)
                 row.toggle:Show()
             elseif def.kind == "choice" and def.choices then
+                row.toggle:Hide()
+                row.sliderHost:Hide()
                 row.choiceHost:Show()
                 local count = #def.choices
                 local gap = 4
@@ -1036,19 +1040,28 @@ function T.RefreshUI()
                     cb:Show()
                 end
             else
+                row.toggle:Hide()
+                row.choiceHost:Hide()
                 row.sliderHost:Show()
                 local sl = row.slider
-                suppressSliderEvent = true
-                sl:SetMinMaxValues(def.lo, def.hi)
-                sl:SetValueStep(def.step or 1)
-                if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
-                local clampedDisplay = T.Number(live) and max(def.lo, min(def.hi, live)) or def.lo
-                sl:SetValue(clampedDisplay)
-                suppressSliderEvent = false
-                row.valueText:SetText(T.FormatDisplayValue(def, live ~= nil and live or def.lo))
-                row.UpdateSliderFill(def, clampedDisplay)
+                local isDragging = sl._dragging == true or (sl.IsDraggingThumb and T.Read(sl.IsDraggingThumb, sl) == true)
+                if not isDragging then
+                    suppressSliderEvent = true
+                    sl:SetMinMaxValues(def.lo, def.hi)
+                    sl:SetValueStep(def.step or 1)
+                    if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
+                    local clampedDisplay = T.Number(live) and max(def.lo, min(def.hi, live)) or def.lo
+                    sl:SetValue(clampedDisplay)
+                    suppressSliderEvent = false
+                    row.valueText:SetText(T.FormatDisplayValue(def, live ~= nil and live or def.lo))
+                    row.UpdateSliderFill(def, clampedDisplay)
+                end
             end
         end
+    end
+
+    for i = visibleIdx + 1, #w.rows do
+        w.rows[i]:Hide()
     end
 
     if visibleIdx == 0 and prof == "raid" then
