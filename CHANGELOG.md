@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.6] - 2026-12-30
+
+### TinkerHDR (`0.1.6`)
+- **Bloom Intensity Slider (`bloomUserMult`):** Added **Bloom Intensity** (`0` to `1` in `0.1` ticks, Low FPS Impact) directly below **Fullscreen Bloom & Glow** under **Surface & Post-FX**, with an engine-safe hard `[0, 1]` clamp in the write layer so out-of-range values above `1` can never be sent to the client.
+
 ## [2.7.5] - 2026-12-30
 
 ### TinkerHDR (`0.1.5`)

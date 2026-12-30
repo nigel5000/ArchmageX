@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.6",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "TinkerHDR (0.1.6)",
+                items = {
+                    { indent = 0, text = "|cffffffffBloom Intensity Slider (bloomUserMult):|r Added |cffffffffBloom Intensity|r (0 to 1 in 0.1 ticks, Low FPS Impact) directly below |cffffffffFullscreen Bloom & Glow|r under |cffffffffSurface & Post-FX|r, with an engine-safe hard [0, 1] clamp in the write layer so out-of-range values above 1 can never be sent to the client." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.5",
         date = "2026-12-30",
         sections = {

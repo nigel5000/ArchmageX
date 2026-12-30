@@ -454,6 +454,11 @@ end
 
 local function WriteRaw(name, val)
     if T.IsBlockedCVar(name) or not T.CVarExists(name) or InCombat() then return false end
+    if type(name) == "string" and name:lower():gsub("^raid", "") == "bloomusermult" then
+        local n = tonumber(val)
+        if not T.Number(n) then return false end
+        val = min(1, max(0, n))
+    end
     return ApiSetCVar(name, val)
 end
 

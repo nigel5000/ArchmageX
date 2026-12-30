@@ -2,7 +2,7 @@ local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("TinkerH
 local floor = math.floor
 
 T.title = "TinkerHDR"
-T.version = "0.1.5"
+T.version = "0.1.6"
 
 T.IMPACT_META = {
     low  = { key = "low",  label = "Low Impact",    short = "Low Impact",  hex = "|cff2cd878", color = { 0.173, 0.847, 0.471, 0.96 } },
@@ -45,14 +45,15 @@ T.CONFLICT_ADDONS = {
     "CVARs",
 }
 
--- Safety blocklist: ray-traced shadows, VRS, bloomUserMult (crash risk), and
--- RenderFormat (managed internally by the engine for HDR / linear lighting).
+-- Safety blocklist: ray-traced shadows, VRS, and RenderFormat (managed
+-- internally by the engine for HDR / linear lighting).
+-- bloomUserMult is allowed only in [0, 1] and is hard-clamped in WriteRaw
+-- because values above 1 can crash the client.
 function T.IsBlockedCVar(name)
     if type(name) ~= "string" or name == "" then return true end
     local norm = name:lower():gsub("^raid", "")
     return norm == "shadowrt"
         or norm:find("^vrs") ~= nil
-        or norm == "bloomusermult"
         or norm == "renderformat"
 end
 
@@ -525,6 +526,11 @@ T.CATEGORIES = {
                 impact = "low",
                 noRaid = true,
                 tip = "Enables classic fullscreen bloom and glow post-processing.",
+            }),
+            Slider("bloomUserMult", "Bloom Intensity", 0, 1, 0.1, {
+                impact = "low",
+                noRaid = true,
+                tip = "Post-processing bloom intensity multiplier (0 = off, 1 = full native intensity; hard-clamped to 0-1 for client stability).",
             }),
             Toggle("ffxDeath", "Spirit-World Desaturation", {
                 impact = "low",
