@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.11",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Loremaster (0.1.16)",
+                items = {
+                    { indent = 0, text = "|cffffffffFull Database-Wide NPC Location & Quest-Giver Audit (WoW Forever 1.60.1 Verified):|r Audited every single dungeon quest, prerequisite lead-up, and Tier 0.5 step against live |cffffffffWoW Forever 1.60.1|r map projections and Classic sources:" },
+                    { indent = 1, text = "|cffffffffT0 Upgrade Chain (Tier 0.5) Fixes:|r Moved |cffffffffAnthion Harmon|r from (76.2, 52.4) to his true location directly outside the main |cffffffffStratholme|r entrance in Eastern Plaguelands |cffffffff(26.1, 11.7)|r (using the Extra-Dimensional Ghost Revealer); corrected Steps 3-7 (The Ectoplasmic Distiller, Hunting for Ectoplasm, A Portable Power Source, A Shifty Merchant, Return to Deliana / Mokvar) to |cffffffffMux Manascrambler|r in Gadgetzan (Tanaris 52.5, 27.2); corrected Step 11 (Proof of Life) to |cffffffffYsida Harmon|r inside Stratholme Undead and Step 17 (Anthion's Parting Words) to |cffffffffAnthion Harmon|r; fixed Step 1 Alliance/Horde swapped samples (Winterspring Blood vs Silithus Venom), Step 8 (Just Compensation), Step 15 (The Instigator's Enchantment), Step 16 (The Challenge), Step 20/23 relic notes, Step 25 (40 Blackrock Bracers + 1 Flask of Supreme Power), and BRD/BRS Three Kings of Flame (8961) giver to |cffffffffBodley|r inside Blackrock Mountain." },
+                    { indent = 1, text = "|cffffffffClassic Dungeon Wrong-Zone / Wrong-NPC Fixes:|r Fixed |cffffffffReginald Windsor|r (The Great Masquerade, Stormwind City 73.6, 91.0), |cffffffffRexxar|r (The Testament of Rexxar & Blood of the Black Dragon Champion, Desolace 55.3, 68.5), |cffffffffLord Banehollow|r (Xorothian Stardust, Felwood 35.9, 44.4), |cffffffffOtt|r (Horde The Work of Grimand Elmore, Hillsbrad Foothills 60.4, 26.2), and |cffffffffHarbinger Balthazad|r (Camp Mojache, Undercity 63.9, 44.1)." },
+                    { indent = 1, text = "|cffffffffWoW Forever 1.60.1 Reprojected Coordinates & Missing Coords/Names:|r Updated all |cffffffff28|r Classic NPCs across |cffffffffStormwind City|r (17), |cffffffffEastern Plaguelands|r (8), and |cffffffffRedridge Mountains|r (3) from old Era coordinates to live WoW Forever 1.60.1 map projections, and added missing outdoor coordinates/NPC names for |cffffffff11|r Classic givers (including Nalpak, Ebru, Hammertoe Grez, Cavindra, Franclorn Forgewright, Lothos Riftwaker, Warlord Goretooth, and Sunken Temple's 4 Stormwind class trainers)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.10",
         date = "2026-12-30",
         sections = {

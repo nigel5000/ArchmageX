@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.11] - 2026-12-30
+
+### Loremaster (`0.1.16`)
+- **Full Database-Wide NPC Location & Quest-Giver Audit (WoW Forever `1.60.1` Verified):** Audited every single dungeon quest, prerequisite lead-up, and Tier 0.5 step against live **WoW Forever `1.60.1`** map projections and Classic sources:
+  - **T0 Upgrade Chain (Tier 0.5) Fixes:** Moved **Anthion Harmon** from `(76.2, 52.4)` to his true location directly outside the main **Stratholme** entrance in Eastern Plaguelands **`(26.1, 11.7)`** (using the Extra-Dimensional Ghost Revealer); corrected Steps 3–7 (*The Ectoplasmic Distiller*, *Hunting for Ectoplasm*, *A Portable Power Source*, *A Shifty Merchant*, *Return to Deliana / Mokvar*) to **Mux Manascrambler** in Gadgetzan (`Tanaris 52.5, 27.2`); corrected Step 11 (*Proof of Life*) to **Ysida Harmon** inside Stratholme Undead and Step 17 (*Anthion's Parting Words*) to **Anthion Harmon**; fixed Step 1 Alliance/Horde swapped samples (*Winterspring Blood* vs *Silithus Venom*), Step 8 (*Just Compensation*), Step 15 (*The Instigator's Enchantment*), Step 16 (*The Challenge*), Step 20/23 relic notes, Step 25 (*40 Blackrock Bracers + 1 Flask of Supreme Power*), and BRD/BRS *Three Kings of Flame* (`8961`) giver to **Bodley** inside Blackrock Mountain.
+  - **Classic Dungeon Wrong-Zone / Wrong-NPC Fixes:** Fixed **Reginald Windsor** (`The Great Masquerade`, Stormwind City `73.6, 91.0`), **Rexxar** (`The Testament of Rexxar` & `Blood of the Black Dragon Champion`, Desolace `55.3, 68.5`), **Lord Banehollow** (`Xorothian Stardust`, Felwood `35.9, 44.4`), **Ott** (Horde `The Work of Grimand Elmore`, Hillsbrad Foothills `60.4, 26.2`), and **Harbinger Balthazad** (`Camp Mojache`, Undercity `63.9, 44.1`).
+  - **WoW Forever `1.60.1` Reprojected Coordinates & Missing Coords/Names:** Updated all **28** Classic NPCs across **Stormwind City** (`17`), **Eastern Plaguelands** (`8`), and **Redridge Mountains** (`3`) from old Era coordinates to live WoW Forever `1.60.1` map projections, and added missing outdoor coordinates/NPC names for **11** Classic givers (including *Nalpak*, *Ebru*, *Hammertoe Grez*, *Cavindra*, *Franclorn Forgewright*, *Lothos Riftwaker*, *Warlord Goretooth*, and Sunken Temple's 4 Stormwind class trainers).
+
 ## [2.7.10] - 2026-12-30
 
 ### Greed is Good (`0.1.31`)

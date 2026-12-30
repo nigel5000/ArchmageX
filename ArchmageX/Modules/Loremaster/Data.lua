@@ -121,7 +121,7 @@ L.DUNGEONS = {
                 minLevel = 13,
                 faction = "both",
                 halfInside = true,
-                giver = "Nalpak",
+                giver = "Nalpak · The Barrens (46.0, 35.7)",
                 note = "Collect 20 Deviate Hides from beasts inside Wailing Caverns and the outer cavern.",
             },
             {
@@ -130,7 +130,7 @@ L.DUNGEONS = {
                 level = 21,
                 minLevel = 15,
                 faction = "both",
-                giver = "Ebru",
+                giver = "Ebru · The Barrens (46.0, 35.7)",
                 note = "Slay 7 each of Deviate Ravagers, Vipers, Shamblers, and Dreadfangs inside the dungeon.",
             },
             {
@@ -189,9 +189,9 @@ L.DUNGEONS = {
                 note = "Defeat Edwin VanCleef aboard the juggernaut and return his head to Sentinel Hill.",
                 prereqs = {
                     { id = 65, name = "The Defias Brotherhood", minLevel = 14, giver = "Gryan Stoutmantle · Westfall (56.2, 47.6)", faction = "Alliance" },
-                    { id = 132, name = "The Defias Brotherhood", minLevel = 14, giver = "Wiley the Black · Redridge Mountains (26.6, 45.2)", faction = "Alliance" },
+                    { id = 132, name = "The Defias Brotherhood", minLevel = 14, giver = "Wiley the Black · Redridge Mountains (21.4, 45.4)", faction = "Alliance" },
                     { id = 135, name = "The Defias Brotherhood", minLevel = 14, giver = "Gryan Stoutmantle · Westfall (56.2, 47.6)", faction = "Alliance" },
-                    { id = 141, name = "The Defias Brotherhood", minLevel = 14, giver = "Master Mathias Shaw · Stormwind City (75.8, 59.8)", faction = "Alliance" },
+                    { id = 141, name = "The Defias Brotherhood", minLevel = 14, giver = "Master Mathias Shaw · Stormwind City (78.3, 70.7)", faction = "Alliance" },
                     { id = 142, name = "The Defias Brotherhood", minLevel = 14, giver = "Gryan Stoutmantle · Westfall (56.2, 47.6)", faction = "Alliance" },
                     { id = 155, name = "The Defias Brotherhood", minLevel = 14, giver = "The Defias Traitor · Westfall (55.6, 47.4)", faction = "Alliance" },
                 },
@@ -212,7 +212,7 @@ L.DUNGEONS = {
                 minLevel = 14,
                 faction = "Alliance",
                 halfInside = true,
-                giver = "Wilder Thistlenettle · Stormwind City (65.2, 21.2)",
+                giver = "Wilder Thistlenettle · Stormwind City (70.3, 40.8)",
                 note = "Collect 4 Miners' Union Cards from Undead Miners in the mines before the portal.",
             },
             {
@@ -222,7 +222,7 @@ L.DUNGEONS = {
                 minLevel = 15,
                 faction = "Alliance",
                 halfInside = true,
-                giver = "Wilder Thistlenettle · Stormwind City (65.2, 21.2)",
+                giver = "Wilder Thistlenettle · Stormwind City (70.3, 40.8)",
                 note = "Slay Foreman Thistlenettle in the pre-instance mine tunnels for his badge.",
             },
             {
@@ -231,7 +231,7 @@ L.DUNGEONS = {
                 level = 20,
                 minLevel = 15,
                 faction = "Alliance",
-                giver = "Shoni the Shilent · Stormwind City (55.4, 12.6)",
+                giver = "Shoni the Shilent · Stormwind City (62.6, 34.1)",
                 note = "Recover the Gnoam Sprecklesprocket from Sneed's Shredder.",
                 prereqs = {
                     { id = 2041, name = "Speak with Shoni", minLevel = 15, giver = "Gnoarn · Ironforge (69.4, 50.6)", faction = "Alliance" },
@@ -259,10 +259,10 @@ L.DUNGEONS = {
                 note = "Gather Whitestone Oak Lumber from Goblin Woodcarvers in Deadmines (plus SFK & BFD items).",
                 prereqs = {
                     { id = 1649, name = "The Tome of Valor", minLevel = 20, giver = "Inside dungeon", faction = "Alliance" },
-                    { id = 1650, name = "The Tome of Valor", minLevel = 20, giver = "Duthorian Rall · Stormwind City (40.0, 29.8)", faction = "Alliance" },
+                    { id = 1650, name = "The Tome of Valor", minLevel = 20, giver = "Duthorian Rall · Stormwind City (50.5, 47.5)", faction = "Alliance" },
                     { id = 1651, name = "The Tome of Valor", minLevel = 20, giver = "Daphne Stilwell · Westfall (42.2, 88.6)", faction = "Alliance" },
                     { id = 1652, name = "The Tome of Valor", minLevel = 20, giver = "Daphne Stilwell · Westfall (42.2, 88.6)", faction = "Alliance" },
-                    { id = 1653, name = "The Test of Righteousness", minLevel = 20, giver = "Duthorian Rall · Stormwind City (40.0, 29.8)", faction = "Alliance" },
+                    { id = 1653, name = "The Test of Righteousness", minLevel = 20, giver = "Duthorian Rall · Stormwind City (50.5, 47.5)", faction = "Alliance" },
                 },
             },
             {
@@ -329,10 +329,10 @@ L.DUNGEONS = {
                 note = "Recover Jordan's Smithing Hammer from the stables area inside Shadowfang Keep.",
                 prereqs = {
                     { id = 1649, name = "The Tome of Valor", minLevel = 20, giver = "Inside dungeon", faction = "Alliance" },
-                    { id = 1650, name = "The Tome of Valor", minLevel = 20, giver = "Duthorian Rall · Stormwind City (40.0, 29.8)", faction = "Alliance" },
+                    { id = 1650, name = "The Tome of Valor", minLevel = 20, giver = "Duthorian Rall · Stormwind City (50.5, 47.5)", faction = "Alliance" },
                     { id = 1651, name = "The Tome of Valor", minLevel = 20, giver = "Daphne Stilwell · Westfall (42.2, 88.6)", faction = "Alliance" },
                     { id = 1652, name = "The Tome of Valor", minLevel = 20, giver = "Daphne Stilwell · Westfall (42.2, 88.6)", faction = "Alliance" },
-                    { id = 1653, name = "The Test of Righteousness", minLevel = 20, giver = "Duthorian Rall · Stormwind City (40.0, 29.8)", faction = "Alliance" },
+                    { id = 1653, name = "The Test of Righteousness", minLevel = 20, giver = "Duthorian Rall · Stormwind City (50.5, 47.5)", faction = "Alliance" },
                 },
             },
             {
@@ -377,7 +377,7 @@ L.DUNGEONS = {
                 giver = "Gershala Nightwhisper · Darkshore (38.4, 43.0)",
                 note = "Collect 8 Corrupted Brain Stems from naga and satyrs inside and outside BFD.",
                 prereqs = {
-                    { id = 3765, name = "The Corruption Abroad", minLevel = 18, giver = "Argos Nightwhisper · Stormwind City (21.4, 55.6)", faction = "Alliance" },
+                    { id = 3765, name = "The Corruption Abroad", minLevel = 18, giver = "Argos Nightwhisper · Stormwind City (36.2, 67.6)", faction = "Alliance" },
                 },
             },
             {
@@ -475,10 +475,10 @@ L.DUNGEONS = {
                 note = "Recover the Kor Gem from Blackfathom Tide Priestesses inside BFD (plus Deadmines & SFK items).",
                 prereqs = {
                     { id = 1649, name = "The Tome of Valor", minLevel = 20, giver = "Inside dungeon", faction = "Alliance" },
-                    { id = 1650, name = "The Tome of Valor", minLevel = 20, giver = "Duthorian Rall · Stormwind City (40.0, 29.8)", faction = "Alliance" },
+                    { id = 1650, name = "The Tome of Valor", minLevel = 20, giver = "Duthorian Rall · Stormwind City (50.5, 47.5)", faction = "Alliance" },
                     { id = 1651, name = "The Tome of Valor", minLevel = 20, giver = "Daphne Stilwell · Westfall (42.2, 88.6)", faction = "Alliance" },
                     { id = 1652, name = "The Tome of Valor", minLevel = 20, giver = "Daphne Stilwell · Westfall (42.2, 88.6)", faction = "Alliance" },
-                    { id = 1653, name = "The Test of Righteousness", minLevel = 20, giver = "Duthorian Rall · Stormwind City (40.0, 29.8)", faction = "Alliance" },
+                    { id = 1653, name = "The Test of Righteousness", minLevel = 20, giver = "Duthorian Rall · Stormwind City (50.5, 47.5)", faction = "Alliance" },
                 },
             },
         },
@@ -500,11 +500,11 @@ L.DUNGEONS = {
                 level = 29,
                 minLevel = 16,
                 faction = "Alliance",
-                giver = "Warden Thelwater · Stormwind City (41.2, 58.0)",
+                giver = "Warden Thelwater · Stormwind City (51.5, 69.4)",
                 note = "Slay Bazil Thredd inside The Stockade and bring his head to Warden Thelwater.",
                 prereqs = {
                     { id = 373, name = "The Unsent Letter", minLevel = 16, giver = "Inside dungeon", faction = "Alliance" },
-                    { id = 389, name = "Bazil Thredd", minLevel = 16, giver = "Baros Alexston · Stormwind City (49.0, 30.2)", faction = "Alliance" },
+                    { id = 389, name = "Bazil Thredd", minLevel = 16, giver = "Baros Alexston · Stormwind City (57.7, 47.9)", faction = "Alliance" },
                 },
             },
             {
@@ -513,7 +513,7 @@ L.DUNGEONS = {
                 level = 26,
                 minLevel = 22,
                 faction = "Alliance",
-                giver = "Warden Thelwater · Stormwind City (41.2, 58.0)",
+                giver = "Warden Thelwater · Stormwind City (51.5, 69.4)",
                 note = "Slay 10 Defias Prisoners, 8 Defias Convicts, and 8 Defias Insurgents.",
             },
             {
@@ -522,7 +522,7 @@ L.DUNGEONS = {
                 level = 26,
                 minLevel = 22,
                 faction = "Alliance",
-                giver = "Nikova Raskol · Stormwind City (73.4, 46.6)",
+                giver = "Nikova Raskol · Stormwind City (76.4, 63.7)",
                 note = "Collect 10 Red Wool Bandanas from Defias inmates inside The Stockade.",
             },
             {
@@ -540,7 +540,7 @@ L.DUNGEONS = {
                 level = 25,
                 minLevel = 22,
                 faction = "Alliance",
-                giver = "Guard Berton · Redridge Mountains (26.4, 46.6)",
+                giver = "Guard Berton · Redridge Mountains (21.2, 46.6)",
                 note = "Slay Targorr the Dread inside The Stockade and return his head to Lakeshire.",
             },
             {
@@ -578,7 +578,7 @@ L.DUNGEONS = {
                 giver = "Tinkmaster Overspark · Ironforge (69.8, 50.2)",
                 note = "Loot Techbot's Memory Core from Techbot outside the instance portal.",
                 prereqs = {
-                    { id = 2923, name = "Tinkmaster Overspark", minLevel = 20, giver = "Brother Sarno · Stormwind City (40.6, 30.8)", faction = "Alliance", optional = true },
+                    { id = 2923, name = "Tinkmaster Overspark", minLevel = 20, giver = "Brother Sarno · Stormwind City (51.0, 48.4)", faction = "Alliance", optional = true },
                 },
             },
             {
@@ -611,7 +611,7 @@ L.DUNGEONS = {
                 minLevel = 20,
                 faction = "Alliance",
                 halfInside = true,
-                giver = "Shoni the Shilent · Stormwind City (55.4, 12.6)",
+                giver = "Shoni the Shilent · Stormwind City (62.6, 34.1)",
                 note = "Collect 24 Robo-mechanical Guts from mechanical enemies in Gnomeregan.",
             },
             {
@@ -896,7 +896,7 @@ L.DUNGEONS = {
                 giver = "Raleigh the Devout · Hillsbrad Foothills (51.4, 58.4)",
                 note = "Slay Houndmaster Loksey, Herod, Mograine, and Whitemane across the SM wings.",
                 prereqs = {
-                    { id = 6141, name = "Brother Anton", minLevel = 34, giver = "Brother Crowley · Stormwind City (42.4, 24.4)", faction = "Alliance", optional = true },
+                    { id = 6141, name = "Brother Anton", minLevel = 34, giver = "Brother Crowley · Stormwind City (52.6, 43.2)", faction = "Alliance", optional = true },
                     { id = 261, name = "Down the Scarlet Path", minLevel = 34, giver = "Brother Anton · Desolace (66.4, 7.8)", faction = "Alliance" },
                     { id = 1052, name = "Down the Scarlet Path", minLevel = 34, giver = "Brother Anton · Desolace (66.4, 7.8)", faction = "Alliance" },
                 },
@@ -984,7 +984,7 @@ L.DUNGEONS = {
                 level = 42,
                 minLevel = 39,
                 faction = "Alliance",
-                giver = "Archbishop Benedictus · Stormwind City (39.6, 27.4)",
+                giver = "Archbishop Benedictus · Stormwind City (50.3, 45.5)",
                 note = "Defeat Amnennar the Coldbringer and report back to Archbishop Benedictus.",
             },
             {
@@ -1114,7 +1114,7 @@ L.DUNGEONS = {
                 level = 40,
                 minLevel = 35,
                 faction = "Alliance",
-                giver = "Hammertoe Grez",
+                giver = "Hammertoe Grez · Badlands (37.9, 10.6)",
                 note = "Recover Hammertoe's Amulet from Magregan Deepshadow in the pre-instance caves.",
                 prereqs = {
                     { id = 721, name = "A Sign of Hope", minLevel = 35, giver = "Prospector Ryedol · Badlands (53.4, 43.2)", faction = "Alliance" },
@@ -1130,7 +1130,7 @@ L.DUNGEONS = {
                 note = "Recover the Tablets of Will from Galgann Firehammer's room inside Uldaman.",
                 prereqs = {
                     { id = 721, name = "A Sign of Hope", minLevel = 35, giver = "Prospector Ryedol · Badlands (53.4, 43.2)", faction = "Alliance" },
-                    { id = 722, name = "Amulet of Secrets", minLevel = 35, giver = "Hammertoe Grez", faction = "Alliance" },
+                    { id = 722, name = "Amulet of Secrets", minLevel = 35, giver = "Hammertoe Grez · Badlands (37.9, 10.6)", faction = "Alliance" },
                 },
             },
             {
@@ -1437,7 +1437,7 @@ L.DUNGEONS = {
                 minLevel = 41,
                 faction = "both",
                 wing = "Orange / Purple",
-                giver = "Cavindra",
+                giver = "Cavindra · Desolace (31.9, 63.8)",
                 note = "Loot the Celebrian Rod (Lord Vyletongue, Purple) and Celebrian Diamond (Noxxion, Orange).",
             },
             {
@@ -1450,7 +1450,7 @@ L.DUNGEONS = {
                 giver = "Celebras the Redeemed · Inside Maraudon",
                 note = "Complete Celebras's ritual to forge the Scepter of Celebras (portal to Inner Maraudon).",
                 prereqs = {
-                    { id = 7044, name = "Legends of Maraudon", minLevel = 41, giver = "Cavindra" },
+                    { id = 7044, name = "Legends of Maraudon", minLevel = 41, giver = "Cavindra · Desolace (31.9, 63.8)" },
                 },
             },
             {
@@ -1527,11 +1527,11 @@ L.DUNGEONS = {
                 level = 50,
                 minLevel = 38,
                 faction = "Alliance",
-                giver = "Brohann Caskbelly · Stormwind City (64.2, 20.8)",
+                giver = "Brohann Caskbelly · Stormwind City (69.5, 40.4)",
                 note = "Collect 10 Atal'ai Tablets from the Sunken Temple.",
                 prereqs = {
-                    { id = 1448, name = "In Search of The Temple", minLevel = 38, giver = "Brohann Caskbelly · Stormwind City (64.2, 20.8)", faction = "Alliance" },
-                    { id = 1449, name = "To The Hinterlands", minLevel = 38, giver = "Brohann Caskbelly · Stormwind City (64.2, 20.8)", faction = "Alliance" },
+                    { id = 1448, name = "In Search of The Temple", minLevel = 38, giver = "Brohann Caskbelly · Stormwind City (69.5, 40.4)", faction = "Alliance" },
+                    { id = 1449, name = "To The Hinterlands", minLevel = 38, giver = "Brohann Caskbelly · Stormwind City (69.5, 40.4)", faction = "Alliance" },
                     { id = 1450, name = "Gryphon Master Talonaxe", minLevel = 38, giver = "Falstad Wildhammer · The Hinterlands (11.8, 46.8)", faction = "Alliance" },
                     { id = 1451, name = "Rhapsody Shindigger", minLevel = 38, giver = "Gryphon Master Talonaxe · The Hinterlands (9.8, 44.4)", faction = "Alliance" },
                     { id = 1452, name = "Rhapsody's Kalimdor Kocktail", minLevel = 38, giver = "Rhapsody Shindigger · The Hinterlands (26.8, 48.4)", faction = "Alliance" },
@@ -1649,7 +1649,7 @@ L.DUNGEONS = {
                 giver = "Archmage Xylem · Azshara (29.2, 40.2)",
                 note = "Loot the Azure Key from Morphaz inside the Sunken Temple.",
                 prereqs = {
-                    { id = 8233, name = "A Simple Request", minLevel = 50, giver = "Stormwind City (74.4, 52.8)" },
+                    { id = 8233, name = "A Simple Request", minLevel = 50, giver = "Osborne the Night Man · Stormwind City (77.4, 65.3)" },
                     { id = 8234, name = "Sealed Azure Bag", minLevel = 50, giver = "Lord Jorach Ravenholdt · Alterac Mountains (86.0, 79.0)" },
                     { id = 8235, name = "Encoded Fragments", minLevel = 50, giver = "Archmage Xylem · Azshara (29.2, 40.2)" },
                 },
@@ -1664,7 +1664,7 @@ L.DUNGEONS = {
                 giver = "Ogtinc · Azshara (42.4, 42.6)",
                 note = "Loot the Blood of Morphaz from Morphaz inside the Sunken Temple.",
                 prereqs = {
-                    { id = 8254, name = "Cenarion Aid", minLevel = 50, giver = "Stormwind City (38.8, 26.8)" },
+                    { id = 8254, name = "Cenarion Aid", minLevel = 50, giver = "Brother Joshua · Stormwind City (49.5, 45.2)" },
                     { id = 8255, name = "Of Coursers We Know", minLevel = 50, giver = "Ogtinc · Azshara (42.4, 42.6)" },
                     { id = 8256, name = "The Ichor of Undeath", minLevel = 50, giver = "Ogtinc · Azshara (42.4, 42.6)" },
                 },
@@ -1693,7 +1693,7 @@ L.DUNGEONS = {
                 giver = "Archmage Xylem · Azshara (29.2, 40.2)",
                 note = "Slay Morphaz inside the Sunken Temple and loot his Arcane Shard.",
                 prereqs = {
-                    { id = 8250, name = "Magecraft", minLevel = 50, giver = "Stormwind City (38.0, 81.6)" },
+                    { id = 8250, name = "Magecraft", minLevel = 50, giver = "Maginor Dumas · Stormwind City (49.2, 87.8)" },
                     { id = 8251, name = "Magic Dust", minLevel = 50, giver = "Archmage Xylem · Azshara (29.2, 40.2)" },
                     { id = 8252, name = "The Siren's Coral", minLevel = 50, giver = "Archmage Xylem · Azshara (29.2, 40.2)" },
                 },
@@ -1708,7 +1708,7 @@ L.DUNGEONS = {
                 giver = "Impsy · Felwood (41.4, 44.8)",
                 note = "Collect 6 Voodoo Feathers from troll mini-bosses in the Sunken Temple.",
                 prereqs = {
-                    { id = 8419, name = "An Imp's Request", minLevel = 50, giver = "Stormwind City (25.4, 78.2)" },
+                    { id = 8419, name = "An Imp's Request", minLevel = 50, giver = "Demisette Cloyce · Stormwind City (39.2, 85.0)" },
                     { id = 8421, name = "The Wrong Stuff", minLevel = 50, giver = "Impsy · Felwood (41.4, 44.8)" },
                 },
             },
@@ -1760,10 +1760,10 @@ L.DUNGEONS = {
                 level = 52,
                 minLevel = 48,
                 faction = "both",
-                giver = "Franclorn Forgewright",
+                giver = "Franclorn Forgewright · Burning Steppes (29.0, 28.9) - Inside Blackrock Mountain (ghost)",
                 note = "Slay Fineous Darkvire for Ironfel and return it to the Shrine of Thaurissan for the Shadowforge Key.",
                 prereqs = {
-                    { id = 3801, name = "Dark Iron Legacy", minLevel = 48, giver = "Franclorn Forgewright" },
+                    { id = 3801, name = "Dark Iron Legacy", minLevel = 48, giver = "Franclorn Forgewright · Burning Steppes (29.0, 28.9) - Inside Blackrock Mountain (ghost)" },
                 },
             },
             {
@@ -1772,7 +1772,7 @@ L.DUNGEONS = {
                 level = 60,
                 minLevel = 55,
                 faction = "both",
-                giver = "Lothos Riftwaker",
+                giver = "Lothos Riftwaker · Searing Gorge (32.1, 94.7) - Inside Blackrock Mountain",
                 note = "Loot a Core Fragment near the Molten Core portal inside BRD for Molten Core attunement.",
             },
             {
@@ -2006,10 +2006,10 @@ L.DUNGEONS = {
                 prereqs = {
                     { id = 4182, name = "Dragonkin Menace", minLevel = 48, giver = "Helendis Riverhorn · Burning Steppes (85.6, 69.0)", faction = "Alliance" },
                     { id = 4183, name = "The True Masters", minLevel = 48, giver = "Helendis Riverhorn · Burning Steppes (85.6, 69.0)", faction = "Alliance" },
-                    { id = 4184, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (30.0, 44.2)", faction = "Alliance" },
-                    { id = 4185, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (78.0, 18.0)", faction = "Alliance" },
-                    { id = 4186, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (78.0, 18.0)", faction = "Alliance" },
-                    { id = 4223, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (30.0, 44.2)", faction = "Alliance" },
+                    { id = 4184, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (24.9, 44.5)", faction = "Alliance" },
+                    { id = 4185, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (80.2, 38.4)", faction = "Alliance" },
+                    { id = 4186, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (80.2, 38.4)", faction = "Alliance" },
+                    { id = 4223, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (24.9, 44.5)", faction = "Alliance" },
                     { id = 4224, name = "The True Masters", minLevel = 48, giver = "Marshal Maxwell · Burning Steppes (84.6, 68.8)", faction = "Alliance" },
                 },
             },
@@ -2022,10 +2022,10 @@ L.DUNGEONS = {
                 giver = "Marshal Windsor · Blackrock Depths",
                 note = "Recover Marshal Windsor's Lost Information from General Angerforge and Golem Lord Argelmach.",
                 prereqs = {
-                    { id = 4184, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (30.0, 44.2)", faction = "Alliance" },
-                    { id = 4185, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (78.0, 18.0)", faction = "Alliance" },
-                    { id = 4186, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (78.0, 18.0)", faction = "Alliance" },
-                    { id = 4223, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (30.0, 44.2)", faction = "Alliance" },
+                    { id = 4184, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (24.9, 44.5)", faction = "Alliance" },
+                    { id = 4185, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (80.2, 38.4)", faction = "Alliance" },
+                    { id = 4186, name = "The True Masters", minLevel = 48, giver = "Highlord Bolvar Fordragon · Stormwind City (80.2, 38.4)", faction = "Alliance" },
+                    { id = 4223, name = "The True Masters", minLevel = 48, giver = "Magistrate Solomon · Redridge Mountains (24.9, 44.5)", faction = "Alliance" },
                     { id = 4224, name = "The True Masters", minLevel = 48, giver = "Marshal Maxwell · Burning Steppes (84.6, 68.8)", faction = "Alliance" },
                     { id = 4241, name = "Marshal Windsor", minLevel = 48, giver = "Marshal Maxwell · Burning Steppes (84.6, 68.8)", faction = "Alliance" },
                     { id = 4242, name = "Abandoned Hope", minLevel = 48, giver = "Marshal Windsor · Blackrock Depths", faction = "Alliance" },
@@ -2093,13 +2093,13 @@ L.DUNGEONS = {
                 giver = "Falrin Treeshaper · Dire Maul",
                 note = "Summon and defeat Theldren in the Ring of Law arena (Dungeon Set 2 / T0.5 chain).",
                 prereqs = {
-                    { id = 8926, name = "Just Compensation", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 8929, name = "In Search of Anthion", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 8930, name = "In Search of Anthion", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.2)", faction = "Horde" },
-                    { id = 8945, name = "Dead Man's Plea", minLevel = 58, giver = "Anthion Harmon" },
+                    { id = 8926, name = "Just Compensation", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 8929, name = "In Search of Anthion", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 8930, name = "In Search of Anthion", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.3)", faction = "Horde" },
+                    { id = 8945, name = "Dead Man's Plea", minLevel = 58, giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)" },
                     { id = 8946, name = "Proof of Life", minLevel = 58, giver = "Ysida Harmon · Stratholme" },
-                    { id = 8947, name = "Anthion's Strange Request", minLevel = 58, giver = "Anthion Harmon" },
-                    { id = 8948, name = "Anthion's Old Friend", minLevel = 58, giver = "Anthion Harmon" },
+                    { id = 8947, name = "Anthion's Strange Request", minLevel = 58, giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)" },
+                    { id = 8948, name = "Anthion's Old Friend", minLevel = 58, giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)" },
                     { id = 8949, name = "Falrin's Vendetta", minLevel = 58, giver = "Falrin Treeshaper · Dire Maul" },
                     { id = 8950, name = "The Instigator's Enchantment", minLevel = 58, giver = "Falrin Treeshaper · Dire Maul" },
                 },
@@ -2111,11 +2111,11 @@ L.DUNGEONS = {
                 minLevel = 58,
                 faction = "both",
                 category = "epic",
-                giver = "Deliana · Ironforge (43.4, 52.2) / Mokvar · Orgrimmar (35.0, 38.2)",
+                giver = "Bodley · Burning Steppes (29.4, 38.3) - Inside Blackrock Mountain",
                 note = "Loot Incendius's Bracer from Lord Incendius in BRD (plus Emberseer & The Beast in UBRS) for the T0.5 chain.",
                 prereqs = {
-                    { id = 8960, name = "Three Kings of Flame", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 9032, name = "Three Kings of Flame", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.2)", faction = "Horde" },
+                    { id = 8960, name = "Bodley's Unfortunate Fate", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 9032, name = "Bodley's Unfortunate Fate", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.3)", faction = "Horde" },
                 },
             },
             {
@@ -2328,7 +2328,7 @@ L.DUNGEONS = {
                 giver = "Thrall · Orgrimmar (32.0, 37.8)",
                 note = "Slay Warchief Rend Blackhand in UBRS and bring his head to Thrall.",
                 prereqs = {
-                    { id = 4903, name = "Warlord's Command", minLevel = 55, giver = "Inside dungeon", faction = "Horde" },
+                    { id = 4903, name = "Warlord's Command", minLevel = 55, giver = "Warlord Goretooth · Badlands (5.8, 47.5)", faction = "Horde" },
                     { id = 4941, name = "Eitrigg's Wisdom", minLevel = 55, giver = "Warlord Goretooth · Badlands (5.8, 47.4)", faction = "Horde" },
                 },
             },
@@ -2342,7 +2342,7 @@ L.DUNGEONS = {
                 giver = "Mayara Brightwing · Burning Steppes (84.8, 69.0)",
                 note = "Recover Doomrigger's Clasp from the chest near Pyroguard Emberseer in UBRS.",
                 prereqs = {
-                    { id = 4766, name = "Mayara Brightwing", minLevel = 57, giver = "Count Remington Ridgewell · Stormwind City (74.0, 30.0)", faction = "Alliance" },
+                    { id = 4766, name = "Mayara Brightwing", minLevel = 57, giver = "Count Remington Ridgewell · Stormwind City (76.9, 47.8)", faction = "Alliance" },
                 },
             },
             {
@@ -2415,8 +2415,8 @@ L.DUNGEONS = {
                     { id = 4282, name = "A Shred of Hope", minLevel = 50, giver = "Marshal Windsor · Blackrock Depths", faction = "Alliance" },
                     { id = 4322, name = "Jail Break!", minLevel = 50, giver = "Marshal Windsor · Blackrock Depths", faction = "Alliance" },
                     { id = 6402, name = "Stormwind Rendezvous", minLevel = 50, giver = "Marshal Maxwell · Burning Steppes (84.6, 68.8)", faction = "Alliance" },
-                    { id = 6403, name = "The Great Masquerade", minLevel = 50, giver = "Reginald Windsor · Elwynn Forest (32.0, 49.2)", faction = "Alliance" },
-                    { id = 6501, name = "The Dragon's Eye", minLevel = 50, giver = "Highlord Bolvar Fordragon · Stormwind City (78.0, 18.0)", faction = "Alliance" },
+                    { id = 6403, name = "The Great Masquerade", minLevel = 50, giver = "Reginald Windsor · Stormwind City (73.6, 91.0)", faction = "Alliance" },
+                    { id = 6501, name = "The Dragon's Eye", minLevel = 50, giver = "Highlord Bolvar Fordragon · Stormwind City (80.2, 38.4)", faction = "Alliance" },
                 },
             },
             {
@@ -2429,12 +2429,12 @@ L.DUNGEONS = {
                 giver = "Myranda the Hag · Western Plaguelands (50.8, 77.8)",
                 note = "Collect 20 Black Dragonspawn Eyes inside Upper Blackrock Spire (Horde Onyxia chain).",
                 prereqs = {
-                    { id = 4903, name = "Warlord's Command", minLevel = 55, giver = "Inside dungeon", faction = "Horde" },
+                    { id = 4903, name = "Warlord's Command", minLevel = 55, giver = "Warlord Goretooth · Badlands (5.8, 47.5)", faction = "Horde" },
                     { id = 4941, name = "Eitrigg's Wisdom", minLevel = 55, giver = "Warlord Goretooth · Badlands (5.8, 47.4)", faction = "Horde" },
                     { id = 4974, name = "For The Horde!", minLevel = 55, giver = "Thrall · Orgrimmar (32.0, 37.8)", faction = "Horde" },
                     { id = 6566, name = "What the Wind Carries", minLevel = 55, giver = "Thrall · Orgrimmar (32.0, 37.8)", faction = "Horde" },
                     { id = 6567, name = "The Champion of the Horde", minLevel = 55, giver = "Thrall · Orgrimmar (32.0, 37.8)", faction = "Horde" },
-                    { id = 6568, name = "The Testament of Rexxar", minLevel = 55, giver = "Rexxar · Feralas (45.2, 2.6)", faction = "Horde" },
+                    { id = 6568, name = "The Testament of Rexxar", minLevel = 55, giver = "Rexxar · Desolace (55.3, 68.5)", faction = "Horde" },
                 },
             },
             {
@@ -2444,7 +2444,7 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "Horde",
                 wing = "UBRS",
-                giver = "Rexxar · Feralas (45.2, 2.6)",
+                giver = "Rexxar · Desolace (55.3, 68.5)",
                 note = "Loot the Blood of the Black Dragon Champion from General Drakkisath (Horde Onyxia finale).",
                 prereqs = {
                     { id = 6585, name = "The Test of Skulls, Axtroz", minLevel = 55, giver = "Emberstrife · Dustwallow Marsh (56.6, 87.6)" },
@@ -2496,11 +2496,11 @@ L.DUNGEONS = {
                 faction = "both",
                 category = "epic",
                 wing = "UBRS",
-                giver = "Deliana · Ironforge (43.4, 52.2) / Mokvar · Orgrimmar (35.0, 38.2)",
+                giver = "Bodley · Burning Steppes (29.4, 38.3) - Inside Blackrock Mountain",
                 note = "Loot Emberseer's Cinder and The Beast's Fuming Hide in UBRS (plus Incendius in BRD) for the T0.5 chain.",
                 prereqs = {
-                    { id = 8960, name = "Three Kings of Flame", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 9032, name = "Three Kings of Flame", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.2)", faction = "Horde" },
+                    { id = 8960, name = "Bodley's Unfortunate Fate", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 9032, name = "Bodley's Unfortunate Fate", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.3)", faction = "Horde" },
                 },
             },
             {
@@ -2582,7 +2582,7 @@ L.DUNGEONS = {
                 giver = "Latronicus Moonspear · Feralas (30.4, 46.0)",
                 note = "Loot Lethtendris's Web from Lethtendris in Dire Maul East.",
                 prereqs = {
-                    { id = 7494, name = "Feathermoon Stronghold", minLevel = 54, giver = "Crier Goodman · Stormwind City (55.0, 62.8)", faction = "Alliance", optional = true },
+                    { id = 7494, name = "Feathermoon Stronghold", minLevel = 54, giver = "Crier Goodman · Stormwind City (56.4, 74.1)", faction = "Alliance", optional = true },
                 },
             },
             {
@@ -2595,7 +2595,7 @@ L.DUNGEONS = {
                 giver = "Talo Thornhoof · Feralas (76.0, 43.8)",
                 note = "Loot Lethtendris's Web from Lethtendris in Dire Maul East.",
                 prereqs = {
-                    { id = 7492, name = "Camp Mojache", minLevel = 54, giver = "Harbinger Balthazad · Undercity (68.2, 47.6)", faction = "Horde", optional = true },
+                    { id = 7492, name = "Camp Mojache", minLevel = 54, giver = "Harbinger Balthazad · Undercity (63.9, 44.1)", faction = "Horde", optional = true },
                 },
             },
             {
@@ -2885,15 +2885,15 @@ L.DUNGEONS = {
                 faction = "both",
                 category = "epic",
                 wing = "West",
-                giver = "Anthion Harmon",
+                giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)",
                 note = "Speak with Falrin Treeshaper in the Dire Maul Library (T0.5 chain).",
                 prereqs = {
-                    { id = 8926, name = "Just Compensation", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 8929, name = "In Search of Anthion", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 8930, name = "In Search of Anthion", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.2)", faction = "Horde" },
-                    { id = 8945, name = "Dead Man's Plea", minLevel = 58, giver = "Anthion Harmon" },
+                    { id = 8926, name = "Just Compensation", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 8929, name = "In Search of Anthion", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 8930, name = "In Search of Anthion", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.3)", faction = "Horde" },
+                    { id = 8945, name = "Dead Man's Plea", minLevel = 58, giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)" },
                     { id = 8946, name = "Proof of Life", minLevel = 58, giver = "Ysida Harmon · Stratholme" },
-                    { id = 8947, name = "Anthion's Strange Request", minLevel = 58, giver = "Anthion Harmon" },
+                    { id = 8947, name = "Anthion's Strange Request", minLevel = 58, giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)" },
                 },
             },
             {
@@ -2907,7 +2907,7 @@ L.DUNGEONS = {
                 giver = "Falrin Treeshaper · Dire Maul",
                 note = "Defeat Isalien in Dire Maul East to recover Falrin's Vendetta (T0.5 chain).",
                 prereqs = {
-                    { id = 8948, name = "Anthion's Old Friend", minLevel = 58, giver = "Anthion Harmon" },
+                    { id = 8948, name = "Anthion's Old Friend", minLevel = 58, giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)" },
                 },
             },
             {
@@ -2921,7 +2921,7 @@ L.DUNGEONS = {
                 giver = "Falrin Treeshaper · Dire Maul",
                 note = "Return the Brazier of Beckoning materials to Falrin Treeshaper (T0.5 chain).",
                 prereqs = {
-                    { id = 8948, name = "Anthion's Old Friend", minLevel = 58, giver = "Anthion Harmon" },
+                    { id = 8948, name = "Anthion's Old Friend", minLevel = 58, giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)" },
                     { id = 8949, name = "Falrin's Vendetta", minLevel = 58, giver = "Falrin Treeshaper · Dire Maul" },
                 },
             },
@@ -3026,7 +3026,7 @@ L.DUNGEONS = {
                 level = 58,
                 minLevel = 55,
                 faction = "both",
-                giver = "Betina Bigglezink · Eastern Plaguelands (81.4, 59.6)",
+                giver = "Betina Bigglezink · Eastern Plaguelands (71.7, 49.9)",
                 note = "Slay 20 Plagued Hatchlings in the Viewing Room of Scholomance.",
             },
             {
@@ -3038,7 +3038,7 @@ L.DUNGEONS = {
                 giver = "Inside dungeon",
                 note = "Turn in a Healthy Dragon Scale to Betina Bigglezink at Light's Hope Chapel.",
                 prereqs = {
-                    { id = 5529, name = "Plagued Hatchlings", minLevel = 55, giver = "Betina Bigglezink · Eastern Plaguelands (81.4, 59.6)" },
+                    { id = 5529, name = "Plagued Hatchlings", minLevel = 55, giver = "Betina Bigglezink · Eastern Plaguelands (71.7, 49.9)" },
                 },
             },
             {
@@ -3047,7 +3047,7 @@ L.DUNGEONS = {
                 level = 60,
                 minLevel = 57,
                 faction = "both",
-                giver = "Betina Bigglezink · Eastern Plaguelands (81.4, 59.6)",
+                giver = "Betina Bigglezink · Eastern Plaguelands (71.7, 49.9)",
                 note = "Place Dawn's Gambit inside the Viewing Room and defeat Vectus.",
                 prereqs = {
                     { id = 4726, name = "Broodling Essence", minLevel = 50, giver = "Tinkee Steamboil · Burning Steppes (65.2, 23.8)" },
@@ -3057,7 +3057,7 @@ L.DUNGEONS = {
                     { id = 4907, name = "Tinkee Steamboil", minLevel = 57, giver = "Felnok Steelspring · Winterspring (61.6, 38.6)" },
                     { id = 4734, name = "Egg Freezing", minLevel = 57, giver = "Tinkee Steamboil · Burning Steppes (65.2, 23.8)" },
                     { id = 5522, name = "Leonid Barthalomew", minLevel = 57, giver = "Tinkee Steamboil · Burning Steppes (65.2, 23.8)" },
-                    { id = 5531, name = "Betina Bigglezink", minLevel = 57, giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (81.6, 57.8)" },
+                    { id = 5531, name = "Betina Bigglezink", minLevel = 57, giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (71.9, 48.3)" },
                 },
             },
             {
@@ -3074,9 +3074,9 @@ L.DUNGEONS = {
                     { id = 5384, name = "Kirtonos the Herald", minLevel = 55, giver = "Eva Sarkhoff · Western Plaguelands (70.2, 73.8)" },
                     { id = 5461, name = "The Human, Ras Frostwhisper", minLevel = 57, giver = "Magistrate Marduke · Western Plaguelands (70.4, 74.0)" },
                     { id = 5462, name = "The Dying, Ras Frostwhisper", minLevel = 57, giver = "Magistrate Marduke · Western Plaguelands (70.4, 74.0)" },
-                    { id = 5463, name = "Menethil's Gift", minLevel = 57, giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (81.6, 57.8)" },
+                    { id = 5463, name = "Menethil's Gift", minLevel = 57, giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (71.9, 48.3)" },
                     { id = 5464, name = "Menethil's Gift", minLevel = 57, giver = "Menethil's Gift · Stratholme" },
-                    { id = 5465, name = "Soulbound Keepsake", minLevel = 57, giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (81.6, 57.8)" },
+                    { id = 5465, name = "Soulbound Keepsake", minLevel = 57, giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (71.9, 48.3)" },
                 },
             },
             {
@@ -3087,17 +3087,17 @@ L.DUNGEONS = {
                 faction = "Alliance",
                 class = "PALADIN",
                 category = "epic",
-                giver = "Lord Grayson Shadowbreaker · Stormwind City (37.2, 33.0)",
+                giver = "Lord Grayson Shadowbreaker · Stormwind City (48.4, 50.2)",
                 note = "Use the Divination Scryer in the Rattlegore basement to summon and defeat Death Knight Darkreaver for the Charger.",
                 prereqs = {
-                    { id = 7637, name = "Emphasis on Sacrifice", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (37.2, 33.0)", faction = "Alliance" },
+                    { id = 7637, name = "Emphasis on Sacrifice", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (48.4, 50.2)", faction = "Alliance" },
                     { id = 7639, name = "To Show Due Judgment", minLevel = 60, giver = "High Priest Rohan · Ironforge (25.0, 8.4)", faction = "Alliance" },
-                    { id = 7640, name = "Exorcising Terrordale", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (37.2, 33.0)", faction = "Alliance" },
-                    { id = 7641, name = "The Work of Grimand Elmore", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (37.2, 33.0)", faction = "Alliance" },
-                    { id = 7642, name = "Collection of Goods", minLevel = 60, giver = "Grimand Elmore · Stormwind City (51.6, 12.2)", faction = "Alliance" },
-                    { id = 7643, name = "Ancient Equine Spirit", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (37.2, 33.0)", faction = "Alliance" },
+                    { id = 7640, name = "Exorcising Terrordale", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (48.4, 50.2)", faction = "Alliance" },
+                    { id = 7641, name = "The Work of Grimand Elmore", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (48.4, 50.2)", faction = "Alliance" },
+                    { id = 7642, name = "Collection of Goods", minLevel = 60, giver = "Grimand Elmore · Stormwind City (59.7, 33.8)", faction = "Alliance" },
+                    { id = 7643, name = "Ancient Equine Spirit", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (48.4, 50.2)", faction = "Alliance" },
                     { id = 7644, name = "Blessed Arcanite Barding", minLevel = 60, giver = "Ancient Equine Spirit · Dire Maul", faction = "Alliance" },
-                    { id = 7646, name = "The Divination Scryer", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (37.2, 33.0)", faction = "Alliance" },
+                    { id = 7646, name = "The Divination Scryer", minLevel = 60, giver = "Lord Grayson Shadowbreaker · Stormwind City (48.4, 50.2)", faction = "Alliance" },
                 },
             },
             {
@@ -3111,7 +3111,7 @@ L.DUNGEONS = {
                 giver = "Gorzeeki Wildeyes · Burning Steppes (12.4, 31.6)",
                 note = "Release the Imp in a Jar at the alchemy lab inside Scholomance (Dreadsteed chain).",
                 prereqs = {
-                    { id = 7625, name = "Xorothian Stardust", minLevel = 60, giver = "Gorzeeki Wildeyes · Burning Steppes (12.4, 31.6)" },
+                    { id = 7625, name = "Xorothian Stardust", minLevel = 60, giver = "Lord Banehollow · Felwood (35.9, 44.4)" },
                 },
             },
             {
@@ -3155,7 +3155,7 @@ L.DUNGEONS = {
                 giver = "Danitha Morr · Tirisfal Glades (22.1, 44.7)",
                 note = "Summon and defeat Death Knight Darkreaver inside Scholomance for the Horde Paladin Charger.",
                 prereqs = {
-                    { id = 97179, name = "The Work of Grimand Elmore", minLevel = 60, giver = "Danitha Morr · Tirisfal Glades (22.1, 44.7)", faction = "Horde" },
+                    { id = 97179, name = "The Work of Grimand Elmore", minLevel = 60, giver = "Ott · Hillsbrad Foothills (60.4, 26.2)", faction = "Horde" },
                     { id = 97182, name = "Ancient Equine Spirit", minLevel = 60, giver = "Danitha Morr · Tirisfal Glades (22.1, 44.7)", faction = "Horde" },
                     { id = 97184, name = "The Divination Scryer", minLevel = 60, giver = "Danitha Morr · Tirisfal Glades (22.1, 44.7)", faction = "Horde" },
                 },
@@ -3209,7 +3209,7 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "both",
                 wing = "Live",
-                giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (81.6, 57.8)",
+                giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (71.9, 48.3)",
                 note = "Collect 5 Stratholme Holy Water crates from the Scarlet Bastion (Live side).",
             },
             {
@@ -3219,7 +3219,7 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "both",
                 wing = "Live",
-                giver = "Duke Nicholas Zverenhoff · Eastern Plaguelands (81.4, 59.8)",
+                giver = "Duke Nicholas Zverenhoff · Eastern Plaguelands (71.6, 50.1)",
                 note = "Slay Archivist Galford and burn the Crimson Archive in the Scarlet Bastion.",
             },
             {
@@ -3233,7 +3233,7 @@ L.DUNGEONS = {
                 giver = "Head of Balnazzar · Drops from Balnazzar",
                 note = "Bring the Head of Balnazzar to Duke Nicholas Zverenhoff at Light's Hope Chapel.",
                 prereqs = {
-                    { id = 5251, name = "The Archivist", minLevel = 55, giver = "Duke Nicholas Zverenhoff · Eastern Plaguelands (81.4, 59.8)" },
+                    { id = 5251, name = "The Archivist", minLevel = 55, giver = "Duke Nicholas Zverenhoff · Eastern Plaguelands (71.6, 50.1)" },
                 },
             },
             {
@@ -3243,7 +3243,7 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "both",
                 wing = "Undead",
-                giver = "Duke Nicholas Zverenhoff · Eastern Plaguelands (81.4, 59.8)",
+                giver = "Duke Nicholas Zverenhoff · Eastern Plaguelands (71.6, 50.1)",
                 note = "Defeat Baron Rivendare in Undead Stratholme and return his head.",
                 prereqs = {
                     { id = 5262, name = "The Truth Comes Crashing Down", minLevel = 55, giver = "Inside dungeon" },
@@ -3256,7 +3256,7 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "both",
                 wing = "Live",
-                giver = "Smokey LaRue · Eastern Plaguelands (80.6, 58.0)",
+                giver = "Smokey LaRue · Eastern Plaguelands (70.9, 48.4)",
                 note = "Slay Fras Siabi in Live Stratholme for Siabi's Premium Tobacco.",
             },
             {
@@ -3279,10 +3279,10 @@ L.DUNGEONS = {
                 giver = "Artist Renfray · Western Plaguelands (65.6, 75.4)",
                 note = "Recover the Painting 'Of Love and Family' from the Scarlet Bastion.",
                 prereqs = {
-                    { id = 5742, name = "Redemption", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (7.4, 43.6)" },
-                    { id = 5781, name = "Of Forgotten Memories", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (7.4, 43.6)" },
-                    { id = 5845, name = "Of Lost Honor", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (7.4, 43.6)" },
-                    { id = 5846, name = "Of Love and Family", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (7.4, 43.6)" },
+                    { id = 5742, name = "Redemption", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (5.2, 35.6)" },
+                    { id = 5781, name = "Of Forgotten Memories", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (5.2, 35.6)" },
+                    { id = 5845, name = "Of Lost Honor", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (5.2, 35.6)" },
+                    { id = 5846, name = "Of Love and Family", minLevel = 52, giver = "Tirion Fordring · Eastern Plaguelands (5.2, 35.6)" },
                 },
             },
             {
@@ -3292,7 +3292,7 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "both",
                 wing = "Undead",
-                giver = "Betina Bigglezink · Eastern Plaguelands (81.4, 59.6)",
+                giver = "Betina Bigglezink · Eastern Plaguelands (71.7, 49.9)",
                 note = "Collect 20 Plagued Flesh Samples from undead inside Stratholme.",
             },
             {
@@ -3302,10 +3302,10 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "both",
                 wing = "Both",
-                giver = "Betina Bigglezink · Eastern Plaguelands (81.4, 59.6)",
+                giver = "Betina Bigglezink · Eastern Plaguelands (71.7, 49.9)",
                 note = "Inspect the Scourge Data hidden inside one of the ziggurats in Stratholme.",
                 prereqs = {
-                    { id = 5212, name = "The Flesh Does Not Lie", minLevel = 55, giver = "Betina Bigglezink · Eastern Plaguelands (81.4, 59.6)" },
+                    { id = 5212, name = "The Flesh Does Not Lie", minLevel = 55, giver = "Betina Bigglezink · Eastern Plaguelands (71.7, 49.9)" },
                 },
             },
             {
@@ -3315,10 +3315,10 @@ L.DUNGEONS = {
                 minLevel = 55,
                 faction = "both",
                 wing = "Both",
-                giver = "Egan · Eastern Plaguelands (14.4, 33.6)",
+                giver = "Egan · Eastern Plaguelands (11.4, 26.6)",
                 note = "Use Egan's Blaster to free 15 Restless Souls inside Stratholme.",
                 prereqs = {
-                    { id = 5281, name = "The Restless Souls", minLevel = 55, giver = "Caretaker Alen · Eastern Plaguelands (79.4, 63.8)" },
+                    { id = 5281, name = "The Restless Souls", minLevel = 55, giver = "Caretaker Alen · Eastern Plaguelands (69.9, 53.7)" },
                 },
             },
             {
@@ -3328,11 +3328,11 @@ L.DUNGEONS = {
                 minLevel = 56,
                 faction = "Horde",
                 wing = "Undead",
-                giver = "Nathanos Blightcaller · Eastern Plaguelands (26.6, 74.8)",
+                giver = "Nathanos Blightcaller · Eastern Plaguelands (22.2, 63.5)",
                 note = "Slay Ramstein the Gorger in Undead Stratholme and return his head to Undercity.",
                 prereqs = {
-                    { id = 6133, name = "The Ranger Lord's Behest", minLevel = 54, giver = "Nathanos Blightcaller · Eastern Plaguelands (26.6, 74.8)", faction = "Horde" },
-                    { id = 6135, name = "Duskwing, Oh How I Hate Thee...", minLevel = 56, giver = "Nathanos Blightcaller · Eastern Plaguelands (26.6, 74.8)", faction = "Horde" },
+                    { id = 6133, name = "The Ranger Lord's Behest", minLevel = 54, giver = "Nathanos Blightcaller · Eastern Plaguelands (22.2, 63.5)", faction = "Horde" },
+                    { id = 6135, name = "Duskwing, Oh How I Hate Thee...", minLevel = 56, giver = "Nathanos Blightcaller · Eastern Plaguelands (22.2, 63.5)", faction = "Horde" },
                 },
             },
             {
@@ -3355,7 +3355,7 @@ L.DUNGEONS = {
                 minLevel = 57,
                 faction = "both",
                 wing = "Live",
-                giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (81.6, 57.8)",
+                giver = "Leonid Barthalomew the Revered · Eastern Plaguelands (71.9, 48.3)",
                 note = "Bring Menethil's Gift to the Soulbound Keepsake altar in Live Stratholme.",
                 prereqs = {
                     { id = 5461, name = "The Human, Ras Frostwhisper", minLevel = 57, giver = "Magistrate Marduke · Western Plaguelands (70.4, 74.0)" },
@@ -3394,12 +3394,12 @@ L.DUNGEONS = {
                 faction = "both",
                 category = "epic",
                 wing = "Undead",
-                giver = "Anthion Harmon",
+                giver = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)",
                 note = "Rescue Ysida Harmon by defeating Baron Rivendare within 45 minutes of opening the Service Gate (T0.5).",
                 prereqs = {
-                    { id = 8926, name = "Just Compensation", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 8929, name = "In Search of Anthion", minLevel = 58, giver = "Deliana · Ironforge (43.4, 52.2)", faction = "Alliance" },
-                    { id = 8930, name = "In Search of Anthion", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.2)", faction = "Horde" },
+                    { id = 8926, name = "Just Compensation", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 8929, name = "In Search of Anthion", minLevel = 58, giver = "Deliana · Ironforge (43.6, 52.7)", faction = "Alliance" },
+                    { id = 8930, name = "In Search of Anthion", minLevel = 58, giver = "Mokvar · Orgrimmar (35.0, 38.3)", faction = "Horde" },
                 },
             },
             {
@@ -4524,9 +4524,10 @@ L.DUNGEONS = {
 local function AddT0UpgradeChains()
     local DELIANA = "Deliana · Ironforge (43.6, 52.7)"
     local MOKVAR = "Mokvar · Orgrimmar (35.0, 38.3)"
-    local ANTHION = "Anthion Harmon · Eastern Plaguelands (76.2, 52.4)"
-    local MUX = "Mux Manascrambler · Tanaris (52.4, 27.2)"
-    local BODLEY = "Bodley · Burning Steppes (29.4, 38.3)"
+    local ANTHION = "Anthion Harmon · Eastern Plaguelands (26.1, 11.7)"
+    local YSIDA = "Ysida Harmon · Eastern Plaguelands (26.1, 11.7) - Inside Stratholme Undead"
+    local MUX = "Mux Manascrambler · Tanaris (52.5, 27.2)"
+    local BODLEY = "Bodley · Burning Steppes (29.4, 38.3) - Inside Blackrock Mountain"
     local FALRIN = "Falrin Treeshaper · Feralas (59.0, 44.3) - Dire Maul Library"
 
     local LEFT_COMPONENTS = {
@@ -4536,7 +4537,7 @@ local function AddT0UpgradeChains()
             id = 8962,
             name = "Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley 1 Enchanted Thorium Bar, 4 Dark Iron Bars, 20 Thorium Bars, and 1 Brilliant Radiant Oil to craft the Left Piece summons for Mor Grayhoof (Lower Blackrock Spire).",
+            note = "Retrieve Druidical Remains from the Eastern Plaguelands (or designated relic site) for Bodley to prepare the Brazier of Beckoning for Mor Grayhoof (Lower Blackrock Spire).",
         },
         {
             key = "isalien",
@@ -4544,7 +4545,7 @@ local function AddT0UpgradeChains()
             id = 8963,
             name = "Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley 1 Arcanite Bar, 3 Greater Eternal Essences, 10 Felcloth, and 4 Cured Rugged Hides to craft the Left Piece summons for Isalien (Dire Maul East).",
+            note = "Retrieve the Starbreeze Village Relic from Teldrassil for Bodley to prepare the Brazier of Beckoning for Isalien (Dire Maul East).",
         },
         {
             key = "jarien",
@@ -4552,7 +4553,7 @@ local function AddT0UpgradeChains()
             id = 8964,
             name = "Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley 3 Large Brilliant Shards, 1 Azerothian Diamond, 1 Star Ruby, and 2 Flasks of Supreme Power / Oil components to craft the Left Piece summons for Jarien & Sothos (Stratholme Live).",
+            note = "Retrieve the Brilliant Sword of Zealotry from the Scarlet Crusade in Western/Eastern Plaguelands for Bodley to prepare the Brazier of Beckoning for Jarien & Sothos (Stratholme Live).",
         },
         {
             key = "kormok",
@@ -4560,7 +4561,7 @@ local function AddT0UpgradeChains()
             id = 8965,
             name = "Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley 1 Dark Rune, 4 Greater Eternal Essences, 10 Runecloth, and 1 Flask of Mojo / reagents to craft the Left Piece summons for Kormok (Scholomance).",
+            note = "Retrieve Soul Ashes of the Banished from Jaedenar in Felwood for Bodley to prepare the Brazier of Beckoning for Kormok (Scholomance).",
         },
     }
 
@@ -4606,7 +4607,7 @@ local function AddT0UpgradeChains()
             id = 8986,
             name = "More Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Mor Grayhoof (Lower Blackrock Spire).",
+            note = "Retrieve Druidical Remains for Bodley to prepare the Right Piece summons for Mor Grayhoof (Lower Blackrock Spire).",
         },
         {
             key = "isalien",
@@ -4614,7 +4615,7 @@ local function AddT0UpgradeChains()
             id = 8985,
             name = "More Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Isalien (Dire Maul East).",
+            note = "Retrieve the Starbreeze Village Relic for Bodley to prepare the Right Piece summons for Isalien (Dire Maul East).",
         },
         {
             key = "jarien",
@@ -4622,7 +4623,7 @@ local function AddT0UpgradeChains()
             id = 8987,
             name = "More Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Jarien & Sothos (Stratholme Live).",
+            note = "Retrieve the Brilliant Sword of Zealotry for Bodley to prepare the Right Piece summons for Jarien & Sothos (Stratholme Live).",
         },
         {
             key = "kormok",
@@ -4630,7 +4631,7 @@ local function AddT0UpgradeChains()
             id = 8988,
             name = "More Components of Importance",
             giver = BODLEY,
-            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Kormok (Scholomance).",
+            note = "Retrieve Soul Ashes of the Banished for Bodley to prepare the Right Piece summons for Kormok (Scholomance).",
         },
     }
 
@@ -4673,7 +4674,7 @@ local function AddT0UpgradeChains()
         dst[#dst + 1] = q
     end
 
-    local function PushPair(dst, stepNum, wing, aId, aAlt, hId, hAlt, name, aNote, hNote, aGiver, hGiver)
+    local function PushPair(dst, stepNum, wing, aId, aAlt, hId, hAlt, name, aNote, hNote, aGiver, hGiver, hName)
         Push(dst, {
             id = aId,
             altIds = aAlt,
@@ -4690,7 +4691,7 @@ local function AddT0UpgradeChains()
             id = hId,
             altIds = hAlt,
             stepNum = stepNum,
-            name = name,
+            name = hName or name,
             level = 60,
             minLevel = 58,
             faction = "Horde",
@@ -4854,51 +4855,51 @@ local function AddT0UpgradeChains()
         PushPair(quests, 1, "Stage 1 - Bracers",
             spec.s1.a, spec.s1.aAlt, spec.s1.h, spec.s1.hAlt,
             "An Earnest Proposition",
-            "Bring 20g, your " .. spec.t0 .. " Bracers, and 15 Silithus Venom Samples to upgrade to " .. spec.t05 .. " Bracers.",
-            "Bring 20g, your " .. spec.t0 .. " Bracers, and 15 Winterspring Blood Samples to upgrade to " .. spec.t05 .. " Bracers.")
+            "Bring 20g, your " .. spec.t0 .. " Bracers, and 15 Winterspring Blood Samples to upgrade to " .. spec.t05 .. " Bracers.",
+            "Bring 20g, your " .. spec.t0 .. " Bracers, and 15 Silithus Venom Samples to upgrade to " .. spec.t05 .. " Bracers.")
 
         PushPair(quests, 2, "Stage 1 - Bracers",
             8922, nil, 8923, nil,
             "A Supernatural Device",
-            "Speak with Anthion Harmon outside Stratholme in Eastern Plaguelands to begin crafting the Ectoplasmic Distiller.",
-            "Speak with Anthion Harmon outside Stratholme in Eastern Plaguelands to begin crafting the Ectoplasmic Distiller.")
+            "Deliver the container to Mux Manascrambler in Gadgetzan, Tanaris (52.5, 27.2) to build the Extra-Dimensional Ghost Revealer.",
+            "Deliver the container to Mux Manascrambler in Gadgetzan, Tanaris (52.5, 27.2) to build the Extra-Dimensional Ghost Revealer.")
 
         -- Stage 2: Gloves & Belt (Steps 3-8)
-        PushShared(quests, 3, "Stage 2 - Gloves & Belt", 8921, "Ectoplasmic Distillation", ANTHION,
-            "Collect 12 Silithus, 12 Winterspring, and 12 Eastern Plaguelands Ectoplasms using the Ectoplasmic Distiller (bring Goblin Rocket Fuel & 40g).")
+        PushShared(quests, 3, "Stage 2 - Gloves & Belt", 8921, "The Ectoplasmic Distiller", MUX,
+            "Bring Mux Manascrambler in Gadgetzan 1 Delicate Arcanite Converter, 4 Greater Eternal Essences, 10 Stonescale Oil, 25 Volcanic Ash, and 40g.")
 
-        PushShared(quests, 4, "Stage 2 - Gloves & Belt", 8924, "Hunting for Ectoplasm", ANTHION,
-            "Deliver the Ectoplasm findings and report back to Anthion Harmon outside Stratholme.")
+        PushShared(quests, 4, "Stage 2 - Gloves & Belt", 8924, "Hunting for Ectoplasm", MUX,
+            "Use the Ectoplasmic Distiller (with Goblin Rocket Fuel) to collect 12 Scorched (Silithus), 12 Frozen (Winterspring), and 12 Stable (Eastern Plaguelands) Ectoplasms for Mux Manascrambler.")
 
-        PushShared(quests, 5, "Stage 2 - Gloves & Belt", 8925, "A Portable Power Source", ANTHION,
-            "Defeat Magma Lord Bokk in Burning Steppes (34.4, 52.8) and loot his Magma Core.")
+        PushShared(quests, 5, "Stage 2 - Gloves & Belt", 8925, "A Portable Power Source", MUX,
+            "Defeat Magma Lord Bokk in Burning Steppes (34.4, 52.8) and return his Magma Core to Mux Manascrambler in Gadgetzan.")
 
-        PushShared(quests, 6, "Stage 2 - Gloves & Belt", 8928, "A Shifty Merchant", ANTHION,
-            "Travel to Gadgetzan and speak with Mux Manascrambler in Tanaris (52.4, 27.2).")
+        PushShared(quests, 6, "Stage 2 - Gloves & Belt", 8928, "A Shifty Merchant", MUX,
+            "Find the imp inside the cave at the Darkwhisper Gorge entrance in southern Winterspring (59.8, 73.7) to obtain the Fel Elemental Rod for Mux Manascrambler.")
 
         PushPair(quests, 7, "Stage 2 - Gloves & Belt",
             8977, nil, 8978, nil,
-            "Return to Deliana / Mokvar",
-            "Bring 1 Delicate Arcanite Converter, 4 Greater Eternal Essences, 10 Stonescale Oil, 25 Volcanic Ash, and the Volcanic Power Core to Mux, then return to Deliana in Ironforge.",
-            "Bring 1 Delicate Arcanite Converter, 4 Greater Eternal Essences, 10 Stonescale Oil, 25 Volcanic Ash, and the Volcanic Power Core to Mux, then return to Mokvar in Orgrimmar.",
-            MUX, MUX)
+            "Return to Deliana",
+            "Bring the Extra-Dimensional Ghost Revealer from Mux Manascrambler back to Deliana in Ironforge (43.6, 52.7).",
+            "Bring the Extra-Dimensional Ghost Revealer from Mux Manascrambler back to Mokvar in Orgrimmar (35.0, 38.3).",
+            MUX, MUX, "Return to Mokvar")
 
         PushPair(quests, 8, "Stage 2 - Gloves & Belt",
             spec.s8.a, spec.s8.aAlt, spec.s8.h, spec.s8.hAlt,
-            "Justly Rewarded",
+            "Just Compensation",
             "Turn in your " .. spec.t0 .. " Belt and Gloves to receive your upgraded " .. spec.t05 .. " Belt and Gloves.")
 
         -- Stage 3: Boots, Legs & Shoulders (Steps 9-17)
         PushPair(quests, 9, "Stage 3 - Boots, Legs & Shoulders",
             8929, nil, 8930, nil,
             "In Search of Anthion",
-            "Return to Anthion Harmon outside Stratholme in Eastern Plaguelands to begin the next upgrade stage.")
+            "Travel to the main Stratholme entrance in Eastern Plaguelands (26.1, 11.7) and use the Extra-Dimensional Ghost Revealer to reveal and speak with Anthion Harmon.")
 
         PushShared(quests, 10, "Stage 3 - Boots, Legs & Shoulders", 8945, "Dead Man's Plea", ANTHION,
             "Timed 45-minute Stratholme Undead run: defeat Baron Rivendare and rescue Ysida Harmon before she is executed.")
 
-        PushShared(quests, 11, "Stage 3 - Boots, Legs & Shoulders", 8946, "Proof of Life", ANTHION,
-            "Speak with Ysida Harmon after defeating Baron Rivendare in time and return to Anthion Harmon.")
+        PushShared(quests, 11, "Stage 3 - Boots, Legs & Shoulders", 8946, "Proof of Life", YSIDA,
+            "Speak with Ysida Harmon inside Stratholme Undead after defeating Baron Rivendare in time, then return to Anthion Harmon outside the main Stratholme gate (26.1, 11.7).")
 
         PushShared(quests, 12, "Stage 3 - Boots, Legs & Shoulders", 8947, "Anthion's Strange Request", ANTHION,
             "Bring Anthion 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth, and 4 Cured Rugged Hides to assemble the Banner of Provocation.")
@@ -4907,18 +4908,20 @@ local function AddT0UpgradeChains()
             "Deliver the unfinished Banner of Provocation to Falrin Treeshaper inside Dire Maul Library.")
 
         PushShared(quests, 14, "Stage 3 - Boots, Legs & Shoulders", 8949, "Falrin's Vendetta", FALRIN,
-            "Collect 25 Ogre Warbeads from Gordok Ogres inside Dire Maul North and return to Falrin Treeshaper.")
+            "Collect 25 Ogre Warbeads from Dire Maul or Blackrock Spire Ogres and return to Falrin Treeshaper.")
 
-        PushShared(quests, 15, "Stage 3 - Boots, Legs & Shoulders", 8950, "The Challenge", FALRIN,
-            "Take the completed Banner of Provocation and prepare to summon Theldren in the Blackrock Depths Arena.")
+        PushShared(quests, 15, "Stage 3 - Boots, Legs & Shoulders", 8950, "The Instigator's Enchantment", FALRIN,
+            "Bring Falrin Treeshaper 1 Jeering Spectre's Essence (Dire Maul), 4 Dark Runes, and 8 Large Brilliant Shards to empower the Banner of Provocation.")
 
-        PushShared(quests, 16, "Stage 3 - Boots, Legs & Shoulders", 9015, "The Challenge (BRD Arena)", FALRIN,
-            "Plant the Banner of Provocation in the BRD Ring of Law to summon Theldren and 4 random gladiators (RNG: 4 of 8 possible champions spawn each attempt). Defeat them and loot the Top Piece of Lord Valthalak's Amulet.")
+        PushShared(quests, 16, "Stage 3 - Boots, Legs & Shoulders", 9015, "The Challenge", FALRIN,
+            "Plant the Banner of Provocation in the BRD Ring of Law to summon Theldren and 4 random gladiators (RNG: 4 of 8 possible champions spawn each attempt). Loot the Top Piece of Lord Valthalak's Amulet and return it to Anthion Harmon outside Stratholme (26.1, 11.7).")
 
         PushPair(quests, 17, "Stage 3 - Boots, Legs & Shoulders",
             spec.s17.a, spec.s17.aAlt, spec.s17.h, spec.s17.hAlt,
             "Anthion's Parting Words",
-            "Turn in your " .. spec.t0 .. " Boots, Legs, and Shoulders to receive your upgraded " .. spec.t05 .. " Boots, Legs, and Shoulders.")
+            "Return to Deliana in Ironforge (43.6, 52.7) with your " .. spec.t0 .. " Boots, Legs, and Shoulders to receive your upgraded " .. spec.t05 .. " Boots, Legs, and Shoulders.",
+            "Return to Mokvar in Orgrimmar (35.0, 38.3) with your " .. spec.t0 .. " Boots, Legs, and Shoulders to receive your upgraded " .. spec.t05 .. " Boots, Legs, and Shoulders.",
+            ANTHION, ANTHION)
 
         -- Stage 4: Helm & Chest (Steps 18-29)
         PushPair(quests, 18, "Stage 4 - Helm & Chest",
@@ -4970,7 +4973,7 @@ local function AddT0UpgradeChains()
             })
 
         PushShared(quests, 25, "Stage 4 - Helm & Chest", 8994, "Final Preparations", BODLEY,
-            "Bring Bodley 40 Goblet / reagents and the completed Amulet pieces to forge the Brazier of Beckoning for Lord Valthalak.")
+            "Bring Bodley 40 Blackrock Bracers, 1 Flask of Supreme Power, and the completed Amulet pieces to forge the Brazier of Beckoning for Lord Valthalak.")
 
         PushShared(quests, 26, "Stage 4 - Helm & Chest", 8995, "Mea Culpa, Lord Valthalak", BODLEY,
             "Enter Upper Blackrock Spire (Rend's Stadium), use the Brazier of Beckoning to summon and defeat Lord Valthalak, then speak with his spirit.")
