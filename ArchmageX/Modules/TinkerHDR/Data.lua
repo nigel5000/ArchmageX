@@ -2,7 +2,7 @@ local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("TinkerH
 local floor = math.floor
 
 T.title = "TinkerHDR"
-T.version = "0.1.4"
+T.version = "0.1.5"
 
 T.IMPACT_META = {
     low  = { key = "low",  label = "Low Impact",    short = "Low Impact",  hex = "|cff2cd878", color = { 0.173, 0.847, 0.471, 0.96 } },

@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.5",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "TinkerHDR (0.1.5)",
+                items = {
+                    { indent = 0, text = "|cffffffffOne-Click Global Illumination Flush (Flush GI / /thdr flushgi):|r Added a |cffffffffFlush GI|r footer button and macro-friendly /thdr flushgi (/thdr flush) command that cycles the active Global Illumination tier (giQuality, or RAIDgiQuality in raids with separate Raid Graphics) Off -> current tier across a 0.15s frame gap to clear DX12 temporal GI world-space glow blowouts without modifying saved profiles, originals, or your Undo stack. Includes combat deferral and automatic reload-mid-flush recovery so GI can never be left stuck Off." },
+                    { indent = 0, text = "|cffffffffOptional Auto-Flush GI on Alt-Tab Return (Auto-Flush GI / /thdr autoflush [on|off]):|r Added an opt-in |cffffffffAuto-Flush GI|r toggle (default OFF; zero idle CPU when OFF) on the top utility bar that detects sustained low-FPS background frames (calibrated to maxFPSBk, immune to single freeze spikes and loading screens) followed by foreground recovery and automatically flushes GI out of combat." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.4",
         date = "2026-12-30",
         sections = {

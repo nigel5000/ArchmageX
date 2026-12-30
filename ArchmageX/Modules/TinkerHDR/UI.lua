@@ -325,6 +325,16 @@ local function HideTooltip()
     end
 end
 
+local function ShowSimpleTooltip(owner, title, lines)
+    if not GameTooltip or (GameTooltip.IsForbidden and GameTooltip:IsForbidden()) then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    GameTooltip:SetText(title, 1, 1, 1)
+    for _, line in ipairs(lines or {}) do
+        GameTooltip:AddLine(line[1], line[2] or 0.82, line[3] or 0.86, line[4] or 0.92, line[5] ~= false)
+    end
+    GameTooltip:Show()
+end
+
 local function SavePosition(frame)
     if not T.db then return end
     local cx, cy = T.Read(frame.GetCenter, frame)
@@ -618,9 +628,18 @@ local function BuildWindow()
     end
 
     w.keepToggle = MakeUtilToggle(14, "Keep Values", function(v) T.SetKeepValues(v) end)
-    w.raidToggle = MakeUtilToggle(156, "Mirror Raid", function(v) T.SetMirrorRaid(v) end)
-    w.cityToggle = MakeUtilToggle(294, "City Mode", function(v) T.SetCityMode(v) end)
-    w.pauseToggle = MakeUtilToggle(424, "Pause & Compare", function(v) T.SetPaused(v) end)
+    w.raidToggle = MakeUtilToggle(148, "Mirror Raid", function(v) T.SetMirrorRaid(v) end)
+    w.cityToggle = MakeUtilToggle(278, "City Mode", function(v) T.SetCityMode(v) end)
+    w.pauseToggle = MakeUtilToggle(400, "Pause & Compare", function(v) T.SetPaused(v) end)
+    w.autoFlushGiToggle = MakeUtilToggle(564, "Auto-Flush GI", function(v) T.SetAutoFlushGI(v) end)
+    w.autoFlushGiToggle:HookScript("OnEnter", function(self)
+        ShowSimpleTooltip(self, "Auto-Flush Global Illumination", {
+            { "Automatically cycles giQuality (Off -> current tier) when returning from Alt-Tab / background FPS cap to clear DX12 temporal GI light blowouts." },
+            { "Detects sustained low-FPS background frames (using maxFPSBk) and flushes out of combat without altering saved settings.", 0.65, 0.85, 0.98 },
+            { "Slash: /thdr autoflush [on|off]", 0.50, 0.54, 0.62, false },
+        })
+    end)
+    w.autoFlushGiToggle:HookScript("OnLeave", HideTooltip)
 
     w.overrideSummary = Font(util, 10, C.muted, "RIGHT")
     w.overrideSummary:SetPoint("TOPRIGHT", -14, -11)
@@ -674,6 +693,16 @@ local function BuildWindow()
 
     w.defaultsAllBtn = AlloyButton(footer, "Game Defaults", 104, 24, function() T.ResetAllToGameDefaults() end, nil, 10)
     w.defaultsAllBtn:SetPoint("LEFT", w.resetAllBtn, "RIGHT", 6, 0)
+
+    w.flushGiBtn = AlloyButton(footer, "Flush GI", 82, 24, function() T.FlushGI("manual") end, nil, 10)
+    w.flushGiBtn:SetPoint("LEFT", w.defaultsAllBtn, "RIGHT", 6, 0)
+    w.flushGiBtn:HookScript("OnEnter", function(self)
+        ShowSimpleTooltip(self, "Flush Global Illumination", {
+            { "Temporarily toggles Global Illumination (Off -> current tier) to clear DX12 temporal GI glow blowouts without modifying your saved settings." },
+            { "Slash / macro: /thdr flushgi", 0.50, 0.54, 0.62, false },
+        })
+    end)
+    w.flushGiBtn:HookScript("OnLeave", HideTooltip)
 
     w.helpHint = Font(footer, 10, C.dim, "RIGHT")
     w.helpHint:SetPoint("RIGHT", -14, 0)
@@ -909,6 +938,14 @@ function T.RefreshUI()
     w.raidToggle:SetChecked(T.db.mirrorRaid == true)
     w.cityToggle:SetChecked(T.db.cityMode == true)
     w.pauseToggle:SetChecked(T.db.paused == true)
+    w.autoFlushGiToggle:SetChecked(T.db.autoFlushGI == true)
+    if T.IsFlushingGI() then
+        w.flushGiBtn:SetText("Flushing...")
+        w.flushGiBtn:SetDimmed(false)
+    else
+        w.flushGiBtn:SetText("Flush GI")
+        w.flushGiBtn:SetDimmed(not T.CanFlushGI())
+    end
 
     local wCount = T.GetTotalProfileCount("world")
     local cCount = T.GetTotalProfileCount("city")

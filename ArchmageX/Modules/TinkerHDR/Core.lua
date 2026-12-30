@@ -159,6 +159,16 @@ local flushTimer = nil
 local undoStack = {}
 local conflictCache = nil
 local pendingZoneSync = false
+local giFlushState = nil
+local giFlushToken = 0
+local pendingGiFlush = false
+local pendingGiFlushRestore = false
+local SyncGiWatcher
+local CancelPendingGiFlush
+local RefreshGiWatcherThresholds
+local ResetGiWatcherCounters
+local RecoverStrandedGiFlush
+local CompleteGiFlush
 
 T.lastStatus = "Synced"
 T.lastClamped = nil
@@ -172,6 +182,7 @@ local function LoadSettings()
     if type(db.cityMode) ~= "boolean" then db.cityMode = false end
     if type(db.paused) ~= "boolean" then db.paused = false end
     if type(db.cityApplied) ~= "boolean" then db.cityApplied = false end
+    if type(db.autoFlushGI) ~= "boolean" then db.autoFlushGI = false end
     if not T.Text(db.selectedCategory) or not T.CATEGORY_BY_KEY[db.selectedCategory] then
         db.selectedCategory = "hdr"
     end
@@ -257,6 +268,7 @@ function T.SetEnabled(flag)
     elseif T.db.enabled and T.db.cityMode then
         T.ReconcileCityState("toggle")
     end
+    if SyncGiWatcher then SyncGiWatcher() end
     if T.RefreshUI then T.RefreshUI() end
     if ArchmageX and ArchmageX.RefreshList then ArchmageX:RefreshList() end
 end
@@ -443,6 +455,231 @@ end
 local function WriteRaw(name, val)
     if T.IsBlockedCVar(name) or not T.CVarExists(name) or InCombat() then return false end
     return ApiSetCVar(name, val)
+end
+
+---------------------------------------------------------------------------
+-- Global Illumination Flush & Zero-Idle-CPU Alt-Tab Return Watcher
+---------------------------------------------------------------------------
+local giWatcher = CreateFrame("Frame")
+T.giWatcher = giWatcher
+
+local giSlowDt, giFastDt = 0.080, 0.045
+local giSlowAccum, giSlowFrames, giFastFrames = 0, 0, 0
+local giArmed = false
+local giLastAutoFlush = -999
+local giLoadGraceUntil = 0
+
+local function Now()
+    return (type(GetTime) == "function" and T.Read(GetTime)) or 0
+end
+
+local function GetActiveGICVar()
+    local inInst, instType = T.Read(IsInInstance)
+    if inInst == true and T.Text(instType) and (instType == "raid" or instType == "pvp")
+        and T.ReadCVarNumber("RAIDsettingsEnabled") == 1
+        and T.CVarExists("RAIDgiQuality") then
+        return "RAIDgiQuality"
+    end
+    return "giQuality"
+end
+
+function T.IsFlushingGI()
+    return giFlushState ~= nil or pendingGiFlushRestore == true
+end
+
+function T.CanFlushGI()
+    if T.IsFlushingGI() then return true end
+    local cvar = GetActiveGICVar()
+    if not T.CVarExists(cvar) then return false end
+    local cur = T.ReadCVarNumber(cvar)
+    return T.Number(cur) and cur > 0
+end
+
+CancelPendingGiFlush = function(restoreNow)
+    giFlushToken = giFlushToken + 1
+    if giFlushState then
+        if giFlushState.timer and type(giFlushState.timer.Cancel) == "function" then
+            pcall(giFlushState.timer.Cancel, giFlushState.timer)
+        end
+        local cvar, target = giFlushState.cvar, giFlushState.target
+        giFlushState = nil
+        pendingGiFlushRestore = false
+        if restoreNow and not InCombat() and cvar and T.Number(target) then
+            WriteRaw(cvar, target)
+        end
+        if T.db then T.db.giFlushRestore = nil end
+    end
+    if restoreNow then
+        pendingGiFlush = false
+    end
+end
+
+RecoverStrandedGiFlush = function()
+    if not T.db or not T.Table(T.db.giFlushRestore) then return false end
+    local rec = T.db.giFlushRestore
+    local cvar, val = rec.cvar, tonumber(rec.value)
+    if InCombat() then
+        pendingGiFlushRestore = true
+        return false
+    end
+    T.db.giFlushRestore = nil
+    pendingGiFlushRestore = false
+    if T.Text(cvar) and not T.IsBlockedCVar(cvar) and T.CVarExists(cvar) and T.Number(val) and val > 0 then
+        WriteRaw(cvar, val)
+        T.lastStatus = "GI Restored"
+        if T.RefreshUI then T.RefreshUI() end
+        return true
+    end
+    return false
+end
+
+CompleteGiFlush = function(token)
+    if not giFlushState or (token and giFlushState.token ~= token) then return false end
+    if InCombat() then
+        pendingGiFlushRestore = true
+        T.lastStatus = "GI restore queued (combat)"
+        if T.RefreshUI then T.RefreshUI() end
+        return false
+    end
+    local cvar, target, reason = giFlushState.cvar, giFlushState.target, giFlushState.reason
+    giFlushState = nil
+    pendingGiFlushRestore = false
+    if T.db then T.db.giFlushRestore = nil end
+    WriteRaw(cvar, target)
+    local def = T.DEFS["giQuality"]
+    local label = def and T.FormatDisplayValue(def, target) or tostring(target)
+    T.lastStatus = "GI Flushed (" .. label .. ")"
+    if reason == "auto" then
+        T.Say("Auto-flushed Global Illumination (" .. cvar .. ": Off -> " .. label .. ") after Alt-Tab.")
+    else
+        T.Say("Flushed Global Illumination (" .. cvar .. ": Off -> " .. label .. ").")
+    end
+    if T.RefreshUI then T.RefreshUI() end
+    return true
+end
+
+function T.FlushGI(reason)
+    if not T.db then LoadSettings() end
+    reason = reason or "manual"
+    if giFlushState ~= nil then
+        if reason == "manual" then
+            T.Say("Global Illumination flush already in progress...")
+        end
+        return false
+    end
+    local cvar = GetActiveGICVar()
+    if not T.CVarExists(cvar) then
+        if reason == "manual" then
+            T.Say("Global Illumination (" .. cvar .. ") is not available on this client.")
+        end
+        return false
+    end
+    local cur = T.ReadCVarNumber(cvar)
+    if not T.Number(cur) or cur <= 0 then
+        if reason == "manual" then
+            T.Say("Global Illumination is currently Off (nothing to flush).")
+        end
+        return false
+    end
+    if InCombat() then
+        if pendingGiFlush ~= "manual" then pendingGiFlush = reason end
+        T.lastStatus = "GI Flush queued (combat)"
+        if reason == "manual" then
+            T.Say("In combat: Global Illumination flush queued for when combat ends.")
+        end
+        if T.RefreshUI then T.RefreshUI() end
+        return true
+    end
+
+    giFlushToken = giFlushToken + 1
+    local tok = giFlushToken
+    T.db.giFlushRestore = { cvar = cvar, value = cur }
+    giFlushState = { cvar = cvar, target = cur, token = tok, reason = reason }
+    if not WriteRaw(cvar, 0) then
+        giFlushState = nil
+        T.db.giFlushRestore = nil
+        return false
+    end
+    T.lastStatus = "Flushing GI..."
+    if T.RefreshUI then T.RefreshUI() end
+
+    local function Finish() CompleteGiFlush(tok) end
+    if C_Timer and type(C_Timer.NewTimer) == "function" then
+        giFlushState.timer = C_Timer.NewTimer(0.15, Finish)
+    elseif C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0.15, Finish)
+    else
+        Finish()
+    end
+    return true
+end
+
+RefreshGiWatcherThresholds = function()
+    local bgCap = T.ReadCVarNumber("maxFPSBk")
+    local useBg = T.ReadCVarNumber("useMaxFPSBk")
+    if (useBg == nil or useBg ~= 0) and T.Number(bgCap) and bgCap >= 1 and bgCap <= 25 then
+        giSlowDt = 1 / (bgCap + 2.5)
+        giFastDt = 1 / max(bgCap + 8, 22)
+    else
+        giSlowDt, giFastDt = 0.080, 0.045
+    end
+end
+
+ResetGiWatcherCounters = function(graceSec)
+    giSlowAccum, giSlowFrames, giFastFrames, giArmed = 0, 0, 0, false
+    if T.Number(graceSec) and graceSec > 0 then
+        giLoadGraceUntil = Now() + graceSec
+    end
+end
+
+local function OnGiWatchUpdate(_, elapsed)
+    if not T.Number(elapsed) or elapsed <= 0 then return end
+    local now = Now()
+    if now < giLoadGraceUntil then
+        giSlowAccum, giSlowFrames, giFastFrames, giArmed = 0, 0, 0, false
+        return
+    end
+    if elapsed >= giSlowDt then
+        giSlowAccum = giSlowAccum + min(elapsed, 0.5)
+        giSlowFrames = giSlowFrames + 1
+        giFastFrames = 0
+        if giSlowAccum >= 1.5 and giSlowFrames >= 6 then
+            giArmed = true
+        end
+    elseif giArmed then
+        if elapsed <= giFastDt then
+            giFastFrames = giFastFrames + 1
+            if giFastFrames >= 3 then
+                giSlowAccum, giSlowFrames, giFastFrames, giArmed = 0, 0, 0, false
+                if (now - giLastAutoFlush) >= 5.0 and T.db and T.db.autoFlushGI and T.IsEnabled() then
+                    giLastAutoFlush = now
+                    T.FlushGI("auto")
+                end
+            end
+        else
+            giFastFrames = 0
+        end
+    else
+        giSlowAccum, giSlowFrames, giFastFrames = 0, 0, 0
+    end
+end
+
+SyncGiWatcher = function()
+    if T.db and T.db.autoFlushGI == true and T.IsEnabled() then
+        RefreshGiWatcherThresholds()
+        giWatcher:SetScript("OnUpdate", OnGiWatchUpdate)
+    else
+        ResetGiWatcherCounters(0)
+        giWatcher:SetScript("OnUpdate", nil)
+    end
+end
+
+function T.SetAutoFlushGI(flag)
+    if not T.db then LoadSettings() end
+    T.db.autoFlushGI = flag == true
+    ResetGiWatcherCounters(0)
+    SyncGiWatcher()
+    if T.RefreshUI then T.RefreshUI() end
 end
 
 local function ApplyRelationalGuards(writes, includeRaid)
@@ -677,6 +914,10 @@ local function FlushQueue()
         T.Say("Mirror Raid disabled so your Raid profile stays independent from World.")
     end
 
+    if giFlushState then
+        CancelPendingGiFlush(writes[giFlushState.cvar] == nil)
+    end
+
     CommitBatch(writes, lastReason, {
         undoStep = undoStep,
         valTable = lastValTable,
@@ -743,6 +984,7 @@ function T.ReconcileCityState(reason)
         if T.RefreshUI then T.RefreshUI() end
         return false
     end
+    if giFlushState then CancelPendingGiFlush(true) end
     pendingZoneSync = false
 
     local inCity, cityName = T.DetectCapitalCity()
@@ -821,6 +1063,7 @@ function T.Undo()
         return false
     end
     ClearPendingQueue()
+    if giFlushState then CancelPendingGiFlush(true) end
     local step = table.remove(undoStack)
     if not step then
         T.Say("Nothing to undo.")
@@ -863,6 +1106,7 @@ function T.ResetCategory(catKey, prof)
         return false
     end
     ClearPendingQueue()
+    if giFlushState then CancelPendingGiFlush(true) end
     prof = prof or T.GetEditingProfile()
     local bases = CollectCategoryBases(catKey)
     local undoStep = CaptureUndoState()
@@ -964,6 +1208,7 @@ function T.ResetCategoryToGameDefaults(catKey, prof)
         return false
     end
     ClearPendingQueue()
+    if giFlushState then CancelPendingGiFlush(true) end
     prof = prof or T.GetEditingProfile()
     local bases = CollectCategoryBases(catKey)
     local undoStep = CaptureUndoState()
@@ -1043,6 +1288,7 @@ end
 
 function T.LockCurrentSettings(prof)
     if not T.db then LoadSettings() end
+    if giFlushState and not InCombat() then CancelPendingGiFlush(true) end
     prof = prof or T.GetEditingProfile()
     local undoStep = CaptureUndoState()
     local tbl = T.GetProfileValueTable(prof)
@@ -1097,6 +1343,7 @@ function T.SetPaused(on, skipBase)
         return false
     end
     ClearPendingQueue()
+    if giFlushState then CancelPendingGiFlush(true) end
     if on then
         if T.db.paused then
             if T.RefreshUI then T.RefreshUI() end
@@ -1216,6 +1463,7 @@ function T.ApplySaved(reason, skipBase)
     if not T.db then LoadSettings() end
     reason = reason or "manual"
     if InCombat() or T.db.paused then return 0 end
+    if giFlushState then CancelPendingGiFlush(true) end
     if reason ~= "manual" then
         if not T.IsEnabled() or not T.db.keep then return 0 end
         if T.DetectConflicts() then return 0 end
@@ -1281,12 +1529,23 @@ end
 
 function T.ResetRuntimeState()
     ClearPendingQueue()
+    if giFlushState and giFlushState.timer and type(giFlushState.timer.Cancel) == "function" then
+        pcall(giFlushState.timer.Cancel, giFlushState.timer)
+    end
+    giFlushToken = giFlushToken + 1
+    giFlushState = nil
+    pendingGiFlush = false
+    pendingGiFlushRestore = false
+    giLastAutoFlush = -999
+    giLoadGraceUntil = 0
+    ResetGiWatcherCounters(0)
     for i = #undoStack, 1, -1 do undoStack[i] = nil end
     conflictCache = nil
     pendingZoneSync = false
     T.lastStatus = "Synced"
     T.lastClamped = nil
     T.ClearCVarCache()
+    SyncGiWatcher()
 end
 
 ---------------------------------------------------------------------------
@@ -1337,6 +1596,13 @@ function T.Command(msg)
         T.ResetAllToGameDefaults()
     elseif cmd == "lock" then
         T.LockCurrentSettings()
+    elseif cmd == "flushgi" or cmd == "flush" then
+        T.FlushGI("manual")
+    elseif cmd == "autoflush" then
+        if arg == "on" then T.SetAutoFlushGI(true)
+        elseif arg == "off" then T.SetAutoFlushGI(false)
+        else T.SetAutoFlushGI(not T.db.autoFlushGI) end
+        T.Say("Auto-Flush GI on Alt-Tab return " .. (T.db.autoFlushGI and "enabled." or "disabled."))
     elseif cmd == "city" then
         if arg == "on" then T.SetCityMode(true)
         elseif arg == "off" then T.SetCityMode(false)
@@ -1353,7 +1619,7 @@ function T.Command(msg)
         local conflicts = T.DetectConflicts(true)
         local hdr = T.ReadCVarNumber("HDROutput")
         local inCity, cityName = T.DetectCapitalCity()
-        T.Say(format("TinkerHDR %s | Profiles W:%d C:%d R:%d | HDR: %s | City Mode: %s (%s) | Keep: %s | Mirror Raid: %s | Paused: %s | Conflicts: %s",
+        T.Say(format("TinkerHDR %s | Profiles W:%d C:%d R:%d | HDR: %s | City Mode: %s (%s) | Keep: %s | Mirror Raid: %s | Auto-Flush GI: %s | Paused: %s | Conflicts: %s",
             T.IsEnabled() and "ON" or "OFF",
             T.GetTotalProfileCount("world"),
             T.GetTotalProfileCount("city"),
@@ -1363,10 +1629,11 @@ function T.Command(msg)
             inCity and (cityName or "In City") or "Outside",
             T.db.keep and "ON" or "OFF",
             T.db.mirrorRaid and "ON" or "OFF",
+            T.db.autoFlushGI and "ON" or "OFF",
             T.db.paused and "YES" or "NO",
             conflicts and table.concat(conflicts, ", ") or "None"))
     elseif cmd == "help" then
-        T.Say("/thdr - toggle | city [on|off] | profile [world|city|raid] | defaults | lock | undo | apply | pause | reset | status | resetpos")
+        T.Say("/thdr - toggle | flushgi | autoflush [on|off] | city [on|off] | profile [world|city|raid] | defaults | lock | undo | apply | pause | reset | status | resetpos")
     else
         if T.ToggleWindow then T.ToggleWindow() end
     end
@@ -1385,7 +1652,7 @@ local function RegisterHub()
         category = "tools",
         cardAction = "open",
         icon = "Interface\\AddOns\\ArchmageX\\Modules\\TinkerHDR\\Icon",
-        description = "Advanced HDR calibration and graphics CVar console with World/City/Raid profiles, Game Defaults, undo, and A/B pause.",
+        description = "Advanced HDR calibration and graphics CVar console with World/City/Raid profiles, Game Defaults, GI Flush, undo, and A/B pause.",
         open = function() if T.ShowWindow then T.ShowWindow() end end,
         settings = function() if T.ShowWindow then T.ShowWindow() end end,
         isEnabled = function() return T.IsEnabled() end,
@@ -1397,7 +1664,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 for _, ev in ipairs({
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
-    "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
+    "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "CVAR_UPDATE",
 }) do
     pcall(events.RegisterEvent, events, ev)
 end
@@ -1408,6 +1675,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         if a1 == ADDON or a1 == "ArchmageX" then
             LoadSettings()
             RegisterHub()
+            SyncGiWatcher()
             if T.SyncTheme then T.SyncTheme() end
         end
         return
@@ -1416,9 +1684,13 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
     if event == "PLAYER_LOGIN" then
         HookSettingsPanel()
         RegisterHub()
+        SyncGiWatcher()
         if T.SyncTheme then T.SyncTheme() end
     elseif event == "PLAYER_ENTERING_WORLD" then
         HookSettingsPanel()
+        RecoverStrandedGiFlush()
+        ResetGiWatcherCounters(3.0)
+        SyncGiWatcher()
         local isLogin, isReload = a1, a2
         if isLogin or isReload or isLogin == nil then
             local conflicts = T.DetectConflicts(true)
@@ -1441,7 +1713,22 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         if T.RefreshUI then T.RefreshUI() end
     elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
         T.ReconcileCityState("zone")
+    elseif event == "CVAR_UPDATE" then
+        if a1 == "maxFPSBk" or a1 == "useMaxFPSBk" then
+            RefreshGiWatcherThresholds()
+        end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if pendingGiFlushRestore then
+            if giFlushState then
+                CompleteGiFlush(giFlushState.token)
+            else
+                RecoverStrandedGiFlush()
+            end
+        elseif pendingGiFlush then
+            local r = pendingGiFlush
+            pendingGiFlush = false
+            T.FlushGI(r)
+        end
         if next(pendingQueue) then ScheduleFlush() end
         if pendingZoneSync then T.ReconcileCityState("combat_end") end
         if T.RefreshUI then T.RefreshUI() end
