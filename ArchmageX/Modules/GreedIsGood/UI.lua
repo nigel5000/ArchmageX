@@ -861,6 +861,30 @@ function G.OpenSettings(initialTab)
     AddL(ToggleRow(sessionPane, "Show Decimals (e.g. 20.4g vs 20g)", yL,
         function() return G.db.heroDecimals end,
         function(v) G.SetOption("heroDecimals", v) end, LEFT_X, COL_W))
+    f.heroShadowRow = ToggleRow(sessionPane, "Hero Text Shadow", yL,
+        function() return G.db.heroShadow ~= false end,
+        function(v) G.SetOption("heroShadow", v) end, LEFT_X, COL_W,
+        "Hero Text Shadow",
+        "Display a subtle feathered dark shadow behind the top-left hero telemetry text so candlesticks and lines never obscure readability.")
+    AddL(f.heroShadowRow)
+    local shadowStrRow = SliderRow(sessionPane, "Shadow Strength", yL, 10, 100, 5,
+        function() return G.db.heroShadowStrength or 55 end,
+        function(v) return v .. "%" end,
+        function(v) G.SetOption("heroShadowStrength", v) end, LEFT_X + 16, COL_W - 16)
+    local sVert = Fill(shadowStrRow, "BORDER", C.muted, 1)
+    sVert:SetSize(1, 13)
+    sVert:SetPoint("TOPLEFT", shadowStrRow, "TOPLEFT", -10, 2)
+    local sHoriz = Fill(shadowStrRow, "BORDER", C.muted, 1)
+    sHoriz:SetSize(7, 1)
+    sHoriz:SetPoint("LEFT", sVert, "BOTTOMLEFT", 0, 0)
+    local baseShadowSync = shadowStrRow.Sync
+    shadowStrRow.Sync = function()
+        baseShadowSync()
+        local parentOn = (G.db.heroShadow ~= false)
+        if shadowStrRow.SetAlpha then shadowStrRow:SetAlpha(parentOn and 1.0 or 0.42) end
+    end
+    f.heroShadowStrengthRow = shadowStrRow
+    AddL(shadowStrRow)
 
     yL = yL - 6
     SecL("POPOUT SCALE & POSITION (SHIFT + DRAG = 5% STRETCH)")

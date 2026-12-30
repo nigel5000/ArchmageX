@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.30"
+G.version = "0.1.31"
 
 G.PLAYBACK_SPEEDS = { 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200 }
 G.DEFAULT_PLAYBACK_SPEED = 120
@@ -217,6 +217,8 @@ local DEFAULTS = {
     heroPadY = 8,
     heroDecimals = false,
     heroSubline = true,
+    heroShadow = true,
+    heroShadowStrength = 55,
 
     chartMode = "candles",
     fancyCandles = true,
@@ -488,6 +490,7 @@ local function EnsureDB()
     db.heroFontSize = G.Snap(db.heroFontSize, 1, 16, 64)
     db.heroPadX = G.Snap(db.heroPadX, 1, 0, 60)
     db.heroPadY = G.Snap(db.heroPadY, 1, 0, 60)
+    db.heroShadowStrength = G.Snap(db.heroShadowStrength, 5, 10, 100)
     db.popoutWindowMinutes = G.Snap(db.popoutWindowMinutes, 5, 5, 360)
     db.popoutForecastMinutes = G.Snap(db.popoutForecastMinutes, 5, 5, 180)
     if db.chartMode ~= "line" and db.chartMode ~= "candles" then db.chartMode = "candles" end
@@ -2913,6 +2916,8 @@ function G.SetOption(key, value)
         value = G.Snap(value, 1, 16, 64)
     elseif key == "heroPadX" or key == "heroPadY" then
         value = G.Snap(value, 1, 0, 60)
+    elseif key == "heroShadowStrength" then
+        value = G.Snap(value, 5, 10, 100)
     elseif key == "popoutWindowMinutes" then
         value = G.Snap(value, 5, 5, 360)
     elseif key == "popoutForecastMinutes" then
@@ -3048,7 +3053,8 @@ end
 -- Slash commands
 function G.Command(msg)
     EnsureDB()
-    local cmd = (msg or ""):lower():match("^%s*(%S*)") or ""
+    local cmd, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+    cmd = cmd or ""
     if cmd == "reset" then
         G.ResetSession(true)
         G.Say("Started a fresh gold session.")
@@ -3081,6 +3087,23 @@ function G.Command(msg)
     elseif cmd == "unlock" then
         G.SetOption("locked", false)
         G.Say("Popout position unlocked. Drag anywhere on the popout to move it.")
+    elseif cmd == "shadow" then
+        local arg = rest or ""
+        if arg == "" or arg == "toggle" then
+            G.SetOption("heroShadow", not (G.db.heroShadow ~= false))
+            G.Say("Hero text shadow " .. (G.db.heroShadow and "enabled" or "disabled") .. " (" .. tostring(G.db.heroShadowStrength or 55) .. "%).")
+        elseif arg == "on" or arg == "off" then
+            G.SetOption("heroShadow", arg == "on")
+            G.Say("Hero text shadow " .. (G.db.heroShadow and "enabled" or "disabled") .. " (" .. tostring(G.db.heroShadowStrength or 55) .. "%).")
+        else
+            local num = tonumber((arg:gsub("%%$", "")))
+            if G.Number(num) then
+                G.SetOption("heroShadowStrength", num)
+                G.Say("Hero text shadow strength set to " .. tostring(G.db.heroShadowStrength) .. "%.")
+            else
+                G.Say("Use /gig shadow on, /gig shadow off, or /gig shadow <10-100>.")
+            end
+        end
     elseif cmd == "resetzoom" then
         G.db.popoutYZoom = 1.0
         G.db.fullYZoom = 1.0

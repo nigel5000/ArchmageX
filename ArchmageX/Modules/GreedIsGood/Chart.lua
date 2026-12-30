@@ -139,6 +139,167 @@ local function SetVertGradient(tex, botColor, topColor)
     end
 end
 
+local function SetHorizGradient(tex, leftColor, rightColor)
+    if type(CreateColor) == "function" and tex.SetGradient then
+        tex:SetColorTexture(1, 1, 1, 1)
+        tex:SetGradient("HORIZONTAL",
+            CreateColor(leftColor[1], leftColor[2], leftColor[3], leftColor[4] or 1),
+            CreateColor(rightColor[1], rightColor[2], rightColor[3], rightColor[4] or 1))
+    else
+        tex:SetColorTexture(leftColor[1], leftColor[2], leftColor[3], math.max(leftColor[4] or 0, rightColor[4] or 0))
+    end
+end
+
+local HERO_SHADOW_RGB = { 0.012, 0.015, 0.022 }
+local HALO_CORNER_SLICES = 4
+
+local function CreateSoftHalo(parent)
+    local halo = {
+        core = parent:CreateTexture(nil, "ARTWORK", nil, 0),
+        left = parent:CreateTexture(nil, "ARTWORK", nil, 0),
+        right = parent:CreateTexture(nil, "ARTWORK", nil, 0),
+        top = parent:CreateTexture(nil, "ARTWORK", nil, 0),
+        bottom = parent:CreateTexture(nil, "ARTWORK", nil, 0),
+        corners = { tl = {}, tr = {}, bl = {}, br = {} },
+        shown = false,
+    }
+    for _, key in ipairs({ "tl", "tr", "bl", "br" }) do
+        for i = 1, HALO_CORNER_SLICES do
+            halo.corners[key][i] = parent:CreateTexture(nil, "ARTWORK", nil, 0)
+        end
+    end
+
+    function halo:Hide()
+        self.shown = false
+        self.core:Hide()
+        self.left:Hide()
+        self.right:Hide()
+        self.top:Hide()
+        self.bottom:Hide()
+        for _, list in pairs(self.corners) do
+            for i = 1, #list do list[i]:Hide() end
+        end
+    end
+
+    function halo:SetRect(relParent, leftX, topY, coreW, coreH, fL, fR, fT, fB, alpha)
+        local r, g, b = HERO_SHADOW_RGB[1], HERO_SHADOW_RGB[2], HERO_SHADOW_RGB[3]
+        local a = G.Clamp(alpha or 0, 0, 1)
+        if a <= 0.001 or coreW < 2 or coreH < 2 then
+            self:Hide()
+            return
+        end
+        self.shown = true
+        self.leftX, self.topY, self.coreW, self.coreH, self.alpha = leftX, topY, coreW, coreH, a
+        local solid = { r, g, b, a }
+        local clear = { r, g, b, 0 }
+
+        self.core:ClearAllPoints()
+        self.core:SetPoint("TOPLEFT", relParent, "TOPLEFT", leftX, -topY)
+        self.core:SetSize(coreW, coreH)
+        SetFlatColor(self.core, solid, a)
+        self.core:Show()
+
+        if fL > 0 then
+            self.left:ClearAllPoints()
+            self.left:SetPoint("TOPRIGHT", self.core, "TOPLEFT", 0, 0)
+            self.left:SetSize(fL, coreH)
+            SetHorizGradient(self.left, clear, solid)
+            self.left:Show()
+        else
+            self.left:Hide()
+        end
+
+        if fR > 0 then
+            self.right:ClearAllPoints()
+            self.right:SetPoint("TOPLEFT", self.core, "TOPRIGHT", 0, 0)
+            self.right:SetSize(fR, coreH)
+            SetHorizGradient(self.right, solid, clear)
+            self.right:Show()
+        else
+            self.right:Hide()
+        end
+
+        if fT > 0 then
+            self.top:ClearAllPoints()
+            self.top:SetPoint("BOTTOMLEFT", self.core, "TOPLEFT", 0, 0)
+            self.top:SetSize(coreW, fT)
+            SetVertGradient(self.top, solid, clear)
+            self.top:Show()
+        else
+            self.top:Hide()
+        end
+
+        if fB > 0 then
+            self.bottom:ClearAllPoints()
+            self.bottom:SetPoint("TOPLEFT", self.core, "BOTTOMLEFT", 0, 0)
+            self.bottom:SetSize(coreW, fB)
+            SetVertGradient(self.bottom, clear, solid)
+            self.bottom:Show()
+        else
+            self.bottom:Hide()
+        end
+
+        local function PaintCorner(list, fw, fh, isRight, isTop)
+            if fw <= 0 or fh <= 0 then
+                for i = 1, #list do list[i]:Hide() end
+                return
+            end
+            local sliceH = fh / HALO_CORNER_SLICES
+            for i = 1, HALO_CORNER_SLICES do
+                local t = (i - 0.5) / HALO_CORNER_SLICES
+                local fade = math.cos(t * math.pi * 0.5)
+                local sw = math.max(1, fw * math.sqrt(math.max(0, 1 - t * t)))
+                local tex = list[i]
+                tex:ClearAllPoints()
+                local dy = (i - 1) * sliceH
+                if isTop then
+                    if isRight then
+                        tex:SetPoint("BOTTOMLEFT", self.core, "TOPRIGHT", 0, dy)
+                    else
+                        tex:SetPoint("BOTTOMRIGHT", self.core, "TOPLEFT", 0, dy)
+                    end
+                else
+                    if isRight then
+                        tex:SetPoint("TOPLEFT", self.core, "BOTTOMRIGHT", 0, -dy)
+                    else
+                        tex:SetPoint("TOPRIGHT", self.core, "BOTTOMLEFT", 0, -dy)
+                    end
+                end
+                tex:SetSize(sw, sliceH + 0.5)
+                local inner = { r, g, b, a * fade }
+                if isRight then
+                    SetHorizGradient(tex, inner, clear)
+                else
+                    SetHorizGradient(tex, clear, inner)
+                end
+                tex:Show()
+            end
+        end
+
+        PaintCorner(self.corners.tl, fL, fT, false, true)
+        PaintCorner(self.corners.tr, fR, fT, true, true)
+        PaintCorner(self.corners.bl, fL, fB, false, false)
+        PaintCorner(self.corners.br, fR, fB, true, false)
+    end
+
+    halo:Hide()
+    return halo
+end
+
+local function MeasureFS(fs, fallbackSize)
+    local txt = (fs and fs.GetText and fs:GetText()) or ""
+    local w = fs and G.Read(fs.GetStringWidth, fs) or nil
+    local h = fs and G.Read(fs.GetStringHeight, fs) or nil
+    local sz = fallbackSize or 10
+    if not G.Number(w) or w <= 0 then
+        w = (#txt > 0) and math.max(8, #txt * sz * 0.56) or 0
+    end
+    if not G.Number(h) or h <= 0 then
+        h = (#txt > 0) and sz or 0
+    end
+    return w, h
+end
+
 local function Label(parent, size, r, g, b, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY")
     fs:SetFont(FONT, size or 10, "")
@@ -488,6 +649,18 @@ function G.CreateChart(parent, opts)
     chart.liveMarker = CreateAxisMarker(5, 9, 5, 5, C.accent)
     chart.fcMarker = CreateAxisMarker(4, 7, 4, 3, C.forecast)
 
+    -- Subtle feathered dark shadow scrim behind top-left Hero Value overlay (above candles, below hero text)
+    local heroShadow = CreateFrame("Frame", nil, plot)
+    heroShadow:SetAllPoints()
+    if heroShadow.EnableMouse then heroShadow:EnableMouse(false) end
+    if heroShadow.SetFrameLevel and plot.GetFrameLevel then
+        heroShadow:SetFrameLevel((plot:GetFrameLevel() or 1) + 3)
+    end
+    heroShadow.mainHalo = CreateSoftHalo(heroShadow)
+    heroShadow.subHalo = CreateSoftHalo(heroShadow)
+    heroShadow._coreAlpha = 0
+    chart.heroShadow = heroShadow
+
     -- Huge top-left Hero Value overlay (customizable text size & padding)
     local heroLayer = CreateFrame("Frame", nil, plot)
     heroLayer:SetAllPoints()
@@ -735,6 +908,7 @@ function G.CreateChart(parent, opts)
                 self.heroUnit:SetText("net (replay)")
                 self.heroUnit:SetTextColor(C.accent[1], C.accent[2], C.accent[3], 1)
             end
+            if self.UpdateHeroShadow then self:UpdateHeroShadow() end
         end
     end
 
@@ -851,6 +1025,70 @@ function G.CreateChart(parent, opts)
     chart.lastCandles = {}
     chart.lastGeom = nil
 
+    function chart:UpdateHeroShadow()
+        local db = G.db or G.EnsureDB()
+        local hs = self.heroShadow
+        if not hs then return end
+        local enabled = (db.heroShadow ~= false)
+        if not enabled then
+            hs:Hide()
+            hs.mainHalo:Hide()
+            hs.subHalo:Hide()
+            hs._coreAlpha = 0
+            for _, fs in ipairs({ self.heroText, self.heroUnit, self.heroSub }) do
+                if fs then
+                    if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 0.95) end
+                    if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end
+                end
+            end
+            return
+        end
+
+        local strength = G.Clamp((db.heroShadowStrength or 55) / 100, 0.10, 1.0)
+        local coreA = strength * 0.85
+        hs._coreAlpha = coreA
+        hs:Show()
+
+        local textShadowA = math.min(1, 0.55 + strength * 0.45)
+        local heroOff = (strength >= 0.50) and 2 or 1
+        if self.heroText then
+            if self.heroText.SetShadowColor then self.heroText:SetShadowColor(0, 0, 0, textShadowA) end
+            if self.heroText.SetShadowOffset then self.heroText:SetShadowOffset(heroOff, -heroOff) end
+        end
+        for _, fs in ipairs({ self.heroUnit, self.heroSub }) do
+            if fs then
+                if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, textShadowA) end
+                if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end
+            end
+        end
+
+        local size = db.heroFontSize or 32
+        local padX = db.heroPadX or 10
+        local padY = db.heroPadY or 8
+        local unitSize = math.max(9, math.floor(size * 0.34 + 0.5))
+        local subGap = math.max(6, math.floor(size * 0.22 + 0.5))
+
+        local valW, valH = MeasureFS(self.heroText, size)
+        local unitW = MeasureFS(self.heroUnit, unitSize)
+        local mainW = valW + ((unitW > 0) and (3 + unitW) or 0)
+        local mainH = math.max(size * 0.82, valH)
+
+        local subShown = (db.heroSubline ~= false) and ((self.heroSub:GetText() or "") ~= "")
+        local subW, subH = 0, 0
+        if subShown then
+            subW, subH = MeasureFS(self.heroSub, 9)
+        end
+
+        hs.mainHalo:SetRect(plot, padX - 4, padY - 2, mainW + 8, mainH + 3,
+            14, 22, 10, subShown and 4 or 14, coreA)
+        if subShown and subW > 0 then
+            hs.subHalo:SetRect(plot, padX - 4, padY + mainH + subGap - 1, subW + 8, math.max(10, subH) + 3,
+                14, 22, 4, 14, coreA)
+        else
+            hs.subHalo:Hide()
+        end
+    end
+
     function chart:ApplyHeroLayout()
         local db = G.db or G.EnsureDB()
         local size = db.heroFontSize or 32
@@ -866,6 +1104,7 @@ function G.CreateChart(parent, opts)
         local subGap = math.max(6, math.floor(size * 0.22 + 0.5))
         self.heroSub:SetPoint("TOPLEFT", self.heroText, "BOTTOMLEFT", 1, -subGap)
         self.heroSub:SetShown(db.heroSubline ~= false)
+        self:UpdateHeroShadow()
     end
 
     function chart:ApplyColors()
@@ -954,6 +1193,7 @@ function G.CreateChart(parent, opts)
                 self.heroSub:SetText(sub)
             end
         end
+        self:UpdateHeroShadow()
 
         local pw = G.Read(plot.GetWidth, plot) or 0
         local ph = G.Read(plot.GetHeight, plot) or 0

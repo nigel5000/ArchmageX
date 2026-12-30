@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.10",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Greed is Good (0.1.31)",
+                items = {
+                    { indent = 0, text = "|cffffffffSubtle Hero Text Shadow (Hero Text Shadow & Shadow Strength):|r Added a soft, feathered dark shadow scrim and strength-scaled text drop shadow behind the top-left hero telemetry readout (-5g /hr and the net/coin/loot subline) across the Live Popout, Full Ledger Session, and Net Worth charts so bright candlesticks and lines rising behind the numbers stay readable without harsh box edges. Configurable under |cffffffffSettings -> Hero Value Overlay|r via |cffffffffHero Text Shadow|r (default |cffffffffON|r) and |cffffffffShadow Strength|r (10%-100% in 5% ticks, default |cffffffff55%|r), or via /gig shadow [on|off|10-100]." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.9",
         date = "2026-12-30",
         sections = {

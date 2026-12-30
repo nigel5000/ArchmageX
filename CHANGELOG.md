@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.10] - 2026-12-30
+
+### Greed is Good (`0.1.31`)
+- **Subtle Hero Text Shadow (`Hero Text Shadow` & `Shadow Strength`):** Added a soft, feathered dark shadow scrim and strength-scaled text drop shadow behind the top-left hero telemetry readout (`-5g /hr` and the net/coin/loot subline) across the Live Popout, Full Ledger Session, and Net Worth charts so bright candlesticks and lines rising behind the numbers stay readable without harsh box edges. Configurable under **Settings → Hero Value Overlay** via **Hero Text Shadow** (default **ON**) and **Shadow Strength** (`10%–100%` in `5%` ticks, default **`55%`**), or via `/gig shadow [on|off|10-100]`.
+
 ## [2.7.9] - 2026-12-30
 
 ### Mouse Tooltip (`0.2.16`)
