@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.4",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "TinkerHDR (0.1.4)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Scrollbar Click-and-Drag:|r Upgraded TinkerHDR's right-deck scrollbar from a static indicator frame to an interactive vertical procedural Slider with thumb hover highlight, widened hit-rect, and synchronized mousewheel support on both the list and the scrollbar." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.3",
         date = "2026-12-30",
         sections = {

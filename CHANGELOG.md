@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.4] - 2026-12-30
+
+### TinkerHDR (`0.1.4`)
+- **Fixed Scrollbar Click-and-Drag:** Upgraded TinkerHDR's right-deck scrollbar from a static indicator frame to an interactive vertical procedural `Slider` with thumb hover highlight, widened hit-rect, and synchronized mousewheel support on both the list and the scrollbar.
+
 ## [2.7.3] - 2026-12-30
 
 ### TinkerHDR (`0.1.3`)

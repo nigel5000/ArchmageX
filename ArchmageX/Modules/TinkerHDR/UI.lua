@@ -50,6 +50,7 @@ local UI = { C = C }
 T.UI = UI
 local themeHooks = {}
 local suppressSliderEvent = false
+local syncingScroll = false
 
 local function Clamp01(v) return max(0, min(1, v or 0)) end
 local function SetRGBA(dst, r, g, b, a)
@@ -486,24 +487,30 @@ end
 ---------------------------------------------------------------------------
 local function UpdateScrollVisual(w)
     if not w or not w.scroll or not w.scrollbar then return end
-    local range = T.Read(w.scroll.GetVerticalScrollRange, w.scroll) or 0
-    if not T.Number(range) or range <= 1 then
+    if w.scroll.UpdateScrollChildRect then pcall(w.scroll.UpdateScrollChildRect, w.scroll) end
+    local viewH = max(40, T.Read(w.scroll.GetHeight, w.scroll) or 300)
+    local contentH = max(viewH, T.Read(w.content.GetHeight, w.content) or viewH)
+    local nativeRange = T.Read(w.scroll.GetVerticalScrollRange, w.scroll) or 0
+    local range = max(T.Number(nativeRange) and nativeRange or 0, max(0, contentH - viewH))
+    if range <= 1 then
+        syncingScroll = true
+        w.scrollbar:SetMinMaxValues(0, 0)
+        w.scrollbar:SetValue(0)
+        syncingScroll = false
         w.scrollbar:Hide()
         w.scroll:SetVerticalScroll(0)
         return
     end
     w.scrollbar:Show()
     local cur = max(0, min(range, T.Read(w.scroll.GetVerticalScroll, w.scroll) or 0))
-    w.scroll:SetVerticalScroll(cur)
     local trackH = max(24, (T.Read(w.scrollbar.GetHeight, w.scrollbar) or 300) - 4)
-    local viewH = max(40, T.Read(w.scroll.GetHeight, w.scroll) or 300)
-    local contentH = max(viewH, T.Read(w.content.GetHeight, w.content) or viewH)
     local thumbH = max(24, min(trackH, floor(trackH * (viewH / contentH) + 0.5)))
     w.scrollThumb:SetHeight(thumbH)
-    local travel = max(0, trackH - thumbH)
-    local offset = floor((cur / range) * travel + 0.5)
-    w.scrollThumb:ClearAllPoints()
-    w.scrollThumb:SetPoint("TOP", w.scrollbar, "TOP", 0, -2 - offset)
+    syncingScroll = true
+    w.scrollbar:SetMinMaxValues(0, range)
+    w.scrollbar:SetValue(cur)
+    syncingScroll = false
+    w.scroll:SetVerticalScroll(cur)
 end
 
 local function BuildWindow()
@@ -820,26 +827,52 @@ local function BuildWindow()
     emptyNote:Hide()
     w.emptyNote = emptyNote
 
-    local scrollbar = CreateFrame("Frame", nil, well)
+    local scrollbar = CreateFrame("Slider", nil, well)
+    scrollbar:SetOrientation("VERTICAL")
     scrollbar:SetPoint("TOPRIGHT", -4, -6); scrollbar:SetPoint("BOTTOMRIGHT", -4, 6)
     scrollbar:SetWidth(8)
+    scrollbar:SetMinMaxValues(0, 0)
+    scrollbar:SetValueStep(1)
+    if scrollbar.SetObeyStepOnDrag then scrollbar:SetObeyStepOnDrag(true) end
+    scrollbar:EnableMouse(true)
+    scrollbar:EnableMouseWheel(true)
+    if scrollbar.SetHitRectInsets then scrollbar:SetHitRectInsets(-4, -4, 0, 0) end
     scrollbar.bg = Fill(scrollbar, "BACKGROUND", C.trackBg); scrollbar.bg:SetAllPoints()
+    scrollbar.border = Border(scrollbar, C.hairline, 1, "BORDER", 0)
     Level(scrollbar, scroll, 2)
     w.scrollbar = scrollbar
 
     local thumb = Fill(scrollbar, "OVERLAY", C.accentDim)
-    thumb:SetPoint("TOP", scrollbar, "TOP", 0, -2)
-    thumb:SetWidth(6); thumb:SetHeight(40)
+    thumb:SetSize(6, 40)
+    scrollbar:SetThumbTexture(thumb)
     w.scrollThumb = thumb
 
-    scroll:SetScript("OnMouseWheel", function(_, delta)
-        local range = T.Read(scroll.GetVerticalScrollRange, scroll) or 0
-        if not T.Number(range) or range <= 0 then return end
+    scrollbar:SetScript("OnValueChanged", function(_, value)
+        if syncingScroll or not T.Number(value) then return end
+        scroll:SetVerticalScroll(value)
+    end)
+    scrollbar:SetScript("OnEnter", function(self)
+        self.hovered = true
+        thumb:SetColorTexture(unpack(C.accentBright))
+    end)
+    scrollbar:SetScript("OnLeave", function(self)
+        self.hovered = false
+        thumb:SetColorTexture(unpack(C.accentDim))
+    end)
+
+    local function OnScrollWheel(_, delta)
+        local viewH = max(40, T.Read(scroll.GetHeight, scroll) or 300)
+        local contentH = max(viewH, T.Read(content.GetHeight, content) or viewH)
+        local nativeRange = T.Read(scroll.GetVerticalScrollRange, scroll) or 0
+        local range = max(T.Number(nativeRange) and nativeRange or 0, max(0, contentH - viewH))
+        if range <= 0 then return end
         local cur = T.Read(scroll.GetVerticalScroll, scroll) or 0
         local nxt = max(0, min(range, cur - delta * 42))
         scroll:SetVerticalScroll(nxt)
         UpdateScrollVisual(w)
-    end)
+    end
+    scroll:SetScript("OnMouseWheel", OnScrollWheel)
+    scrollbar:SetScript("OnMouseWheel", OnScrollWheel)
 
     w.rows = {}
 
@@ -849,7 +882,7 @@ local function BuildWindow()
         w.iconSocket.border:SetColor(C.accentDim)
         w.verPill.bg:SetColorTexture(unpack(C.accentPill))
         w.verPill.border:SetColor(C.accentDim)
-        w.scrollThumb:SetColorTexture(unpack(C.accentDim))
+        w.scrollThumb:SetColorTexture(unpack(w.scrollbar.hovered and C.accentBright or C.accentDim))
         for _, nb in ipairs(w.navButtons) do
             nb.bar:SetColorTexture(unpack(C.accent))
             nb.badge:SetTextColor(unpack(C.accentBright))
