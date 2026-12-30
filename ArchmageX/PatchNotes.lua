@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.7",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Loremaster (0.1.15)",
+                items = {
+                    { indent = 0, text = "|cffffffffDedicated T0 Upgrade Chain (Tier 0.5) Category:|r Added a dedicated |cffffffffT0 UPGRADE CHAIN (TIER 0.5)|r section directly beneath |cffffffffWOW FOREVER DUNGEONS|r covering all |cffffffff9 classes|r alphabetically (29 chronological steps each across Stages 1-4, auto-filtered to your active character's class and faction, including WoW Forever 1.60.1 Horde Paladins, Alliance Shamans, and the Forever Ash of Asharell objective on Three Kings of Flame), with clickable [Map] locations on every step." },
+                    { indent = 0, text = "|cffffffffT0 Upgrade Visibility Toggle:|r Added a default-ON |cffffffffT0 Upgrade|r toggle button directly to the right of |cffffffffAll Level Ranges|r so you can show or hide the Tier 0.5 upgrade chain independently of dungeon quests." },
+                    { indent = 0, text = "|cffffffffDynamic RNG Detection & Auto-Lock on Pickup:|r RNG-assigned steps (Bodley's Components of Importance / Left Piece and More Components of Importance / Right Piece boss pairs) display an amber |cffffffff[RNG - Locks on Pickup]|r tag explaining the possible assignments until picked up, then automatically detect your assigned boss quest from your quest log or completion history and lock in a blue |cffffffff[Locked: <Boss>]|r tag with that boss's exact reagents and summon instructions (alongside the RNG gladiator note on The Challenge in BRD Arena)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.6",
         date = "2026-12-30",
         sections = {

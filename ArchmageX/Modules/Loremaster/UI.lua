@@ -974,10 +974,15 @@ local function EnsureWindow()
     end, nil, 9.5)
     w.optBtns.showProfession:SetPoint("RIGHT", w.optBtns.showEpic, "LEFT", -6, 0)
 
+    w.optBtns.showT0Upgrade = AlloyButton(deck, "T0 Upgrade", 88, 22, function()
+        L.SetOption("showT0Upgrade", not (L.db and L.db.showT0Upgrade ~= false))
+    end, nil, 9.5)
+    w.optBtns.showT0Upgrade:SetPoint("RIGHT", w.optBtns.showProfession, "LEFT", -6, 0)
+
     w.optBtns.allLevelRanges = AlloyButton(deck, "All Level Ranges", 116, 22, function()
         L.SetOption("allLevelRanges", not (L.db and L.db.allLevelRanges ~= false))
     end, nil, 9.5)
-    w.optBtns.allLevelRanges:SetPoint("RIGHT", w.optBtns.showProfession, "LEFT", -6, 0)
+    w.optBtns.allLevelRanges:SetPoint("RIGHT", w.optBtns.showT0Upgrade, "LEFT", -6, 0)
 
     -- Row 3: Status Filter Pills
     local filterSpecs = {
@@ -1047,7 +1052,7 @@ local function EnsureWindow()
     rightFoot:SetText("/loremaster - /lm")
 
     -- Widget pools
-    w.headers = { CreateSectionHeader(content), CreateSectionHeader(content) }
+    w.headers = { CreateSectionHeader(content), CreateSectionHeader(content), CreateSectionHeader(content) }
     w.cards = {}
     w.questPool = {}
     w.prereqPool = {}
@@ -1107,8 +1112,17 @@ local function FormatClassTag(token)
 end
 
 local function FormatQuestTitle(qEv)
-    local parts = { qEv.name or "Unknown Quest" }
-    if qEv.wing then parts[#parts + 1] = "[" .. qEv.wing .. "]" end
+    local baseName = qEv.name or "Unknown Quest"
+    if qEv.stepNum then
+        baseName = tostring(qEv.stepNum) .. ". " .. baseName
+    end
+    local parts = { baseName }
+    if qEv.wing then parts[#parts + 1] = "[" .. Dash(qEv.wing) .. "]" end
+    if qEv.rngPending then
+        parts[#parts + 1] = "|cfff5b82e[RNG - Locks on Pickup]|r"
+    elseif qEv.rngLocked and qEv.rngLockedLabel then
+        parts[#parts + 1] = "|cff4ca8ff[Locked: " .. Dash(qEv.rngLockedLabel) .. "]|r"
+    end
     if qEv.minLevel and qEv.minLevel > 0 and not qEv.levelReady and qEv.status ~= "completed" then
         parts[#parts + 1] = "|cffff5252[Req Lv " .. qEv.minLevel .. "]|r"
     end
@@ -1137,6 +1151,9 @@ local function BuildDungeonSubtitle(d)
         return "WoW Forever custom dungeon - Verified quest IDs coming soon"
     end
     if d.done == d.total then
+        if d.group == "t0_upgrade" then
+            return string.format("All %d T0 Upgrade Quests Completed", d.total)
+        end
         return string.format("All %d Dungeon Quests Completed", d.total)
     end
     local remaining = max(0, (d.total or 0) - (d.done or 0))
@@ -1197,6 +1214,7 @@ function L.RefreshUI()
 
     -- Sync toggle pills
     w.optBtns.allLevelRanges:SetActive(not L.db or L.db.allLevelRanges ~= false)
+    w.optBtns.showT0Upgrade:SetActive(not L.db or L.db.showT0Upgrade ~= false)
     w.optBtns.showProfession:SetActive(L.db and L.db.showProfession == true)
     w.optBtns.showEpic:SetActive(L.db and L.db.showEpic == true)
     w.optBtns.showForever:SetActive(L.db and L.db.showForever == true)
@@ -1250,7 +1268,9 @@ function L.RefreshUI()
                 hdr:ClearAllPoints()
                 hdr:SetPoint("TOPLEFT", w.content, "TOPLEFT", 0, -y)
                 hdr:SetWidth(contentW)
-                hdr.text:SetText(d.group == "forever" and "WOW FOREVER DUNGEONS" or "CLASSIC DUNGEONS (1-60)")
+                local hdrTitle = d.group == "forever" and "WOW FOREVER DUNGEONS"
+                    or (d.group == "t0_upgrade" and "T0 UPGRADE CHAIN (TIER 0.5)" or "CLASSIC DUNGEONS (1-60)")
+                hdr.text:SetText(hdrTitle)
                 hdr:Show()
                 y = y + 28
             end

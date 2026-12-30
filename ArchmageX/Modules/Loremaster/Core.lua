@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.14"
+L.version = "0.1.15"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -23,7 +23,7 @@ function L.Say(msg)
 end
 
 local FILTERS = { all = true, not_acquired = true, active = true, completed = true }
-local OPTION_KEYS = { showProfession = true, showEpic = true, showForever = true, allLevelRanges = true }
+local OPTION_KEYS = { showProfession = true, showEpic = true, showForever = true, showT0Upgrade = true, allLevelRanges = true }
 
 -- Classic outdoor & capital city uiMapIDs (verified for WoW Forever 1.60.1).
 L.ZONE_MAP_IDS = {
@@ -265,6 +265,7 @@ local function LoadSettings()
     if type(db.showProfession) ~= "boolean" then db.showProfession = false end
     if type(db.showEpic) ~= "boolean" then db.showEpic = false end
     if type(db.showForever) ~= "boolean" then db.showForever = true end
+    if type(db.showT0Upgrade) ~= "boolean" then db.showT0Upgrade = true end
     if type(db.allLevelRanges) ~= "boolean" then db.allLevelRanges = true end
     if db.foreverDefaultV2 ~= true then
         db.showForever = true
@@ -272,6 +273,7 @@ local function LoadSettings()
     end
     if not L.Table(db.expanded) then db.expanded = {} end
     if not L.Table(db.prereqToggle) then db.prereqToggle = {} end
+    if not L.Table(db.rngLocked) then db.rngLocked = {} end
     L.db = db
 end
 
@@ -328,6 +330,14 @@ local function CollectTrackedIDs()
             push(q.id)
             if type(q.altIds) == "table" then
                 for _, aid in ipairs(q.altIds) do push(aid) end
+            end
+            if type(q.rngVariants) == "table" then
+                for _, rv in ipairs(q.rngVariants) do
+                    push(rv.id)
+                    if type(rv.altIds) == "table" then
+                        for _, aid in ipairs(rv.altIds) do push(aid) end
+                    end
+                end
             end
             for _, pr in ipairs(q.prereqs or {}) do
                 push(pr.id)
@@ -503,8 +513,13 @@ local function QuestMatchesSearch(dungeon, qEv, needle)
         return type(s) == "string" and s:lower():find(needle, 1, true) ~= nil
     end
     if hit(dungeon.name) or hit(dungeon.zone) or hit(qEv.name) or hit(qEv.wing)
-        or hit(qEv.giver) or hit(qEv.note) or hit(qEv.profession) then
+        or hit(qEv.giver) or hit(qEv.note) or hit(qEv.profession) or hit(qEv.rngLockedLabel) then
         return true
+    end
+    if type(qEv.rngVariants) == "table" then
+        for _, rv in ipairs(qEv.rngVariants) do
+            if hit(rv.label) or hit(rv.name) or hit(rv.giver) or hit(rv.note) then return true end
+        end
     end
     for _, pr in ipairs(qEv.prereqs or {}) do
         if hit(pr.name) or hit(pr.giver) or hit(pr.note) then return true end
@@ -545,6 +560,7 @@ function L.EvaluateAll()
     local showProf = L.db.showProfession == true
     local showEpic = L.db.showEpic == true
     local showForever = L.db.showForever == true
+    local showT0 = L.db.showT0Upgrade ~= false
     local allLevels = (L.db.allLevelRanges ~= false)
     local filter = L.db.filter or "all"
     local needle = (L.db.search or ""):lower():match("^%s*(.-)%s*$") or ""
@@ -555,12 +571,37 @@ function L.EvaluateAll()
 
     for _, d in ipairs(L.DUNGEONS or {}) do
         local isForever = d.group == "forever"
+        local isT0 = d.group == "t0_upgrade"
         local levelAllowed = allLevels or not L.Integer(d.maxLevel, 1) or d.maxLevel >= level
-        if (not isForever or showForever) and levelAllowed and MatchesFaction(d.faction, faction) then
+        if (not isForever or showForever) and (not isT0 or showT0) and levelAllowed
+            and MatchesFaction(d.faction, faction) and MatchesClass(d.class, classToken) then
             local allEligible = {}
             local visibleQuests = {}
             local dDone, dReady, dInProg, dOnQuest, dNotAcq = 0, 0, 0, 0, 0
             local dHasActivePrereq = false
+
+            -- Pre-pass: detect & persist RNG quest variants once acquired or completed
+            local groupLocks = {}
+            if L.Table(L.db.rngLocked) then
+                for gk, gv in pairs(L.db.rngLocked) do
+                    if L.Text(gv) and gv ~= "" then groupLocks[gk] = gv end
+                end
+            end
+            for _, q in ipairs(d.quests or {}) do
+                if q.rngLockGroup and type(q.rngVariants) == "table"
+                    and MatchesFaction(q.faction, faction) and MatchesClass(q.class, classToken) then
+                    for _, rv in ipairs(q.rngVariants) do
+                        local rvSt = ClassifyQuest(rv.id, rv.altIds, scan)
+                        if rvSt ~= "not_acquired" then
+                            groupLocks[q.rngLockGroup] = rv.key
+                            if L.Table(L.db.rngLocked) then
+                                L.db.rngLocked[q.rngLockGroup] = rv.key
+                            end
+                            break
+                        end
+                    end
+                end
+            end
 
             for _, q in ipairs(d.quests or {}) do
                 local cat = q.category or "general"
@@ -568,7 +609,32 @@ function L.EvaluateAll()
                     or (cat == "profession" and showProf)
                     or (cat == "epic" and showEpic)
                 if catAllowed and MatchesFaction(q.faction, faction) and MatchesClass(q.class, classToken) then
-                    local mainStatus, mainProg, mainActiveId, mainLogIndex = ClassifyQuest(q.id, q.altIds, scan)
+                    local qId, qAltIds = q.id, q.altIds
+                    local qName, qGiver, qNote = q.name, q.giver, q.note
+                    local rngPending, rngLocked, rngLockedKey, rngLockedLabel = false, false, nil, nil
+                    if q.rngLockGroup and type(q.rngVariants) == "table" and #q.rngVariants > 0 then
+                        local lockedKey = groupLocks[q.rngLockGroup]
+                        local wantKey = lockedKey or q.rngDefaultKey
+                        local chosen = q.rngVariants[1]
+                        for _, rv in ipairs(q.rngVariants) do
+                            if rv.key == wantKey then chosen = rv; break end
+                        end
+                        qId = chosen.id
+                        qAltIds = chosen.altIds
+                        qName = chosen.name or q.name
+                        qGiver = chosen.giver or q.giver
+                        if lockedKey then
+                            rngLocked = true
+                            rngLockedKey = lockedKey
+                            rngLockedLabel = chosen.label
+                            qNote = chosen.note or q.note
+                        else
+                            rngPending = true
+                            qNote = q.rngPendingNote or chosen.note or q.note
+                        end
+                    end
+
+                    local mainStatus, mainProg, mainActiveId, mainLogIndex = ClassifyQuest(qId, qAltIds, scan)
                     local prereqsEv = {}
                     local highestActiveOrDone = 0
                     for idx, pr in ipairs(q.prereqs or {}) do
@@ -623,8 +689,9 @@ function L.EvaluateAll()
                     local levelReady = level >= (q.minLevel or 0)
 
                     local qEv = {
-                        id = q.id,
-                        name = q.name,
+                        id = qId,
+                        stepNum = q.stepNum,
+                        name = qName,
                         level = q.level,
                         minLevel = q.minLevel,
                         faction = q.faction or "both",
@@ -635,8 +702,13 @@ function L.EvaluateAll()
                         halfInside = q.halfInside == true,
                         itemDrop = q.itemDrop == true,
                         forever = q.forever == true,
-                        giver = q.giver,
-                        note = q.note,
+                        giver = qGiver,
+                        note = qNote,
+                        rngPending = rngPending,
+                        rngLocked = rngLocked,
+                        rngLockedKey = rngLockedKey,
+                        rngLockedLabel = rngLockedLabel,
+                        rngVariants = q.rngVariants,
                         status = mainStatus,
                         progress = mainProg,
                         activeQuestId = mainActiveId,
@@ -960,8 +1032,10 @@ function L.Command(msg)
     elseif cmd == "reset" then
         L.db.x, L.db.y, L.db.filter, L.db.search = 0, 0, "all", ""
         L.db.showProfession, L.db.showEpic, L.db.showForever = false, false, false
+        L.db.showT0Upgrade = true
         L.db.allLevelRanges = true
         L.db.prereqToggle = {}
+        L.db.rngLocked = {}
         L.SetAllExpanded(false)
         if L.ResetPosition then L.ResetPosition() end
         if L.RefreshUI then L.RefreshUI() end

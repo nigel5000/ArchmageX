@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.7] - 2026-12-30
+
+### Loremaster (`0.1.15`)
+- **Dedicated T0 Upgrade Chain (Tier 0.5) Category:** Added a dedicated **`T0 UPGRADE CHAIN (TIER 0.5)`** section directly beneath **`WOW FOREVER DUNGEONS`** covering all **9 classes** alphabetically (29 chronological steps each across Stages 1–4, auto-filtered to your active character's class and faction, including WoW Forever `1.60.1` Horde Paladins, Alliance Shamans, and the Forever *Ash of Asharell* objective on *Three Kings of Flame*), with clickable `[Map]` locations on every step.
+- **`T0 Upgrade` Visibility Toggle:** Added a default-ON **`T0 Upgrade`** toggle button directly to the right of **`All Level Ranges`** so you can show or hide the Tier 0.5 upgrade chain independently of dungeon quests.
+- **Dynamic RNG Detection & Auto-Lock on Pickup:** RNG-assigned steps (Bodley's *Components of Importance* / *Left Piece* and *More Components of Importance* / *Right Piece* boss pairs) display an amber **`[RNG - Locks on Pickup]`** tag explaining the possible assignments until picked up, then automatically detect your assigned boss quest from your quest log or completion history and lock in a blue **`[Locked: <Boss>]`** tag with that boss's exact reagents and summon instructions (alongside the RNG gladiator note on *The Challenge* in BRD Arena).
+
 ## [2.7.6] - 2026-12-30
 
 ### TinkerHDR (`0.1.6`)

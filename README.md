@@ -1,4 +1,4 @@
-# ArchmageX (v2.7.6)
+# ArchmageX (v2.7.7)
 
 A unified collection of Stat Tracking and Quality of Life features for **World of Warcraft Forever** (`Interface: 16001`) inspired by Tesla and SpaceX dashboards.
 
@@ -37,3 +37,6 @@ A unified collection of Stat Tracking and Quality of Life features for **World o
 - Third-party MIT notices retained in shipped modules:
   - `ArchmageX/Modules/MacroIconSearch/LICENSE-WoWSims.txt` (WoWSims icon catalog)
   - `ArchmageX/Modules/LevelTracker/THIRD-PARTY-MAP-DATA-LICENSE.txt` (OpenMap map file-ID tables)
+
+## Credits
+- **Proudly built with AI.** Developed with **Antigravity (Gemini)**, with legacy credit to **ChatGPT (Sol & Astra)** for initial development.

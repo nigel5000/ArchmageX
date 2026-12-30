@@ -4518,3 +4518,492 @@ L.DUNGEONS = {
         },
     },
 }
+
+-- Tier 0 -> Tier 0.5 (Dungeon Set 2) Upgrade Chains for all 9 classes (WoW Forever 1.60.1 verified IDs).
+-- Sorted alphabetically by class under group = "t0_upgrade" (displayed beneath WOW FOREVER DUNGEONS).
+local function AddT0UpgradeChains()
+    local DELIANA = "Deliana · Ironforge (43.6, 52.7)"
+    local MOKVAR = "Mokvar · Orgrimmar (35.0, 38.3)"
+    local ANTHION = "Anthion Harmon · Eastern Plaguelands (76.2, 52.4)"
+    local MUX = "Mux Manascrambler · Tanaris (52.4, 27.2)"
+    local BODLEY = "Bodley · Burning Steppes (29.4, 38.3)"
+    local FALRIN = "Falrin Treeshaper · Feralas (59.0, 44.3) - Dire Maul Library"
+
+    local LEFT_COMPONENTS = {
+        {
+            key = "mor",
+            label = "LBRS - Mor Grayhoof",
+            id = 8962,
+            name = "Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley 1 Enchanted Thorium Bar, 4 Dark Iron Bars, 20 Thorium Bars, and 1 Brilliant Radiant Oil to craft the Left Piece summons for Mor Grayhoof (Lower Blackrock Spire).",
+        },
+        {
+            key = "isalien",
+            label = "DM East - Isalien",
+            id = 8963,
+            name = "Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley 1 Arcanite Bar, 3 Greater Eternal Essences, 10 Felcloth, and 4 Cured Rugged Hides to craft the Left Piece summons for Isalien (Dire Maul East).",
+        },
+        {
+            key = "jarien",
+            label = "Strat Live - Jarien & Sothos",
+            id = 8964,
+            name = "Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley 3 Large Brilliant Shards, 1 Azerothian Diamond, 1 Star Ruby, and 2 Flasks of Supreme Power / Oil components to craft the Left Piece summons for Jarien & Sothos (Stratholme Live).",
+        },
+        {
+            key = "kormok",
+            label = "Scholomance - Kormok",
+            id = 8965,
+            name = "Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley 1 Dark Rune, 4 Greater Eternal Essences, 10 Runecloth, and 1 Flask of Mojo / reagents to craft the Left Piece summons for Kormok (Scholomance).",
+        },
+    }
+
+    local LEFT_BOSS = {
+        {
+            key = "mor",
+            label = "LBRS - Mor Grayhoof",
+            id = 8966,
+            name = "The Left Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Lower Blackrock Spire (near Highlord Omokk / Voone) to summon and defeat Mor Grayhoof, then loot the Left Piece of Lord Valthalak's Amulet.",
+        },
+        {
+            key = "isalien",
+            label = "DM East - Isalien",
+            id = 8967,
+            name = "The Left Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Dire Maul East (Shrine of Eldretharr) to summon and defeat Isalien, then loot the Left Piece of Lord Valthalak's Amulet.",
+        },
+        {
+            key = "jarien",
+            label = "Strat Live - Jarien & Sothos",
+            id = 8968,
+            name = "The Left Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Stratholme Live (Crimson Throne) to summon and defeat Jarien & Sothos, then loot the Left Piece of Lord Valthalak's Amulet.",
+        },
+        {
+            key = "kormok",
+            label = "Scholomance - Kormok",
+            id = 8969,
+            name = "The Left Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Scholomance (Viewing Room / Ossuary) to summon and defeat Kormok, then loot the Left Piece of Lord Valthalak's Amulet.",
+        },
+    }
+
+    local RIGHT_COMPONENTS = {
+        {
+            key = "mor",
+            label = "LBRS - Mor Grayhoof",
+            id = 8986,
+            name = "More Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Mor Grayhoof (Lower Blackrock Spire).",
+        },
+        {
+            key = "isalien",
+            label = "DM East - Isalien",
+            id = 8985,
+            name = "More Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Isalien (Dire Maul East).",
+        },
+        {
+            key = "jarien",
+            label = "Strat Live - Jarien & Sothos",
+            id = 8987,
+            name = "More Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Jarien & Sothos (Stratholme Live).",
+        },
+        {
+            key = "kormok",
+            label = "Scholomance - Kormok",
+            id = 8988,
+            name = "More Components of Importance",
+            giver = BODLEY,
+            note = "Bring Bodley the second set of crafting reagents to prepare the Right Piece summons for Kormok (Scholomance).",
+        },
+    }
+
+    local RIGHT_BOSS = {
+        {
+            key = "mor",
+            label = "LBRS - Mor Grayhoof",
+            id = 8989,
+            name = "The Right Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Lower Blackrock Spire to summon and defeat Mor Grayhoof, then loot the Right Piece of Lord Valthalak's Amulet.",
+        },
+        {
+            key = "isalien",
+            label = "DM East - Isalien",
+            id = 8990,
+            name = "The Right Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Dire Maul East to summon and defeat Isalien, then loot the Right Piece of Lord Valthalak's Amulet.",
+        },
+        {
+            key = "jarien",
+            label = "Strat Live - Jarien & Sothos",
+            id = 8991,
+            name = "The Right Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Stratholme Live to summon and defeat Jarien & Sothos, then loot the Right Piece of Lord Valthalak's Amulet.",
+        },
+        {
+            key = "kormok",
+            label = "Scholomance - Kormok",
+            id = 8992,
+            name = "The Right Piece of Lord Valthalak's Amulet",
+            giver = BODLEY,
+            note = "Use the Brazier of Beckoning in Scholomance to summon and defeat Kormok, then loot the Right Piece of Lord Valthalak's Amulet.",
+        },
+    }
+
+    local function Push(dst, q)
+        dst[#dst + 1] = q
+    end
+
+    local function PushPair(dst, stepNum, wing, aId, aAlt, hId, hAlt, name, aNote, hNote, aGiver, hGiver)
+        Push(dst, {
+            id = aId,
+            altIds = aAlt,
+            stepNum = stepNum,
+            name = name,
+            level = 60,
+            minLevel = 58,
+            faction = "Alliance",
+            wing = wing,
+            giver = aGiver or DELIANA,
+            note = aNote,
+        })
+        Push(dst, {
+            id = hId,
+            altIds = hAlt,
+            stepNum = stepNum,
+            name = name,
+            level = 60,
+            minLevel = 58,
+            faction = "Horde",
+            wing = wing,
+            giver = hGiver or MOKVAR,
+            note = hNote or aNote,
+        })
+    end
+
+    local function PushShared(dst, stepNum, wing, id, name, giver, note, extra)
+        local q = {
+            id = id,
+            stepNum = stepNum,
+            name = name,
+            level = 60,
+            minLevel = 58,
+            faction = "both",
+            wing = wing,
+            giver = giver,
+            note = note,
+        }
+        if extra then
+            for k, v in pairs(extra) do q[k] = v end
+        end
+        Push(dst, q)
+    end
+
+    local CLASSES = {
+        {
+            id = "t0_druid",
+            class = "DRUID",
+            name = "Druid: Wildheart -> Feralheart",
+            icon = "Interface\\Icons\\INV_Helmet_15",
+            t0 = "Wildheart",
+            t05 = "Feralheart",
+            leftKey = "isalien",
+            rightKey = "mor",
+            s1  = { a = 84147, aAlt = { 8905 }, h = 84155, hAlt = { 8913 } },
+            s8  = { a = 84163, aAlt = { 8926 }, h = 84171, hAlt = { 8927 } },
+            s17 = { a = 84179, aAlt = { 8951 }, h = 84187, hAlt = { 9016 } },
+            s29 = { a = 84195, aAlt = { 8999 }, h = 84203, hAlt = { 9007 } },
+        },
+        {
+            id = "t0_hunter",
+            class = "HUNTER",
+            name = "Hunter: Beaststalker's -> Beastmaster's",
+            icon = "Interface\\Icons\\INV_Helmet_19",
+            t0 = "Beaststalker's",
+            t05 = "Beastmaster's",
+            leftKey = "jarien",
+            rightKey = "kormok",
+            s1  = { a = 84148, aAlt = { 8906 }, h = 84156, hAlt = { 8914 } },
+            s8  = { a = 84164, aAlt = { 8931 }, h = 84172, hAlt = { 8938 } },
+            s17 = { a = 84180, aAlt = { 8952 }, h = 84188, hAlt = { 9017 } },
+            s29 = { a = 84196, aAlt = { 9000 }, h = 84204, hAlt = { 9008 } },
+        },
+        {
+            id = "t0_mage",
+            class = "MAGE",
+            name = "Mage: Magister's -> Sorcerer's",
+            icon = "Interface\\Icons\\INV_Crown_01",
+            t0 = "Magister's",
+            t05 = "Sorcerer's",
+            leftKey = "mor",
+            rightKey = "jarien",
+            s1  = { a = 84149, aAlt = { 8907 }, h = 84157, hAlt = { 8915 } },
+            s8  = { a = 84165, aAlt = { 8932 }, h = 84173, hAlt = { 8939 } },
+            s17 = { a = 84181, aAlt = { 8953 }, h = 84189, hAlt = { 9018 } },
+            s29 = { a = 84197, aAlt = { 9001 }, h = 84205, hAlt = { 9014 } },
+        },
+        {
+            id = "t0_paladin",
+            class = "PALADIN",
+            name = "Paladin: Lightforge -> Soulforge",
+            icon = "Interface\\Icons\\INV_Helmet_05",
+            t0 = "Lightforge",
+            t05 = "Soulforge",
+            leftKey = "kormok",
+            rightKey = "mor",
+            s1  = { a = 84150, aAlt = { 8908 }, h = 97411, hAlt = nil },
+            s8  = { a = 84166, aAlt = { 8933 }, h = 97412, hAlt = nil },
+            s17 = { a = 84182, aAlt = { 8954 }, h = 97413, hAlt = nil },
+            s29 = { a = 84198, aAlt = { 9002 }, h = 97414, hAlt = nil },
+        },
+        {
+            id = "t0_priest",
+            class = "PRIEST",
+            name = "Priest: Devout -> Virtuous",
+            icon = "Interface\\Icons\\INV_Crown_02",
+            t0 = "Devout",
+            t05 = "Virtuous",
+            leftKey = "kormok",
+            rightKey = "jarien",
+            s1  = { a = 84151, aAlt = { 8909 }, h = 84158, hAlt = { 8916 } },
+            s8  = { a = 84167, aAlt = { 8934 }, h = 84174, hAlt = { 8940 } },
+            s17 = { a = 84183, aAlt = { 8955 }, h = 84190, hAlt = { 9019 } },
+            s29 = { a = 84199, aAlt = { 9003 }, h = 84206, hAlt = { 9009 } },
+        },
+        {
+            id = "t0_rogue",
+            class = "ROGUE",
+            name = "Rogue: Shadowcraft -> Darkmantle",
+            icon = "Interface\\Icons\\INV_Helmet_41",
+            t0 = "Shadowcraft",
+            t05 = "Darkmantle",
+            leftKey = "jarien",
+            rightKey = "isalien",
+            s1  = { a = 84152, aAlt = { 8910 }, h = 84159, hAlt = { 8917 } },
+            s8  = { a = 84168, aAlt = { 8935 }, h = 84175, hAlt = { 8941 } },
+            s17 = { a = 84184, aAlt = { 8956 }, h = 84191, hAlt = { 9020 } },
+            s29 = { a = 84200, aAlt = { 9004 }, h = 84207, hAlt = { 9010 } },
+        },
+        {
+            id = "t0_shaman",
+            class = "SHAMAN",
+            name = "Shaman: The Elements -> The Five Thunders",
+            icon = "Interface\\Icons\\INV_Helmet_13",
+            t0 = "The Elements",
+            t05 = "The Five Thunders",
+            leftKey = "kormok",
+            rightKey = "mor",
+            s1  = { a = 97447, aAlt = nil, h = 84160, hAlt = { 8918 } },
+            s8  = { a = 97448, aAlt = nil, h = 84176, hAlt = { 8942 } },
+            s17 = { a = 97449, aAlt = nil, h = 84192, hAlt = { 8957 } },
+            s29 = { a = 97450, aAlt = nil, h = 84208, hAlt = { 9011 } },
+        },
+        {
+            id = "t0_warlock",
+            class = "WARLOCK",
+            name = "Warlock: Dreadmist -> Deathmist",
+            icon = "Interface\\Icons\\INV_Helmet_08",
+            t0 = "Dreadmist",
+            t05 = "Deathmist",
+            leftKey = "isalien",
+            rightKey = "kormok",
+            s1  = { a = 84153, aAlt = { 8911 }, h = 84161, hAlt = { 8919 } },
+            s8  = { a = 84169, aAlt = { 8936 }, h = 84177, hAlt = { 8943 } },
+            s17 = { a = 84185, aAlt = { 8958 }, h = 84193, hAlt = { 9021 } },
+            s29 = { a = 84201, aAlt = { 9005 }, h = 84209, hAlt = { 9012 } },
+        },
+        {
+            id = "t0_warrior",
+            class = "WARRIOR",
+            name = "Warrior: Valor -> Heroism",
+            icon = "Interface\\Icons\\INV_Helmet_03",
+            t0 = "Valor",
+            t05 = "Heroism",
+            leftKey = "mor",
+            rightKey = "isalien",
+            s1  = { a = 84154, aAlt = { 8912 }, h = 84162, hAlt = { 8920 } },
+            s8  = { a = 84170, aAlt = { 8937 }, h = 84178, hAlt = { 8944 } },
+            s17 = { a = 84186, aAlt = { 8959 }, h = 84194, hAlt = { 9022 } },
+            s29 = { a = 84202, aAlt = { 9006 }, h = 84210, hAlt = { 9013 } },
+        },
+    }
+
+    for _, spec in ipairs(CLASSES) do
+        local quests = {}
+
+        -- Stage 1: Bracers (Steps 1-2)
+        PushPair(quests, 1, "Stage 1 - Bracers",
+            spec.s1.a, spec.s1.aAlt, spec.s1.h, spec.s1.hAlt,
+            "An Earnest Proposition",
+            "Bring 20g, your " .. spec.t0 .. " Bracers, and 15 Silithus Venom Samples to upgrade to " .. spec.t05 .. " Bracers.",
+            "Bring 20g, your " .. spec.t0 .. " Bracers, and 15 Winterspring Blood Samples to upgrade to " .. spec.t05 .. " Bracers.")
+
+        PushPair(quests, 2, "Stage 1 - Bracers",
+            8922, nil, 8923, nil,
+            "A Supernatural Device",
+            "Speak with Anthion Harmon outside Stratholme in Eastern Plaguelands to begin crafting the Ectoplasmic Distiller.",
+            "Speak with Anthion Harmon outside Stratholme in Eastern Plaguelands to begin crafting the Ectoplasmic Distiller.")
+
+        -- Stage 2: Gloves & Belt (Steps 3-8)
+        PushShared(quests, 3, "Stage 2 - Gloves & Belt", 8921, "Ectoplasmic Distillation", ANTHION,
+            "Collect 12 Silithus, 12 Winterspring, and 12 Eastern Plaguelands Ectoplasms using the Ectoplasmic Distiller (bring Goblin Rocket Fuel & 40g).")
+
+        PushShared(quests, 4, "Stage 2 - Gloves & Belt", 8924, "Hunting for Ectoplasm", ANTHION,
+            "Deliver the Ectoplasm findings and report back to Anthion Harmon outside Stratholme.")
+
+        PushShared(quests, 5, "Stage 2 - Gloves & Belt", 8925, "A Portable Power Source", ANTHION,
+            "Defeat Magma Lord Bokk in Burning Steppes (34.4, 52.8) and loot his Magma Core.")
+
+        PushShared(quests, 6, "Stage 2 - Gloves & Belt", 8928, "A Shifty Merchant", ANTHION,
+            "Travel to Gadgetzan and speak with Mux Manascrambler in Tanaris (52.4, 27.2).")
+
+        PushPair(quests, 7, "Stage 2 - Gloves & Belt",
+            8977, nil, 8978, nil,
+            "Return to Deliana / Mokvar",
+            "Bring 1 Delicate Arcanite Converter, 4 Greater Eternal Essences, 10 Stonescale Oil, 25 Volcanic Ash, and the Volcanic Power Core to Mux, then return to Deliana in Ironforge.",
+            "Bring 1 Delicate Arcanite Converter, 4 Greater Eternal Essences, 10 Stonescale Oil, 25 Volcanic Ash, and the Volcanic Power Core to Mux, then return to Mokvar in Orgrimmar.",
+            MUX, MUX)
+
+        PushPair(quests, 8, "Stage 2 - Gloves & Belt",
+            spec.s8.a, spec.s8.aAlt, spec.s8.h, spec.s8.hAlt,
+            "Justly Rewarded",
+            "Turn in your " .. spec.t0 .. " Belt and Gloves to receive your upgraded " .. spec.t05 .. " Belt and Gloves.")
+
+        -- Stage 3: Boots, Legs & Shoulders (Steps 9-17)
+        PushPair(quests, 9, "Stage 3 - Boots, Legs & Shoulders",
+            8929, nil, 8930, nil,
+            "In Search of Anthion",
+            "Return to Anthion Harmon outside Stratholme in Eastern Plaguelands to begin the next upgrade stage.")
+
+        PushShared(quests, 10, "Stage 3 - Boots, Legs & Shoulders", 8945, "Dead Man's Plea", ANTHION,
+            "Timed 45-minute Stratholme Undead run: defeat Baron Rivendare and rescue Ysida Harmon before she is executed.")
+
+        PushShared(quests, 11, "Stage 3 - Boots, Legs & Shoulders", 8946, "Proof of Life", ANTHION,
+            "Speak with Ysida Harmon after defeating Baron Rivendare in time and return to Anthion Harmon.")
+
+        PushShared(quests, 12, "Stage 3 - Boots, Legs & Shoulders", 8947, "Anthion's Strange Request", ANTHION,
+            "Bring Anthion 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth, and 4 Cured Rugged Hides to assemble the Banner of Provocation.")
+
+        PushShared(quests, 13, "Stage 3 - Boots, Legs & Shoulders", 8948, "Anthion's Old Friend", ANTHION,
+            "Deliver the unfinished Banner of Provocation to Falrin Treeshaper inside Dire Maul Library.")
+
+        PushShared(quests, 14, "Stage 3 - Boots, Legs & Shoulders", 8949, "Falrin's Vendetta", FALRIN,
+            "Collect 25 Ogre Warbeads from Gordok Ogres inside Dire Maul North and return to Falrin Treeshaper.")
+
+        PushShared(quests, 15, "Stage 3 - Boots, Legs & Shoulders", 8950, "The Challenge", FALRIN,
+            "Take the completed Banner of Provocation and prepare to summon Theldren in the Blackrock Depths Arena.")
+
+        PushShared(quests, 16, "Stage 3 - Boots, Legs & Shoulders", 9015, "The Challenge (BRD Arena)", FALRIN,
+            "Plant the Banner of Provocation in the BRD Ring of Law to summon Theldren and 4 random gladiators (RNG: 4 of 8 possible champions spawn each attempt). Defeat them and loot the Top Piece of Lord Valthalak's Amulet.")
+
+        PushPair(quests, 17, "Stage 3 - Boots, Legs & Shoulders",
+            spec.s17.a, spec.s17.aAlt, spec.s17.h, spec.s17.hAlt,
+            "Anthion's Parting Words",
+            "Turn in your " .. spec.t0 .. " Boots, Legs, and Shoulders to receive your upgraded " .. spec.t05 .. " Boots, Legs, and Shoulders.")
+
+        -- Stage 4: Helm & Chest (Steps 18-29)
+        PushPair(quests, 18, "Stage 4 - Helm & Chest",
+            8960, nil, 9032, { 8960 },
+            "Bodley's Unfortunate Fate",
+            "Speak with Bodley outside Blackrock Spire (Blackrock Mountain) while wearing the Extra-Dimensional Ghost Revealer.",
+            "Speak with Bodley outside Blackrock Spire (Blackrock Mountain) while wearing the Extra-Dimensional Ghost Revealer.")
+
+        PushShared(quests, 19, "Stage 4 - Helm & Chest", 8961, "Three Kings of Flame", BODLEY,
+            "Collect Incendicite of Incendius (BRD), Ember of Emberseer (UBRS), Ash of Asharell (WoW Forever: summon Executor Asharell at the Forgotten Brazier cave in southern Burning Steppes ~73, 69), and a Hallowed Brazier (Argent Dawn Honored, Light's Hope Chapel).")
+
+        PushShared(quests, 20, "Stage 4 - Helm & Chest", LEFT_COMPONENTS[1].id, "Components of Importance", BODLEY,
+            "RNG: Bodley assigns 1 of 4 boss-component pairs (LBRS Mor Grayhoof, DM East Isalien, Strat Live Jarien & Sothos, or Scholomance Kormok) — auto-locks to your assigned boss once picked up.",
+            {
+                rngLockGroup = "t0_left",
+                rngDefaultKey = spec.leftKey,
+                rngPendingNote = "RNG: Bodley assigns 1 of 4 boss-component pairs (LBRS Mor Grayhoof, DM East Isalien, Strat Live Jarien & Sothos, or Scholomance Kormok) — auto-locks to your assigned boss once picked up.",
+                rngVariants = LEFT_COMPONENTS,
+            })
+
+        PushShared(quests, 21, "Stage 4 - Helm & Chest", LEFT_BOSS[1].id, "The Left Piece of Lord Valthalak's Amulet", BODLEY,
+            "RNG: Summon and defeat Bodley's assigned Left Piece boss (Mor Grayhoof / Isalien / Jarien & Sothos / Kormok) — auto-locks once picked up.",
+            {
+                rngLockGroup = "t0_left",
+                rngDefaultKey = spec.leftKey,
+                rngPendingNote = "RNG: Summon and defeat Bodley's assigned Left Piece boss (Mor Grayhoof / Isalien / Jarien & Sothos / Kormok) — auto-locks once picked up.",
+                rngVariants = LEFT_BOSS,
+            })
+
+        PushShared(quests, 22, "Stage 4 - Helm & Chest", 8970, "I See Alcaz Island in Your Future...", BODLEY,
+            "Collect 20 Bloodkelp from Strashaz Naga on Alcaz Island in Dustwallow Marsh (76.0, 17.5) and return to Bodley.")
+
+        PushShared(quests, 23, "Stage 4 - Helm & Chest", RIGHT_COMPONENTS[1].id, "More Components of Importance", BODLEY,
+            "RNG: Bodley assigns a second boss-component pair (LBRS Mor Grayhoof, DM East Isalien, Strat Live Jarien & Sothos, or Scholomance Kormok) — auto-locks to your assigned boss once picked up.",
+            {
+                rngLockGroup = "t0_right",
+                rngDefaultKey = spec.rightKey,
+                rngPendingNote = "RNG: Bodley assigns a second boss-component pair (LBRS Mor Grayhoof, DM East Isalien, Strat Live Jarien & Sothos, or Scholomance Kormok) — auto-locks to your assigned boss once picked up.",
+                rngVariants = RIGHT_COMPONENTS,
+            })
+
+        PushShared(quests, 24, "Stage 4 - Helm & Chest", RIGHT_BOSS[1].id, "The Right Piece of Lord Valthalak's Amulet", BODLEY,
+            "RNG: Summon and defeat Bodley's assigned Right Piece boss (Mor Grayhoof / Isalien / Jarien & Sothos / Kormok) — auto-locks once picked up.",
+            {
+                rngLockGroup = "t0_right",
+                rngDefaultKey = spec.rightKey,
+                rngPendingNote = "RNG: Summon and defeat Bodley's assigned Right Piece boss (Mor Grayhoof / Isalien / Jarien & Sothos / Kormok) — auto-locks once picked up.",
+                rngVariants = RIGHT_BOSS,
+            })
+
+        PushShared(quests, 25, "Stage 4 - Helm & Chest", 8994, "Final Preparations", BODLEY,
+            "Bring Bodley 40 Goblet / reagents and the completed Amulet pieces to forge the Brazier of Beckoning for Lord Valthalak.")
+
+        PushShared(quests, 26, "Stage 4 - Helm & Chest", 8995, "Mea Culpa, Lord Valthalak", BODLEY,
+            "Enter Upper Blackrock Spire (Rend's Stadium), use the Brazier of Beckoning to summon and defeat Lord Valthalak, then speak with his spirit.")
+
+        PushShared(quests, 27, "Stage 4 - Helm & Chest", 8996, "Return to Bodley", "Spirit of Lord Valthalak · Burning Steppes (29.4, 38.3) - Upper Blackrock Spire",
+            "Speak with the Spirit of Lord Valthalak after his defeat and return to Bodley outside Blackrock Spire.")
+
+        PushPair(quests, 28, "Stage 4 - Helm & Chest",
+            8997, nil, 8998, nil,
+            "Back to the Beginning",
+            "Return to Deliana in Ironforge (43.6, 52.7) with Bodley's final token.",
+            "Return to Mokvar in Orgrimmar (35.0, 38.3) with Bodley's final token.",
+            BODLEY, BODLEY)
+
+        PushPair(quests, 29, "Stage 4 - Helm & Chest",
+            spec.s29.a, spec.s29.aAlt, spec.s29.h, spec.s29.hAlt,
+            "Saving the Best for Last",
+            "Turn in your " .. spec.t0 .. " Helm and Chest to complete your " .. spec.t05 .. " (Tier 0.5) set!")
+
+        L.DUNGEONS[#L.DUNGEONS + 1] = {
+            id = spec.id,
+            group = "t0_upgrade",
+            class = spec.class,
+            name = spec.name,
+            zone = "Ironforge / Orgrimmar",
+            entrance = "Deliana (IF 43.6, 52.7) / Mokvar (Org 35.0, 38.3)",
+            levelRange = "58-60",
+            minLevel = 58,
+            maxLevel = 60,
+            icon = spec.icon,
+            quests = quests,
+        }
+    end
+end
+
+AddT0UpgradeChains()
