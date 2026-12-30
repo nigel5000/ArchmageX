@@ -584,6 +584,7 @@ local function FormatCurrent(frame,model)
     local coverage
     if model.atCap then coverage="Milestones by time at level cap  |  Hover to inspect"
     elseif not model.liveKnown then coverage="Waiting for current XP."
+    elseif model.recoveredSteps then coverage="XP steps restored from award log  |  Hover to inspect"
     elseif model.compacted then coverage="Older XP awards grouped  |  Hover to inspect"
     else coverage="XP progress by played time  |  Hover to inspect" end
     if frame.compact then

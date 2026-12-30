@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.25] - 2026-12-30
+
+### Level Tracker (`1.0.61`)
+- **Fixed XP Graph Compaction Flatlines During Long Dungeon Clears:** Replaced the shifting-bucket compactor in `CompactProgress` with step-chart L1 area pruning so repeated compactions on long levels never bulldoze trailing samples into a long flat line followed by a sudden vertical XP jump.
+- **Live Current Level Step Restoration:** Enabled cached XP-step restoration from the lossless `levelXPAwards` log on the live **Current Level** chart and ETA forecast (in addition to **Level History**), automatically backfilling any previously compacted gaps on `/reload` without modifying saved data.
+
 ## [2.6.24] - 2026-12-28
 
 ### Paladin HUD (`0.1.23`)

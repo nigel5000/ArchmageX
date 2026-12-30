@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.25",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Level Tracker (1.0.61)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed XP Graph Compaction Flatlines During Long Dungeon Clears:|r Replaced the shifting-bucket compactor in CompactProgress with step-chart L1 area pruning so repeated compactions on long levels never bulldoze trailing samples into a long flat line followed by a sudden vertical XP jump." },
+                    { indent = 0, text = "|cffffffffLive Current Level Step Restoration:|r Enabled cached XP-step restoration from the lossless levelXPAwards log on the live |cffffffffCurrent Level|r chart and ETA forecast (in addition to |cffffffffLevel History|r), automatically backfilling any previously compacted gaps on /reload without modifying saved data." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.24",
         date = "2026-12-28",
         sections = {

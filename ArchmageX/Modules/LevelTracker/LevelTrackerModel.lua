@@ -274,18 +274,23 @@ end
 
 local function CompactProgress(points)
     local middle=math.floor(sampleLimit/2)
-    local buckets=math.floor(middle/2)
-    local firstAt,lastAt=points[2][1],points[middle][1]
-    local write,previous=3,nil
-    -- Keep the initial sample, the first gain and the recent samples. Thin
-    -- the older portion by elapsed time rather than discarding every other
-    -- array entry: repeated thinning must not eat the beginning of the trace.
-    for read=3,middle do
-        local point=points[read]
-        local bucket=math.min(buckets-1,math.floor((point[1]-firstAt)/(lastAt-firstAt)*buckets))
-        if bucket==previous then points[write-1]=point
-        else points[write]=point;write=write+1;previous=bucket end
+    local keep=math.floor(middle/2)+2
+    if #points<middle or keep>=middle then return end
+    -- Keep the initial sample (1), the first gain (2), the boundary sample
+    -- (middle), and the recent tail (middle+1..#points). Prune interior
+    -- older samples by smallest step-chart L1 area error so repeated
+    -- compactions never bulldoze a trailing bucket into a multi-minute gap.
+    local count=middle
+    while count>keep do
+        local best,bestError=3,nil
+        for i=3,count-1 do
+            local err=(points[i+1][1]-points[i][1])*(points[i][2]-points[i-1][2])
+            if not bestError or err<bestError then best,bestError=i,err end
+        end
+        for i=best,count-1 do points[i]=points[i+1] end
+        count=count-1
     end
+    local write=count+1
     for read=middle+1,#points do points[write]=points[read];write=write+1 end
     for i=#points,write,-1 do points[i]=nil end
 end
@@ -337,11 +342,22 @@ local function PointAt(points,at)
     return points[PointIndexAt(points,at)]
 end
 
-local function RestoreArchivedSteps(record,trip)
-    local points,log=trip.points,record.levelXPAwards
+local restoredStepCache=setmetatable({},{__mode="k"})
+
+local function RestoreProgressSteps(record,trip)
+    local points=trip and trip.points
+    local log=record and record.levelXPAwards
     local stride=PCS.levelXPStride
-    if not trip.compacted or #points<2 or not Table(log) or not stride then return points end
-    local firstAt,lastAt=points[1][1],points[#points][1]
+    if not trip or not trip.compacted or not points or #points<2 or not Table(log) or not stride then return points end
+    local last=points[#points]
+    local cached=restoredStepCache[record]
+    if cached and cached.points==points and cached.pointCount==#points
+        and cached.lastAt==last[1] and cached.lastXP==last[2]
+        and cached.maximum==trip.maximum and cached.log==log and cached.logLen==#log
+        and cached.rev==PCS.levelXPRevision then
+        return cached.result,cached.recovered
+    end
+    local firstAt,lastAt=points[1][1],last[1]
     local span=lastAt-firstAt
     if span<=0 then return points end
     local buckets={}
@@ -376,9 +392,17 @@ local function RestoreArchivedSteps(record,trip)
             end
         end
     end
-    if recovered==0 then return points end
-    for i=index,#points do merged[#merged+1]=points[i] end
-    return merged,recovered
+    local result,recCount=points,nil
+    if recovered>0 then
+        for i=index,#points do merged[#merged+1]=points[i] end
+        result,recCount=merged,recovered
+    end
+    restoredStepCache[record]={
+        points=points,pointCount=#points,lastAt=last[1],lastXP=last[2],
+        maximum=trip.maximum,log=log,logLen=#log,rev=PCS.levelXPRevision,
+        result=result,recovered=recCount,
+    }
+    return result,recCount
 end
 
 local function ProgressAt(points,at)
@@ -428,7 +452,8 @@ function PCS.PollLevelForecasts(force)
         local xp,maximum=PCS.LevelProgressXP(level)
         local ending
         if last and XP(xp,maximum) and maximum==trip.maximum and xp==last[2] then
-            local _,pace=ProgressAt(points,record.elapsed)
+            local samples=RestoreProgressSteps(record,trip)
+            local _,pace=ProgressAt(samples,record.elapsed)
             ending=XPEnd(record.elapsed,xp,maximum,pace)
         end
         if forecast.currentEnd~=ending or changedTrip then currentRevision=currentRevision+1 end
@@ -469,8 +494,8 @@ local function BuildXPTrip(record,level,trip,xp,maximum,archived,useForecastCach
         model.liveKnown=not archived and XP(xp,maximum) and maximum==trip.maximum and xp==last[2]
         model.finished=archived and trip.finished==true
         local points,segments=model.points,model.segments
-        local samples=trip.points
-        if archived then samples,model.recoveredSteps=RestoreArchivedSteps(record,trip) end
+        local samples,recovered=RestoreProgressSteps(record,trip)
+        model.recoveredSteps=recovered
         for _,point in ipairs(samples) do
             AppendStep(points,segments,math.max(0,point[1]+offset),point[2],trip.maximum)
         end
