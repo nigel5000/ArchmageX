@@ -1,13 +1,14 @@
--- Mouse Tooltip 0.2.14, intended for WoW: Forever 1.60.1.
+-- Mouse Tooltip 0.2.15, intended for WoW: Forever 1.60.1.
 -- Positions and optionally scales or dismisses GameTooltip; owner/content stay native.
 local ADDON_NAME, _AMX = ...
 local M = _AMX and _AMX.Module and _AMX.Module("MouseTooltip") or (_AMX or {})
-M.version = "0.2.14"
+M.version = "0.2.15"
 local SCALE_STEP = 2.5
 local MAX_WIDTH_STEP = 10
 local MIN_AUTO_SCALE = 0.35
 local defaults = {
-    enabled = true, defaultLocation = false, x = 16, y = -16, edge = "slide", margin = 8,
+    enabled = true, defaultLocation = false, actionBarFixed = false,
+    x = 16, y = -16, edge = "slide", margin = 8,
     instant = false, timing = true, detach = 0.10, linger = 0.25, fade = 0.20,
     combat = true, combatx = -20, combaty = 100, park = true,
     scaleOverride = false, scale = 100,
@@ -33,7 +34,7 @@ local dismiss, restoreAlpha
 local detachStart, detachUntil
 local UpdateDismiss
 local hoverOwner, hoverReady
-local nativeOwner, queuedFade = true, false
+local nativeOwner, actionBarOwner, queuedFade = true, false, false
 local lastBlocked
 local hiding = false
 local worldUnit, worldUnitEnded = false, false
@@ -134,34 +135,87 @@ local function CanEdit()
     return not nativeOwner and CanEditFrame(tooltip)
 end
 
-local nativeRoots = {
+local spellbookRoots = {
     "PlayerSpellsFrame", "SpellBookFrame", "SpellBookSideTabsFrame", "SpellBookSpellIconsFrame",
-    "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight",
-    "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7",
-    "OverrideActionBar", "PossessActionBar", "PetActionBar", "StanceBar",
 }
-local function UseNativeTooltip(owner)
-    if Secret(owner) or not owner then return true end
-    for _ = 1, 50 do
-        if Secret(owner) then return true end
-        if owner == UIParent or owner == WorldFrame then return false end
-        if not owner then return false end
-        for _, name in ipairs(nativeRoots) do
-            if owner == _G[name] then return true end
-        end
-        if type(owner.IsForbidden) ~= "function" or type(owner.IsProtected) ~= "function" or
-            type(owner.GetParent) ~= "function" then return true end
-        local forbidden = owner:IsForbidden()
-        if Secret(forbidden) or forbidden then return true end
-        local protected = owner:IsProtected()
-        if Secret(protected) or protected then return true end
-        owner = owner:GetParent()
+local actionBarRoots = {
+    "MainActionBar", "MainMenuBar", "MainMenuBarArtFrame",
+    "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft",
+    "MultiBar5", "MultiBar6", "MultiBar7",
+    "OverrideActionBar", "PossessActionBar", "PetActionBar", "StanceBar",
+    "ExtraAbilityContainer", "ExtraActionBarFrame", "SpellFlyout",
+}
+local actionBarNamePatterns = {
+    "^ActionButton%d+$",
+    "^MultiBar.+Button%d+$",
+    "^PetActionButton%d+$",
+    "^StanceButton%d+$",
+    "^PossessButton%d+$",
+    "^OverrideActionBarButton%d+$",
+    "^BonusActionButton%d+$",
+    "^ExtraActionButton%d+$",
+    "^SpellFlyoutButton%d+$",
+    "^BT4Button%d+$",
+    "^DominosActionButton%d+$",
+    "^ElvUI_Bar%d+Button%d+$",
+}
+local function IsActionBarName(frame)
+    if type(frame.GetName) ~= "function" then return false end
+    local name = frame:GetName()
+    if Secret(name) or type(name) ~= "string" then return false end
+    for _, pat in ipairs(actionBarNamePatterns) do
+        if name:match(pat) then return true end
     end
-    return true
+    return false
+end
+local function InspectOwner(owner)
+    if Secret(owner) or not owner then return true, false end
+    local cur = owner
+    local isActionBar, sawProtected, reachedRoot = false, false, false
+    for _ = 1, 50 do
+        if Secret(cur) then return true, false end
+        if cur == UIParent or cur == WorldFrame then
+            reachedRoot = true
+            break
+        end
+        for _, name in ipairs(spellbookRoots) do
+            if cur == _G[name] then return true, false end
+        end
+        if type(cur.IsForbidden) ~= "function" or type(cur.IsProtected) ~= "function" or
+            type(cur.GetParent) ~= "function" then
+            return true, false
+        end
+        local forbidden = cur:IsForbidden()
+        if Secret(forbidden) or forbidden then return true, false end
+        if not isActionBar then
+            for _, name in ipairs(actionBarRoots) do
+                if cur == _G[name] then
+                    isActionBar = true
+                    break
+                end
+            end
+            if not isActionBar and IsActionBarName(cur) then
+                isActionBar = true
+            end
+        end
+        local protected = cur:IsProtected()
+        if Secret(protected) then return true, false end
+        if protected then sawProtected = true end
+        cur = cur:GetParent()
+        if not cur then
+            reachedRoot = true
+            break
+        end
+    end
+    if not reachedRoot then return true, false end
+    if isActionBar then return false, true end
+    if sawProtected then return true, false end
+    return false, false
 end
 local function ClassifyOwner(owner)
-    local ok, native = pcall(UseNativeTooltip, owner)
-    return not ok or native
+    local ok, native, isActionBar = pcall(InspectOwner, owner)
+    if not ok then return true, false end
+    return native == true, isActionBar == true
 end
 
 local function SetCombatAnchor(x, y)
@@ -428,7 +482,7 @@ end
 local function DetachPending()
     if not detachUntil then return false end
     local now = type(GetTime) == "function" and GetTime() or nil
-    if not db.park or db.defaultLocation or (InCombatLockdown and InCombatLockdown()) then
+    if not db.park or db.defaultLocation or (actionBarOwner and db.actionBarFixed) or (InCombatLockdown and InCombatLockdown()) then
         -- Combat entry and park-off skip the remaining delay. Once detached,
         -- leaving combat or enabling park cannot reattach the old tooltip.
         if dismiss and Number(now) then dismiss.start = math.min(now, detachUntil) end
@@ -454,7 +508,7 @@ local function RequestDismissal()
         HideNow()
         return true
     end
-    if firstLeave and not db.defaultLocation and db.park and db.detach > 0 and
+    if firstLeave and not db.defaultLocation and not (actionBarOwner and db.actionBarFixed) and db.park and db.detach > 0 and
         not (InCombatLockdown and InCombatLockdown()) and type(GetTime) == "function" then
         local now = GetTime()
         if Number(now) then detachStart, detachUntil = now, now + db.detach end
@@ -720,7 +774,9 @@ Position = function()
     end
 
     local waitingToDetach = DetachPending()
-    local fixedCombat = (db.park and leaveRequested and not waitingToDetach) or
+    local fixedActionBar = actionBarOwner and db.actionBarFixed == true
+    local fixedCombat = fixedActionBar or
+        (db.park and leaveRequested and not waitingToDetach) or
         (db.combat and InCombatLockdown and InCombatLockdown())
     local rootScale = UIParent:GetEffectiveScale()
     local tipScale = tooltip:GetEffectiveScale()
@@ -787,8 +843,10 @@ Position = function()
     attachedAnchor = targetAnchor
     moving = false
     needsAnchor, fallbackMode = false, nil
-    status = fixedCombat and (leaveRequested and "fixed location (dismissal)" or "fixed location (combat)") or
-        (waitingToDetach and "following cursor (detach delay)" or "following cursor")
+    status = fixedCombat and (
+        fixedActionBar and "fixed location (action bar)" or
+        (leaveRequested and "fixed location (dismissal)" or "fixed location (combat)")
+    ) or (waitingToDetach and "following cursor (detach delay)" or "following cursor")
 end
 
 Invalidate = function()
@@ -842,7 +900,7 @@ local function TryHook()
     if type(tooltip.GetOwner) == "function" then
         local ok, owner = pcall(tooltip.GetOwner, tooltip)
         if ok and not Secret(owner) then hoverOwner = owner end
-        nativeOwner = ClassifyOwner(hoverOwner)
+        nativeOwner, actionBarOwner = ClassifyOwner(hoverOwner)
     end
     hooksecurefunc(tooltip, "SetOwner", function(_, owner)
         local newOwner = not Secret(owner) and owner or nil
@@ -852,7 +910,7 @@ local function TryHook()
             CancelDismiss()
         end
         hoverOwner = newOwner
-        nativeOwner = ClassifyOwner(owner)
+        nativeOwner, actionBarOwner = ClassifyOwner(owner)
         if nativeOwner then
             CancelDismiss()
             restoreAlpha = nil
@@ -939,8 +997,9 @@ end
 
 local function Debug()
     local version, build, _, interface = GetBuildInfo()
-    Say("v0.2.14; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
+    Say("v0.2.15; client " .. version .. "; build " .. build .. "; interface " .. interface .. ".")
     Say("enabled=" .. tostring(db.enabled) .. "; default location=" .. tostring(db.defaultLocation) ..
+        "; fixed on action bars=" .. tostring(db.actionBarFixed) ..
         "; x=" .. db.x .. "; y=" .. db.y ..
         "; edge=" .. db.edge .. "; margin=" .. db.margin .. "; status=" .. status .. ".")
     Say("scale override=" .. tostring(db.scaleOverride) .. "; scale=" .. FormatScale(db.scale) ..
@@ -976,6 +1035,18 @@ function M.SetDefaultLocation(enabled, silent)
     if not silent then
         Say("Use default tooltip location = " ..
             (db.defaultLocation and "on (cursor follow and fixed location disabled)" or "off") .. ".")
+    end
+    return true
+end
+
+function M.SetActionBarFixed(enabled, silent)
+    if not initialized then return false end
+    db.actionBarFixed = enabled == true
+    Invalidate()
+    Position()
+    if not silent then
+        Say("Fixed location on action bars = " .. (db.actionBarFixed and "on" or "off") ..
+            "; fixedx=" .. db.combatx .. "; fixedy=" .. db.combaty .. ".")
     end
     return true
 end
@@ -1122,6 +1193,18 @@ SlashCmdList.MOUSETOOLTIP = function(message)
             return
         end
         M.SetDefaultLocation(enabled, false)
+    elseif command == "actionbarfixed" or command == "actionbar" or command == "actionbars" or command == "barfixed" then
+        local mode = argument:lower()
+        local enabled
+        if mode == "" or mode == "toggle" then
+            enabled = not db.actionBarFixed
+        elseif mode == "on" or mode == "off" then
+            enabled = mode == "on"
+        else
+            Say("Use /mtt actionbarfixed on, /mtt actionbarfixed off, or /mtt actionbarfixed to toggle.")
+            return
+        end
+        M.SetActionBarFixed(enabled, false)
     elseif limits[command] then
         local label = command == "combatx" and "fixedx" or command == "combaty" and "fixedy" or
             command == "detach" and "Detach Delay" or command
@@ -1206,14 +1289,14 @@ SlashCmdList.MOUSETOOLTIP = function(message)
         ApplyScale()
         ApplyDismissSettings()
         Invalidate()
-        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; default location off; scale override off (100%); max width off (280px); park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
+        Say("Defaults restored: cursor x=16, y=-16, slide, margin=8; default location off; fixed on action bars off; scale override off (100%); max width off (280px); park/combat/timing on, instant off, detach=0.10s, linger=0.25s, fade=0.20s; fixedx=-20, fixedy=100.")
     elseif command == "debug" then
         Debug()
     else
         Say("/mtt x 16 | /mtt y -16 | /mtt edge [slide|flip] | /mtt margin 8 | /mtt defaultlocation [on|off]")
         Say("/mtt scaleoverride [on|off] | /mtt scale 100 (50-200%, 2.5% ticks)")
         Say("/mtt maxwidthoverride [on|off] | /mtt maxwidth 280 (160-600px, 10px ticks; either-or with scaleoverride)")
-        Say("/mtt combat [on|off] | /mtt park [on|off] | /mtt fixedx -20 | /mtt fixedy 100")
+        Say("/mtt combat [on|off] | /mtt park [on|off] | /mtt actionbarfixed [on|off] | /mtt fixedx -20 | /mtt fixedy 100")
         Say("/mtt instant [on|off] | /mtt timing [on|off] | /mtt linger 0.25 | /mtt fade 0.20")
         Say("/mtt detach 0.10: Detach Delay, 0-10 seconds. 0 moves immediately. tearaway/detachdelay are aliases.")
         Say("/mtt on | off | reset | debug")

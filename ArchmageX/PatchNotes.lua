@@ -2,6 +2,25 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.8",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Mouse Tooltip (0.2.15)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Action Bar Tooltip Anchoring:|r Action bar buttons (MainActionBar, MultiBar*, PetActionBar, StanceBar, Override/Possess bars, SpellFlyout, and supported third-party action buttons) are now positioned and scaled by Mouse Tooltip instead of falling back to Blizzard's separate default screen corner (while keeping Spellbook, forbidden frames, and non-action-bar protected frames strictly native and taint-safe)." },
+                    { indent = 0, text = "|cffffffffUse Fixed Location on Action Bars (actionBarFixed, default OFF):|r Added a |cffffffffUse Fixed Location on Action Bars|r toggle (/mtt actionbarfixed [on|off], default |cffffffffOFF|r) directly above Fixed X/Y in /amx -> Mouse Tooltip. When |cffffffffOFF|r, hovering spells/abilities on action bars follows your cursor (and moves to Fixed Location in combat if enabled); when |cffffffffON|r, action bar tooltips anchor directly to your configured Fixed X/Y location." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.25)",
+                items = {
+                    { indent = 0, text = "Added actionBarFixed to synced |cffffffffMouse Tooltip|r preferences." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.7",
         date = "2026-12-30",
         sections = {

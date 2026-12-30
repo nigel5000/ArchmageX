@@ -2,6 +2,15 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.8] - 2026-12-30
+
+### Mouse Tooltip (`0.2.15`)
+- **Fixed Action Bar Tooltip Anchoring:** Action bar buttons (`MainActionBar`, `MultiBar*`, `PetActionBar`, `StanceBar`, `Override`/`Possess` bars, `SpellFlyout`, and supported third-party action buttons) are now positioned and scaled by Mouse Tooltip instead of falling back to Blizzard's separate default screen corner (while keeping Spellbook, forbidden frames, and non-action-bar protected frames strictly native and taint-safe).
+- **Use Fixed Location on Action Bars (`actionBarFixed`, default OFF):** Added a **Use Fixed Location on Action Bars** toggle (`/mtt actionbarfixed [on|off]`, default **OFF**) directly above Fixed X/Y in `/amx` → Mouse Tooltip. When **OFF**, hovering spells/abilities on action bars follows your cursor (and moves to Fixed Location in combat if enabled); when **ON**, action bar tooltips anchor directly to your configured Fixed X/Y location.
+
+### Settings Sync (`0.1.25`)
+- Added `actionBarFixed` to synced **Mouse Tooltip** preferences.
+
 ## [2.7.7] - 2026-12-30
 
 ### Loremaster (`0.1.15`)
