@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.0] - 2026-12-30
+
+### New Module: TinkerHDR (`0.1.0`)
+- **Advanced HDR & 3D Graphics CVar Console (`/thdr` / `/tinkerhdr`):** Added **TinkerHDR** as a bundled Tools & UI module styled in ArchmageX's SpaceX / Tesla Roadster Flight Deck aesthetic with live Spec Theme synchronization and zero Blizzard Settings panel taint.
+- **7 Curated Graphics Categories (60 Verified CVars):** Organized into **HDR & Display** (`HDROutput`, `HDRBrightness`, `HDRPeakBrightness`, `HDRFactor`, `useHDRBrightness`, `useHDRPeakBrightness`, `RenderScale`, `LowLatencyMode`, `Contrast`, `Brightness`, `Gamma`), **Sky & Atmosphere** (`horizonStart`, `horizonClip`, `volumeFog`, `volumeFogLevel`, `sunShafts`, `weatherDensity`, `particulatesEnabled`), **Horizon & LOD** (`farclip` up to `50000`, terrain/WMO/entity LOD & cull controls), **Foliage & Flora** (`groundEffectDensity`, `groundEffectDist`, `groundEffectFade`), **Illumination & Shadows** (`maxLightCount`, `maxLightDist`, `giQuality` `0–4`, `SSAO`, `specular`, `shadowMode`, discrete `shadowTextureSize` `512 / 1024 / 2048`, `shadowNumCascades`, `shadowSoft`, `shadowBlendCascades`), **Fluids, FX & Physics** (`waterDetail`, `pbrLiquidDetail`, `rippleDetail`, `reflectionMode`, `refraction`, `particleDensity`, `particleMTDensity`, `graphicsSpellDensity`, `projectedTextures`, `physicsLevel`), and **Surface & Post-FX** (`textureFilteringMode`, `worldBaseMip`, `terrainMipLevel`, `OutlineEngineMode`, `ResampleSharpness`, `ffxGlow`, `ffxDeath`, `ffxNether`).
+- **Precision Ranges & Untouched Default Preservation:** Uses exact discrete power-of-two pills for `shadowTextureSize` (`512`, `1024`, `2048` — never rounding `2048` to `2050`), supports WoW Forever `1.60.1`'s full `giQuality` (`0–4`) and `farclip` (`500–50000`) ranges, and preserves raw Windows HDR defaults (such as `203 nits` paper white) without snapping until edited (hold Shift on `-`/`+` for `1 nit` fine steps).
+- **Safe Write Engine, Undo & A/B Pause:** Debounces slider writes (`0.35s`), verifies post-write readback (`0.15s`) to report client clamping, enforces relational haze/clutter bounds independently on normal and `RAID` twin CVars, hard-blocks unsafe CVars (`shadowrt`, `vrs*`, `bloomUserMult`, `RenderFormat`), queues combat edits until combat ends, provides a 30-step Undo stack (including after category/full resets), supports one-click **Pause & Compare** A/B toggling, and includes automatic conflict detection if another graphics addon is loaded.
+
 ## [2.6.26] - 2026-12-30
 
 ### Macro Icon Search (`0.1.6`)

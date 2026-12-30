@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.0",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "New Module: TinkerHDR (0.1.0)",
+                items = {
+                    { indent = 0, text = "|cffffffffAdvanced HDR & 3D Graphics CVar Console (/thdr / /tinkerhdr):|r Added |cffffffffTinkerHDR|r as a bundled Tools & UI module styled in ArchmageX's SpaceX / Tesla Roadster Flight Deck aesthetic with live Spec Theme synchronization and zero Blizzard Settings panel taint." },
+                    { indent = 0, text = "|cffffffff7 Curated Graphics Categories (60 Verified CVars):|r Organized into |cffffffffHDR & Display|r (HDROutput, HDRBrightness, HDRPeakBrightness, HDRFactor, useHDRBrightness, useHDRPeakBrightness, RenderScale, LowLatencyMode, Contrast, Brightness, Gamma), |cffffffffSky & Atmosphere|r (horizonStart, horizonClip, volumeFog, volumeFogLevel, sunShafts, weatherDensity, particulatesEnabled), |cffffffffHorizon & LOD|r (farclip up to 50000, terrain/WMO/entity LOD & cull controls), |cffffffffFoliage & Flora|r (groundEffectDensity, groundEffectDist, groundEffectFade), |cffffffffIllumination & Shadows|r (maxLightCount, maxLightDist, giQuality 0-4, SSAO, specular, shadowMode, discrete shadowTextureSize 512 / 1024 / 2048, shadowNumCascades, shadowSoft, shadowBlendCascades), |cffffffffFluids, FX & Physics|r (waterDetail, pbrLiquidDetail, rippleDetail, reflectionMode, refraction, particleDensity, particleMTDensity, graphicsSpellDensity, projectedTextures, physicsLevel), and |cffffffffSurface & Post-FX|r (textureFilteringMode, worldBaseMip, terrainMipLevel, OutlineEngineMode, ResampleSharpness, ffxGlow, ffxDeath, ffxNether)." },
+                    { indent = 0, text = "|cffffffffPrecision Ranges & Untouched Default Preservation:|r Uses exact discrete power-of-two pills for shadowTextureSize (512, 1024, 2048 - never rounding 2048 to 2050), supports WoW Forever 1.60.1's full giQuality (0-4) and farclip (500-50000) ranges, and preserves raw Windows HDR defaults (such as 203 nits paper white) without snapping until edited (hold Shift on -/+ for 1 nit fine steps)." },
+                    { indent = 0, text = "|cffffffffSafe Write Engine, Undo & A/B Pause:|r Debounces slider writes (0.35s), verifies post-write readback (0.15s) to report client clamping, enforces relational haze/clutter bounds independently on normal and RAID twin CVars, hard-blocks unsafe CVars (shadowrt, vrs*, bloomUserMult, RenderFormat), queues combat edits until combat ends, provides a 30-step Undo stack (including after category/full resets), supports one-click |cffffffffPause & Compare|r A/B toggling, and includes automatic conflict detection if another graphics addon is loaded." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.26",
         date = "2026-12-30",
         sections = {
