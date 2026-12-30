@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.9] - 2026-12-30
+
+### Mouse Tooltip (`0.2.16`)
+- **Use Fixed Location on Bags & Bank (`bagBankFixed`, default OFF):** Added a **Use Fixed Location on Bags & Bank** toggle (`/mtt bagbankfixed [on|off]`, default **OFF**) directly beside **Use Fixed Location on Action Bars** in `/amx` → Mouse Tooltip. Supports Blizzard separate bags, combined bags (`ContainerFrameCombinedBags`), classic & modern Bank (`BankFrame`, `BankSlotsFrame`, `BankPanel`, `ReagentBankFrame`, `AccountBankPanel`), and popular bag/bank addons — following the cursor when **OFF** or anchoring cleanly to your configured Fixed X/Y location when **ON** (while respecting scale/max-width overrides and **Use Default Tooltip Location**).
+
+### Settings Sync (`0.1.26`)
+- Added `bagBankFixed` to synced **Mouse Tooltip** preferences.
+
 ## [2.7.8] - 2026-12-30
 
 ### Mouse Tooltip (`0.2.15`)

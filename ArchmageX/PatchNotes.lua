@@ -2,6 +2,24 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.9",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Mouse Tooltip (0.2.16)",
+                items = {
+                    { indent = 0, text = "|cffffffffUse Fixed Location on Bags & Bank (bagBankFixed, default OFF):|r Added a |cffffffffUse Fixed Location on Bags & Bank|r toggle (/mtt bagbankfixed [on|off], default |cffffffffOFF|r) directly beside |cffffffffUse Fixed Location on Action Bars|r in /amx -> Mouse Tooltip. Supports Blizzard separate bags, combined bags (ContainerFrameCombinedBags), classic & modern Bank (BankFrame, BankSlotsFrame, BankPanel, ReagentBankFrame, AccountBankPanel), and popular bag/bank addons - following the cursor when |cffffffffOFF|r or anchoring cleanly to your configured Fixed X/Y location when |cffffffffON|r (while respecting scale/max-width overrides and |cffffffffUse Default Tooltip Location|r)." },
+                },
+            },
+            {
+                title = "Settings Sync (0.1.26)",
+                items = {
+                    { indent = 0, text = "Added bagBankFixed to synced |cffffffffMouse Tooltip|r preferences." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.8",
         date = "2026-12-30",
         sections = {

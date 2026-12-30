@@ -31,7 +31,7 @@ local function Action(label,command)
 end
 local function Note(label,height) return {kind="note",label=label,height=height or 48} end
 local spec={
-    title="Mouse Tooltip",version="0.2.15",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
+    title="Mouse Tooltip",version="0.2.16",alias="mtt",icon="Interface\\AddOns\\ArchmageX\\Modules\\MouseTooltip\\Icon",
     description="Cursor tooltips, optional scale or max-width scaling, a shared fixed location for combat and hover leave, and adjustable dismissal timing.",
     isEnabled=function() return Read("enabled") end,setEnabled=function(v) Command(v and "on" or "off") end,
     options={
@@ -69,17 +69,22 @@ local spec={
         Number("Screen Edge Margin","margin",nil,0,64,"UI units"),
         Check("Use Fixed Location in Combat","combat","combat"),
         Check("Move to Fixed Location on Hover Leave","park","park"),
-        {kind="check",label="Use Fixed Location on Action Bars",fullWidth=true,get=function() return Read("actionBarFixed") end,
+        {kind="check",label="Use Fixed Location on Action Bars",get=function() return Read("actionBarFixed") end,
             set=function(v)
                 if M and M.SetActionBarFixed then M.SetActionBarFixed(v,true)
                 else Command("actionbarfixed "..(v and "on" or "off")) end
+            end},
+        {kind="check",label="Use Fixed Location on Bags & Bank",get=function() return Read("bagBankFixed") end,
+            set=function(v)
+                if M and M.SetBagBankFixed then M.SetBagBankFixed(v,true)
+                else Command("bagbankfixed "..(v and "on" or "off")) end
             end},
         Number("Fixed X Offset","combatx","fixedx",-10000,10000,"UI units"),
         Number("Fixed Y Offset","combaty","fixedy",-10000,10000,"UI units"),
         Check("Instantly Hide on Hover Leave","instant","instant"),Check("Use Custom Linger and Fade","timing","timing"),
         Number("Detach Delay","detach",nil,0,10,"seconds"),Number("Linger Time","linger",nil,0,10,"seconds"),
         Number("Fade Time","fade",nil,0,10,"seconds"),
-        Note("Fixed offsets anchor from bottom-right (-X left, +Y up) for combat, leave, & action bars (if on). Spellbook stays native; timings run on fade.", 34),
+        Note("Fixed offsets anchor from bottom-right (-X left, +Y up) for combat, leave, action bars, & bags/bank. Spellbook stays native; timings run on fade.", 34),
     },
 }
 
