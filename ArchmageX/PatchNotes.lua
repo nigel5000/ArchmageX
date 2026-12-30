@@ -2,6 +2,19 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.6.26",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Macro Icon Search (0.1.6)",
+                items = {
+                    { indent = 0, text = "|cffffffffTransmogrify & Universal Icon Picker Support:|r Expanded Macro Icon Search to automatically attach to |cffffffffTransmogrify|r outfit & custom-set icon pickers (Blizzard_Transmog), |cffffffffEquipment Manager|r (GearManagerPopupFrame / PaperDollFrame), |cffffffffMacros|r (MacroPopupFrame), and any other Blizzard IconSelectorPopupFrameTemplate icon picker (such as Guild Bank or Bank tab pickers) via dynamic IconSelectorPopupFrameTemplateMixin hooking and container discovery." },
+                    { indent = 0, text = "|cffffffffHardened Attachment & Provider Restore:|r Added dropdown-optional search box anchoring (falls back cleanly above the icon grid if a picker hides or omits IconTypeDropdown), iconDataProvider fallback lookups, automatic unfiltered provider restoration on OnHide, and /mis status diagnostics." },
+                },
+            },
+        },
+    },
+    {
         version = "2.6.25",
         date = "2026-12-30",
         sections = {

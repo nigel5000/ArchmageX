@@ -92,10 +92,36 @@ local function Resolve(kind, id)
     return key, other
 end
 
+function M.GetNumPopupIcons(popup)
+    if not popup then return 0 end
+    if type(popup.GetNumIcons) == "function" then
+        local n = Read(popup.GetNumIcons, popup)
+        if Number(n) and n > 0 then return n end
+    end
+    local prov = popup.iconDataProvider
+    if prov and type(prov.GetNumIcons) == "function" then
+        local n = Read(prov.GetNumIcons, prov)
+        if Number(n) and n > 0 then return n end
+    end
+    return 0
+end
+
+function M.GetPopupIconByIndex(popup, index)
+    if not popup then return end
+    if type(popup.GetIconByIndex) == "function" then
+        return Read(popup.GetIconByIndex, popup, index)
+    end
+    local prov = popup.iconDataProvider
+    if prov and type(prov.GetIconByIndex) == "function" then
+        return Read(prov.GetIconByIndex, prov, index)
+    end
+end
+
 function M.NativeIcons(popup)
     local icons = {}
-    for i = 1, popup:GetNumIcons() do
-        local texture = popup:GetIconByIndex(i)
+    local count = M.GetNumPopupIcons(popup)
+    for i = 1, count do
+        local texture = M.GetPopupIconByIndex(popup, i)
         local key = IconKey(texture)
         if RealIcon(key) and not icons[key] then icons[key] = texture end
     end

@@ -2,6 +2,12 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.6.26] - 2026-12-30
+
+### Macro Icon Search (`0.1.6`)
+- **Transmogrify & Universal Icon Picker Support:** Expanded Macro Icon Search to automatically attach to **Transmogrify** outfit & custom-set icon pickers (`Blizzard_Transmog`), **Equipment Manager** (`GearManagerPopupFrame` / `PaperDollFrame`), **Macros** (`MacroPopupFrame`), and any other Blizzard `IconSelectorPopupFrameTemplate` icon picker (such as Guild Bank or Bank tab pickers) via dynamic `IconSelectorPopupFrameTemplateMixin` hooking and container discovery.
+- **Hardened Attachment & Provider Restore:** Added dropdown-optional search box anchoring (falls back cleanly above the icon grid if a picker hides or omits `IconTypeDropdown`), `iconDataProvider` fallback lookups, automatic unfiltered provider restoration on `OnHide`, and `/mis status` diagnostics.
+
 ## [2.6.25] - 2026-12-30
 
 ### Level Tracker (`1.0.61`)
