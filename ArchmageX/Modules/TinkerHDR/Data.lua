@@ -2,7 +2,30 @@ local ADDON, _AMX = ...; local T = _AMX and _AMX.Module and _AMX.Module("TinkerH
 local floor = math.floor
 
 T.title = "TinkerHDR"
-T.version = "0.1.0"
+T.version = "0.1.1"
+
+-- WoW Forever (1.60.1) capital city uiMapIDs and zone names for City Mode
+T.CAPITAL_MAP_IDS = {
+    [1453] = "Stormwind City",
+    [1454] = "Orgrimmar",
+    [1455] = "Ironforge",
+    [1456] = "Thunder Bluff",
+    [1457] = "Darnassus",
+    [1458] = "Undercity",
+}
+
+T.CAPITAL_ZONE_NAMES = {
+    ["stormwind city"] = "Stormwind City",
+    ["ironforge"] = "Ironforge",
+    ["darnassus"] = "Darnassus",
+    ["orgrimmar"] = "Orgrimmar",
+    ["undercity"] = "Undercity",
+    ["thunder bluff"] = "Thunder Bluff",
+    ["silvermoon city"] = "Silvermoon City",
+    ["the exodar"] = "The Exodar",
+    ["shattrath city"] = "Shattrath City",
+    ["dalaran"] = "Dalaran",
+}
 
 T.CONFLICT_ADDONS = {
     "BeyondMax",
@@ -478,4 +501,15 @@ function T.BaseCVar(name)
         if T.DEFS[tail] then return tail end
     end
     return nil
+end
+
+function T.CategoryHasRaidCVars(catKey)
+    local cat = T.CATEGORY_BY_KEY[catKey]
+    if not cat then return false end
+    for _, def in ipairs(cat.items) do
+        if not T.IsBlockedCVar(def.cvar) and T.GetRaidCVar(def) ~= nil then
+            return true
+        end
+    end
+    return false
 end

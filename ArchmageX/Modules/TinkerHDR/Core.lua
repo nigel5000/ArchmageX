@@ -151,12 +151,14 @@ function T.ClampUserValue(def, v, useFineStep)
 end
 
 ---------------------------------------------------------------------------
--- SavedVariables & runtime state
+-- SavedVariables, Profiles (World / City / Raid) & City Detection
 ---------------------------------------------------------------------------
-local pendingQueue = {}
+local VALID_PROFILES = { world = true, city = true, raid = true }
+local pendingQueue = {} -- key = prof .. ":" .. cvar -> { prof, cvar, value }
 local flushTimer = nil
 local undoStack = {}
 local conflictCache = nil
+local pendingZoneSync = false
 
 T.lastStatus = "Synced"
 T.lastClamped = nil
@@ -167,28 +169,92 @@ local function LoadSettings()
     if type(db.enabled) ~= "boolean" then db.enabled = true end
     if type(db.keep) ~= "boolean" then db.keep = true end
     if type(db.mirrorRaid) ~= "boolean" then db.mirrorRaid = true end
+    if type(db.cityMode) ~= "boolean" then db.cityMode = false end
     if type(db.paused) ~= "boolean" then db.paused = false end
+    if type(db.cityApplied) ~= "boolean" then db.cityApplied = false end
     if not T.Text(db.selectedCategory) or not T.CATEGORY_BY_KEY[db.selectedCategory] then
         db.selectedCategory = "hdr"
+    end
+    if not T.Text(db.editingProfile) or not VALID_PROFILES[db.editingProfile] then
+        db.editingProfile = "world"
     end
     if not T.Number(db.x) then db.x = 0 end
     if not T.Number(db.y) then db.y = 0 end
     if not T.Table(db.values) then db.values = {} end
+    if not T.Table(db.cityValues) then db.cityValues = {} end
+    if not T.Table(db.raidValues) then db.raidValues = {} end
+    if not T.Table(db.worldSnapshot) then db.worldSnapshot = {} end
     if not T.Table(db.orig) then db.orig = {} end
-    db.schemaVersion = 1
+    db.schemaVersion = 2
     T.db = db
     return db
 end
 T.LoadSettings = LoadSettings
+
+function T.DetectCapitalCity()
+    if type(IsInInstance) == "function" then
+        local inInst = T.Read(IsInInstance)
+        if inInst == true then return false, nil end
+    end
+    if C_Map and type(C_Map.GetBestMapForUnit) == "function" then
+        local mapID = T.Read(C_Map.GetBestMapForUnit, "player")
+        if T.Number(mapID) and T.CAPITAL_MAP_IDS[mapID] then
+            return true, T.CAPITAL_MAP_IDS[mapID]
+        end
+    end
+    for _, fn in ipairs({ GetRealZoneText, GetZoneText }) do
+        if type(fn) == "function" then
+            local z = T.Read(fn)
+            if T.Text(z) and z ~= "" then
+                local hit = T.CAPITAL_ZONE_NAMES[z:lower()]
+                if hit then return true, hit end
+            end
+        end
+    end
+    return false, nil
+end
 
 function T.IsEnabled()
     if not T.db then LoadSettings() end
     return T.db.enabled ~= false
 end
 
+function T.IsCityModeActive()
+    if not T.db then LoadSettings() end
+    if not T.IsEnabled() or not T.db.cityMode or T.db.paused then return false end
+    local inCity = T.DetectCapitalCity()
+    return inCity == true
+end
+
+function T.GetEditingProfile()
+    if not T.db then LoadSettings() end
+    return VALID_PROFILES[T.db.editingProfile] and T.db.editingProfile or "world"
+end
+
+function T.SetEditingProfile(prof)
+    if not T.db then LoadSettings() end
+    if VALID_PROFILES[prof] then
+        T.db.editingProfile = prof
+        if T.RefreshUI then T.RefreshUI() end
+    end
+end
+
+function T.GetProfileValueTable(prof)
+    if not T.db then LoadSettings() end
+    prof = prof or T.GetEditingProfile()
+    if prof == "city" then return T.db.cityValues
+    elseif prof == "raid" then return T.db.raidValues
+    else return T.db.values end
+end
+
 function T.SetEnabled(flag)
     if not T.db then LoadSettings() end
     T.db.enabled = flag == true
+    if not T.db.enabled and T.db.cityApplied then
+        T.ReconcileCityState("toggle")
+    elseif T.db.enabled and T.db.cityMode then
+        T.ReconcileCityState("toggle")
+    end
     if T.RefreshUI then T.RefreshUI() end
     if ArchmageX and ArchmageX.RefreshList then ArchmageX:RefreshList() end
 end
@@ -205,6 +271,13 @@ function T.SetMirrorRaid(flag)
     if T.RefreshUI then T.RefreshUI() end
 end
 
+function T.SetCityMode(flag)
+    if not T.db then LoadSettings() end
+    T.db.cityMode = flag == true
+    T.ReconcileCityState("toggle")
+    if T.RefreshUI then T.RefreshUI() end
+end
+
 function T.SelectCategory(key)
     if not T.db then LoadSettings() end
     if T.CATEGORY_BY_KEY[key] then
@@ -217,10 +290,19 @@ function T.GetUndoCount()
     return #undoStack
 end
 
-function T.GetModifiedCount(catKey)
-    if not T.db then LoadSettings() end
+function T.GetTotalProfileCount(prof)
+    local tbl = T.GetProfileValueTable(prof)
     local count = 0
-    for cvar in pairs(T.db.values) do
+    for cvar in pairs(tbl) do
+        if T.DEFS[cvar] then count = count + 1 end
+    end
+    return count
+end
+
+function T.GetModifiedCount(catKey, prof)
+    local tbl = T.GetProfileValueTable(prof or T.GetEditingProfile())
+    local count = 0
+    for cvar in pairs(tbl) do
         local def = T.DEFS[cvar]
         if def and (catKey == nil or def.category == catKey) then
             count = count + 1
@@ -229,9 +311,47 @@ function T.GetModifiedCount(catKey)
     return count
 end
 
+local function QueueKey(prof, cvar)
+    return (prof or "world") .. ":" .. tostring(cvar or "")
+end
+
+function T.GetProfileDisplayValue(cvar, prof)
+    if not T.db then LoadSettings() end
+    prof = prof or T.GetEditingProfile()
+    local q = pendingQueue[QueueKey(prof, cvar)]
+    if q ~= nil then return q.value, false end
+
+    local def = T.DEFS[cvar]
+    if prof == "city" then
+        if T.db.cityValues[cvar] ~= nil then
+            return T.db.cityValues[cvar], false
+        end
+        local inherited = T.GetProfileDisplayValue(cvar, "world")
+        return inherited, true
+    elseif prof == "raid" then
+        local rname = def and T.GetRaidCVar(def)
+        if T.db.raidValues[cvar] ~= nil then
+            return T.db.raidValues[cvar], false
+        end
+        if rname and T.CVarExists(rname) then
+            local rv = T.ReadCVarNumber(rname)
+            if T.Number(rv) then return rv, T.db.mirrorRaid == true end
+        end
+        return T.GetProfileDisplayValue(cvar, "world"), true
+    else
+        -- World profile: if City Mode is currently overriding this live CVar, show World's saved/snapshotted value.
+        if T.db.cityApplied and T.db.cityValues[cvar] ~= nil then
+            if T.db.values[cvar] ~= nil then return T.db.values[cvar], false end
+            local snap = tonumber(T.db.worldSnapshot[cvar] or "")
+            if T.Number(snap) then return snap, false end
+        end
+        return T.ReadCVarNumber(cvar), false
+    end
+end
+
 function T.GetLiveValue(cvar)
-    if pendingQueue[cvar] ~= nil then return pendingQueue[cvar] end
-    return T.ReadCVarNumber(cvar)
+    local val = T.GetProfileDisplayValue(cvar, T.GetEditingProfile())
+    return val
 end
 
 ---------------------------------------------------------------------------
@@ -277,8 +397,35 @@ function T.DetectConflicts(refresh)
 end
 
 ---------------------------------------------------------------------------
--- Write pipeline: relational guards, companions, readback, undo
+-- Undo snapshots & low-level write pipeline
 ---------------------------------------------------------------------------
+local function CopyTableShallow(src)
+    local out = {}
+    for k, v in pairs(src or {}) do out[k] = v end
+    return out
+end
+
+local function CaptureUndoState()
+    if not T.db then LoadSettings() end
+    return {
+        prevCVars = {},
+        prevValues = CopyTableShallow(T.db.values),
+        prevCityValues = CopyTableShallow(T.db.cityValues),
+        prevRaidValues = CopyTableShallow(T.db.raidValues),
+        prevOrig = CopyTableShallow(T.db.orig),
+        prevWorldSnapshot = CopyTableShallow(T.db.worldSnapshot),
+        prevMirrorRaid = T.db.mirrorRaid == true,
+        prevCityApplied = T.db.cityApplied == true,
+    }
+end
+
+local function PushUndoStep(step)
+    undoStack[#undoStack + 1] = step
+    if #undoStack > 30 then
+        table.remove(undoStack, 1)
+    end
+end
+
 local function CancelQueueTimer()
     if flushTimer and type(flushTimer.Cancel) == "function" then
         pcall(flushTimer.Cancel, flushTimer)
@@ -296,9 +443,8 @@ local function WriteRaw(name, val)
     return ApiSetCVar(name, val)
 end
 
-local function ApplyRelationalGuards(writes)
+local function ApplyRelationalGuards(writes, includeRaid)
     local notes = {}
-    local includeRaid = T.db and T.db.mirrorRaid == true
 
     local function CheckPair(pair, useRaid)
         local lowDef = T.DEFS[pair.low]
@@ -328,14 +474,15 @@ local function ApplyRelationalGuards(writes)
     return notes
 end
 
-local function ExpandCompanions(writes)
+local function ExpandCompanions(writes, valTable)
     if not T.db then return end
+    valTable = valTable or T.db.values
     local additions = {}
     for name in pairs(writes) do
         local def = T.DEFS[name]
         if def and def.companion then
             local compCVar, compVal = def.companion[1], def.companion[2]
-            if T.db.values[compCVar] == nil
+            if valTable[compCVar] == nil
                 and writes[compCVar] == nil
                 and not T.IsBlockedCVar(compCVar)
                 and T.CVarExists(compCVar)
@@ -349,39 +496,36 @@ end
 
 local function CommitBatch(writes, reason, meta)
     if not T.db then LoadSettings() end
-    if InCombat() or not next(writes) then return {} end
+    meta = meta or {}
+    if InCombat() then return {} end
 
     local pairNotes = {}
-    if reason ~= "undo" and reason ~= "reset" and reason ~= "pause" then
-        pairNotes = ApplyRelationalGuards(writes)
-        ExpandCompanions(writes)
+    if next(writes) and reason ~= "undo" and reason ~= "reset" and reason ~= "pause"
+        and reason ~= "defaults" and reason ~= "city_exit" then
+        local checkRaid = reason ~= "city_enter" and reason ~= "city_user"
+        pairNotes = ApplyRelationalGuards(writes, checkRaid)
+        if reason ~= "raid_user" then
+            ExpandCompanions(writes, meta.valTable)
+        end
     end
 
-    local prevCVars = {}
-    local prevValues = {}
-    local prevOrig = {}
+    local undoStep = meta.undoStep
     local wrote = {}
     local touchedBases = {}
 
     for name, val in pairs(writes) do
         if not T.IsBlockedCVar(name) and T.CVarExists(name) and T.Number(val) then
             local base = T.BaseCVar(name)
-            if base then
-                touchedBases[base] = true
-                if prevValues[base] == nil then
-                    prevValues[base] = T.db.values[base] == nil and false or T.db.values[base]
-                end
-            end
-            if prevOrig[name] == nil then
-                prevOrig[name] = T.db.orig[name] == nil and false or T.db.orig[name]
-            end
+            if base then touchedBases[base] = true end
             local beforeNum = T.ReadCVarNumber(name)
             if not SameNum(beforeNum, val) then
-                if T.db.orig[name] == nil and reason ~= "reset" and reason ~= "pause" then
+                if T.db.orig[name] == nil and reason ~= "reset" and reason ~= "pause" and reason ~= "undo" then
                     local rawBefore = T.ReadCVarString(name)
                     T.db.orig[name] = rawBefore ~= nil and rawBefore or false
                 end
-                prevCVars[name] = beforeNum
+                if undoStep and undoStep.prevCVars[name] == nil then
+                    undoStep.prevCVars[name] = beforeNum
+                end
                 if WriteRaw(name, val) then
                     wrote[name] = val
                 end
@@ -389,62 +533,23 @@ local function CommitBatch(writes, reason, meta)
         end
     end
 
-    -- Apply explicit DB metadata updates for reset/undo before recording undo entry
-    if reason == "reset" and meta and meta.clearBases then
-        for base in pairs(meta.clearBases) do
-            if prevValues[base] == nil then
-                prevValues[base] = T.db.values[base] == nil and false or T.db.values[base]
-            end
-            if prevOrig[base] == nil then
-                prevOrig[base] = T.db.orig[base] == nil and false or T.db.orig[base]
-            end
-            local def = T.DEFS[base]
-            local rname = def and T.GetRaidCVar(def)
-            if rname and prevOrig[rname] == nil then
-                prevOrig[rname] = T.db.orig[rname] == nil and false or T.db.orig[rname]
-            end
-            T.db.values[base] = nil
-            T.db.orig[base] = nil
-            if rname then T.db.orig[rname] = nil end
-        end
-    elseif reason == "undo" and meta then
-        if meta.prevValues then
-            for base, val in pairs(meta.prevValues) do
-                T.db.values[base] = (val == false) and nil or val
-            end
-        end
-        if meta.prevOrig then
-            for cvarName, origVal in pairs(meta.prevOrig) do
-                T.db.orig[cvarName] = (origVal == false) and nil or origVal
-            end
-        end
-    end
-
-    if next(prevCVars) and reason ~= "undo" and reason ~= "pause" then
-        undoStack[#undoStack + 1] = {
-            prevCVars = prevCVars,
-            prevValues = prevValues,
-            prevOrig = prevOrig,
-        }
-        if #undoStack > 30 then
-            table.remove(undoStack, 1)
-        end
+    if undoStep and (next(undoStep.prevCVars) or meta.recordEvenIfNoCVarWrite)
+        and reason ~= "undo" and reason ~= "pause" and reason ~= "city_enter" and reason ~= "city_exit" then
+        PushUndoStep(undoStep)
     end
 
     local function VerifyReadback()
         local clamped = {}
         for name, wanted in pairs(wrote) do
             local actual = T.ReadCVarNumber(name)
-            if T.Number(actual) and not SameNum(actual, wanted) and T.DEFS[name] then
-                clamped[#clamped + 1] = format("%s stays at %s", T.DEFS[name].label, T.FormatDisplayValue(T.DEFS[name], actual))
-            end
-        end
-
-        if reason == "user" or reason == "restore" then
-            for base in pairs(touchedBases) do
-                if writes[base] ~= nil then
-                    local kept = T.ReadCVarNumber(base)
-                    T.db.values[base] = T.Number(kept) and kept or writes[base]
+            if T.Number(actual) and not SameNum(actual, wanted) then
+                local base = T.BaseCVar(name)
+                local def = base and T.DEFS[base]
+                if def then
+                    clamped[#clamped + 1] = format("%s stays at %s", def.label, T.FormatDisplayValue(def, actual))
+                end
+                if meta.valTable and base and meta.valTable[base] ~= nil then
+                    meta.valTable[base] = actual
                 end
             end
         end
@@ -455,18 +560,30 @@ local function CommitBatch(writes, reason, meta)
             T.Say("Client clamped: " .. T.lastClamped .. ".")
         else
             T.lastClamped = nil
-            T.lastStatus = T.db.paused and "Paused (A/B Compare)" or "Synced"
+            if meta.statusText then
+                T.lastStatus = meta.statusText
+            elseif T.db.paused then
+                T.lastStatus = "Paused (A/B Compare)"
+            elseif T.db.cityApplied then
+                T.lastStatus = "Synced (City Mode)"
+            else
+                T.lastStatus = "Synced"
+            end
         end
 
-        if reason == "user" then
+        if reason == "user" or reason == "city_user" or reason == "raid_user" then
             for note in pairs(pairNotes) do T.Say(note) end
         end
 
         if T.RefreshUI then T.RefreshUI() end
     end
 
-    if C_Timer and type(C_Timer.After) == "function" then
-        C_Timer.After(0.15, VerifyReadback)
+    if next(wrote) then
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(0.15, VerifyReadback)
+        else
+            VerifyReadback()
+        end
     else
         VerifyReadback()
     end
@@ -474,28 +591,96 @@ local function CommitBatch(writes, reason, meta)
     return touchedBases
 end
 
+---------------------------------------------------------------------------
+-- Debounced User Edits (Profile-Aware: World / City / Raid)
+---------------------------------------------------------------------------
 local function FlushQueue()
     flushTimer = nil
+    if not T.db then LoadSettings() end
     if InCombat() then
         T.lastStatus = "Queued (combat)"
         if T.RefreshUI then T.RefreshUI() end
         return
     end
     if not next(pendingQueue) then return end
+
+    local batch = {}
+    for k, entry in pairs(pendingQueue) do
+        batch[#batch + 1] = entry
+        pendingQueue[k] = nil
+    end
+
+    local undoStep = CaptureUndoState()
     local writes = {}
-    local includeRaid = T.db and T.db.mirrorRaid == true
-    for base, val in pairs(pendingQueue) do
-        writes[base] = val
-        if includeRaid then
-            local def = T.DEFS[base]
-            local rname = def and T.GetRaidCVar(def)
-            if rname and T.CVarExists(rname) then
-                writes[rname] = val
+    local statusText = nil
+    local lastReason = "user"
+    local lastValTable = T.db.values
+    local raidUnlocked = false
+    local cityActive = T.IsCityModeActive()
+
+    for _, item in ipairs(batch) do
+        local prof, base, val = item.prof, item.cvar, item.value
+        local def = T.DEFS[base]
+        if def and not T.IsBlockedCVar(base) then
+            if prof == "city" then
+                lastReason = "city_user"
+                lastValTable = T.db.cityValues
+                T.db.cityValues[base] = val
+                if cityActive then
+                    if not T.db.cityApplied and T.db.worldSnapshot[base] == nil then
+                        T.db.worldSnapshot[base] = (T.db.values[base] ~= nil and tostring(T.db.values[base])) or T.ReadCVarString(base)
+                    elseif T.db.worldSnapshot[base] == nil then
+                        T.db.worldSnapshot[base] = (T.db.values[base] ~= nil and tostring(T.db.values[base])) or T.ReadCVarString(base)
+                    end
+                    T.db.cityApplied = true
+                    writes[base] = val
+                else
+                    statusText = "Saved for City Mode"
+                end
+            elseif prof == "raid" then
+                local rname = T.GetRaidCVar(def)
+                if rname and T.CVarExists(rname) then
+                    lastReason = "raid_user"
+                    lastValTable = T.db.raidValues
+                    if T.db.mirrorRaid then
+                        T.db.mirrorRaid = false
+                        raidUnlocked = true
+                    end
+                    T.db.raidValues[base] = val
+                    writes[rname] = val
+                end
+            else
+                -- World profile
+                lastReason = "user"
+                lastValTable = T.db.values
+                T.db.values[base] = val
+                if T.db.cityApplied and T.db.cityValues[base] ~= nil then
+                    -- City override is active right now: update worldSnapshot for when we leave the city.
+                    T.db.worldSnapshot[base] = tostring(val)
+                    statusText = "Saved to World (City active)"
+                else
+                    writes[base] = val
+                end
+                if T.db.mirrorRaid then
+                    local rname = T.GetRaidCVar(def)
+                    if rname and T.CVarExists(rname) then
+                        writes[rname] = val
+                    end
+                end
             end
         end
     end
-    for k in pairs(pendingQueue) do pendingQueue[k] = nil end
-    CommitBatch(writes, "user")
+
+    if raidUnlocked then
+        T.Say("Mirror Raid disabled so your Raid profile stays independent from World.")
+    end
+
+    CommitBatch(writes, lastReason, {
+        undoStep = undoStep,
+        valTable = lastValTable,
+        statusText = statusText,
+        recordEvenIfNoCVarWrite = true,
+    })
 end
 T.FlushQueue = FlushQueue
 
@@ -512,32 +697,115 @@ function T.RequestChange(cvar, value, opts)
     if not T.db then LoadSettings() end
     local def = T.DEFS[cvar]
     if not def or T.IsBlockedCVar(cvar) or not T.CVarExists(cvar) then return false end
+    local prof = (opts and opts.profile) or T.GetEditingProfile()
+    if prof == "raid" and not T.GetRaidCVar(def) then return false end
+
     local snapped = T.ClampUserValue(def, value, opts and opts.fine)
     if not T.Number(snapped) then return false end
-    local current = T.GetLiveValue(cvar)
-    if SameNum(snapped, current) then return false end
+    local current, isInherited = T.GetProfileDisplayValue(cvar, prof)
+    if not isInherited and SameNum(snapped, current) then return false end
 
     if InCombat() then
-        pendingQueue[cvar] = snapped
+        pendingQueue[QueueKey(prof, cvar)] = { prof = prof, cvar = cvar, value = snapped }
         T.lastStatus = "Queued (combat)"
         T.Say("In combat: queued " .. def.label .. " to apply when combat ends.")
         if T.RefreshUI then T.RefreshUI() end
         return true
     end
 
-    if T.db.paused then
+    if T.db.paused and prof ~= "city" then
         T.db.paused = false
-        -- Re-apply other saved values cleanly without overwriting this new edit.
+        T.ApplySaved("manual", cvar)
+    elseif T.db.paused and prof == "city" and T.IsCityModeActive() then
+        T.db.paused = false
         T.ApplySaved("manual", cvar)
     end
 
-    pendingQueue[cvar] = snapped
+    pendingQueue[QueueKey(prof, cvar)] = { prof = prof, cvar = cvar, value = snapped }
     T.lastStatus = "Pending write..."
     ScheduleFlush()
     if T.RefreshUI then T.RefreshUI() end
     return true
 end
 
+---------------------------------------------------------------------------
+-- City Mode Zone Reconciliation (Automatic Enter / Exit + Cross-Char Recovery)
+---------------------------------------------------------------------------
+function T.ReconcileCityState(reason)
+    if not T.db then LoadSettings() end
+    if InCombat() then
+        pendingZoneSync = true
+        T.lastStatus = "City swap queued (combat)"
+        if T.RefreshUI then T.RefreshUI() end
+        return false
+    end
+    pendingZoneSync = false
+
+    local inCity, cityName = T.DetectCapitalCity()
+    local hasCityOverrides = next(T.db.cityValues) ~= nil
+    local wantCity = T.IsEnabled() and T.db.cityMode == true and not T.db.paused and inCity and hasCityOverrides
+
+    if wantCity then
+        local writes = {}
+        local count = 0
+        for base, val in pairs(T.db.cityValues) do
+            if not T.IsBlockedCVar(base) and T.CVarExists(base) and T.Number(val) then
+                if T.db.worldSnapshot[base] == nil then
+                    T.db.worldSnapshot[base] = (T.db.values[base] ~= nil and tostring(T.db.values[base])) or T.ReadCVarString(base)
+                end
+                if not SameNum(T.ReadCVarNumber(base), val) then
+                    writes[base] = val
+                    count = count + 1
+                end
+            end
+        end
+        T.db.cityApplied = true
+        if next(writes) then
+            CommitBatch(writes, "city_enter", { statusText = "Synced (City Mode)" })
+            if reason ~= "silent" then
+                T.Say(format("City Mode active (%s): applied %d override(s).", cityName or "City", count))
+            end
+        elseif T.RefreshUI then
+            T.RefreshUI()
+        end
+        return true
+    elseif T.db.cityApplied then
+        local writes = {}
+        local count = 0
+        local keys = {}
+        for base in pairs(T.db.cityValues) do keys[base] = true end
+        for base in pairs(T.db.worldSnapshot) do keys[base] = true end
+        for base in pairs(keys) do
+            if not T.IsBlockedCVar(base) and T.CVarExists(base) then
+                local target = T.db.values[base]
+                if not T.Number(target) then target = tonumber(T.db.worldSnapshot[base] or "") end
+                if not T.Number(target) then target = tonumber(T.db.orig[base] or "") end
+                if T.Number(target) and not SameNum(T.ReadCVarNumber(base), target) then
+                    writes[base] = target
+                    count = count + 1
+                end
+            end
+        end
+        T.db.cityApplied = false
+        for k in pairs(T.db.worldSnapshot) do T.db.worldSnapshot[k] = nil end
+        if next(writes) then
+            CommitBatch(writes, "city_exit", { statusText = "Synced" })
+            if reason ~= "silent" then
+                T.Say(format("City Mode inactive: restored %d World setting(s).", count))
+            end
+        elseif T.RefreshUI then
+            T.RefreshUI()
+        end
+        return true
+    end
+
+    if T.RefreshUI then T.RefreshUI() end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Undo, Reset, Game Defaults, Lock Current, Pause & ApplySaved
+---------------------------------------------------------------------------
 function T.Undo()
     if not T.db then LoadSettings() end
     if InCombat() then
@@ -554,79 +822,262 @@ function T.Undo()
         T.Say("Nothing to undo.")
         return false
     end
+
+    T.db.values = CopyTableShallow(step.prevValues)
+    T.db.cityValues = CopyTableShallow(step.prevCityValues)
+    T.db.raidValues = CopyTableShallow(step.prevRaidValues)
+    T.db.orig = CopyTableShallow(step.prevOrig)
+    T.db.worldSnapshot = CopyTableShallow(step.prevWorldSnapshot)
+    T.db.mirrorRaid = step.prevMirrorRaid == true
+    T.db.cityApplied = step.prevCityApplied == true
+
     local writes = {}
-    for name, beforeVal in pairs(step.prevCVars) do
+    for name, beforeVal in pairs(step.prevCVars or {}) do
         if T.Number(beforeVal) then writes[name] = beforeVal end
     end
-    CommitBatch(writes, "undo", {
-        prevValues = step.prevValues,
-        prevOrig = step.prevOrig,
-    })
+    CommitBatch(writes, "undo")
     T.Say("Undid last graphics change.")
     if T.RefreshUI then T.RefreshUI() end
     return true
 end
 
-local function CollectResetTargets(catKey)
-    local clearBases = {}
+local function CollectCategoryBases(catKey)
+    local out = {}
     for cvar, def in pairs(T.DEFS) do
         if catKey == nil or def.category == catKey then
-            clearBases[cvar] = true
-            if def.companion then clearBases[def.companion[1]] = true end
+            out[cvar] = true
+            if def.companion then out[def.companion[1]] = true end
         end
     end
-    return clearBases
+    return out
 end
 
-function T.ResetCategory(catKey)
+function T.ResetCategory(catKey, prof)
     if not T.db then LoadSettings() end
     if InCombat() then
         T.Say("Cannot reset graphics settings during combat.")
         return false
     end
     ClearPendingQueue()
-    local clearBases = CollectResetTargets(catKey)
+    prof = prof or T.GetEditingProfile()
+    local bases = CollectCategoryBases(catKey)
+    local undoStep = CaptureUndoState()
     local writes = {}
-    for base in pairs(clearBases) do
-        local def = T.DEFS[base]
-        local candidates = { base }
-        local rname = def and T.GetRaidCVar(def)
-        if rname then candidates[2] = rname end
-        for _, name in ipairs(candidates) do
-            local origVal = T.db.orig[name]
-            if origVal ~= nil and origVal ~= false then
-                local num = tonumber(origVal)
-                if T.Number(num) then writes[name] = num end
+    local changedAny = false
+
+    if prof == "city" then
+        for base in pairs(bases) do
+            if T.db.cityValues[base] ~= nil then
+                T.db.cityValues[base] = nil
+                changedAny = true
+                if T.db.cityApplied and T.CVarExists(base) then
+                    local target = T.db.values[base]
+                    if not T.Number(target) then target = tonumber(T.db.worldSnapshot[base] or "") end
+                    if not T.Number(target) then target = tonumber(T.db.orig[base] or "") end
+                    if T.Number(target) then writes[base] = target end
+                end
+                T.db.worldSnapshot[base] = nil
             end
         end
-    end
-
-    if next(writes) then
-        CommitBatch(writes, "reset", { clearBases = clearBases })
-    else
-        -- Even if live values already match orig, clear tracked overrides cleanly.
-        for base in pairs(clearBases) do
-            T.db.values[base] = nil
-            T.db.orig[base] = nil
+        if next(T.db.cityValues) == nil then
+            T.db.cityApplied = false
+        end
+    elseif prof == "raid" then
+        for base in pairs(bases) do
             local def = T.DEFS[base]
             local rname = def and T.GetRaidCVar(def)
-            if rname then T.db.orig[rname] = nil end
+            if rname then
+                if T.db.raidValues[base] ~= nil then
+                    T.db.raidValues[base] = nil
+                    changedAny = true
+                end
+                local origVal = T.db.orig[rname]
+                if origVal ~= nil and origVal ~= false then
+                    local num = tonumber(origVal)
+                    if T.Number(num) then writes[rname] = num; changedAny = true end
+                    T.db.orig[rname] = nil
+                end
+            end
         end
-        if T.RefreshUI then T.RefreshUI() end
+    else
+        for base in pairs(bases) do
+            local def = T.DEFS[base]
+            local candidates = { base }
+            local rname = def and T.GetRaidCVar(def)
+            if rname then candidates[2] = rname end
+            for _, name in ipairs(candidates) do
+                local origVal = T.db.orig[name]
+                if origVal ~= nil and origVal ~= false then
+                    local num = tonumber(origVal)
+                    if T.Number(num) then
+                        if name == base and T.db.cityApplied and T.db.cityValues[base] ~= nil then
+                            T.db.worldSnapshot[base] = tostring(num)
+                        else
+                            writes[name] = num
+                        end
+                        changedAny = true
+                    end
+                    T.db.orig[name] = nil
+                end
+            end
+            if T.db.values[base] ~= nil then
+                T.db.values[base] = nil
+                changedAny = true
+            end
+        end
+        if catKey == nil then T.db.paused = false end
     end
 
-    if catKey == nil then
-        T.db.paused = false
-        T.Say("All TinkerHDR overrides restored to pre-TinkerHDR values.")
+    if next(writes) or changedAny then
+        CommitBatch(writes, "reset", { undoStep = undoStep, recordEvenIfNoCVarWrite = changedAny })
+    elseif T.RefreshUI then
+        T.RefreshUI()
+    end
+
+    local catTitle = catKey and (T.CATEGORY_BY_KEY[catKey] and T.CATEGORY_BY_KEY[catKey].title or catKey) or "All settings"
+    if prof == "city" then
+        T.Say(catTitle .. " cleared from City Mode (inheriting World).")
+    elseif prof == "raid" then
+        T.Say(catTitle .. " restored to pre-TinkerHDR Raid values.")
     else
-        local cat = T.CATEGORY_BY_KEY[catKey]
-        T.Say((cat and cat.title or catKey) .. " restored to pre-TinkerHDR values.")
+        T.Say(catTitle .. " restored to pre-TinkerHDR values.")
     end
     return true
 end
 
-function T.ResetAll()
-    return T.ResetCategory(nil)
+function T.ResetAll(prof)
+    return T.ResetCategory(nil, prof)
+end
+
+function T.ResetCategoryToGameDefaults(catKey, prof)
+    if not T.db then LoadSettings() end
+    if InCombat() then
+        T.Say("Cannot reset to game defaults during combat.")
+        return false
+    end
+    ClearPendingQueue()
+    prof = prof or T.GetEditingProfile()
+    local bases = CollectCategoryBases(catKey)
+    local undoStep = CaptureUndoState()
+    local writes = {}
+    local changedAny = false
+    local cityActive = T.IsCityModeActive()
+
+    for base in pairs(bases) do
+        local def = T.DEFS[base]
+        if def and not T.IsBlockedCVar(base) and T.CVarExists(base) then
+            local baseDef = T.GetCVarDefaultNumber(base)
+            if prof == "city" then
+                if T.Number(baseDef) then
+                    T.db.cityValues[base] = baseDef
+                    changedAny = true
+                    if cityActive then
+                        if T.db.worldSnapshot[base] == nil then
+                            T.db.worldSnapshot[base] = (T.db.values[base] ~= nil and tostring(T.db.values[base])) or T.ReadCVarString(base)
+                        end
+                        T.db.cityApplied = true
+                        writes[base] = baseDef
+                    end
+                end
+            elseif prof == "raid" then
+                local rname = T.GetRaidCVar(def)
+                if rname and T.CVarExists(rname) then
+                    local rDef = T.GetCVarDefaultNumber(rname) or baseDef
+                    if T.Number(rDef) then
+                        if T.db.mirrorRaid then T.db.mirrorRaid = false end
+                        T.db.raidValues[base] = nil
+                        writes[rname] = rDef
+                        changedAny = true
+                    end
+                end
+            else
+                if T.Number(baseDef) then
+                    T.db.values[base] = nil
+                    changedAny = true
+                    if T.db.cityApplied and T.db.cityValues[base] ~= nil then
+                        T.db.worldSnapshot[base] = tostring(baseDef)
+                    else
+                        writes[base] = baseDef
+                    end
+                end
+                if T.db.mirrorRaid then
+                    local rname = T.GetRaidCVar(def)
+                    if rname and T.CVarExists(rname) then
+                        local rDef = T.GetCVarDefaultNumber(rname) or baseDef
+                        if T.Number(rDef) then
+                            writes[rname] = rDef
+                            changedAny = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if next(writes) or changedAny then
+        CommitBatch(writes, "defaults", {
+            undoStep = undoStep,
+            recordEvenIfNoCVarWrite = changedAny,
+            statusText = (prof == "city" and not cityActive) and "City set to Game Defaults" or "Reset to Game Defaults",
+        })
+    elseif T.RefreshUI then
+        T.RefreshUI()
+    end
+
+    local catTitle = catKey and (T.CATEGORY_BY_KEY[catKey] and T.CATEGORY_BY_KEY[catKey].title or catKey) or "All settings"
+    T.Say(format("%s (%s profile) set to WoW Game Defaults. Click Undo to revert.", catTitle, prof:gsub("^%l", string.upper)))
+    return true
+end
+
+function T.ResetAllToGameDefaults(prof)
+    return T.ResetCategoryToGameDefaults(nil, prof)
+end
+
+function T.LockCurrentSettings(prof)
+    if not T.db then LoadSettings() end
+    prof = prof or T.GetEditingProfile()
+    local undoStep = CaptureUndoState()
+    local tbl = T.GetProfileValueTable(prof)
+    local locked = 0
+
+    for base, def in pairs(T.DEFS) do
+        if not T.IsBlockedCVar(base) then
+            if prof == "raid" then
+                local rname = T.GetRaidCVar(def)
+                if rname and T.CVarExists(rname) then
+                    local live = T.ReadCVarNumber(rname)
+                    local gdef = T.GetCVarDefaultNumber(rname) or T.GetCVarDefaultNumber(base)
+                    if T.Number(live) and (not T.Number(gdef) or not SameNum(live, gdef)) then
+                        if tbl[base] == nil or not SameNum(tbl[base], live) then
+                            tbl[base] = live
+                            locked = locked + 1
+                        end
+                    end
+                end
+            else
+                if T.CVarExists(base) then
+                    local live = T.ReadCVarNumber(base)
+                    local gdef = T.GetCVarDefaultNumber(base)
+                    if T.Number(live) and (not T.Number(gdef) or not SameNum(live, gdef)) then
+                        if tbl[base] == nil or not SameNum(tbl[base], live) then
+                            tbl[base] = live
+                            locked = locked + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if locked > 0 then
+        PushUndoStep(undoStep)
+        T.lastStatus = format("Locked %d live setting(s)", locked)
+        T.Say(format("Locked %d non-default live setting(s) into %s profile for Keep Values.", locked, prof:gsub("^%l", string.upper)))
+    else
+        T.Say("All non-default live settings are already locked in this profile.")
+    end
+    if T.RefreshUI then T.RefreshUI() end
+    return locked
 end
 
 function T.SetPaused(on)
@@ -640,21 +1091,28 @@ function T.SetPaused(on)
     ClearPendingQueue()
     if on then
         local writes = {}
-        for base in pairs(T.db.values) do
-            local def = T.DEFS[base]
-            local candidates = { base }
-            local rname = def and T.GetRaidCVar(def)
-            if rname then candidates[#candidates + 1] = rname end
-            if def and def.companion then candidates[#candidates + 1] = def.companion[1] end
-            for _, name in ipairs(candidates) do
-                local origVal = T.db.orig[name]
-                if origVal ~= nil and origVal ~= false then
-                    local num = tonumber(origVal)
-                    if T.Number(num) then writes[name] = num end
+        local seen = {}
+        for _, tbl in ipairs({ T.db.values, T.db.cityValues, T.db.raidValues }) do
+            for base in pairs(tbl) do
+                if not seen[base] then
+                    seen[base] = true
+                    local def = T.DEFS[base]
+                    local candidates = { base }
+                    local rname = def and T.GetRaidCVar(def)
+                    if rname then candidates[#candidates + 1] = rname end
+                    if def and def.companion then candidates[#candidates + 1] = def.companion[1] end
+                    for _, name in ipairs(candidates) do
+                        local origVal = T.db.orig[name]
+                        if origVal ~= nil and origVal ~= false then
+                            local num = tonumber(origVal)
+                            if T.Number(num) then writes[name] = num end
+                        end
+                    end
                 end
             end
         end
         T.db.paused = true
+        T.db.cityApplied = false
         T.lastStatus = "Paused (A/B Compare)"
         if next(writes) then
             CommitBatch(writes, "pause")
@@ -677,22 +1135,41 @@ function T.ApplySaved(reason, skipBase)
         if T.DetectConflicts() then return 0 end
     end
 
+    local cityActive = T.IsCityModeActive() and next(T.db.cityValues) ~= nil
     local writes = {}
-    local includeRaid = T.db.mirrorRaid == true
     local baseCount = 0
+
+    -- 1. World profile (skipping base CVars currently owned by active City Mode)
     for base, val in pairs(T.db.values) do
         if base ~= skipBase then
             local def = T.DEFS[base]
             if def and not T.IsBlockedCVar(base) and T.Number(val) then
-                if T.CVarExists(base) and not SameNum(T.ReadCVarNumber(base), val) then
-                    writes[base] = val
-                    baseCount = baseCount + 1
+                if not (cityActive and T.db.cityValues[base] ~= nil) then
+                    if T.CVarExists(base) and not SameNum(T.ReadCVarNumber(base), val) then
+                        writes[base] = val
+                        baseCount = baseCount + 1
+                    end
                 end
-                if includeRaid then
+                if T.db.mirrorRaid then
                     local rname = T.GetRaidCVar(def)
                     if rname and T.CVarExists(rname) and not SameNum(T.ReadCVarNumber(rname), val) then
                         writes[rname] = val
                     end
+                end
+            end
+        end
+    end
+
+    -- 2. Independent Raid profile (when Mirror Raid is OFF)
+    if not T.db.mirrorRaid then
+        for base, val in pairs(T.db.raidValues) do
+            if base ~= skipBase then
+                local def = T.DEFS[base]
+                local rname = def and T.GetRaidCVar(def)
+                if rname and not T.IsBlockedCVar(rname) and T.CVarExists(rname) and T.Number(val)
+                    and not SameNum(T.ReadCVarNumber(rname), val) then
+                    writes[rname] = val
+                    baseCount = baseCount + 1
                 end
             end
         end
@@ -707,9 +1184,12 @@ function T.ApplySaved(reason, skipBase)
         else
             T.Say(format("Restored %d TinkerHDR value(s).", baseCount))
         end
-    elseif reason == "manual" and not skipBase then
+    elseif reason == "manual" and not skipBase and not cityActive then
         T.Say("All TinkerHDR values are already active.")
     end
+
+    -- 3. Reconcile City Mode (applies cityValues if in a city, or restores World if logged out in a city!)
+    T.ReconcileCityState(reason == "manual" and "manual" or "silent")
     return baseCount
 end
 
@@ -717,6 +1197,7 @@ function T.ResetRuntimeState()
     ClearPendingQueue()
     for i = #undoStack, 1, -1 do undoStack[i] = nil end
     conflictCache = nil
+    pendingZoneSync = false
     T.lastStatus = "Synced"
     T.lastClamped = nil
     T.ClearCVarCache()
@@ -748,7 +1229,8 @@ end
 ---------------------------------------------------------------------------
 function T.Command(msg)
     if not T.db then LoadSettings() end
-    local cmd = (msg or ""):lower():match("^%s*(%S*)") or ""
+    local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
+    cmd, arg = cmd or "", arg or ""
     if cmd == "show" then
         if T.ShowWindow then T.ShowWindow() end
     elseif cmd == "hide" then
@@ -765,19 +1247,40 @@ function T.Command(msg)
         T.SetPaused(not T.db.paused)
     elseif cmd == "reset" then
         T.ResetAll()
+    elseif cmd == "defaults" then
+        T.ResetAllToGameDefaults()
+    elseif cmd == "lock" then
+        T.LockCurrentSettings()
+    elseif cmd == "city" then
+        if arg == "on" then T.SetCityMode(true)
+        elseif arg == "off" then T.SetCityMode(false)
+        else T.SetCityMode(not T.db.cityMode) end
+        T.Say("City Mode " .. (T.db.cityMode and "enabled." or "disabled."))
+    elseif cmd == "profile" then
+        if VALID_PROFILES[arg] then
+            T.SetEditingProfile(arg)
+            T.Say("Editing profile switched to " .. arg:gsub("^%l", string.upper) .. ".")
+        else
+            T.Say("Usage: /thdr profile world | city | raid")
+        end
     elseif cmd == "status" then
         local conflicts = T.DetectConflicts(true)
         local hdr = T.ReadCVarNumber("HDROutput")
-        T.Say(format("TinkerHDR %s | Overrides: %d | HDR: %s | Keep: %s | Raid: %s | Paused: %s | Conflicts: %s",
+        local inCity, cityName = T.DetectCapitalCity()
+        T.Say(format("TinkerHDR %s | Profiles W:%d C:%d R:%d | HDR: %s | City Mode: %s (%s) | Keep: %s | Mirror Raid: %s | Paused: %s | Conflicts: %s",
             T.IsEnabled() and "ON" or "OFF",
-            T.GetModifiedCount(),
+            T.GetTotalProfileCount("world"),
+            T.GetTotalProfileCount("city"),
+            T.GetTotalProfileCount("raid"),
             (hdr and hdr >= 1) and "ON" or "OFF",
+            T.db.cityMode and "ON" or "OFF",
+            inCity and (cityName or "In City") or "Outside",
             T.db.keep and "ON" or "OFF",
             T.db.mirrorRaid and "ON" or "OFF",
             T.db.paused and "YES" or "NO",
             conflicts and table.concat(conflicts, ", ") or "None"))
     elseif cmd == "help" then
-        T.Say("/thdr or /tinkerhdr - toggle console | undo | apply | pause | reset | status | resetpos")
+        T.Say("/thdr - toggle | city [on|off] | profile [world|city|raid] | defaults | lock | undo | apply | pause | reset | status | resetpos")
     else
         if T.ToggleWindow then T.ToggleWindow() end
     end
@@ -796,7 +1299,7 @@ local function RegisterHub()
         category = "tools",
         cardAction = "open",
         icon = "Interface\\AddOns\\ArchmageX\\Modules\\TinkerHDR\\Icon",
-        description = "Advanced HDR calibration and graphics CVar console with debounced writes, readback checks, undo, and A/B pause.",
+        description = "Advanced HDR calibration and graphics CVar console with World/City/Raid profiles, Game Defaults, undo, and A/B pause.",
         open = function() if T.ShowWindow then T.ShowWindow() end end,
         settings = function() if T.ShowWindow then T.ShowWindow() end end,
         isEnabled = function() return T.IsEnabled() end,
@@ -806,7 +1309,10 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
-for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
+for _, ev in ipairs({
+    "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
+    "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
+}) do
     pcall(events.RegisterEvent, events, ev)
 end
 
@@ -832,15 +1338,26 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
             local conflicts = T.DetectConflicts(true)
             if conflicts and not conflictNotified then
                 conflictNotified = true
-                T.Say("|cfff5b82e" .. table.concat(conflicts, ", ") .. "|r is also loaded. Auto-restore is paused to prevent a graphics tug-of-war; manual edits and Apply Now remain available.")
+                T.Say("|cfff5b82e" .. table.concat(conflicts, ", ") .. "|r is also loaded. Auto-restore is paused to prevent a graphics tug-of-war; manual edits and City Mode remain available.")
             end
-            if T.IsEnabled() and T.db.keep and not T.db.paused and C_Timer and type(C_Timer.After) == "function" then
-                C_Timer.After(2.0, function() T.ApplySaved("login") end)
+            if T.IsEnabled() and not T.db.paused and C_Timer and type(C_Timer.After) == "function" then
+                C_Timer.After(2.0, function()
+                    if T.db.keep then
+                        T.ApplySaved("login")
+                    else
+                        T.ReconcileCityState("login")
+                    end
+                end)
             end
+        else
+            T.ReconcileCityState("zone")
         end
         if T.RefreshUI then T.RefreshUI() end
+    elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
+        T.ReconcileCityState("zone")
     elseif event == "PLAYER_REGEN_ENABLED" then
         if next(pendingQueue) then ScheduleFlush() end
+        if pendingZoneSync then T.ReconcileCityState("combat_end") end
         if T.RefreshUI then T.RefreshUI() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         if T.RefreshUI then T.RefreshUI() end

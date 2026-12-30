@@ -242,12 +242,12 @@ end
 
 local function ToggleSwitch(parent, onToggle)
     local sw = CreateFrame("Button", nil, parent)
-    sw:SetSize(42, 18)
+    sw:SetSize(40, 18)
     sw:EnableMouse(true)
     local track = Fill(sw, "BACKGROUND", C.offTrack); track:SetAllPoints()
     local border = Border(sw, C.offEdge, 1, "BORDER", 0)
     local thumb = Fill(sw, "OVERLAY", C.thumbOff)
-    thumb:SetSize(15, 12)
+    thumb:SetSize(14, 12)
     sw.track, sw.border, sw.thumb = track, border, thumb
     local state, hovered, dimmed = false, false, false
 
@@ -285,6 +285,7 @@ end
 
 local function ShowCVarTooltip(owner, def)
     if not GameTooltip or (GameTooltip.IsForbidden and GameTooltip:IsForbidden()) then return end
+    local prof = T.GetEditingProfile()
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(def.label, 1, 1, 1)
     if def.tip then
@@ -295,20 +296,22 @@ local function ShowCVarTooltip(owner, def)
     elseif def.kind ~= "toggle" then
         GameTooltip:AddLine("Higher value = richer detail / stronger effect.", 0.65, 0.85, 0.98, true)
     end
-    local live = T.GetLiveValue(def.cvar)
-    if T.Number(live) then
-        GameTooltip:AddLine("Current live value: " .. T.FormatDisplayValue(def, live), 0.94, 0.95, 0.98)
+    local val, inherited = T.GetProfileDisplayValue(def.cvar, prof)
+    if T.Number(val) then
+        local tag = inherited and " (inherits World)" or ""
+        GameTooltip:AddLine("Profile value: " .. T.FormatDisplayValue(def, val) .. tag, 0.94, 0.95, 0.98)
     end
-    local gameDef = T.GetCVarDefaultNumber(def.cvar)
+    local targetCvar = (prof == "raid" and T.GetRaidCVar(def)) or def.cvar
+    local gameDef = T.GetCVarDefaultNumber(targetCvar) or T.GetCVarDefaultNumber(def.cvar)
     if T.Number(gameDef) then
         GameTooltip:AddLine("Game default: " .. T.FormatDisplayValue(def, gameDef), 0.62, 0.68, 0.76)
     end
-    local origRaw = T.db and T.db.orig and T.db.orig[def.cvar]
+    local origRaw = T.db and T.db.orig and T.db.orig[targetCvar]
     if origRaw and origRaw ~= false then
         GameTooltip:AddLine("Pre-TinkerHDR original: " .. T.FormatDisplayValue(def, tonumber(origRaw)), 0.96, 0.76, 0.28)
     end
     local rname = T.GetRaidCVar(def)
-    local cvarLine = rname and ("CVar: " .. def.cvar .. "  (Raid: " .. rname .. ")") or ("CVar: " .. def.cvar)
+    local cvarLine = rname and ("CVar: " .. def.cvar .. "  (Raid: " .. rname .. ")") or ("CVar: " .. def.cvar .. "  (Global)")
     GameTooltip:AddLine(cvarLine, 0.50, 0.54, 0.62)
     GameTooltip:Show()
 end
@@ -355,27 +358,24 @@ local function AcquireRow(w, idx)
 
     row.label = Font(row, 11.5, C.text, "LEFT")
     row.label:SetPoint("TOPLEFT", 12, -9)
-    row.label:SetWidth(240)
+    row.label:SetWidth(256)
 
     row.sub = Font(row, 9.5, C.dim, "LEFT")
     row.sub:SetPoint("BOTTOMLEFT", 12, 9)
-    row.sub:SetWidth(240)
+    row.sub:SetWidth(256)
 
-    -- Toggle control
     row.toggle = ToggleSwitch(row, function(checked)
         if row.def then T.RequestChange(row.def.cvar, checked and 1 or 0) end
     end)
     row.toggle:SetPoint("RIGHT", -14, 0)
     row.toggle:Hide()
 
-    -- Choice pill container
     row.choiceHost = CreateFrame("Frame", nil, row)
     row.choiceHost:SetPoint("RIGHT", -12, 0)
     row.choiceHost:SetSize(308, 24)
     row.choiceHost:Hide()
     row.choiceBtns = {}
 
-    -- Slider control (pure procedural Slider, zero templates)
     row.sliderHost = CreateFrame("Frame", nil, row)
     row.sliderHost:SetPoint("RIGHT", -12, 0)
     row.sliderHost:SetSize(312, 28)
@@ -471,7 +471,7 @@ local function AcquireRow(w, idx)
 end
 
 ---------------------------------------------------------------------------
--- Main Flight-Deck Window (840 x 560)
+-- Main Flight-Deck Window (860 x 588)
 ---------------------------------------------------------------------------
 local function UpdateScrollVisual(w)
     if not w or not w.scroll or not w.scrollbar then return end
@@ -501,7 +501,7 @@ local function BuildWindow()
 
     local w = CreateFrame("Frame", "TinkerHDRFrame", UIParent)
     T.window = w
-    w:SetSize(840, 560)
+    w:SetSize(860, 588)
     w:SetPoint("CENTER", UIParent, "CENTER", T.db.x or 0, T.db.y or 0)
     w:SetFrameStrata("MEDIUM")
     if ArchmageX and ArchmageX.MakeToplevel then
@@ -529,7 +529,7 @@ local function BuildWindow()
     w.topStripe:SetPoint("TOPLEFT", 1, -1); w.topStripe:SetPoint("TOPRIGHT", -1, -1); w.topStripe:SetHeight(2)
     w.cornerTicks = CornerTicks(w, C.accentSoft, 10, 8, 1, 2, 10)
 
-    -- Header bar (52px)
+    -- Header bar (50px)
     local header = CreateFrame("Frame", nil, w)
     header:SetPoint("TOPLEFT", 2, -3); header:SetPoint("TOPRIGHT", -2, -3); header:SetHeight(50)
     header:EnableMouse(true)
@@ -571,39 +571,68 @@ local function BuildWindow()
     w.closeBtn:SetPoint("RIGHT", -12, 0)
 
     local statusPill = CreateFrame("Frame", nil, header)
-    statusPill:SetSize(130, 20); statusPill:SetPoint("RIGHT", w.closeBtn, "LEFT", -10, 0)
+    statusPill:SetSize(134, 20); statusPill:SetPoint("RIGHT", w.closeBtn, "LEFT", -10, 0)
     statusPill.bg = Fill(statusPill, "BACKGROUND", C.greenBg); statusPill.bg:SetAllPoints()
     statusPill.border = Border(statusPill, C.greenBorder, 1, "BORDER", 0)
     statusPill.text = Font(statusPill, 9.5, C.green, "CENTER"); statusPill.text:SetPoint("CENTER", 0, 0)
-    statusPill.text:SetText("LIVE")
+    statusPill.text:SetText("LIVE · WORLD")
     w.statusPill = statusPill
 
-    -- Top Utility Strip (38px)
+    -- Top Utility & Profile Strip (68px = two 34px rows)
     local util = CreateFrame("Frame", nil, w)
     util:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
     util:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, 0)
-    util:SetHeight(38)
+    util:SetHeight(68)
     util.bg = Fill(util, "BACKGROUND", C.hull); util.bg:SetAllPoints()
+    util.midSep = Fill(util, "BORDER", C.hairline)
+    util.midSep:SetPoint("TOPLEFT", 0, -34); util.midSep:SetPoint("TOPRIGHT", 0, -34); util.midSep:SetHeight(1)
     util.sep = Fill(util, "BORDER", C.hairline)
     util.sep:SetPoint("BOTTOMLEFT", 0, 0); util.sep:SetPoint("BOTTOMRIGHT", 0, 0); util.sep:SetHeight(1)
     w.utilStrip = util
 
     local function MakeUtilToggle(xOff, labelTxt, cb)
         local sw = ToggleSwitch(util, cb)
-        sw:SetPoint("LEFT", xOff, 0)
+        sw:SetPoint("TOPLEFT", xOff, -8)
         local lbl = Font(util, 10.5, C.text, "LEFT")
-        lbl:SetPoint("LEFT", sw, "RIGHT", 8, 0)
+        lbl:SetPoint("LEFT", sw, "RIGHT", 7, 0)
         lbl:SetText(labelTxt)
         return sw, lbl
     end
 
     w.keepToggle = MakeUtilToggle(14, "Keep Values", function(v) T.SetKeepValues(v) end)
-    w.raidToggle = MakeUtilToggle(176, "Mirror Raid / Instance", function(v) T.SetMirrorRaid(v) end)
-    w.pauseToggle = MakeUtilToggle(388, "Pause & Compare", function(v) T.SetPaused(v) end)
+    w.raidToggle = MakeUtilToggle(156, "Mirror Raid", function(v) T.SetMirrorRaid(v) end)
+    w.cityToggle = MakeUtilToggle(294, "City Mode", function(v) T.SetCityMode(v) end)
+    w.pauseToggle = MakeUtilToggle(424, "Pause & Compare", function(v) T.SetPaused(v) end)
 
     w.overrideSummary = Font(util, 10, C.muted, "RIGHT")
-    w.overrideSummary:SetPoint("RIGHT", -14, 0)
-    w.overrideSummary:SetText("0 overrides")
+    w.overrideSummary:SetPoint("TOPRIGHT", -14, -11)
+    w.overrideSummary:SetText("W:0  C:0  R:0")
+
+    -- Row 2: 3-Profile Editor Switcher (World | City | Raid) + Live Zone Badge
+    local profLabel = Font(util, 9.5, C.dim, "LEFT")
+    profLabel:SetPoint("BOTTOMLEFT", 14, 11)
+    profLabel:SetText("PROFILE:")
+
+    w.profileBtns = {}
+    local profSpecs = {
+        { key = "world", label = "World", width = 104 },
+        { key = "city",  label = "City",  width = 104 },
+        { key = "raid",  label = "Raid",  width = 112 },
+    }
+    local px = 76
+    for _, ps in ipairs(profSpecs) do
+        local pb = AlloyButton(util, ps.label, ps.width, 22, function()
+            T.SetEditingProfile(ps.key)
+            if w.scroll then w.scroll:SetVerticalScroll(0) end
+        end, nil, 10)
+        pb:SetPoint("BOTTOMLEFT", px, 6)
+        w.profileBtns[ps.key] = pb
+        px = px + ps.width + 6
+    end
+
+    w.zoneBadge = Font(util, 10, C.muted, "RIGHT")
+    w.zoneBadge:SetPoint("BOTTOMRIGHT", -14, 11)
+    w.zoneBadge:SetText("Outside City")
 
     -- Footer Bar (42px)
     local footer = CreateFrame("Frame", nil, w)
@@ -613,14 +642,20 @@ local function BuildWindow()
     footer.sep:SetPoint("TOPLEFT", 0, 0); footer.sep:SetPoint("TOPRIGHT", 0, 0); footer.sep:SetHeight(1)
     w.footer = footer
 
-    w.undoBtn = AlloyButton(footer, "Undo", 92, 24, function() T.Undo() end, nil, 10.5)
+    w.undoBtn = AlloyButton(footer, "Undo", 88, 24, function() T.Undo() end, nil, 10)
     w.undoBtn:SetPoint("LEFT", 12, 0)
 
-    w.applyBtn = AlloyButton(footer, "Apply Now", 102, 24, function() T.ApplySaved("manual") end, "accent", 10.5)
-    w.applyBtn:SetPoint("LEFT", w.undoBtn, "RIGHT", 8, 0)
+    w.applyBtn = AlloyButton(footer, "Apply Now", 90, 24, function() T.ApplySaved("manual") end, "accent", 10)
+    w.applyBtn:SetPoint("LEFT", w.undoBtn, "RIGHT", 6, 0)
 
-    w.resetAllBtn = AlloyButton(footer, "Reset All", 96, 24, function() T.ResetAll() end, nil, 10.5)
-    w.resetAllBtn:SetPoint("LEFT", w.applyBtn, "RIGHT", 8, 0)
+    w.lockBtn = AlloyButton(footer, "Lock Current", 98, 24, function() T.LockCurrentSettings() end, nil, 10)
+    w.lockBtn:SetPoint("LEFT", w.applyBtn, "RIGHT", 6, 0)
+
+    w.resetAllBtn = AlloyButton(footer, "Reset All", 84, 24, function() T.ResetAll() end, nil, 10)
+    w.resetAllBtn:SetPoint("LEFT", w.lockBtn, "RIGHT", 6, 0)
+
+    w.defaultsAllBtn = AlloyButton(footer, "Game Defaults", 104, 24, function() T.ResetAllToGameDefaults() end, nil, 10)
+    w.defaultsAllBtn:SetPoint("LEFT", w.resetAllBtn, "RIGHT", 6, 0)
 
     w.helpHint = Font(footer, 10, C.dim, "RIGHT")
     w.helpHint:SetPoint("RIGHT", -14, 0)
@@ -680,7 +715,6 @@ local function BuildWindow()
         w.navButtons[i] = nb
     end
 
-    -- Conflict notice card (shown only when another gfx addon is loaded)
     local conflictBox = CreateFrame("Frame", nil, rail)
     conflictBox:SetPoint("BOTTOMLEFT", 10, 34); conflictBox:SetPoint("BOTTOMRIGHT", -10, 34)
     conflictBox:SetHeight(64)
@@ -715,12 +749,17 @@ local function BuildWindow()
     w.catTitle:SetPoint("TOPLEFT", 12, -8)
 
     w.catInfo = Font(catBanner, 9.5, C.muted, "LEFT")
-    w.catInfo:SetPoint("BOTTOMLEFT", 12, 8); w.catInfo:SetPoint("RIGHT", -124, 0)
+    w.catInfo:SetPoint("BOTTOMLEFT", 12, 8); w.catInfo:SetPoint("RIGHT", -228, 0)
 
-    w.resetCatBtn = AlloyButton(catBanner, "Reset Category", 108, 22, function()
+    w.resetCatBtn = AlloyButton(catBanner, "Reset Category", 104, 22, function()
         if T.db then T.ResetCategory(T.db.selectedCategory) end
-    end, nil, 10)
+    end, nil, 9.5)
     w.resetCatBtn:SetPoint("RIGHT", -10, 0)
+
+    w.defaultsCatBtn = AlloyButton(catBanner, "Game Defaults", 100, 22, function()
+        if T.db then T.ResetCategoryToGameDefaults(T.db.selectedCategory) end
+    end, nil, 9.5)
+    w.defaultsCatBtn:SetPoint("RIGHT", w.resetCatBtn, "LEFT", -6, 0)
 
     -- ScrollWell with strict Z-order: well < scroll < scrollbar
     local well = CreateFrame("Frame", nil, rightPane)
@@ -738,10 +777,15 @@ local function BuildWindow()
     w.scroll = scroll
 
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetWidth(580)
+    content:SetWidth(600)
     content:SetHeight(100)
     scroll:SetScrollChild(content)
     w.content = content
+
+    local emptyNote = Font(content, 11, C.muted, "CENTER", true)
+    emptyNote:SetPoint("TOPLEFT", 24, -40); emptyNote:SetPoint("TOPRIGHT", -24, -40)
+    emptyNote:Hide()
+    w.emptyNote = emptyNote
 
     local scrollbar = CreateFrame("Frame", nil, well)
     scrollbar:SetPoint("TOPRIGHT", -4, -6); scrollbar:SetPoint("BOTTOMRIGHT", -4, 6)
@@ -791,13 +835,34 @@ function T.RefreshUI()
     local w = T.window
     if not w or not T.db then return end
 
-    -- Utility toggles & header status pill
+    local prof = T.GetEditingProfile()
+    local inCity, cityName = T.DetectCapitalCity()
+    local cityActive = T.IsCityModeActive()
+
     w.keepToggle:SetChecked(T.db.keep == true)
     w.raidToggle:SetChecked(T.db.mirrorRaid == true)
+    w.cityToggle:SetChecked(T.db.cityMode == true)
     w.pauseToggle:SetChecked(T.db.paused == true)
 
-    local totalMod = T.GetModifiedCount()
-    w.overrideSummary:SetText(totalMod == 1 and "1 override" or (tostring(totalMod) .. " overrides"))
+    local wCount = T.GetTotalProfileCount("world")
+    local cCount = T.GetTotalProfileCount("city")
+    local rCount = T.GetTotalProfileCount("raid")
+    w.overrideSummary:SetText(string.format("W:%d  C:%d  R:%d", wCount, cCount, rCount))
+
+    w.profileBtns.world:SetText(wCount > 0 and ("World (" .. wCount .. ")") or "World")
+    w.profileBtns.world:SetActive(prof == "world")
+    w.profileBtns.city:SetText(cCount > 0 and ("City (" .. cCount .. ")") or "City")
+    w.profileBtns.city:SetActive(prof == "city")
+    w.profileBtns.raid:SetText(T.db.mirrorRaid and "Raid (Mirror)" or (rCount > 0 and ("Raid (" .. rCount .. ")") or "Raid"))
+    w.profileBtns.raid:SetActive(prof == "raid")
+
+    if inCity then
+        w.zoneBadge:SetTextColor(unpack(C.green))
+        w.zoneBadge:SetText("In City: " .. tostring(cityName or "Capital"))
+    else
+        w.zoneBadge:SetTextColor(unpack(C.muted))
+        w.zoneBadge:SetText("Outside City")
+    end
 
     local conflicts = T.DetectConflicts()
     if T.InCombat() then
@@ -815,11 +880,16 @@ function T.RefreshUI()
         w.statusPill.border:SetColor(C.amberBorder)
         w.statusPill.text:SetTextColor(unpack(C.amber))
         w.statusPill.text:SetText("CONFLICT GUARD")
+    elseif cityActive then
+        w.statusPill.bg:SetColorTexture(unpack(C.greenBg))
+        w.statusPill.border:SetColor(C.greenBorder)
+        w.statusPill.text:SetTextColor(unpack(C.green))
+        w.statusPill.text:SetText("LIVE · CITY")
     else
         w.statusPill.bg:SetColorTexture(unpack(C.greenBg))
         w.statusPill.border:SetColor(C.greenBorder)
         w.statusPill.text:SetTextColor(unpack(C.green))
-        w.statusPill.text:SetText("LIVE")
+        w.statusPill.text:SetText("LIVE · WORLD")
     end
 
     if conflicts then
@@ -831,12 +901,10 @@ function T.RefreshUI()
 
     w.readbackText:SetText(T.lastStatus or "Synced")
 
-    -- Footer undo button
     local undoN = T.GetUndoCount()
     w.undoBtn:SetText(undoN > 0 and ("Undo (" .. undoN .. ")") or "Undo")
     w.undoBtn:SetDimmed(undoN == 0)
 
-    -- Left category rail
     local selKey = T.db.selectedCategory or "hdr"
     for _, nb in ipairs(w.navButtons) do
         local isSel = (nb.catKey == selKey)
@@ -850,23 +918,37 @@ function T.RefreshUI()
             nb.border:SetColor(C.hairline)
             nb.bar:Hide()
         end
-        local catMod = T.GetModifiedCount(nb.catKey)
+        local catMod = T.GetModifiedCount(nb.catKey, prof)
         nb.badge:SetText(catMod > 0 and tostring(catMod) or "")
     end
 
-    -- Right category banner & rows
     local cat = T.CATEGORY_BY_KEY[selKey] or T.CATEGORIES[1]
     w.catTitle:SetText(cat.title)
-    w.catInfo:SetText(cat.info or "")
+    if prof == "city" then
+        w.catInfo:SetText("City profile: unedited rows inherit World. Game Defaults sets Blizzard defaults for cities.")
+    elseif prof == "raid" and T.db.mirrorRaid then
+        w.catInfo:SetText("Mirroring World. Edit any setting here to unlock independent Raid / Instance tuning.")
+    else
+        w.catInfo:SetText(cat.info or "")
+    end
 
     for _, row in ipairs(w.rows) do row:Hide() end
+    w.emptyNote:Hide()
 
     local visibleIdx = 0
-    local contentW = max(520, (T.Read(w.scroll.GetWidth, w.scroll) or 580) - 2)
+    local contentW = max(540, (T.Read(w.scroll.GetWidth, w.scroll) or 600) - 2)
     w.content:SetWidth(contentW)
+    local profTbl = T.GetProfileValueTable(prof)
 
     for _, def in ipairs(cat.items) do
-        if not T.IsBlockedCVar(def.cvar) and T.CVarExists(def.cvar) then
+        local targetCvar = def.cvar
+        if prof == "raid" then
+            targetCvar = T.GetRaidCVar(def)
+        end
+        local showRow = targetCvar ~= nil
+            and not T.IsBlockedCVar(def.cvar)
+            and T.CVarExists(targetCvar)
+        if showRow then
             visibleIdx = visibleIdx + 1
             local row = AcquireRow(w, visibleIdx)
             row.def = def
@@ -875,14 +957,20 @@ function T.RefreshUI()
             row:SetWidth(contentW)
             row:Show()
 
-            local isMod = T.db.values[def.cvar] ~= nil
+            local isMod = profTbl[def.cvar] ~= nil
             if isMod then row.modPip:Show() else row.modPip:Hide() end
             row.label:SetText(def.label)
-            local subText = def.cvar
-            if def.lowerIsBetter then subText = subText .. "  ·  Lower = sharper" end
-            row.sub:SetText(subText)
 
-            local live = T.GetLiveValue(def.cvar)
+            local live, isInherited = T.GetProfileDisplayValue(def.cvar, prof)
+            local subText = targetCvar
+            if prof == "city" then
+                subText = subText .. (isInherited and "  ·  Inherits World" or "  ·  City override")
+            elseif def.lowerIsBetter then
+                subText = subText .. "  ·  Lower = sharper"
+            end
+            row.sub:SetText(subText)
+            row.label:SetTextColor(unpack((prof == "city" and isInherited) and C.muted or C.text))
+
             row.toggle:Hide()
             row.choiceHost:Hide()
             row.sliderHost:Hide()
@@ -923,11 +1011,15 @@ function T.RefreshUI()
                 local clampedDisplay = T.Number(live) and max(def.lo, min(def.hi, live)) or def.lo
                 sl:SetValue(clampedDisplay)
                 suppressSliderEvent = false
-                -- Display exact raw live value without forced snapping (preserves e.g. 203 nits).
                 row.valueText:SetText(T.FormatDisplayValue(def, live ~= nil and live or def.lo))
                 row.UpdateSliderFill(def, clampedDisplay)
             end
         end
+    end
+
+    if visibleIdx == 0 and prof == "raid" then
+        w.emptyNote:SetText(cat.title .. " settings are display-global and apply equally across World, City, and Raid.")
+        w.emptyNote:Show()
     end
 
     local totalH = max(40, visibleIdx * (ROW_HEIGHT + ROW_GAP) - ROW_GAP + 8)

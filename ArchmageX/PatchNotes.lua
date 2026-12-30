@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.1",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "TinkerHDR (0.1.1)",
+                items = {
+                    { indent = 0, text = "|cffffffffCity Mode (Automatic Capital-City Profile):|r Added a |cffffffffCity Mode|r toggle (/thdr city [on|off], default OFF) that automatically swaps to a separate sparse set of City graphics overrides whenever you enter a major capital city (Stormwind City, Ironforge, Darnassus, Orgrimmar, Undercity, Thunder Bluff, etc., strictly excluding instances) and restores your exact World settings on exit - including cross-character logout-in-city / login-out-of-city recovery and combat-lockdown deferral, while never touching RAID* CVars." },
+                    { indent = 0, text = "|cffffffff3-Profile Editor (World / City / Raid):|r Added a |cffffffffWorld | City | Raid|r profile switcher bar (plus live zone indicator) so you can configure World, City, or independent RAID* graphics settings from anywhere; unedited City rows clearly display Inherits World, and editing any setting on the |cffffffffRaid|r tab automatically unlocks independent Raid tuning." },
+                    { indent = 0, text = "|cffffffffGame Defaults & Lock Current:|r Added per-category and global |cffffffffGame Defaults|r buttons (/thdr defaults) that reset the active profile to WoW's native GetCVarDefault values (on the |cffffffffCity|r tab, applies Blizzard defaults for cities without altering World), plus a |cffffffffLock Current|r button (/thdr lock) to lock existing non-default Config.wtf values into |cffffffffKeep Values|r - all 100% undoable via the 30-step Undo stack." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.0",
         date = "2026-12-30",
         sections = {
