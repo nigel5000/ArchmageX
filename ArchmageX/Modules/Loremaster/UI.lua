@@ -367,9 +367,13 @@ local function ScrollBar(parent, width, height, changed)
     function bar:SetMinMaxValues(lo, hi)
         minVal = L.Number(lo) and lo or 0
         maxVal = L.Number(hi) and max(minVal, hi) or minVal
+        local prev = curVal
         if curVal < minVal then curVal = minVal
         elseif curVal > maxVal then curVal = maxVal end
         PositionThumb()
+        if prev ~= curVal and type(onValueChanged) == "function" then
+            onValueChanged(bar, curVal)
+        end
     end
 
     function bar:SetValue(v)
@@ -484,6 +488,16 @@ function L.ResetPosition()
     if not L.window then return end
     L.window:ClearAllPoints()
     L.window:SetPoint("CENTER", UIParent, "CENTER", L.db and L.db.x or 0, L.db and L.db.y or 0)
+end
+
+function L.ResetScroll()
+    local w = L.window
+    if not w or not w.scroll then return end
+    w.scroll:SetValue(0)
+    if w.content and w.clip then
+        w.content:ClearAllPoints()
+        w.content:SetPoint("TOPLEFT", w.clip, "TOPLEFT", 0, 0)
+    end
 end
 
 local function CreateSectionHeader(parent)
@@ -1480,8 +1494,10 @@ function L.RefreshUI()
     local maxScroll = max(0, totalH - viewH)
     w.scroll:SetMinMaxValues(0, maxScroll)
     w.scroll:UpdateThumb(viewH, totalH)
-    local cur = w.scroll:GetValue() or 0
-    if cur > maxScroll then w.scroll:SetValue(maxScroll) end
+    local cur = max(0, min(maxScroll, w.scroll:GetValue() or 0))
+    if cur ~= (w.scroll:GetValue() or 0) then w.scroll:SetValue(cur) end
+    w.content:ClearAllPoints()
+    w.content:SetPoint("TOPLEFT", w.clip, "TOPLEFT", 0, floor(cur + 0.5))
     w.scroll:SetShown(maxScroll > 0)
 end
 

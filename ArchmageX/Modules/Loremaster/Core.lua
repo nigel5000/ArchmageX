@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.16"
+L.version = "0.1.17"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -844,18 +844,21 @@ end
 function L.SetFilter(filter)
     if not L.db or not FILTERS[filter] then return end
     L.db.filter = filter
+    if L.ResetScroll then L.ResetScroll() end
     if L.RefreshUI then L.RefreshUI() end
 end
 
 function L.SetSearch(text)
     if not L.db then return end
     L.db.search = L.Text(text) and text or ""
+    if L.ResetScroll then L.ResetScroll() end
     if L.RefreshUI then L.RefreshUI() end
 end
 
 function L.SetOption(key, value)
     if not L.db or not OPTION_KEYS[key] then return end
     L.db[key] = value == true
+    if L.ResetScroll then L.ResetScroll() end
     if L.RefreshUI then L.RefreshUI() end
 end
 
@@ -1037,6 +1040,7 @@ function L.Command(msg)
         L.db.prereqToggle = {}
         L.db.rngLocked = {}
         L.SetAllExpanded(false)
+        if L.ResetScroll then L.ResetScroll() end
         if L.ResetPosition then L.ResetPosition() end
         if L.RefreshUI then L.RefreshUI() end
         L.Say("Window position and filters reset.")

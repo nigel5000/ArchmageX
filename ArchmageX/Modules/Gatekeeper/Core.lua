@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("Gatekeeper") or _AMX
 G.title = "Gatekeeper"
-G.version = "0.1.10"
+G.version = "0.1.11"
 
 function G.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function G.Table(v) return G.Public(v) and type(v) == "table" end
@@ -1038,6 +1038,7 @@ end
 function G.SetFilter(filter)
     if not G.db or not FILTERS[filter] then return end
     G.db.filter = filter
+    if G.ResetScroll then G.ResetScroll() end
     if G.RefreshUI then G.RefreshUI() end
 end
 
@@ -1089,6 +1090,7 @@ function G.Command(msg)
     elseif cmd == "reset" then
         G.db.x, G.db.y, G.db.filter = 0, 0, "all"
         G.SetAllExpanded(false)
+        if G.ResetScroll then G.ResetScroll() end
         if G.ResetPosition then G.ResetPosition() end
         if G.RefreshUI then G.RefreshUI() end
         G.Say("Window position and filters reset.")

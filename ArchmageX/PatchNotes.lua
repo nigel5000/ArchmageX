@@ -2,6 +2,18 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.13",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Gatekeeper (0.1.11) & Loremaster (0.1.17)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Scroll Getting Stuck Off-Screen & Auto-Reset to Top on Filter Changes:|r Fixed the procedural ScrollBar:SetMinMaxValues() clamp bug where shortening a scrolled list (by changing filters, toggles, search text, or collapsing cards) silently clamped the scrollbar value to 0 without moving the list content back into view, leaving the viewport blank and unable to scroll up. Both windows now reset scroll cleanly to the top (0) whenever you change filter pills, category toggles, or search text, and always re-sync the list anchor whenever list height shrinks." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.12",
         date = "2026-12-30",
         sections = {

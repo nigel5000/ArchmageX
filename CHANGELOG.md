@@ -2,6 +2,11 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.13] - 2026-12-30
+
+### Gatekeeper (`0.1.11`) & Loremaster (`0.1.17`)
+- **Fixed Scroll Getting Stuck Off-Screen & Auto-Reset to Top on Filter Changes:** Fixed the procedural `ScrollBar:SetMinMaxValues()` clamp bug where shortening a scrolled list (by changing filters, toggles, search text, or collapsing cards) silently clamped the scrollbar value to `0` without moving the list content back into view, leaving the viewport blank and unable to scroll up. Both windows now reset scroll cleanly to the top (`0`) whenever you change filter pills, category toggles, or search text, and always re-sync the list anchor whenever list height shrinks.
+
 ## [2.7.12] - 2026-12-30
 
 ### Greed is Good (`0.1.32`)
