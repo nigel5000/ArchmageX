@@ -2,6 +2,14 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.12] - 2026-12-30
+
+### Greed is Good (`0.1.32`)
+- **Fixed Net Worth Line Chart at Longer Timeframes (`1W / 1M / 3M / YTD / 1Y / All`):**
+  - Replaced coarse close-only daily line points with a stitched multi-resolution, extrema-preserving line series (`candles1d` → `candles1h` → `candles15m`, bounded to `<= 140` compressed OHLC bins) that preserves intra-day High/Low peaks and places All-Time High (`athAt`) and All-Time Low (`atlAt`) at their exact timestamps so the line curve visibly reaches the dashed **ATH** line at default `1.0x` zoom without needing to zoom out.
+  - Fixed start-of-day vs. end-of-day timestamp misalignment (which previously shifted daily close drops up to 24 hours left onto earlier level markers and created fake flatlines), rendering offline periods as flat shelves and extending the live curve cleanly up to the current time.
+  - Fixed Lua flag-isolation bugs in `Chart.lua` so Net Worth mode toggles (`nwChartMode`, `nwFancyCandles`, `nwShowEMA`, `nwShowVolume`, `nwShowGrid`, `nwShowCrosshair`) never bleed from Session chart settings, and spaced Net Worth Line Mode X-axis date ticks evenly across time.
+
 ## [2.7.11] - 2026-12-30
 
 ### Loremaster (`0.1.16`)

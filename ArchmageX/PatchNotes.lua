@@ -2,6 +2,21 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.12",
+        date = "2026-12-30",
+        sections = {
+            {
+                title = "Greed is Good (0.1.32)",
+                items = {
+                    { indent = 0, text = "|cffffffffFixed Net Worth Line Chart at Longer Timeframes (1W / 1M / 3M / YTD / 1Y / All):|r" },
+                    { indent = 1, text = "Replaced coarse close-only daily line points with a stitched multi-resolution, extrema-preserving line series (candles1d -> candles1h -> candles15m, bounded to <= 140 compressed OHLC bins) that preserves intra-day High/Low peaks and places All-Time High (athAt) and All-Time Low (atlAt) at their exact timestamps so the line curve visibly reaches the dashed |cffffffffATH|r line at default 1.0x zoom without needing to zoom out." },
+                    { indent = 1, text = "Fixed start-of-day vs. end-of-day timestamp misalignment (which previously shifted daily close drops up to 24 hours left onto earlier level markers and created fake flatlines), rendering offline periods as flat shelves and extending the live curve cleanly up to the current time." },
+                    { indent = 1, text = "Fixed Lua flag-isolation bugs in Chart.lua so Net Worth mode toggles (nwChartMode, nwFancyCandles, nwShowEMA, nwShowVolume, nwShowGrid, nwShowCrosshair) never bleed from Session chart settings, and spaced Net Worth Line Mode X-axis date ticks evenly across time." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.11",
         date = "2026-12-30",
         sections = {

@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.31"
+G.version = "0.1.32"
 
 G.PLAYBACK_SPEEDS = { 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200 }
 G.DEFAULT_PLAYBACK_SPEED = 120
@@ -2272,6 +2272,202 @@ local function RebucketNWCandles(src, tf)
     return out
 end
 
+local MAX_NW_LINE_BINS = 140
+local NW_LINE_REBUCKET_STEPS = { 1800, 3600, 7200, 14400, 28800, 43200, 86400, 172800, 259200, 604800 }
+
+local function BuildNetWorthLinePoints(c15, c1h, c1d, fallbackCandles, fallbackSpan, periodOpen, effEnd, nw, isLiveWindow)
+    local t15Start = (type(c15) == "table" and #c15 > 0) and (c15[1].t or nil) or nil
+    local t1hStart = (type(c1h) == "table" and #c1h > 0) and (c1h[1].t or nil) or nil
+    local cut1d = t1hStart or t15Start
+
+    local rawBars = {}
+    local function PushBar(b, span)
+        if not b then return end
+        local bt = b.t or effEnd
+        local endT = math.max(bt, math.min(bt + span, effEnd))
+        local o = b.o or b.c or 0
+        local c = b.c or o
+        local h = math.max(b.h or o, o, c)
+        local l = math.min(b.l or o, o, c)
+        local isATH = nw and G.Number(nw.ath) and G.Number(nw.athAt)
+            and nw.athAt >= bt and nw.athAt <= (bt + span) and h >= nw.ath
+        local isATL = nw and G.Number(nw.atl) and G.Number(nw.atlAt)
+            and nw.atlAt >= bt and nw.atlAt <= (bt + span) and l <= nw.atl
+        local dt = endT - bt
+        local hT = isATH and G.Clamp(nw.athAt, bt, endT) or (bt + dt * ((c >= o) and 0.67 or 0.33))
+        local lT = isATL and G.Clamp(nw.atlAt, bt, endT) or (bt + dt * ((c >= o) and 0.33 or 0.67))
+        rawBars[#rawBars + 1] = {
+            t = bt,
+            endT = endT,
+            span = span,
+            o = o,
+            h = h,
+            l = l,
+            c = c,
+            lvl = b.lvl,
+            oLvl = b.lvl,
+            hLvl = b.lvl,
+            lLvl = b.lvl,
+            hT = hT,
+            lT = lT,
+            isATH = isATH == true,
+            isATL = isATL == true,
+        }
+    end
+
+    if type(c1d) == "table" then
+        for i = 1, #c1d do
+            local b = c1d[i]
+            if b and (not cut1d or ((b.t or 0) + NW_TF_1D) <= cut1d) then
+                PushBar(b, NW_TF_1D)
+            end
+        end
+    end
+    if type(c1h) == "table" then
+        for i = 1, #c1h do
+            local b = c1h[i]
+            if b and (not t15Start or ((b.t or 0) + NW_TF_1H) <= t15Start) then
+                PushBar(b, NW_TF_1H)
+            end
+        end
+    end
+    if type(c15) == "table" then
+        for i = 1, #c15 do
+            PushBar(c15[i], NW_TF_15M)
+        end
+    end
+    if #rawBars == 0 and type(fallbackCandles) == "table" then
+        local span = math.max(60, fallbackSpan or NW_TF_15M)
+        for i = 1, #fallbackCandles do
+            PushBar(fallbackCandles[i], span)
+        end
+    end
+
+    local bins = rawBars
+    if #rawBars > MAX_NW_LINE_BINS then
+        local function CompressBars(src, step)
+            local out = {}
+            local cur, curKey = nil, nil
+            for i = 1, #src do
+                local b = src[i]
+                local bk = math.floor((b.t or 0) / step)
+                if not cur or bk ~= curKey then
+                    cur = {
+                        t = b.t,
+                        endT = b.endT,
+                        o = b.o,
+                        h = b.h,
+                        l = b.l,
+                        c = b.c,
+                        lvl = b.lvl,
+                        oLvl = b.oLvl,
+                        hLvl = b.hLvl,
+                        lLvl = b.lLvl,
+                        hT = b.hT,
+                        lT = b.lT,
+                        isATH = b.isATH,
+                        isATL = b.isATL,
+                    }
+                    curKey = bk
+                    out[#out + 1] = cur
+                else
+                    if b.endT > cur.endT then cur.endT = b.endT end
+                    cur.c = b.c
+                    if b.lvl then cur.lvl = b.lvl end
+                    if b.h > cur.h or (b.h == cur.h and b.isATH and not cur.isATH) then
+                        cur.h = b.h
+                        cur.hT = b.hT
+                        cur.hLvl = b.hLvl or b.lvl
+                        cur.isATH = cur.isATH or b.isATH
+                    end
+                    if b.l < cur.l or (b.l == cur.l and b.isATL and not cur.isATL) then
+                        cur.l = b.l
+                        cur.lT = b.lT
+                        cur.lLvl = b.lLvl or b.lvl
+                        cur.isATL = cur.isATL or b.isATL
+                    end
+                end
+            end
+            return out
+        end
+
+        local compressed = nil
+        for _, step in ipairs(NW_LINE_REBUCKET_STEPS) do
+            local cand = CompressBars(rawBars, step)
+            compressed = cand
+            if #cand <= MAX_NW_LINE_BINS then break end
+        end
+        if compressed and #compressed > MAX_NW_LINE_BINS then
+            local totalSpan = math.max(1, (rawBars[#rawBars].endT or 0) - (rawBars[1].t or 0))
+            local dynStep = math.max(604800, math.ceil(totalSpan / MAX_NW_LINE_BINS))
+            compressed = CompressBars(rawBars, dynStep)
+        end
+        bins = compressed or rawBars
+    end
+
+    local points = {}
+    local lastT = -math.huge
+    local function Emit(t, v, lvl)
+        local ts = G.Number(t) and t or effEnd
+        if ts < lastT then ts = lastT end
+        local last = points[#points]
+        if last and last.t == ts and last.v == v then return end
+        points[#points + 1] = { t = ts, v = v or 0, lvl = lvl }
+        lastT = ts
+    end
+
+    local prevEndT, prevLvl = nil, nil
+    for i = 1, #bins do
+        local bin = bins[i]
+        local t0 = bin.t or effEnd
+        local t1 = math.max(t0, bin.endT or t0)
+        if i == 1 then
+            Emit(t0, bin.o, bin.oLvl or bin.lvl)
+        elseif prevEndT and t0 > (prevEndT + 1) then
+            Emit(t0, bin.o, prevLvl or bin.oLvl or bin.lvl)
+        end
+
+        local needH = (bin.h > math.max(bin.o, bin.c)) or (bin.isATH and bin.h > bin.c)
+        local needL = (bin.l < math.min(bin.o, bin.c)) or (bin.isATL and bin.l < bin.c)
+        local ht = G.Clamp(bin.hT or ((t0 + t1) * 0.5), t0, t1)
+        local lt = G.Clamp(bin.lT or ((t0 + t1) * 0.5), t0, t1)
+
+        if needH and needL then
+            if math.abs(ht - lt) >= 0.5 then
+                if ht < lt then
+                    Emit(ht, bin.h, bin.hLvl or bin.lvl)
+                    Emit(lt, bin.l, bin.lLvl or bin.lvl)
+                else
+                    Emit(lt, bin.l, bin.lLvl or bin.lvl)
+                    Emit(ht, bin.h, bin.hLvl or bin.lvl)
+                end
+            elseif bin.c >= bin.o then
+                Emit(t0 + (t1 - t0) * 0.33, bin.l, bin.lLvl or bin.lvl)
+                Emit(t0 + (t1 - t0) * 0.67, bin.h, bin.hLvl or bin.lvl)
+            else
+                Emit(t0 + (t1 - t0) * 0.33, bin.h, bin.hLvl or bin.lvl)
+                Emit(t0 + (t1 - t0) * 0.67, bin.l, bin.lLvl or bin.lvl)
+            end
+        elseif needH then
+            Emit(ht, bin.h, bin.hLvl or bin.lvl)
+        elseif needL then
+            Emit(lt, bin.l, bin.lLvl or bin.lvl)
+        end
+
+        Emit(t1, bin.c, bin.lvl)
+        prevEndT = t1
+        prevLvl = bin.lvl
+    end
+
+    if isLiveWindow and #points > 0 and effEnd > points[#points].t then
+        Emit(effEnd, (nw and nw.currentGold) or points[#points].v, (nw and nw.currentLevel) or points[#points].lvl)
+    end
+    if #points == 0 then
+        points[1] = { t = effEnd, v = periodOpen or (nw and nw.currentGold) or 0, lvl = nw and nw.currentLevel or 1 }
+    end
+    return points
+end
+
 function G.GetNetWorthSeries(rangeKey, levelFilter)
     local db = G.db or EnsureDB()
     local nw = (G.demoMode and G.demoNetWorth) or db.netWorth
@@ -2383,7 +2579,6 @@ function G.GetNetWorthSeries(rangeKey, levelFilter)
     local periodHigh, periodLow = -math.huge, math.huge
     local peakSoFar = periodOpen
     local maxDrawdown, maxDrawdownPct = 0, 0
-    local points = {}
     for i = 1, #chosen do
         local c = chosen[i]
         local hi = c.h or c.c or 0
@@ -2396,20 +2591,26 @@ function G.GetNetWorthSeries(rangeKey, levelFilter)
             maxDrawdown = dd
             maxDrawdownPct = (peakSoFar > 0) and ((dd / peakSoFar) * 100) or 0
         end
-        points[i] = { t = c.t or winEnd, v = c.c or 0, lvl = c.lvl }
     end
     if periodHigh == -math.huge then periodHigh = periodClose end
     if periodLow == math.huge then periodLow = periodClose end
 
+    local effEnd = math.min(now, winEnd)
+    local points = BuildNetWorthLinePoints(c15, c1h, c1d, chosen, bucketSec, periodOpen, effEnd, nw, (not selectedLevel))
+
     local firstT = chosen[1].t or winStart
     local lastT = chosen[#chosen].t or winEnd
-    local spanSec = math.max(bucketSec, lastT - firstT)
+    local ptFirstT = (points[1] and points[1].t) or firstT
+    local ptLastT = (points[#points] and points[#points].t) or lastT
+    local spanSec = math.max(bucketSec, math.max(lastT - firstT, ptLastT - ptFirstT))
 
     local levelMarkers = {}
     if type(nw.levels) == "table" and not selectedLevel then
+        local lvlMinT = math.min(firstT, ptFirstT)
+        local lvlMaxT = math.max(lastT + bucketSec, ptLastT)
         for i = 2, #nw.levels do
             local lv = nw.levels[i]
-            if lv and G.Number(lv.startedAt) and lv.startedAt >= firstT and lv.startedAt <= (lastT + bucketSec) then
+            if lv and G.Number(lv.startedAt) and lv.startedAt >= lvlMinT and lv.startedAt <= lvlMaxT then
                 levelMarkers[#levelMarkers + 1] = { t = lv.startedAt, level = lv.level, gold = lv.startGold }
             end
         end
@@ -2752,6 +2953,24 @@ function G.GetNetWorthPlaybackTimeline(nwSeries)
         return totalDur
     end
 
+    local linePts = (nwSeries and type(nwSeries.points) == "table") and nwSeries.points or nil
+    local function InterpLineValue(pts, rawT)
+        local nPts = #pts
+        if nPts == 0 then return 0 end
+        if rawT <= (pts[1].t or 0) then return pts[1].v or 0 end
+        if rawT >= (pts[nPts].t or 0) then return pts[nPts].v or 0 end
+        local lo, hi = 1, nPts
+        while (hi - lo) > 1 do
+            local mid = math.floor((lo + hi) * 0.5)
+            if (pts[mid].t or 0) <= rawT then lo = mid else hi = mid end
+        end
+        local p0, p1 = pts[lo], pts[hi]
+        local dt = (p1.t or 0) - (p0.t or 0)
+        if dt <= 0 then return p1.v or p0.v or 0 end
+        local f = G.Clamp((rawT - (p0.t or 0)) / dt, 0, 1)
+        return (p0.v or 0) + ((p1.v or 0) - (p0.v or 0)) * f
+    end
+
     local function SegmentAt(pbT)
         if #segs == 0 then
             local fallbackT = (nwSeries and nwSeries.winEnd) or 0
@@ -2764,7 +2983,12 @@ function G.GetNetWorthPlaybackTimeline(nwSeries)
             if t <= s.pbEnd or i == #segs then
                 local frac = G.Clamp((t - s.pbStart) / math.max(1, s.pbEnd - s.pbStart), 0, 1)
                 local rawT = s.rawStart + frac * (s.rawEnd - s.rawStart)
-                local val = s.o + (s.c - s.o) * frac
+                local val
+                if db.nwChartMode == "line" and linePts and #linePts >= 2 then
+                    val = InterpLineValue(linePts, rawT)
+                else
+                    val = s.o + (s.c - s.o) * frac
+                end
                 return i, frac, rawT, val
             end
         end

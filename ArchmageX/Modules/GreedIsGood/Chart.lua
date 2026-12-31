@@ -1199,11 +1199,20 @@ function G.CreateChart(parent, opts)
         local ph = G.Read(plot.GetHeight, plot) or 0
         if pw < 24 or ph < 24 then return end
 
-        local isLineMode = isNetWorth and (db.nwChartMode == "line") or (db.chartMode == "line")
-        local fancy = isNetWorth and (db.nwFancyCandles ~= false) or (db.fancyCandles ~= false)
-        local showEMA = isNetWorth and (db.nwShowEMA ~= false) or (db.showEMA ~= false)
-        local showVol = isNetWorth and (db.nwShowVolume ~= false) or (db.showVolume ~= false)
-        local showGrid = isNetWorth and (db.nwShowGrid ~= false) or (db.showGrid ~= false)
+        local isLineMode, fancy, showEMA, showVol, showGrid
+        if isNetWorth then
+            isLineMode = (db.nwChartMode == "line")
+            fancy = (db.nwFancyCandles ~= false)
+            showEMA = (db.nwShowEMA ~= false)
+            showVol = (db.nwShowVolume ~= false)
+            showGrid = (db.nwShowGrid ~= false)
+        else
+            isLineMode = (db.chartMode == "line")
+            fancy = (db.fancyCandles ~= false)
+            showEMA = (db.showEMA ~= false)
+            showVol = (db.showVolume ~= false)
+            showGrid = (db.showGrid ~= false)
+        end
         local showATH = isNetWorth and (db.nwShowATH ~= false)
         local showStartLine = isNetWorth and (db.nwShowStartLine ~= false)
         local showLevelMarkers = isNetWorth and (db.nwShowLevelMarkers ~= false)
@@ -2056,21 +2065,15 @@ function G.CreateChart(parent, opts)
                 end
             end
 
-            local xCount = isLineMode and #linePts or visCount
-            if xCount >= 1 then
+            if isLineMode and #linePts >= 2 and (linePts[#linePts].t or 0) > (linePts[1].t or 0) then
                 local maxTicks = math.max(2, math.min(6, math.floor(dataW / 110)))
-                local stepIdx = (xCount <= maxTicks) and 1 or math.max(1, math.floor((xCount - 1) / (maxTicks - 1)))
+                local t0 = linePts[1].t or 0
+                local t1 = linePts[#linePts].t or t0
+                local spanLineT = t1 - t0
                 local lastXPos = -999
-                for idx = 1, xCount, stepIdx do
-                    local ts, tx
-                    if isLineMode then
-                        ts = linePts[idx] and linePts[idx].t or 0
-                        tx = MapNWTimeX(ts)
-                    else
-                        local c = candles[startIdx + idx - 1]
-                        ts = c and c.t or 0
-                        tx = (idx - 0.5) * slotW
-                    end
+                for k = 1, maxTicks do
+                    local ts = t0 + spanLineT * ((k - 0.5) / maxTicks)
+                    local tx = MapNWTimeX(ts)
                     local labelTxt = G.FormatShortDate(ts, nw.spanSec)
                     if tx and labelTxt ~= "" and (tx - lastXPos) >= 64 and tx >= 18 and tx <= dataW - 18 then
                         usedXLbl = usedXLbl + 1
@@ -2084,6 +2087,38 @@ function G.CreateChart(parent, opts)
                         xl:SetPoint("BOTTOM", plot, "BOTTOMLEFT", math.floor(tx + 0.5), 3)
                         xl:Show()
                         lastXPos = tx
+                    end
+                end
+            else
+                local xCount = isLineMode and #linePts or visCount
+                if xCount >= 1 then
+                    local maxTicks = math.max(2, math.min(6, math.floor(dataW / 110)))
+                    local stepIdx = (xCount <= maxTicks) and 1 or math.max(1, math.floor((xCount - 1) / (maxTicks - 1)))
+                    local lastXPos = -999
+                    for idx = 1, xCount, stepIdx do
+                        local ts, tx
+                        if isLineMode then
+                            ts = linePts[idx] and linePts[idx].t or 0
+                            tx = MapNWTimeX(ts)
+                        else
+                            local c = candles[startIdx + idx - 1]
+                            ts = c and c.t or 0
+                            tx = (idx - 0.5) * slotW
+                        end
+                        local labelTxt = G.FormatShortDate(ts, nw.spanSec)
+                        if tx and labelTxt ~= "" and (tx - lastXPos) >= 64 and tx >= 18 and tx <= dataW - 18 then
+                            usedXLbl = usedXLbl + 1
+                            local xl = self.xLabels[usedXLbl]
+                            if not xl then
+                                xl = Label(heroLayer, 8, C.axisText[1], C.axisText[2], C.axisText[3], "CENTER")
+                                self.xLabels[usedXLbl] = xl
+                            end
+                            xl:SetText(labelTxt)
+                            xl:ClearAllPoints()
+                            xl:SetPoint("BOTTOM", plot, "BOTTOMLEFT", math.floor(tx + 0.5), 3)
+                            xl:Show()
+                            lastXPos = tx
+                        end
                     end
                 end
             end
@@ -2245,7 +2280,12 @@ function G.CreateChart(parent, opts)
                     liveC = C.doji
                 end
             else
-                local liveIsNeg = isNetWorth and ((nw and nw.periodDelta or 0) < -0.5) or ((fc and fc.net or 0) < -0.5)
+                local liveIsNeg
+                if isNetWorth then
+                    liveIsNeg = ((nw and nw.periodDelta or 0) < -0.5)
+                else
+                    liveIsNeg = ((fc and fc.net or 0) < -0.5)
+                end
                 liveC = liveIsNeg and C.liveNeg or C.livePos
             end
             local guideX = isLineMode and lastX or lastRightX
@@ -2316,7 +2356,12 @@ function G.CreateChart(parent, opts)
     local function UpdateHover()
         local db = G.db or G.EnsureDB()
         local geom = chart.lastGeom
-        local allowCross = (geom and geom.isNetWorth) and (db.nwShowCrosshair ~= false) or (db.showCrosshair ~= false)
+        local allowCross
+        if geom and geom.isNetWorth then
+            allowCross = (db.nwShowCrosshair ~= false)
+        else
+            allowCross = (db.showCrosshair ~= false)
+        end
         if not allowCross or not geom or geom.visCount <= 0 then
             chart.crossV:Hide(); chart.crossH:Hide(); chart.ohlcStrip:Hide()
             return
