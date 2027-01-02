@@ -1,7 +1,7 @@
 local ADDON, _AMX = ...; local R = _AMX and _AMX.Module and _AMX.Module("RollManager") or _AMX
 local floor, max, min = math.floor, math.max, math.min
 
-R.version = "0.1.14"
+R.version = "0.1.15"
 R.title = "Roll Manager"
 R.icon = "Interface\\AddOns\\ArchmageX\\Modules\\RollManager\\Icon"
 
@@ -1390,12 +1390,12 @@ local function AnnounceAutoAction(entry, reason, banner, verb)
 end
 
 local function AnnounceAutopass(entry, reason)
-    AnnounceAutoAction(entry, reason, "|cffff4444[Roll Manager AUTO-PASS]|r", "Passed on")
+    AnnounceAutoAction(entry, reason, "|cffff474d[Roll Manager AUTO-PASS]|r", "Passed on")
 end
 R.AnnounceAutopass = AnnounceAutopass
 
 local function AnnounceAutogreed(entry, reason)
-    AnnounceAutoAction(entry, reason, "|cff4cc3ff[Roll Manager AUTO-GREED]|r", "Rolled Greed on")
+    AnnounceAutoAction(entry, reason, "|cff2edbff[Roll Manager AUTO-GREED]|r", "Rolled Greed on")
 end
 R.AnnounceAutogreed = AnnounceAutogreed
 

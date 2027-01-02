@@ -3,16 +3,16 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local unpack = unpack or table.unpack
 
 local C = {
-    hull        = { 0.031, 0.035, 0.043, 1.00 },
-    chrome      = { 0.051, 0.057, 0.071, 1.00 },
-    card        = { 0.071, 0.078, 0.094, 0.96 },
+    hull        = { 0.028, 0.032, 0.041, 1.00 },
+    chrome      = { 0.048, 0.054, 0.068, 1.00 },
+    card        = { 0.046, 0.052, 0.064, 0.98 },
     border      = { 0.188, 0.204, 0.239, 1.00 },
     hairline    = { 0.125, 0.137, 0.165, 1.00 },
     accent      = { 0.910, 0.129, 0.153, 1.00 },
     accentBright= { 1.000, 0.294, 0.318, 1.00 },
     accentPill  = { 0.165, 0.051, 0.063, 1.00 },
-    btn         = { 0.095, 0.104, 0.126, 1.00 },
-    btnHover    = { 0.165, 0.145, 0.175, 1.00 },
+    btn         = { 0.098, 0.106, 0.128, 1.00 },
+    btnHover    = { 0.160, 0.142, 0.162, 1.00 },
     text        = { 0.945, 0.957, 0.973, 1.00 },
     muted       = { 0.588, 0.620, 0.678, 1.00 },
     dim         = { 0.420, 0.451, 0.510, 1.00 },
@@ -577,7 +577,7 @@ local function ColorRow(parent, label, y, colorKey, x, colW)
     hexBox:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
     hexBox:SetJustifyH("CENTER")
     if hexBox.SetTextInsets then hexBox:SetTextInsets(2, 2, 0, 0) end
-    hexBox.bg = Fill(hexBox, "BACKGROUND", { 0.024, 0.027, 0.035, 1 })
+    hexBox.bg = Fill(hexBox, "BACKGROUND", { 0.018, 0.021, 0.028, 1 })
     hexBox.bg:SetAllPoints()
     hexBox.border = Border(hexBox, C.hairline)
 
@@ -611,7 +611,7 @@ local function ColorRow(parent, label, y, colorKey, x, colW)
     local swatch = CreateFrame("Button", nil, row)
     swatch:SetSize(26, 16)
     swatch:SetPoint("RIGHT", hexBox, "LEFT", -4, 0)
-    swatch.bg = Fill(swatch, "BACKGROUND", { 0.024, 0.027, 0.035, 1 })
+    swatch.bg = Fill(swatch, "BACKGROUND", { 0.018, 0.021, 0.028, 1 })
     swatch.bg:SetAllPoints()
     swatch.border = Border(swatch, C.border)
     local chip = swatch:CreateTexture(nil, "ARTWORK")

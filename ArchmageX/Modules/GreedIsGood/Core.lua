@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local G = _AMX and _AMX.Module and _AMX.Module("GreedIsGood") or _AMX
 G.title = "Greed is Good"
-G.version = "0.1.32"
+G.version = "0.1.33"
 
 G.PLAYBACK_SPEEDS = { 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200 }
 G.DEFAULT_PLAYBACK_SPEED = 120

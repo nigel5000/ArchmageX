@@ -4,7 +4,7 @@ local ADDON, _AMX = ...
 local P = _AMX and _AMX.Module and _AMX.Module("PaladinHUD") or _AMX
 local unpack = unpack or table.unpack
 
-P.version = "0.1.23"
+P.version = "0.1.24"
 P.SEAL_DEFAULT_ICON = "Interface\\Icons\\Ability_ThunderBolt"
 P.spells = {}
 P.byKey = {}

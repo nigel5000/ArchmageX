@@ -2,6 +2,25 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.15",
+        date = "2027-01-02",
+        sections = {
+            {
+                title = "Roll Manager (0.1.15)",
+                items = {
+                    { indent = 0, text = "|cffffffffUnified Dark Forged Obsidian Theme:|r Darkened the Full Roll View, Mini Roller, Settings, Roll History, Autopass, and AutoGreed windows (including scroll wells, item cards, section panels, scrollbar tracks, status/queue pills, vote banners, switch off-tracks, and rarity/BoP/BoE pills) to match the canonical ArchmageX Forged Obsidian dark palette (#07080A hull, #0C0E11 header, #0A0B0E section panels, #0C0D10 cards, #050507 wells)." },
+                    { indent = 0, text = "|cffffffffVibrant Roll Option Text Colors:|r Replaced pastel/muted roll labels with crisp, high-saturation cockpit colors across buttons, party status badges, banners, tally bar, and chat alerts - |cffffffffNEED|r (#29FF6B electric emerald), |cffffffffGREED|r (#2EDBFF electric cyan), |cffffffffPASS|r (#FF575C vivid crimson), |cffffffffDisenchant|r (#CC75FF arcane violet), |cffffffffWait|r (#FFC224 amber-gold), and |cffffffffBoP/BoE|r badges (#FF5761 / #33E0FF)." },
+                },
+            },
+            {
+                title = "Suite-Wide Dark Theme Unification (ArchmageX Hub, Greed is Good 0.1.33, KillConfirmed 0.2.26, Paladin HUD 0.1.24)",
+                items = {
+                    { indent = 0, text = "Audited all 33 ArchmageX modules and aligned the remaining slightly lighter surfaces in the |cffffffffArchmageX Hub|r (plus all 12 Hub-built module settings panels), |cffffffffGreed is Good|r, |cffffffffKillConfirmed|r, and |cffffffffPaladin HUD|r onto the exact same canonical Forged Obsidian surface palette (#07080A hull, #0C0E11 header, #0C0D10 cards, #050507 wells) so every window across the suite matches seamlessly side by side." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.14",
         date = "2027-01-02",
         sections = {

@@ -522,7 +522,7 @@ local function CreateSettingsWindow()
     panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
     panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
 
-    panel.bg = P.Fill(panel, "BACKGROUND", { 0.031, 0.035, 0.043, 1.00 })
+    panel.bg = P.Fill(panel, "BACKGROUND", { 0.028, 0.032, 0.041, 1.00 })
     panel.bg:SetAllPoints()
     P.Border(panel, C.black, 1, "BORDER", 0)
     P.Border(panel, C.border, 1, "BORDER", 1)

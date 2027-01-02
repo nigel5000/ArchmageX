@@ -4,49 +4,50 @@ local floor, max, min = math.floor, math.max, math.min
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 
--- SpaceX / Tesla Roadster Flight Deck Palette
+-- SpaceX / Tesla Roadster Flight Deck Palette (canonical Forged Obsidian + vibrant roll options)
 local C = {
-    bg      = { 0.045, 0.050, 0.062, 1.00 },
-    hdr     = { 0.065, 0.072, 0.088, 1.00 },
-    panel   = { 0.070, 0.078, 0.095, 0.96 },
-    card    = { 0.088, 0.098, 0.118, 0.96 },
-    cardHov = { 0.115, 0.128, 0.155, 1.00 },
-    cardSel = { 0.125, 0.138, 0.168, 1.00 },
-    well    = { 0.036, 0.041, 0.052, 0.98 },
-    btn     = { 0.120, 0.135, 0.165, 1.00 },
-    btnHov  = { 0.175, 0.195, 0.235, 1.00 },
-    border  = { 0.175, 0.195, 0.235, 0.95 },
+    bg      = { 0.028, 0.032, 0.041, 1.00 }, -- #07080A canonical obsidian hull
+    hdr     = { 0.048, 0.054, 0.068, 1.00 }, -- #0C0E11 canonical chrome header
+    panel   = { 0.038, 0.043, 0.054, 0.98 }, -- #0A0B0E deep section card / summary panel
+    card    = { 0.046, 0.052, 0.064, 0.98 }, -- #0C0D10 canonical card surface
+    cardHov = { 0.082, 0.082, 0.100, 1.00 }, -- #15151A subtle obsidian hover
+    cardSel = { 0.088, 0.082, 0.104, 1.00 }, -- #16151B selected card
+    well    = { 0.018, 0.021, 0.028, 1.00 }, -- #050507 canonical recessed scroll well
+    btn     = { 0.098, 0.106, 0.128, 1.00 }, -- #191B21 canonical flat button
+    btnHov  = { 0.160, 0.142, 0.162, 1.00 }, -- #292429 canonical button hover
+    border  = { 0.188, 0.206, 0.244, 0.96 }, -- #30353E canonical gunmetal hairline
     borderHi= { 0.290, 0.320, 0.380, 1.00 },
-    text    = { 0.94, 0.95, 0.97 },
-    sub     = { 0.64, 0.69, 0.78 },
-    muted   = { 0.44, 0.49, 0.57 },
-    -- Semantic Roll Colors (unmistakable contrast)
-    needBg  = { 0.07, 0.29, 0.15, 1.00 },
-    needHov = { 0.10, 0.42, 0.21, 1.00 },
-    needBrd = { 0.18, 0.80, 0.42, 1.00 },
-    needTxt = { 0.46, 1.00, 0.65 },
-    greedBg = { 0.06, 0.22, 0.34, 1.00 },
-    greedHov= { 0.09, 0.33, 0.50, 1.00 },
-    greedBrd= { 0.22, 0.74, 0.97, 1.00 },
-    greedTxt= { 0.58, 0.90, 1.00 },
-    passBg  = { 0.31, 0.09, 0.10, 1.00 },
-    passHov = { 0.45, 0.13, 0.15, 1.00 },
-    passBrd = { 0.92, 0.28, 0.30, 1.00 },
-    passTxt = { 1.00, 0.56, 0.56 },
-    deBg    = { 0.22, 0.11, 0.35, 1.00 },
-    deHov   = { 0.32, 0.16, 0.50, 1.00 },
-    deBrd   = { 0.68, 0.42, 0.98, 1.00 },
-    deTxt   = { 0.84, 0.68, 1.00 },
-    waitTxt = { 0.95, 0.72, 0.24 },
-    winBg   = { 0.24, 0.19, 0.06, 0.90 },
-    winBrd  = { 0.98, 0.80, 0.22, 1.00 },
-    bopBg   = { 0.34, 0.09, 0.13, 0.95 },
-    bopBrd  = { 0.88, 0.24, 0.30, 0.95 },
-    bopTxt  = { 1.00, 0.58, 0.60 },
-    disBg   = { 0.08, 0.09, 0.11, 0.85 },
-    disBrd  = { 0.18, 0.20, 0.24, 0.70 },
-    disTxt  = { 0.38, 0.42, 0.48 },
+    text    = { 0.945, 0.957, 0.973 },
+    sub     = { 0.600, 0.635, 0.695 },
+    muted   = { 0.440, 0.472, 0.532 },
+    -- Vibrant Semantic Roll Colors (high-saturation, WCAG AA+ contrast on dark obsidian)
+    needBg  = { 0.035, 0.185, 0.088, 1.00 },
+    needHov = { 0.060, 0.295, 0.140, 1.00 },
+    needBrd = { 0.100, 0.920, 0.380, 1.00 },
+    needTxt = { 0.160, 1.000, 0.420 },       -- #29FF6B vivid electric emerald
+    greedBg = { 0.030, 0.155, 0.260, 1.00 },
+    greedHov= { 0.055, 0.255, 0.415, 1.00 },
+    greedBrd= { 0.080, 0.780, 1.000, 1.00 }, -- preserves greedBrd[3] > greedBrd[1]
+    greedTxt= { 0.180, 0.860, 1.000 },       -- #2EDBFF vivid electric cyan
+    passBg  = { 0.220, 0.038, 0.048, 1.00 },
+    passHov = { 0.360, 0.064, 0.080, 1.00 },
+    passBrd = { 1.000, 0.200, 0.240, 1.00 },
+    passTxt = { 1.000, 0.340, 0.360 },       -- #FF575C vivid crimson
+    deBg    = { 0.145, 0.050, 0.255, 1.00 },
+    deHov   = { 0.240, 0.088, 0.410, 1.00 },
+    deBrd   = { 0.740, 0.320, 1.000, 1.00 },
+    deTxt   = { 0.800, 0.460, 1.000 },       -- #CC75FF vivid arcane violet
+    waitTxt = { 1.000, 0.760, 0.140 },       -- #FFC224 vivid amber-gold
+    winBg   = { 0.200, 0.150, 0.036, 0.94 },
+    winBrd  = { 1.000, 0.820, 0.200, 1.00 },
+    bopBg   = { 0.240, 0.040, 0.062, 0.96 },
+    bopBrd  = { 1.000, 0.220, 0.280, 0.96 },
+    bopTxt  = { 1.000, 0.340, 0.380 },       -- #FF5761 vivid crimson BoP
+    disBg   = { 0.040, 0.045, 0.056, 0.90 },
+    disBrd  = { 0.145, 0.160, 0.195, 0.75 },
+    disTxt  = { 0.360, 0.400, 0.460 },
 }
+R.C = C
 
 local QUALITY_RGB = {
     [0] = { 0.62, 0.62, 0.62 },
@@ -254,7 +255,7 @@ local function CreateScrollWell(parent)
     child:SetSize(1, 1)
     sf:SetScrollChild(child)
 
-    local track = Solid(well, 0.10, 0.12, 0.15, 0.85, "ARTWORK", 1)
+    local track = Solid(well, 0.047, 0.051, 0.063, 0.95, "ARTWORK", 1)
     track:SetPoint("TOPRIGHT", -3, -6)
     track:SetPoint("BOTTOMRIGHT", -3, 6)
     track:SetWidth(4)
@@ -434,9 +435,9 @@ local function StatusBadgeStyle(status, isWinner)
     elseif status == "DE" then
         return "D", C.deTxt[1], C.deTxt[2], C.deTxt[3], C.deBg
     elseif status == "PASS" then
-        return "X", C.passTxt[1], C.passTxt[2], C.passTxt[3], { 0.16, 0.08, 0.09, 0.90 }
+        return "X", C.passTxt[1], C.passTxt[2], C.passTxt[3], { 0.18, 0.036, 0.046, 0.95 }
     end
-    return "?", C.waitTxt[1], C.waitTxt[2], C.waitTxt[3], { 0.16, 0.13, 0.06, 0.85 }
+    return "?", C.waitTxt[1], C.waitTxt[2], C.waitTxt[3], { 0.14, 0.105, 0.028, 0.92 }
 end
 
 local function SortMembersForDisplay(entry)
@@ -524,7 +525,7 @@ local function RenderMemberRows(well, pool, entry)
             row.badge = CreateFrame("Frame", nil, row)
             row.badge:SetSize(20, 20)
             row.badge:SetPoint("LEFT", 6, 0)
-            row.badge.bg = Solid(row.badge, 0.12, 0.12, 0.14, 1)
+            row.badge.bg = Solid(row.badge, C.well[1], C.well[2], C.well[3], 1)
             row.badge.bg:SetAllPoints()
             row.badge.txt = Label(row.badge, 12, 1, 1, 1, "CENTER")
             row.badge.txt:SetPoint("CENTER", 0, 0)
@@ -685,7 +686,7 @@ local function CreateItemCard(parent)
     card.timeTxt:SetWidth(76)
 
     -- Timer bar
-    local timerBg = Solid(card, 0.04, 0.05, 0.07, 1, "ARTWORK", 1)
+    local timerBg = Solid(card, C.well[1], C.well[2], C.well[3], 1, "ARTWORK", 1)
     timerBg:SetPoint("TOPLEFT", 12, -52)
     timerBg:SetPoint("TOPRIGHT", -12, -52)
     timerBg:SetHeight(5)
@@ -731,7 +732,7 @@ local function CreateItemCard(parent)
     banner:SetPoint("BOTTOMLEFT", 12, 10)
     banner:SetPoint("BOTTOMRIGHT", -12, 10)
     banner:SetHeight(30)
-    banner.bg = Solid(banner, 0.10, 0.12, 0.15, 0.95)
+    banner.bg = Solid(banner, C.well[1], C.well[2], C.well[3], 0.96)
     banner.bg:SetAllPoints()
     banner.bdr = Border(banner, C.border[1], C.border[2], C.border[3], 0.9)
     banner.txt = Label(banner, 11, C.text[1], C.text[2], C.text[3], "CENTER")
@@ -807,7 +808,7 @@ local function EnsureMainWindow()
     local statusPill = CreateFrame("Frame", nil, f.header)
     statusPill:SetSize(134, 22)
     statusPill:SetPoint("RIGHT", f.closeBtn, "LEFT", -8, 0)
-    statusPill.bg = Solid(statusPill, 0.10, 0.12, 0.16, 1)
+    statusPill.bg = Solid(statusPill, C.well[1], C.well[2], C.well[3], 1)
     statusPill.bg:SetAllPoints()
     statusPill.bdr = Border(statusPill, C.border[1], C.border[2], C.border[3], 0.9)
     statusPill.txt = Label(statusPill, 10, C.sub[1], C.sub[2], C.sub[3], "CENTER")
@@ -1244,13 +1245,13 @@ function R.RefreshMain()
                         card.banner.bdr:SetColor(C.winBrd[1], C.winBrd[2], C.winBrd[3], 0.95)
                     else
                         card.banner.txt:SetTextColor(0.72, 0.75, 0.80)
-                        card.banner.bg:SetVertexColor(0.11, 0.12, 0.14, 0.95)
-                        card.banner.bdr:SetColor(0.28, 0.30, 0.35, 0.90)
+                        card.banner.bg:SetVertexColor(0.055, 0.062, 0.076, 0.96)
+                        card.banner.bdr:SetColor(0.22, 0.24, 0.29, 0.90)
                     end
                 elseif entry.resolved and entry.allPassed then
                     card.banner.txt:SetText("EVERYONE PASSED")
                     card.banner.txt:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
-                    card.banner.bg:SetVertexColor(0.08, 0.09, 0.11, 0.95)
+                    card.banner.bg:SetVertexColor(0.036, 0.041, 0.052, 0.96)
                     card.banner.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.8)
                 else
                     local st = entry.myStatus or R.RollTypeToStatus(entry.myVote)
@@ -1318,9 +1319,9 @@ function R.RefreshMain()
 
         if db.showTallyBar ~= false then
             mainFrame.tallyBar:Show()
-            local dePart = deN > 0 and string.format(" · DE %d", deN) or ""
+            local dePart = deN > 0 and string.format(" · |cffcc75ffDE %d|r", deN) or ""
             mainFrame.tallyBar.txt:SetText(string.format(
-                "|cff75ff9eNeed %d|r · |cff7dd3fcGreed %d|r%s · |cffff8f8fPass %d|r · |cfff2b83dWait %d|r",
+                "|cff29ff6bNeed %d|r · |cff2edbffGreed %d|r%s · |cffff575cPass %d|r · |cffffc224Wait %d|r",
                 needN, greedN, dePart, passN, waitN
             ))
             mainFrame.rightWell:ClearAllPoints()
@@ -1473,7 +1474,7 @@ local function EnsureMiniWindow()
     local qPill = CreateFrame("Frame", nil, hdr)
     qPill:SetSize(128, 18)
     qPill:SetPoint("LEFT", ico, "RIGHT", 6, 0)
-    qPill.bg = Solid(qPill, 0.14, 0.16, 0.20, 1)
+    qPill.bg = Solid(qPill, C.well[1], C.well[2], C.well[3], 1)
     qPill.bg:SetAllPoints()
     qPill.bdr = Border(qPill, C.border[1], C.border[2], C.border[3], 0.95)
     qPill.txt = Label(qPill, 10, C.text[1], C.text[2], C.text[3], "CENTER")
@@ -1577,7 +1578,7 @@ local function EnsureMiniWindow()
     f.timeTxt:SetPoint("TOPRIGHT", -10, -34)
     f.timeTxt:SetWidth(38)
 
-    local timerBg = Solid(f, 0.04, 0.05, 0.07, 1, "ARTWORK", 1)
+    local timerBg = Solid(f, C.well[1], C.well[2], C.well[3], 1, "ARTWORK", 1)
     timerBg:SetPoint("TOPLEFT", 10, -68)
     timerBg:SetPoint("TOPRIGHT", -10, -68)
     timerBg:SetHeight(4)
@@ -1752,13 +1753,13 @@ function R.RefreshMini()
     local total = #pending
     if total > 1 then
         miniFrame.queuePill.txt:SetText(string.format("%d OF %d (+%d MORE)", idx, total, total - 1))
-        miniFrame.queuePill.bg:SetVertexColor(0.36, 0.24, 0.04, 1)
+        miniFrame.queuePill.bg:SetVertexColor(0.26, 0.17, 0.03, 1)
         miniFrame.queuePill.bdr:SetColor(C.winBrd[1], C.winBrd[2], C.winBrd[3], 1)
-        miniFrame.queuePill.txt:SetTextColor(1.00, 0.90, 0.48)
+        miniFrame.queuePill.txt:SetTextColor(1.00, 0.88, 0.36)
         miniFrame.prevBtn:Show(); miniFrame.nextBtn:Show()
     else
         miniFrame.queuePill.txt:SetText("1 ACTIVE ROLL")
-        miniFrame.queuePill.bg:SetVertexColor(0.11, 0.13, 0.17, 1)
+        miniFrame.queuePill.bg:SetVertexColor(C.well[1], C.well[2], C.well[3], 1)
         miniFrame.queuePill.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.95)
         miniFrame.queuePill.txt:SetTextColor(C.sub[1], C.sub[2], C.sub[3])
         miniFrame.prevBtn:Hide(); miniFrame.nextBtn:Hide()
@@ -2166,7 +2167,7 @@ local function CreateTeslaSwitch(parent, labelText, key, colorRGB, width, tip)
     local track = CreateFrame("Frame", nil, row)
     track:SetSize(36, 16)
     track:SetPoint("LEFT", 0, 0)
-    track.bg = Solid(track, 0.14, 0.16, 0.20, 1)
+    track.bg = Solid(track, 0.047, 0.051, 0.063, 1)
     track.bg:SetAllPoints()
     track.bdr = Border(track, C.border[1], C.border[2], C.border[3], 1)
     local knob = Solid(track, 0.92, 0.94, 0.98, 1, "OVERLAY", 2)
@@ -2198,7 +2199,7 @@ local function CreateTeslaSwitch(parent, labelText, key, colorRGB, width, tip)
             knob:SetPoint("RIGHT", -2, 0)
             knob:SetVertexColor(1, 1, 1, 1)
         else
-            track.bg:SetVertexColor(0.10, 0.11, 0.14, 1)
+            track.bg:SetVertexColor(0.047, 0.051, 0.063, 1)
             track.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.95)
             knob:SetPoint("LEFT", 2, 0)
             knob:SetVertexColor(0.55, 0.60, 0.68, 1)
@@ -2465,7 +2466,7 @@ local RARITY_PILL_W = { [1] = 56, [2] = 68, [3] = 42, [4] = 42, [5] = 68 }
 local function CreateRarityPill(parent, f, w, h, q, label, getFn, onClickFn)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(w, h)
-    btn.bg = Solid(btn, 0.09, 0.10, 0.13, 1)
+    btn.bg = Solid(btn, C.card[1], C.card[2], C.card[3], 1)
     btn.bg:SetAllPoints()
     btn.bdr = Border(btn, C.border[1], C.border[2], C.border[3], 0.85)
     btn.txt = Label(btn, 10, C.sub[1], C.sub[2], C.sub[3], "CENTER")
@@ -2480,13 +2481,13 @@ local function CreateRarityPill(parent, f, w, h, q, label, getFn, onClickFn)
             self.bdr:SetColor(qr, qg, qb, 1)
             self.txt:SetTextColor(qr, qg, qb)
         elseif self._hovered then
-            self.bg:SetVertexColor(0.14, 0.16, 0.20, 1)
+            self.bg:SetVertexColor(0.095, 0.105, 0.130, 1)
             self.bdr:SetColor(qr * 0.65, qg * 0.65, qb * 0.65, 0.95)
             self.txt:SetTextColor(qr * 0.85, qg * 0.85, qb * 0.85)
         else
-            self.bg:SetVertexColor(0.09, 0.10, 0.13, 1)
+            self.bg:SetVertexColor(C.card[1], C.card[2], C.card[3], 1)
             self.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.80)
-            self.txt:SetTextColor(qr * 0.52, qg * 0.52, qb * 0.52)
+            self.txt:SetTextColor(qr * 0.58, qg * 0.58, qb * 0.58)
         end
     end
     btn:SetScript("OnEnter", function(self) self._hovered = true; self:Refresh() end)
@@ -2501,7 +2502,7 @@ local function CreateBindBadgeBtn(parent, f, cfg, kind, spec, bindSpec)
     local isBoP = (bKey == "bop")
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(32, 18)
-    btn.bg = Solid(btn, 0.10, 0.11, 0.14, 1)
+    btn.bg = Solid(btn, C.card[1], C.card[2], C.card[3], 1)
     btn.bg:SetAllPoints()
     btn.bdr = Border(btn, C.border[1], C.border[2], C.border[3], 0.85)
     btn.txt = Label(btn, 9, C.sub[1], C.sub[2], C.sub[3], "CENTER")
@@ -2516,16 +2517,16 @@ local function CreateBindBadgeBtn(parent, f, cfg, kind, spec, bindSpec)
                 self.bdr:SetColor(C.bopBrd[1], C.bopBrd[2], C.bopBrd[3], 1)
                 self.txt:SetTextColor(C.bopTxt[1], C.bopTxt[2], C.bopTxt[3])
             else
-                self.bg:SetVertexColor(0.09, 0.24, 0.30, 1)
-                self.bdr:SetColor(0.26, 0.72, 0.88, 1)
-                self.txt:SetTextColor(0.62, 0.92, 1.00)
+                self.bg:SetVertexColor(0.030, 0.155, 0.240, 1)
+                self.bdr:SetColor(0.08, 0.78, 1.00, 1)
+                self.txt:SetTextColor(0.20, 0.88, 1.00)
             end
         elseif self._hovered then
-            self.bg:SetVertexColor(0.15, 0.17, 0.22, 1)
+            self.bg:SetVertexColor(0.095, 0.105, 0.130, 1)
             self.bdr:SetColor(0.45, 0.50, 0.60, 0.95)
             self.txt:SetTextColor(0.90, 0.92, 0.96)
         else
-            self.bg:SetVertexColor(0.08, 0.09, 0.12, 1)
+            self.bg:SetVertexColor(C.card[1], C.card[2], C.card[3], 1)
             self.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.70)
             if isBoP then
                 self.txt:SetTextColor(0.66, 0.42, 0.44)
@@ -2637,7 +2638,7 @@ local function CreateRecipeBindBtn(parent, f, cfg, spec, bindSpec)
     local isBoP = (bKey == "bop")
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(34, 20)
-    btn.bg = Solid(btn, 0.10, 0.11, 0.14, 1)
+    btn.bg = Solid(btn, C.card[1], C.card[2], C.card[3], 1)
     btn.bg:SetAllPoints()
     btn.bdr = Border(btn, C.border[1], C.border[2], C.border[3], 0.85)
     btn.txt = Label(btn, 9, C.sub[1], C.sub[2], C.sub[3], "CENTER")
@@ -2652,16 +2653,16 @@ local function CreateRecipeBindBtn(parent, f, cfg, spec, bindSpec)
                 self.bdr:SetColor(C.bopBrd[1], C.bopBrd[2], C.bopBrd[3], 1)
                 self.txt:SetTextColor(C.bopTxt[1], C.bopTxt[2], C.bopTxt[3])
             else
-                self.bg:SetVertexColor(0.09, 0.24, 0.30, 1)
-                self.bdr:SetColor(0.26, 0.72, 0.88, 1)
-                self.txt:SetTextColor(0.62, 0.92, 1.00)
+                self.bg:SetVertexColor(0.030, 0.155, 0.240, 1)
+                self.bdr:SetColor(0.08, 0.78, 1.00, 1)
+                self.txt:SetTextColor(0.20, 0.88, 1.00)
             end
         elseif self._hovered then
-            self.bg:SetVertexColor(0.15, 0.17, 0.22, 1)
+            self.bg:SetVertexColor(0.095, 0.105, 0.130, 1)
             self.bdr:SetColor(0.45, 0.50, 0.60, 0.95)
             self.txt:SetTextColor(0.90, 0.92, 0.96)
         else
-            self.bg:SetVertexColor(0.08, 0.09, 0.12, 1)
+            self.bg:SetVertexColor(C.card[1], C.card[2], C.card[3], 1)
             self.bdr:SetColor(C.border[1], C.border[2], C.border[3], 0.70)
             if isBoP then
                 self.txt:SetTextColor(0.66, 0.42, 0.44)

@@ -4,7 +4,7 @@ local unpack = unpack or table.unpack
 local YZOOM_MIN, YZOOM_MAX, YZOOM_STEP = 0.10, 16.0, 1.18
 
 local C = {
-    well      = { 0.024, 0.027, 0.035, 1.00 },
+    well      = { 0.018, 0.021, 0.028, 1.00 },
     border    = { 0.145, 0.160, 0.195, 1.00 },
     grid      = { 1.000, 1.000, 1.000, 0.055 },
     zeroLine  = { 0.680, 0.750, 0.860, 0.280 },

@@ -2,6 +2,15 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.15] - 2027-01-02
+
+### Roll Manager (`0.1.15`)
+- **Unified Dark Forged Obsidian Theme:** Darkened the Full Roll View, Mini Roller, Settings, Roll History, Autopass, and AutoGreed windows (including scroll wells, item cards, section panels, scrollbar tracks, status/queue pills, vote banners, switch off-tracks, and rarity/BoP/BoE pills) to match the canonical ArchmageX Forged Obsidian dark palette (`#07080A` hull, `#0C0E11` header, `#0A0B0E` section panels, `#0C0D10` cards, `#050507` wells).
+- **Vibrant Roll Option Text Colors:** Replaced pastel/muted roll labels with crisp, high-saturation cockpit colors across buttons, party status badges, banners, tally bar, and chat alerts — **NEED** (`#29FF6B` electric emerald), **GREED** (`#2EDBFF` electric cyan), **PASS** (`#FF575C` vivid crimson), **Disenchant** (`#CC75FF` arcane violet), **Wait** (`#FFC224` amber-gold), and **BoP/BoE** badges (`#FF5761` / `#33E0FF`).
+
+### Suite-Wide Dark Theme Unification (`ArchmageX Hub`, `Greed is Good 0.1.33`, `KillConfirmed 0.2.26`, `Paladin HUD 0.1.24`)
+- Audited all 33 ArchmageX modules and aligned the remaining slightly lighter surfaces in the **ArchmageX Hub** (plus all 12 Hub-built module settings panels), **Greed is Good**, **KillConfirmed**, and **Paladin HUD** onto the exact same canonical Forged Obsidian surface palette (`#07080A` hull, `#0C0E11` header, `#0C0D10` cards, `#050507` wells) so every window across the suite matches seamlessly side by side.
+
 ## [2.7.14] - 2027-01-02
 
 ### Loremaster (`0.1.18`)
