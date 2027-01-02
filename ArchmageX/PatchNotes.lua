@@ -2,6 +2,20 @@ local _, N = ...
 -- Auto-generated from tools/public-changelog.md (v2.0.0 onward) by tools/archmagex.py.
 N.PATCH_NOTES = {
     {
+        version = "2.7.14",
+        date = "2027-01-02",
+        sections = {
+            {
+                title = "Loremaster (0.1.18)",
+                items = {
+                    { indent = 0, text = "|cffffffffPaladin & Warlock Level 40 & 60 Class Mount Quests (CLASS MOUNT QUESTS (LV 40 & 60)):|r Added a dedicated Class Mount section sorted directly beneath |cffffffffT0 UPGRADE CHAIN (TIER 0.5)|r (auto-shown for Paladins and Warlocks only, hidden for other classes), with every quest ID, optional city-trainer breadcrumb, and NPC coordinate verified against live |cffffffffWoW Forever 1.60.1|r:" },
+                    { indent = 1, text = "|cffffffffPaladin (Lv 40 Summon Warhorse & Lv 60 Summon Charger):|r Alliance (The Tome of Nobility 1661 + optional Ironforge breadcrumbs 4485/4486, and the full 12-step Lord Grayson Shadowbreaker -> Judgment and Redemption 7638-7647 Charger chain) and |cffffffffWoW Forever Horde Paladin|r (A Paladin's Steed 94971 + optional Report to Danitha 97022, and the full 12-step A Worthy Endeavor -> Justice and Retribution 97174-97185 Charger chain)." },
+                    { indent = 1, text = "|cffffffffWarlock (Lv 40 Summon Felsteed & Lv 60 Dreadsteed of Xoroth):|r Both factions (Summon Felsteed 4490 with faction-filtered optional city breadcrumbs 4488/4487 & 3631/4489, and the full 11-step Rage of Blood -> Dreadsteed of Xoroth 7563-7631 chain with optional Mor'zul Bloodbringer 7562 faction breadcrumbs)." },
+                },
+            },
+        },
+    },
+    {
         version = "2.7.13",
         date = "2026-12-30",
         sections = {

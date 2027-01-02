@@ -1,6 +1,6 @@
 local ADDON, _AMX = ...; local L = _AMX and _AMX.Module and _AMX.Module("Loremaster") or _AMX
 L.title = "Loremaster"
-L.version = "0.1.17"
+L.version = "0.1.18"
 
 function L.Public(v) return not (issecretvalue and issecretvalue(v)) end
 function L.Table(v) return L.Public(v) and type(v) == "table" end
@@ -789,6 +789,7 @@ function L.EvaluateAll()
                     levelDifficulty = L.GetDungeonLevelDifficulty(d.minLevel, d.maxLevel, level),
                     icon = d.icon,
                     iconItemID = d.iconItemID,
+                    iconSpellID = d.iconSpellID,
                     wings = d.wings,
                     pendingData = d.pendingData == true,
                     pendingNote = d.pendingNote,

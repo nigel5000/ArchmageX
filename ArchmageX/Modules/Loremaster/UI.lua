@@ -1066,7 +1066,7 @@ local function EnsureWindow()
     rightFoot:SetText("/loremaster - /lm")
 
     -- Widget pools
-    w.headers = { CreateSectionHeader(content), CreateSectionHeader(content), CreateSectionHeader(content) }
+    w.headers = { CreateSectionHeader(content), CreateSectionHeader(content), CreateSectionHeader(content), CreateSectionHeader(content) }
     w.cards = {}
     w.questPool = {}
     w.prereqPool = {}
@@ -1167,6 +1167,8 @@ local function BuildDungeonSubtitle(d)
     if d.done == d.total then
         if d.group == "t0_upgrade" then
             return string.format("All %d T0 Upgrade Quests Completed", d.total)
+        elseif d.group == "class_mounts" then
+            return (d.total == 1) and "Class Mount Quest Completed" or string.format("All %d Class Mount Quests Completed", d.total)
         end
         return string.format("All %d Dungeon Quests Completed", d.total)
     end
@@ -1283,7 +1285,8 @@ function L.RefreshUI()
                 hdr:SetPoint("TOPLEFT", w.content, "TOPLEFT", 0, -y)
                 hdr:SetWidth(contentW)
                 local hdrTitle = d.group == "forever" and "WOW FOREVER DUNGEONS"
-                    or (d.group == "t0_upgrade" and "T0 UPGRADE CHAIN (TIER 0.5)" or "CLASSIC DUNGEONS (1-60)")
+                    or (d.group == "t0_upgrade" and "T0 UPGRADE CHAIN (TIER 0.5)"
+                    or (d.group == "class_mounts" and "CLASS MOUNT QUESTS (LV 40 & 60)" or "CLASSIC DUNGEONS (1-60)"))
                 hdr.text:SetText(hdrTitle)
                 hdr:Show()
                 y = y + 28
@@ -1307,6 +1310,10 @@ function L.RefreshUI()
         if d.iconItemID then
             local liveIcon = (C_Item and type(C_Item.GetItemIconByID) == "function" and L.Read(C_Item.GetItemIconByID, d.iconItemID))
                 or (type(GetItemIcon) == "function" and L.Read(GetItemIcon, d.iconItemID))
+            if liveIcon then iconTex = liveIcon end
+        elseif d.iconSpellID then
+            local liveIcon = (C_Spell and type(C_Spell.GetSpellTexture) == "function" and L.Read(C_Spell.GetSpellTexture, d.iconSpellID))
+                or (type(GetSpellTexture) == "function" and L.Read(GetSpellTexture, d.iconSpellID))
             if liveIcon then iconTex = liveIcon end
         end
         card.icon:SetTexture(iconTex or "Interface\\Icons\\INV_Misc_Book_09")

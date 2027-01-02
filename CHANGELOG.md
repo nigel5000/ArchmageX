@@ -2,6 +2,13 @@
 
 All notable player-facing changes to the **ArchmageX** suite for World of Warcraft Forever (`1.60.1`) are documented here.
 
+## [2.7.14] - 2027-01-02
+
+### Loremaster (`0.1.18`)
+- **Paladin & Warlock Level 40 & 60 Class Mount Quests (`CLASS MOUNT QUESTS (LV 40 & 60)`):** Added a dedicated Class Mount section sorted directly beneath **`T0 UPGRADE CHAIN (TIER 0.5)`** (auto-shown for Paladins and Warlocks only, hidden for other classes), with every quest ID, optional city-trainer breadcrumb, and NPC coordinate verified against live **WoW Forever `1.60.1`**:
+  - **Paladin (Lv 40 Summon Warhorse & Lv 60 Summon Charger):** Alliance (*The Tome of Nobility* `1661` + optional Ironforge breadcrumbs `4485/4486`, and the full 12-step *Lord Grayson Shadowbreaker* → *Judgment and Redemption* `7638–7647` Charger chain) and **WoW Forever Horde Paladin** (*A Paladin's Steed* `94971` + optional *Report to Danitha* `97022`, and the full 12-step *A Worthy Endeavor* → *Justice and Retribution* `97174–97185` Charger chain).
+  - **Warlock (Lv 40 Summon Felsteed & Lv 60 Dreadsteed of Xoroth):** Both factions (*Summon Felsteed* `4490` with faction-filtered optional city breadcrumbs `4488/4487` & `3631/4489`, and the full 11-step *Rage of Blood* → *Dreadsteed of Xoroth* `7563–7631` chain with optional *Mor'zul Bloodbringer* `7562` faction breadcrumbs).
+
 ## [2.7.13] - 2026-12-30
 
 ### Gatekeeper (`0.1.11`) & Loremaster (`0.1.17`)
